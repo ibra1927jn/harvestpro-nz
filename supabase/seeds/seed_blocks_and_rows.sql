@@ -1,25 +1,57 @@
--- SEED: Test Blocks & Rows for Default Orchard
--- Run this in Supabase SQL Editor AFTER all 7 phases are complete
--- Replace the orchard_id if yours differs from the default
--- Get the active season ID for the default orchard
+-- SEED: Blocks & Rows for the REAL orchard in Supabase
+-- This script is IDEMPOTENT — safe to run multiple times.
+-- It dynamically finds the first orchard and creates a season + blocks + rows.
 DO $$
-DECLARE v_orchard_id UUID := 'a0000000-0000-0000-0000-000000000001';
+DECLARE v_orchard_id UUID;
 v_season_id UUID;
 v_block_a_id UUID;
 v_block_b_id UUID;
 v_block_c_id UUID;
-BEGIN -- Get active season
+BEGIN -- 1. Find the first orchard (whatever it is)
+SELECT id INTO v_orchard_id
+FROM public.orchards
+LIMIT 1;
+IF v_orchard_id IS NULL THEN RAISE EXCEPTION 'No orchards found in database. Create an orchard first.';
+END IF;
+RAISE NOTICE 'Using orchard: %',
+v_orchard_id;
+-- 2. Find or create an active season
 SELECT id INTO v_season_id
 FROM public.harvest_seasons
 WHERE orchard_id = v_orchard_id
     AND status = 'active'
     AND deleted_at IS NULL
 LIMIT 1;
-IF v_season_id IS NULL THEN RAISE EXCEPTION 'No active season found. Run Phase 2 first.';
+IF v_season_id IS NULL THEN
+INSERT INTO public.harvest_seasons (orchard_id, name, start_date, status)
+VALUES (
+        v_orchard_id,
+        'Season 2026',
+        '2026-01-01',
+        'active'
+    )
+RETURNING id INTO v_season_id;
+RAISE NOTICE 'Created new season: %',
+v_season_id;
+ELSE RAISE NOTICE 'Using existing season: %',
+v_season_id;
 END IF;
--- Block A: Lapins (rows 1-10)
+-- 3. Delete old blocks/rows if re-running (soft delete)
+UPDATE public.block_rows
+SET deleted_at = now()
+WHERE block_id IN (
+        SELECT id
+        FROM public.orchard_blocks
+        WHERE season_id = v_season_id
+            AND deleted_at IS NULL
+    )
+    AND deleted_at IS NULL;
+UPDATE public.orchard_blocks
+SET deleted_at = now()
+WHERE season_id = v_season_id
+    AND deleted_at IS NULL;
+-- 4. Block A: Lapins (rows 1-10)
 INSERT INTO public.orchard_blocks (
-        id,
         orchard_id,
         season_id,
         name,
@@ -29,7 +61,6 @@ INSERT INTO public.orchard_blocks (
         status
     )
 VALUES (
-        gen_random_uuid(),
         v_orchard_id,
         v_season_id,
         'Block A',
@@ -45,9 +76,8 @@ SELECT v_block_a_id,
     'Lapins',
     100
 FROM generate_series(1, 10) AS r;
--- Block B: Sweetheart (rows 11-20)
+-- 5. Block B: Sweetheart (rows 11-20)
 INSERT INTO public.orchard_blocks (
-        id,
         orchard_id,
         season_id,
         name,
@@ -57,7 +87,6 @@ INSERT INTO public.orchard_blocks (
         status
     )
 VALUES (
-        gen_random_uuid(),
         v_orchard_id,
         v_season_id,
         'Block B',
@@ -73,9 +102,8 @@ SELECT v_block_b_id,
     'Sweetheart',
     80
 FROM generate_series(11, 20) AS r;
--- Block C: Mixed (rows 21-30, alternating varieties)
+-- 6. Block C: Mixed (rows 21-30)
 INSERT INTO public.orchard_blocks (
-        id,
         orchard_id,
         season_id,
         name,
@@ -85,7 +113,6 @@ INSERT INTO public.orchard_blocks (
         status
     )
 VALUES (
-        gen_random_uuid(),
         v_orchard_id,
         v_season_id,
         'Block C',
@@ -104,23 +131,7 @@ SELECT v_block_c_id,
     END,
     120
 FROM generate_series(21, 30) AS r;
-RAISE NOTICE 'Seed complete: 3 blocks, 30 rows created for season %',
+RAISE NOTICE '✅ Seed complete: 3 blocks, 30 rows for orchard % season %',
+v_orchard_id,
 v_season_id;
 END $$;
--- Verify
-SELECT ob.name AS block_name,
-    ob.total_rows,
-    ob.color_code,
-    ob.status,
-    COUNT(br.id) AS rows_created,
-    string_agg(DISTINCT br.variety, ', ') AS varieties
-FROM public.orchard_blocks ob
-    LEFT JOIN public.block_rows br ON br.block_id = ob.id
-    AND br.deleted_at IS NULL
-WHERE ob.deleted_at IS NULL
-GROUP BY ob.id,
-    ob.name,
-    ob.total_rows,
-    ob.color_code,
-    ob.status
-ORDER BY ob.start_row;
