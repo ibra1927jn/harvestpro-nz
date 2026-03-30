@@ -13,13 +13,10 @@ export default defineConfig({
     testTimeout: 30_000, // 30s per test (prevents CI hangs)
     hookTimeout: 10_000, // 10s for beforeEach/afterEach
     teardownTimeout: 5_000, // 5s for cleanup after tests
-    // OOM fix: forks aíslan memoria por worker y limitan concurrencia en 16GB
-    pool: 'forks',
-    poolOptions: {
-      forks: {
-        maxForks: process.env.CI ? 1 : 2,
-      },
-    },
+    // threads usa menos memoria que forks (shared heap vs process isolation)
+    pool: 'threads',
+    maxWorkers: 2,
+    minWorkers: 1,
     fileParallelism: false, // evita que múltiples archivos saturen la heap
     coverage: {
       provider: 'v8',
