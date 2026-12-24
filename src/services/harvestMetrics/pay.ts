@@ -490,9 +490,50 @@ function addDays(dateYMD: string, days: number): string {
     return t.toISOString().slice(0, 10);
 }
 
+/**
+ * Una tarifa anterior, como la guarda la base al cambiarla (migración
+ * 20261224091000): valió hasta `until`, el día NZ del cambio, incluido.
+ */
+export interface PastRate {
+    rate: number | string | null;
+    until: string;
+}
+
+/** Tarifa en vigor un día. El día del cambio valen la de antes y la nueva: cuenta la más alta */
+function rateInForce(current: number | string | null, history: ReadonlyArray<PastRate> | null | undefined, day: string): number {
+    let from = '';
+    let rate = 0;
+    for (const past of history ?? []) {
+        if (from <= day && day <= past.until) rate = Math.max(rate, Number(past.rate ?? 0));
+        from = past.until;
+    }
+    return from <= day ? Math.max(rate, Number(current ?? 0)) : rate;
+}
+
+/** Mínimo por hora de un huerto (harvest_settings), con los que tuvo antes */
+export interface MinWageSetting {
+    min_wage_rate: number | string | null;
+    min_wage_history?: ReadonlyArray<PastRate> | null;
+}
+
+/**
+ * Mínimo por hora de la empresa un día (NZ): el más alto de sus huertos; 0 sin
+ * ninguno. Un mínimo nuevo (1 de abril) no sube los días de marzo; dentro del
+ * mismo año, de abril a marzo, subirlo tarde vale también para los días de antes
+ * y bajarlo no los toca. El legal de cada día lo pone dayPay.
+ */
+export function companyMinWageOn(settings: ReadonlyArray<MinWageSetting>, dateYMD: string): number {
+    const day = dateYMD.slice(0, 10);
+    const year = Number(day.slice(0, 4));
+    const wageYearEnd = `${day.slice(5) <= '03-31' ? year : year + 1}-03-31`;
+    return Math.max(0, ...settings.flatMap(s => [day, wageYearEnd].map(d => rateInForce(s.min_wage_rate, s.min_wage_history, d))));
+}
+
 /** Contrato tal como viene de la BD (contracts): lo justo para saber su tarifa cada día */
 export interface ContractRate {
     hourly_rate: number | string | null;
+    /** Tarifas que tuvo antes este mismo contrato */
+    hourly_rate_history?: ReadonlyArray<PastRate> | null;
     /** Fechas NZ YYYY-MM-DD, las dos incluidas */
     start_date: string | null;
     end_date: string | null;
@@ -513,6 +554,8 @@ export const PAY_CONTRACT_STATUSES = ['active', 'expiring', 'expired', 'terminat
  * solo vale los días que no cubre otro vigente. Uno terminado acaba como tarde
  * el día NZ en que se cambió por última vez: puede no tener fecha de fin (antes
  * no se guardaba) o conservar la pactada, más tarde (de temporada).
+ * Bajar la tarifa de un contrato no baja los días ya trabajados; subirla vale
+ * para todos los que cubre (puede ser la corrección de una escrita de menos).
  */
 export function contractRateOn(contracts: ReadonlyArray<ContractRate>, dateYMD: string): number {
     const day = dateYMD.slice(0, 10);
@@ -528,7 +571,7 @@ export function contractRateOn(contracts: ReadonlyArray<ContractRate>, dateYMD: 
             else if (c.status === 'terminated' && changedOn !== null && changedOn < end) end = changedOn;
         }
         if ((c.start_date && c.start_date.slice(0, 10) > day) || (end !== null && end < day)) continue;
-        const rate = Number(c.hourly_rate ?? 0);
+        const rate = Math.max(Number(c.hourly_rate ?? 0), rateInForce(c.hourly_rate, c.hourly_rate_history, day));
         if (isLive) live = Math.max(live ?? 0, rate);
         else ended = Math.max(ended ?? 0, rate);
     }

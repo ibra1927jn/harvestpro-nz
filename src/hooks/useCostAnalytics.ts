@@ -66,6 +66,7 @@ export function useCostAnalytics() {
     // de cada día los carga getDailyPay desde piece_rates)
     const pieceRate = settings?.piece_rate;
     const minWageRate = settings?.min_wage_rate;
+    const minWageHistory = settings?.min_wage_history;
 
     // Tendencia histórica 7 días — sólo este fetch sigue siendo async.
     // Coste por cubeta de cada día = pago del día (complemento incluido) / cubetas,
@@ -83,7 +84,7 @@ export function useCostAnalytics() {
             const startDateNZ = addDaysYMD(endDateNZ, -6);
             const trends = await analyticsService.getDailyTrendsV2(
                 orchardId, startDateNZ, endDateNZ, pieceRate,
-                { piece_rate: pieceRate, min_wage_rate: minWageRate, contracts },
+                { piece_rate: pieceRate, min_wage_rate: minWageRate, min_wage_history: minWageHistory, contracts },
             );
             if (cancelled) return;
             setTrendFailed(false);
@@ -101,7 +102,7 @@ export function useCostAnalytics() {
             })
             .finally(() => { if (!cancelled) setIsLoading(false); });
         return () => { cancelled = true; };
-    }, [orchardId, locale, t, pieceRate, minWageRate, contracts, contractsPending, attempt]);
+    }, [orchardId, locale, t, pieceRate, minWageRate, minWageHistory, contracts, contractsPending, attempt]);
 
     // Mapear PickerMetrics → PickerBreakdown para compatibilidad con UI existente
     const pickers = useMemo<PickerBreakdown[]>(() => perPicker.map(breakdownOf), [perPicker]);

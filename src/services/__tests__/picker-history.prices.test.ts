@@ -58,6 +58,7 @@ describe('picker history with prices of the own orchard only', () => {
         rates.loadForPay.mockResolvedValue({
             rates: [{ orchardId: 'A', variety: null, effectiveDate: '2026-10-01', pieceRate: 10 }],
             orchardFallbacks: { A: 10 },
+            companyMinWage: () => 0,
         });
         const h = await pickerHistoryService.getPickerHistory('p1', 'A', 14);
         const day = (d: string) => h!.dailyRecords.find(r => r.date === d);
@@ -75,6 +76,7 @@ describe('picker history with prices of the own orchard only', () => {
                 { orchardId: 'B', variety: null, effectiveDate: '2026-10-01', pieceRate: 12 },
             ],
             orchardFallbacks: { A: 10, B: 12 },
+            companyMinWage: () => 0,
         });
         const h = await pickerHistoryService.getPickerHistory('p1', 'A', 14);
         expect(h!.dailyRecords.find(r => r.date === D2)?.earnings).toBe(220); // 10 × 10 + 10 × 12
@@ -86,12 +88,12 @@ describe('picker history with prices of the own orchard only', () => {
         rates.loadForPay.mockRejectedValue(new Error('offline'));
         expect((await pickerHistoryService.getPickerHistory('p1', 'A', 14))!.dailyRecords.map(r => ({ ...r }))).toMatchObject([unread[0], { earnings: null, payUnread: true }]);
         // Los ajustes (mínimo de la empresa) sin leer: igual
-        rates.loadForPay.mockResolvedValue({ rates: [{ orchardId: 'A', variety: null, effectiveDate: '2026-10-01', pieceRate: 10 }], orchardFallbacks: {}, companyMinWage: 0, settingsUnread: true });
+        rates.loadForPay.mockResolvedValue({ rates: [{ orchardId: 'A', variety: null, effectiveDate: '2026-10-01', pieceRate: 10 }], orchardFallbacks: {}, companyMinWage: () => 0, settingsUnread: true });
         expect((await pickerHistoryService.getPickerHistory('p1', 'A', 14))!.dailyRecords[0]).toMatchObject(unread[0]);
     });
 
     it('a night shift is one day, the one it started, as in payroll', async () => {
-        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 6.5 }, companyMinWage: 0 });
+        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 6.5 }, companyMinWage: () => 0 });
         repo.getAttendanceSince.mockResolvedValue([{ date: D1, orchard_id: 'A', check_in: t(D1, '18:00'), check_out: t(D2, '02:00') }]);
         repo.getBucketRecordsSince.mockResolvedValue([
             ...Array.from({ length: 10 }, () => ({ scanned_at: t(D1, '19:00'), orchard_id: 'A', variety: 'Lapins', quality_grade: 'A' })),
@@ -103,7 +105,7 @@ describe('picker history with prices of the own orchard only', () => {
     });
 
     it('two shifts on the same day do not restart the count of days without rest', async () => {
-        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 6.5 }, companyMinWage: 0 });
+        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 6.5 }, companyMinWage: () => 0 });
         const dates = Array.from({ length: 11 }, (_, i) => `2026-10-${String(i + 3).padStart(2, '0')}`);
         repo.getAttendanceSince.mockResolvedValue(dates.flatMap(d => [
             { date: d, orchard_id: 'A', status: 'present', check_in: t(d, '07:00'), check_out: t(d, '10:00') },
@@ -137,6 +139,7 @@ describe('picker history when the other orchard\'s rows are not readable (manage
         rates.loadForPay.mockResolvedValue({
             rates: [{ orchardId: 'A', variety: null, effectiveDate: '2026-10-01', pieceRate: 10 }],
             orchardFallbacks: { A: 10 },
+            companyMinWage: () => 0,
         });
     });
 
@@ -164,6 +167,7 @@ describe('picker history when the other orchard\'s rows are not readable (manage
                 { orchardId: 'B', variety: null, effectiveDate: '2026-10-01', pieceRate: 12 },
             ],
             orchardFallbacks: { A: 10, B: 12 },
+            companyMinWage: () => 0,
         });
         const h = await pickerHistoryService.getPickerHistory('p1', 'A', 14);
         const d2 = h!.dailyRecords.find(r => r.date === D2);
@@ -187,7 +191,7 @@ describe('picker history uses the same minimum as payroll', () => {
     beforeEach(() => {
         repo.getAttendanceSince.mockResolvedValue([eightHours(D1), eightHours(D2)]);
         repo.getBucketRecordsSince.mockResolvedValue([]);
-        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 6.5 }, companyMinWage: 0 });
+        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 6.5 }, companyMinWage: () => 0 });
     });
 
     it('contract rate, only on the days the contract covers (also once terminated)', async () => {
@@ -202,7 +206,7 @@ describe('picker history uses the same minimum as payroll', () => {
     });
 
     it('company minimum above the legal one', async () => {
-        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 6.5 }, companyMinWage: 25 });
+        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 6.5 }, companyMinWage: () => 25 });
         expect(await pay()).toEqual([200, 200]);
     });
 

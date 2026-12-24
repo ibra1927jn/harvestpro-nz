@@ -33,7 +33,7 @@ const RESULT = {
 beforeEach(() => {
     for (const fn of Object.values(repo)) fn.mockReset();
     rates.loadRange.mockReset().mockResolvedValue([]);
-    rates.loadForPay.mockReset().mockResolvedValue({ rates: [], orchardFallbacks: {} });
+    rates.loadForPay.mockReset().mockResolvedValue({ rates: [], orchardFallbacks: {}, companyMinWage: () => 0 });
     repo.invokeCalculatePayroll.mockResolvedValue(RESULT);
     repo.fetchContractRates.mockResolvedValue(new Map());
 });
@@ -185,7 +185,7 @@ describe('daily timesheet uses the price of THAT day', () => {
             { orchardId: 'A', variety: 'Braeburn', effectiveDate: '2026-10-10', pieceRate: 8 },
         ];
         rates.loadRange.mockResolvedValue(dayRates);
-        rates.loadForPay.mockResolvedValue({ rates: dayRates, orchardFallbacks: { A: 9.99 } });
+        rates.loadForPay.mockResolvedValue({ rates: dayRates, orchardFallbacks: { A: 9.99 }, companyMinWage: () => 0 });
         const from = vi.spyOn(supabase, 'from').mockImplementation(((name: string) => name === 'harvest_settings'
             // harvest_settings ya tiene el precio de HOY (9.99): no debe usarse para el 12
             ? table({ piece_rate: 9.99, min_wage_rate: 23.95 })
@@ -211,7 +211,7 @@ describe('daily timesheet uses the price of THAT day', () => {
         // Solo el precio de A es legible
         const onlyA = [{ orchardId: 'A', variety: null, effectiveDate: '2026-10-01', pieceRate: 5 }];
         rates.loadRange.mockResolvedValue(onlyA);
-        rates.loadForPay.mockResolvedValue({ rates: onlyA, orchardFallbacks: { A: 5 } });
+        rates.loadForPay.mockResolvedValue({ rates: onlyA, orchardFallbacks: { A: 5 }, companyMinWage: () => 0 });
         const share = (orchardId: string, topUp: number) => ({ orchardId, hours: 4, buckets: 10, pieceEarnings: 50, holidayPremium: 0, topUp, total: 50 + topUp });
         repo.invokeCalculatePayroll.mockResolvedValue({
             ...RESULT, orchard_id: 'A', date_range: { start: d, end: d },
@@ -246,7 +246,7 @@ describe('daily timesheet uses the price of THAT day', () => {
         repo.fetchTimesheetAttendance.mockResolvedValue({ data: [{ ...shift, date: d, verified_by: null, updated_at: 'u' }], error: null });
         repo.fetchPickerNames.mockResolvedValue({ p1: 'Ana' });
         repo.fetchDayOfPeople.mockResolvedValue({ shifts: [shift], buckets: [] });
-        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 5 } });
+        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 5 }, companyMinWage: () => 0 });
         if (failing) rates.loadRange.mockResolvedValue([]); else rates.loadRange.mockRejectedValue(new Error('500'));
         repo.invokeCalculatePayroll.mockRejectedValue(new Error('offline'));
         const from = vi.spyOn(supabase, 'from').mockImplementation(((name: string) => name === failing
@@ -267,7 +267,7 @@ describe('daily timesheet uses the price of THAT day', () => {
         repo.fetchPickerNames.mockResolvedValue({ p1: 'Ana' });
         repo.fetchDayOfPeople.mockResolvedValue({ shifts: [shift], buckets, ...over });
         rates.loadRange.mockResolvedValue([{ orchardId: 'A', variety: null, effectiveDate: '2026-10-01', pieceRate: 5 }]);
-        if (noRates) rates.loadForPay.mockRejectedValue(new Error('500')); else rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 5 } });
+        if (noRates) rates.loadForPay.mockRejectedValue(new Error('500')); else rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 5 }, companyMinWage: () => 0 });
         repo.invokeCalculatePayroll.mockRejectedValue(new Error('offline'));
         const from = vi.spyOn(supabase, 'from').mockImplementation(((name: string) => table(name === 'harvest_settings' ? { piece_rate: 5, min_wage_rate: 23.95 } : buckets)) as never);
         const [rec] = await payrollService.generateDailyTimesheet('A', d);
@@ -288,7 +288,7 @@ describe('daily timesheet uses the price of THAT day', () => {
         repo.fetchDayOfPeople.mockResolvedValue({ shifts: [shift], buckets });
         const onlyA = [{ orchardId: 'A', variety: null, effectiveDate: '2026-10-01', pieceRate: 5 }];
         rates.loadRange.mockResolvedValue(onlyA);
-        rates.loadForPay.mockResolvedValue({ rates: onlyA, orchardFallbacks: { A: 5 }, companyMinWage });
+        rates.loadForPay.mockResolvedValue({ rates: onlyA, orchardFallbacks: { A: 5 }, companyMinWage: () => companyMinWage });
         repo.fetchContractRates.mockResolvedValue(contractRate === null ? new Map() : new Map([['p1', [
             { hourly_rate: contractRate, start_date: '2026-10-01', end_date: null, status: 'active' },
         ]]]));

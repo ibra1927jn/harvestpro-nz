@@ -371,7 +371,7 @@ export function mergeBins(serverBins: Bin[], local: Bin[] | undefined): Bin[] {
 /* ── Ajustes del huerto en vivo ───────────── */
 
 /** Campos de harvest_settings que llegan en vivo (el precio va por piece_rates) */
-const LIVE_SETTINGS_FIELDS = ['min_buckets_per_hour', 'target_tons', 'min_wage_rate', 'variety', 'shift_start_time'] as const;
+const LIVE_SETTINGS_FIELDS = ['min_buckets_per_hour', 'target_tons', 'min_wage_rate', 'min_wage_history', 'variety', 'shift_start_time'] as const;
 
 /**
  * Aplica una fila de harvest_settings llegada por realtime: meta, mínimo y
@@ -384,9 +384,9 @@ export function applyHarvestSettingsChange<S extends object>(settings: S, row: R
   for (const key of LIVE_SETTINGS_FIELDS) {
     if (!(key in row)) continue;
     const raw = row[key];
-    const value = key === 'variety' || key === 'shift_start_time' ? raw : raw == null ? raw : Number(raw);
+    const value = key === 'variety' || key === 'shift_start_time' || key === 'min_wage_history' ? raw : raw == null ? raw : Number(raw);
     if (value === undefined || (typeof value === 'number' && Number.isNaN(value))) continue;
-    if (next[key] !== value) { next[key] = value; changed = true; }
+    if (JSON.stringify(next[key]) !== JSON.stringify(value)) { next[key] = value; changed = true; }
   }
   return changed ? (next as unknown as S) : settings;
 }

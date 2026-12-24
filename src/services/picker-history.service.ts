@@ -150,7 +150,6 @@ class PickerHistoryService {
           payUnread = true;
           return [];
         });
-      const companyMinWage = priceBook?.companyMinWage ?? 0;
 
       // --- Compute daily records ---
       // Horas y pago de cada día con el cálculo único (harvestMetrics/pay.ts):
@@ -173,7 +172,7 @@ class PickerHistoryService {
           pickerId, scannedAt: b.scanned_at, qualityGrade: b.quality_grade, orchardId: b.orchard_id, variety: b.variety, pieceRate: priceOf(b),
         })),
         pieceRate: 6.5,
-        minWage: (_, date) => Math.max(companyMinWage, contractRateOn(contracts, date)),
+        minWage: (_, date) => Math.max(priceBook?.companyMinWage(date) ?? 0, contractRateOn(contracts, date)),
       });
 
       for (const day of pay?.dayDetails ?? []) {

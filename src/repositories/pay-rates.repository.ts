@@ -18,7 +18,7 @@ export async function loadOrchardNames(): Promise<Record<string, string>> {
 export function getContractRates(): Promise<(ContractRate & { employee_id: string })[]> {
     return fetchAllRows((from, to) => supabase
         .from('contracts')
-        .select('employee_id, hourly_rate, start_date, end_date, status, updated_at')
+        .select('employee_id, hourly_rate, hourly_rate_history, start_date, end_date, status, updated_at')
         .is('deleted_at', null)
         .in('status', [...PAY_CONTRACT_STATUSES])
         .order('id')

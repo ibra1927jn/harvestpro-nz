@@ -124,7 +124,7 @@ export const payrollRepository = {
         const rows = await fetchInChunks<ContractRate & { employee_id: string }>(pickerIds, (ids, from, to) =>
             supabase
                 .from('contracts')
-                .select('employee_id, hourly_rate, start_date, end_date, status, updated_at')
+                .select('employee_id, hourly_rate, hourly_rate_history, start_date, end_date, status, updated_at')
                 .in('employee_id', ids)
                 .is('deleted_at', null)
                 .in('status', [...PAY_CONTRACT_STATUSES])

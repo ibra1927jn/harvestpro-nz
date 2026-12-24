@@ -86,7 +86,7 @@ export const pickerHistoryRepository = {
     async getContracts(pickerId: string): Promise<ContractRate[]> {
         const { data, error } = await supabase
             .from('contracts')
-            .select('hourly_rate, start_date, end_date, status, updated_at')
+            .select('hourly_rate, hourly_rate_history, start_date, end_date, status, updated_at')
             .eq('employee_id', pickerId)
             .is('deleted_at', null)
             .in('status', [...PAY_CONTRACT_STATUSES]);

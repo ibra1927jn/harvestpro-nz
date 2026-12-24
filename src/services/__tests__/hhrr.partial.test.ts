@@ -17,6 +17,7 @@ vi.mock('@/repositories/hr-documents.repository', () => ({ hrDocumentsRepository
 vi.mock('@/services/leave.service', async o => ({ ...(await o<object>()), leaveService: leave }));
 vi.mock('@/services/payroll.service', () => ({ payrollService: pay }));
 vi.mock('@/repositories/piece-rates.repository', () => ({ pieceRatesRepository: rates }));
+vi.mock('@/repositories/pay-rates.repository', async o => ({ ...(await o<object>()), getContractRates: async () => [] }));
 vi.mock('@/repositories/attendance.repository', () => ({ attendanceRepository: { getHoursSummary: rows.getHoursSummary } }));
 vi.mock('@/repositories/store-sync.repository', () => ({ storeSyncRepository: { getBucketCounts: rows.getBucketCounts } }));
 
@@ -36,7 +37,7 @@ beforeEach(() => {
     docs.listExpiringCompany.mockReset().mockResolvedValue([]);
     leave.listInRange.mockReset().mockResolvedValue([]);
     pay.calculatePayroll.mockReset().mockResolvedValue({ summary: { total_earnings: 500 }, settings: { min_wage_rate: 23.95 }, picker_breakdown: [] });
-    rates.loadForPay.mockReset().mockResolvedValue({ rates: [], orchardFallbacks: {}, companyMinWage: 0 });
+    rates.loadForPay.mockReset().mockResolvedValue({ rates: [], orchardFallbacks: {}, companyMinWage: () => 0 });
     rows.getHoursSummary.mockReset().mockResolvedValue([]);
     rows.getBucketCounts.mockReset().mockResolvedValue([]);
 });

@@ -15,10 +15,11 @@ import { todayNZST, nzMidnight, addDaysYMD } from '@/utils/nzst';
 import { userRepository2 } from '@/repositories/user.repository';
 import { contractRepository2 } from '@/repositories/contract.repository';
 import { attendanceRepository } from '@/repositories/attendance.repository';
-import { payForRange, payWeekOf, nzDateOf, pieceRateOn, contractRateOn, minWageFloorOn, PAY_RULES, correctionCovers, type PickerRangePay } from '@/services/harvestMetrics/pay';
+import { payForRange, payWeekOf, nzDateOf, pieceRateOn, companyMinWageOn, contractRateOn, minWageFloorOn, PAY_RULES, correctionCovers, type MinWageSetting, type PickerRangePay } from '@/services/harvestMetrics/pay';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { hrDocumentsRepository, HR_DOCUMENT_TYPE_LABELS } from '@/repositories/hr-documents.repository';
 import { leaveService, onLeaveOn } from '@/services/leave.service';
+import { contractRatesByPerson, getContractRates } from '@/repositories/pay-rates.repository';
 import type { ComplianceAlert, Employee, HRSummary, PayrollEntry } from './hhrr/hhrr.types';
 import {
   buildEmployee,
@@ -205,9 +206,9 @@ export async function setEmployeeActive(emp: Pick<Employee, 'id' | 'source'>, ac
  * Datos de la semana de pago en curso (lunes–domingo, NZ) y pago por persona
  * con el cálculo único (pay.ts): descanso no pagado, complemento al mínimo por día.
  */
-async function loadPayWeek(orchardId?: string, minWageFor?: (personId: string, dateYMD: string) => number) {
+async function loadPayWeek(orchardId?: string) {
   const week = payWeekOf(todayNZST());
-  const [attendance, buckets, rates] = await Promise.all([
+  const [attendance, buckets, rates, contractRows] = await Promise.all([
     attendanceRepository.getHoursSummary(orchardId, week.start),
     // Medianoche NZ del lunes; una fecha sola compara con 00:00 UTC (13:00 NZDT)
     storeSyncRepository.getBucketCounts(orchardId, nzMidnight(week.start)),
@@ -215,16 +216,20 @@ async function loadPayWeek(orchardId?: string, minWageFor?: (personId: string, d
     pieceRatesRepository.loadForPay(week.start, week.end).catch((error: unknown) => {
       // Empresa entera sin precios: no se inventa un importe con el precio de reserva
       if (!orchardId) throw error;
-      return { rates: [], orchardFallbacks: {} as Record<string, number>, companyMinWage: 0 };
+      return { rates: [], orchardFallbacks: {} as Record<string, number>, companyMinWage: null };
     }),
+    // El mínimo de cada persona es la tarifa de su contrato si es mayor, los días
+    // que cubre (también los terminados, como el servidor)
+    getContractRates(),
   ]);
+  const contracts = contractRatesByPerson(contractRows);
 
   let pieceRate = 6.5;
-  let orchardMinWage: number = PAY_RULES.minWageFloor;
+  let companyMinWage = rates.companyMinWage;
   if (orchardId) {
     const settings = await settingsRepository.getByOrchardId(orchardId);
     if (settings?.piece_rate) pieceRate = settings.piece_rate;
-    if (settings?.min_wage_rate) orchardMinWage = settings.min_wage_rate;
+    companyMinWage ??= date => companyMinWageOn(settings ? [settings as unknown as MinWageSetting] : [], date);
   }
 
   const attendanceRows = (attendance || [])
@@ -257,7 +262,7 @@ async function loadPayWeek(orchardId?: string, minWageFor?: (personId: string, d
       attendance: attendanceRows.filter(a => a.pickerId === id),
       buckets: bucketRows.filter(b => b.pickerId === id),
       pieceRate,
-      minWage: minWageFor ? (person, date) => Math.max(rates.companyMinWage, minWageFor(person, date)) : orchardMinWage,
+      minWage: (person, date) => Math.max(companyMinWage?.(date) ?? 0, contractRateOn(contracts.get(person) ?? [], date)),
     });
     if (row) pay.push(row);
   }
@@ -289,12 +294,7 @@ export async function fetchPayroll(orchardId?: string, pre: Precomputed = {}): P
         piece: p.piece_rate_earnings, topUp: p.top_up_required, total: p.total_earnings,
       }));
     } catch {
-      // Mismo cálculo aquí; el mínimo de cada persona es la tarifa de su contrato
-      // vigente si es mayor, los días que cubre
-      const contractById = new Map(employees.map(e => [e.id, [{
-        hourly_rate: e.hourly_rate, start_date: e.contract_start, end_date: e.contract_end ?? null, status: 'active',
-      }]]));
-      const fallback = await loadPayWeek(orchardId, (id, date) => contractRateOn(contractById.get(id) ?? [], date));
+      const fallback = await loadPayWeek(orchardId);
       rows = fallback.pay.map(p => ({
         id: p.pickerId, hours: p.hours, buckets: p.buckets,
         piece: p.pieceEarnings, topUp: p.topUp, total: p.total,

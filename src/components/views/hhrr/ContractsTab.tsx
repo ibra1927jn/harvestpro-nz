@@ -108,7 +108,8 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
     const handleRate = (emp: Employee, text: string) => {
         const rate = readRate(emp, text);
         if (rate === null) return;
-        void run(emp, () => changeContract(emp.contract_id!, { hourly_rate: rate }), t('hr.contracts.rate_saved'));
+        // Bajarla no toca lo ya trabajado (contractRateOn): se dice al guardar
+        void run(emp, () => changeContract(emp.contract_id!, { hourly_rate: rate }), t(rate < emp.hourly_rate ? 'hr.contracts.rate_lowered' : 'hr.contracts.rate_saved'));
     };
 
     const orchardFor = (emp: Employee) => emp.orchard_id || storeOrchardId;

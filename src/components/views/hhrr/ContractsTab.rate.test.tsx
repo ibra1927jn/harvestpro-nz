@@ -47,6 +47,14 @@ describe('ContractsTab — hourly rate typed by hand', () => {
         expect((await screen.findByRole('status')).textContent).toMatch(/Hourly rate saved/);
     });
 
+    it('a lower rate says that the days already worked keep theirs', async () => {
+        render(<ContractsTab employees={[{ ...employee, hourly_rate: 28 } as Employee]} summary={summary} />);
+        fireEvent.click(screen.getByText('28').closest('button')!);
+        fireEvent.change(screen.getByDisplayValue('28'), { target: { value: '26' } });
+        fireEvent.keyDown(screen.getByDisplayValue('26'), { key: 'Enter' });
+        expect((await screen.findByRole('status')).textContent).toMatch(/days already worked keep/);
+    });
+
     it.each(['2550', 'abc', '1e9', '25.505'])('%s is refused with the reason and nothing is sent', (typed) => {
         render(<ContractsTab employees={[employee]} summary={summary} />);
         typeRate(typed);

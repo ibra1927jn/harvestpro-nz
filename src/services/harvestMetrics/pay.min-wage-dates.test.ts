@@ -4,7 +4,7 @@
  * cambia (siempre el 1 de abril, que puede caer a mitad de semana).
  */
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { dayPay, minWageFloorOn, NZ_MIN_WAGE_HISTORY, PAY_RULES } from './pay';
+import { companyMinWageOn, contractRateOn, dayPay, minWageFloorOn, NZ_MIN_WAGE_HISTORY, PAY_RULES } from './pay';
 
 describe('minWageFloorOn', () => {
     it('uses the rate in force on each day', () => {
@@ -73,5 +73,33 @@ describe('dayPay applies the minimum wage of the day being paid', () => {
     it('public holiday multiplies the minimum of that day', () => {
         const p = dayPay({ ...base, date: '2025-04-25', isPublicHoliday: true });
         expect(p.minWageApplied).toBe(35.25);
+    });
+});
+
+describe('rates that changed', () => {
+    const contract = (hourly_rate: number, ...hourly_rate_history: { rate: number; until: string }[]) =>
+        [{ hourly_rate, hourly_rate_history, start_date: '2026-01-01', end_date: null, status: 'active' }];
+
+    it('a lower contract rate starts the day after; each day keeps its own', () => {
+        const cuts = contract(25, { rate: 28, until: '2026-10-08' }, { rate: 26, until: '2026-10-20' });
+        expect(['2026-10-01', '2026-10-08', '2026-10-09', '2026-10-20', '2026-10-21'].map(d => contractRateOn(cuts, d)))
+            .toEqual([28, 28, 26, 26, 25]);
+    });
+
+    it('a wrong rate in force two days does not pay the days before it', () => {
+        // 26.95 → 36.95 por error el miércoles 7 → 26.95 el jueves 8
+        const typo = contract(26.95, { rate: 26.95, until: '2026-10-07' }, { rate: 36.95, until: '2026-10-08' });
+        expect(['2026-10-06', '2026-10-07', '2026-10-08', '2026-10-09'].map(d => contractRateOn(typo, d)))
+            .toEqual([26.95, 36.95, 36.95, 26.95]);
+    });
+
+    it('the company minimum is the highest of the orchards on that day, and changes with the wage year', () => {
+        const orchards = [
+            { min_wage_rate: 24.5, min_wage_history: [{ rate: 23.95, until: '2027-04-06' }] },
+            { min_wage_rate: '24.00', min_wage_history: null },
+            { min_wage_rate: null },
+        ];
+        expect(['2027-03-31', '2027-04-01', '2027-04-07'].map(d => companyMinWageOn(orchards, d))).toEqual([24, 24.5, 24.5]);
+        expect(companyMinWageOn([], '2027-04-01')).toBe(0);
     });
 });

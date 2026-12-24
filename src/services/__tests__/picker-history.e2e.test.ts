@@ -49,7 +49,7 @@ vi.mock('@/repositories/picker-history.repository', () => ({
 
 // Sin precio no se calcula el pago (antes salía con uno de reserva)
 vi.mock('@/repositories/piece-rates.repository', () => ({
-    pieceRatesRepository: { loadForPay: async () => ({ rates: [], orchardFallbacks: { o1: 6.5 }, companyMinWage: 23.95 }) },
+    pieceRatesRepository: { loadForPay: async () => ({ rates: [], orchardFallbacks: { o1: 6.5 }, companyMinWage: () => 23.95 }) },
 }));
 
 import { pickerHistoryService } from '../picker-history.service';

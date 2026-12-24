@@ -12,7 +12,7 @@ import { supabase } from '@/services/supabase';
 import { todayNZST, nzMidnight, nzEndOfDay } from '@/utils/nzst';
 import { PayrollResultSchema, validateResponse } from '@/schemas/api.schemas';
 import { analytics } from '@/config/analytics';
-import { payForRange, contractRateOn, correctionCovers, payWeekOf, pieceRateOn, nzDateOf, isNZPublicHoliday, PAY_RULES, type ContractRate, type PayDay } from '@/services/harvestMetrics/pay';
+import { payForRange, companyMinWageOn, contractRateOn, correctionCovers, payWeekOf, pieceRateOn, nzDateOf, isNZPublicHoliday, type ContractRate, type MinWageSetting, type PayDay } from '@/services/harvestMetrics/pay';
 import type { DailyTimesheetRecord, PayrollResult, TimesheetEntry } from './payroll/payroll.types';
 import {
   assignBucketsToSegments,
@@ -39,7 +39,7 @@ export type { PickerBreakdown, PayrollResult, TimesheetEntry, DailyTimesheetReco
  * cuentan hasta que se cierren. El mínimo es el de calculate-payroll: el más
  * alto de la empresa o la tarifa del contrato de cada persona, si es mayor.
  */
-async function computeDayOfPeople(pickerIds: string[], date: string, minWage: number = PAY_RULES.minWageFloor) {
+async function computeDayOfPeople(pickerIds: string[], date: string, minWage = 0) {
   // Limites del dia NZ con el desfase de cada extremo (el dia del cambio de hora difieren)
   const [{ shifts, buckets }, priced, contracts] = await Promise.all([
     payrollRepository.fetchDayOfPeople(pickerIds, date, nzMidnight(date), nzEndOfDay(date)),
@@ -50,10 +50,11 @@ async function computeDayOfPeople(pickerIds: string[], date: string, minWage: nu
       return new Map<string, ContractRate[]>();
     }),
   ]);
-  const { rates, orchardFallbacks, companyMinWage } = priced ?? { rates: [], orchardFallbacks: {} as Record<string, number>, companyMinWage: 0 };
+  const { rates, orchardFallbacks } = priced ?? { rates: [], orchardFallbacks: {} as Record<string, number> };
   // Las horas salen de los tramos; el dinero del día, solo con sus cubetas y precios
   const moneyKnown = !!buckets && !!priced;
-  const floor = Math.max(minWage, companyMinWage || 0, PAY_RULES.minWageFloor);
+  // El legal de ese día lo pone dayPay
+  const floor = Math.max(minWage, priced?.companyMinWage(date) ?? 0);
   const holiday = isNZPublicHoliday(date);
   const byPicker = new Map<string, { day: PayDay | undefined; segHours: Map<string, number> }>();
   for (const id of pickerIds) {
@@ -355,14 +356,15 @@ export const payrollService = {
     // 3. Obtener settings (piece_rate, min_wage_rate) y precios por variedad
     const { data: settings, error: settingsError } = await supabase
       .from('harvest_settings')
-      .select('piece_rate, min_wage_rate')
+      .select('piece_rate, min_wage_rate, min_wage_history')
       .eq('orchard_id', orchardId)
       .single();
     // PGRST116: el huerto no tiene ajustes guardados
     if (settingsError && settingsError.code !== 'PGRST116') throw settingsError;
 
     const storedPieceRate = Number(settings?.piece_rate ?? 6.5);
-    const minWageRate = settings?.min_wage_rate ?? PAY_RULES.minWageFloor;
+    // El de ESE día; el legal lo pone el cálculo
+    const minWageRate = settings ? companyMinWageOn([settings as unknown as MinWageSetting], targetDate) : 0;
     // Precio de ESE día (piece_rates): cambiarlo hoy no reescribe la hoja de ayer
     const dayRates = await pieceRatesRepository.loadRange(targetDate, targetDate);
     const pieceRate = pieceRateOn(dayRates, orchardId, null, targetDate, storedPieceRate);

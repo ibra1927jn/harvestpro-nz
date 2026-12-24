@@ -1,5 +1,5 @@
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
-import type { DailyPieceRate } from '@/services/harvestMetrics/pay';
+import type { DailyPieceRate, PastRate } from '@/services/harvestMetrics/pay';
 export enum Role {
   MANAGER = 'manager',
   TEAM_LEADER = 'team_leader',
@@ -109,6 +109,8 @@ export interface Notification {
 
 export interface HarvestSettings {
   min_wage_rate: number;
+  /** Mínimos anteriores, cada uno hasta su día (los guarda la base al cambiarlo) */
+  min_wage_history?: ReadonlyArray<PastRate> | null;
   piece_rate: number;
   min_buckets_per_hour: number;
   target_tons: number;

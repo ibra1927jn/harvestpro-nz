@@ -70,6 +70,7 @@ const hr: TranslationDict = {
     'hr.contracts.search': 'Rechercher des contrats…',
     'hr.contracts.end_saved': 'Date de fin enregistrée',
     'hr.contracts.rate_saved': 'Taux horaire enregistré',
+    'hr.contracts.rate_lowered': 'Taux horaire enregistré. Les jours déjà travaillés gardent l\'ancien, plus élevé.',
     'hr.contracts.rate_invalid': 'Saisissez le taux comme 25.50, jusqu’à {max} $ de l’heure',
     'hr.contracts.none': 'Aucun contrat',
     'hr.contracts.create': 'Créer un contrat',

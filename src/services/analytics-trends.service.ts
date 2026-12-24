@@ -5,7 +5,7 @@
  */
 import { bucketsToTons, countsAsBucket, DEFAULT_ROW_TARGET } from './harvestMetrics/buckets';
 import { analyticsTrendsRepository, type DailyAggregate } from '@/repositories/analytics-trends.repository';
-import { attendanceRowOf, contractRateOn, payForRange, pieceRateOn, nzDateOf, round2, type DailyPieceRate } from '@/services/harvestMetrics/pay';
+import { attendanceRowOf, companyMinWageOn, contractRateOn, payForRange, pieceRateOn, nzDateOf, round2, type DailyPieceRate, type PastRate } from '@/services/harvestMetrics/pay';
 import type { ContractRates } from '@/services/harvestMetrics/perPicker';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { addDaysYMD } from '@/utils/nzst';
@@ -31,6 +31,8 @@ export interface PaySettingsInput {
     /** Precio general guardado (harvest_settings.piece_rate): solo si un día no tiene ninguno */
     piece_rate: number;
     min_wage_rate: number;
+    /** Mínimos anteriores (harvest_settings.min_wage_history): cada día, el suyo */
+    min_wage_history?: ReadonlyArray<PastRate> | null;
     /**
      * Precios por día (piece_rates) del rango. Si no se pasan, se cargan: cada
      * cubeta cobra el precio de SU día, así un cambio de hoy no reescribe la tendencia.
@@ -91,7 +93,7 @@ export class AnalyticsTrendsService {
                 pieceRate: pieceRateOn(dailyRates, b.orchard_id ?? orchardId, b.variety, nzDateOf(b.scanned_at), settings.piece_rate),
             })),
             pieceRate: settings.piece_rate,
-            minWage: (pickerId, date) => Math.max(settings.min_wage_rate, contractRateOn(settings.contracts?.get(pickerId) ?? [], date)),
+            minWage: (pickerId, date) => Math.max(companyMinWageOn([settings], date), contractRateOn(settings.contracts?.get(pickerId) ?? [], date)),
         });
 
         const out = new Map<string, DailyPay>(nzDateRange(startDateNZ, endDateNZ)
