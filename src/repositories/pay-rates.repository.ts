@@ -24,3 +24,10 @@ export function getContractRates(): Promise<(ContractRate & { employee_id: strin
         .order('id')
         .range(from, to));
 }
+
+/** Los contratos de cada persona, como los pide el cálculo de pago */
+export function contractRatesByPerson(rows: ReadonlyArray<ContractRate & { employee_id: string }>): Map<string, ContractRate[]> {
+    const out = new Map<string, ContractRate[]>();
+    for (const { employee_id, ...contract } of rows) out.set(employee_id, [...(out.get(employee_id) ?? []), contract]);
+    return out;
+}

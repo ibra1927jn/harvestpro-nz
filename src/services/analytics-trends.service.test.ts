@@ -68,6 +68,10 @@ describe('getDailyTrendsV2 — costPerBin', () => {
     it('sin ajustes de pago sigue devolviendo costPerBin vacío y no pide fichajes', async () => {
         const svc = new AnalyticsTrendsService();
         const out = await svc.getDailyTrendsV2('o1', '2026-10-10', '2026-10-12', 6.5);
+        // El detalle del día sale igual desde los dos gráficos
+        for (const points of [out.totalBins, out.workforceSize]) {
+            for (const p of points) expect(Object.keys(p.meta ?? {}).sort()).toEqual(['date', 'totalBuckets', 'totalPickers', 'totalTons']);
+        }
         expect(out.costPerBin).toEqual([]);
         expect(out.totalBins).toHaveLength(2);
         expect(repo.getPayInputs).not.toHaveBeenCalled();

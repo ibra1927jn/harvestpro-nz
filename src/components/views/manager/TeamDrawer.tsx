@@ -1,5 +1,5 @@
 /**
- * TeamDrawer — Panel lateral con detalles de equipo: tabs Today y Members.
+ * TeamDrawer — Panel lateral con detalles de equipo: su semana y sus miembros.
  * Abrir desde WeeklyReportView al hacer click en un equipo del ranking.
  */
 import React, { useState, useRef } from 'react';
@@ -48,11 +48,11 @@ const TeamDrawer: React.FC<TeamDrawerProps> = ({ teamData, onClose }) => {
     const dialogRef = useRef<HTMLDivElement>(null);
     useDialogA11y(dialogRef, { onClose });
 
-    const [activeTab, setActiveTab] = useState<'today' | 'members'>('today');
+    const [activeTab, setActiveTab] = useState<'week' | 'members'>('week');
 
     // Resetear tab cuando cambia el equipo
     React.useEffect(() => {
-        setActiveTab('today');
+        setActiveTab('week');
     }, [teamData?.name]);
 
     if (!teamData) return null;
@@ -96,14 +96,14 @@ const TeamDrawer: React.FC<TeamDrawerProps> = ({ teamData, onClose }) => {
                 <div className="px-5 pt-4">
                     <div className="flex gap-1 bg-slate-100 rounded-full p-1">
                         <button
-                            onClick={() => setActiveTab('today')}
+                            onClick={() => setActiveTab('week')}
                             className={`flex-1 py-1.5 rounded-full text-sm font-bold transition-all ${
-                                activeTab === 'today'
+                                activeTab === 'week'
                                     ? 'bg-white shadow text-text-main'
                                     : 'text-text-muted hover:text-text-sub'
                             }`}
                         >
-                            {t('common.today')}
+                            {t('rowHistory.this_week')}
                         </button>
                         <button
                             onClick={() => setActiveTab('members')}
@@ -120,8 +120,8 @@ const TeamDrawer: React.FC<TeamDrawerProps> = ({ teamData, onClose }) => {
 
                 {/* Contenido de tabs */}
                 <div className="p-5 space-y-4">
-                    {activeTab === 'today' && (
-                        <TodayTab ranking={ranking} />
+                    {activeTab === 'week' && (
+                        <WeekTab ranking={ranking} />
                     )}
                     {activeTab === 'members' && (
                         <MembersTab members={members} />
@@ -132,20 +132,20 @@ const TeamDrawer: React.FC<TeamDrawerProps> = ({ teamData, onClose }) => {
     );
 };
 
-// ── Tab Today ──────────────────────────────────────────────────────────────────
+// ── Tab Semana ──────────────────────────────────────────────────────────────────
 
-interface TodayTabProps {
+interface WeekTabProps {
     ranking: TeamRanking;
 }
 
-const TodayTab: React.FC<TodayTabProps> = ({ ranking }) => {
+const WeekTab: React.FC<WeekTabProps> = ({ ranking }) => {
     const { t } = useTranslation();
     return (
     <div className="grid grid-cols-2 gap-3">
-        <StatCard label={t('mgr.bins_today')} value={ranking.buckets.toString()} icon="inventory_2" iconBg="bg-sky-100 text-sky-600" />
+        <StatCard label={t('tl.home.buckets')} value={ranking.buckets.toString()} icon="inventory_2" iconBg="bg-sky-100 text-sky-600" />
         <StatCard label={t('mgr.total_hours')} value={`${ranking.hours.toFixed(1)}h`} icon="schedule" iconBg="bg-amber-100 text-amber-600" />
         <StatCard label={t('mgr.labour_cost')} value={formatNZD(ranking.earnings, 0)} icon="payments" iconBg="bg-emerald-100 text-emerald-600" />
-        <StatCard label="Bins/Hr" value={`${ranking.bpa.toFixed(1)} bins/hr`} icon="speed" iconBg="bg-purple-100 text-purple-600" />
+        <StatCard label={t('insights.weekly.avg_bins_hr')} value={ranking.bpa.toFixed(1)} icon="speed" iconBg="bg-purple-100 text-purple-600" />
     </div>
 );
 };

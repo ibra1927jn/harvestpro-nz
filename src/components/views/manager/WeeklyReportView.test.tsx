@@ -45,6 +45,7 @@ vi.mock('@/i18n', () => ({
     }),
 }));
 
+const { over } = vi.hoisted(() => ({ over: {} as Record<string, unknown> }));
 vi.mock('@/hooks/useWeeklyReport', () => ({
     useWeeklyReport: () => ({
         isLoading: false,
@@ -77,6 +78,7 @@ vi.mock('@/hooks/useWeeklyReport', () => ({
         showExportModal: false,
         setShowExportModal: mockSetShowExportModal,
         openProfile: mockOpenProfile,
+        ...over,
     }),
 }));
 
@@ -134,6 +136,28 @@ import WeeklyReportView from './WeeklyReportView';
 describe('WeeklyReportView', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        for (const k of Object.keys(over)) delete over[k];
+    });
+
+    it('a week that could not be read is not a week of zeros, and is not exported', () => {
+        const retry = vi.fn();
+        Object.assign(over, { payFailed: true, trendsFailed: true, retry, pickers: [], teamRankings: [], totalBuckets: 0, totalHours: 0, totalEarnings: 0, avgBPA: 0, costPerBin: 0 });
+        render(<WeeklyReportView />);
+        expect(screen.getByTestId('kpi-cards').textContent).not.toMatch(/\d/);
+        expect(screen.queryByText('No team data')).toBeNull();
+        expect(screen.queryByText('No pickers yet')).toBeNull();
+        expect(screen.queryByTestId('trend-chart-card')).toBeNull();
+        expect(screen.getByText('Export Report').closest('button')).toHaveProperty('disabled', true);
+        fireEvent.click(screen.getByText('common.retry'));
+        expect(retry).toHaveBeenCalled();
+    });
+
+    it('only the charts failed: the paid figures stay', () => {
+        Object.assign(over, { trendsFailed: true, retry: vi.fn() });
+        render(<WeeklyReportView />);
+        expect(screen.getByText('Total Labour: $9,600')).toBeTruthy();
+        expect(screen.queryByTestId('trend-chart-card')).toBeNull();
+        expect(screen.getByText('common.retry')).toBeTruthy();
     });
 
     it('renders Weekly Report heading', () => {
@@ -155,7 +179,7 @@ describe('WeeklyReportView', () => {
         render(<WeeklyReportView />);
         expect(screen.getByText(/Total Bins: 1250/)).toBeTruthy();
         expect(screen.getByText(/Total Hours: 480h/)).toBeTruthy();
-        expect(screen.getByText(/Total Labour: \$9600/)).toBeTruthy();
+        expect(screen.getByText(/Total Labour: \$9,600/)).toBeTruthy();
     });
 
     it('renders trend chart cards', () => {

@@ -12,7 +12,7 @@ const teams: TranslationDict = {
     'teams.no_orchard': 'No orchard',
     'teams.link_staff': 'Link Staff',
     'teams.import_csv': 'Import CSV',
-    'teams.bins_today': 'bins today',
+    'teams.bins_today': 'buckets today',
     // Nuevas claves para TeamsView, TeamLeaderCard y RunnersSection
     'teams.view_profile': 'VIEW PROFILE',
     'teams.bucket_runner': 'Bucket Runner',

@@ -9,21 +9,27 @@
  * (pay.ts, complemento por día) en el cliente. Gráficos: analyticsService.
  */
 import { useState, useEffect, useMemo } from 'react';
-import { useTranslation } from '@/i18n';
+import { translate, useTranslation } from '@/i18n';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { payrollService, PickerBreakdown } from '@/services/payroll.service';
 import { analyticsService } from '@/services/analytics.service';
-import { startOfWeekNZ, nzMidnight, nzEndOfDay } from '@/utils/nzst';
+import { addDaysYMD, startOfWeekNZ, nzMidnight, nzEndOfDay, todayNZST } from '@/utils/nzst';
+import { dailyTotals } from '@/utils/weeklyReportDays';
 import { TrendDataPoint, DayMeta } from '@/components/charts/TrendLineChart';
 import { logger } from '@/utils/logger';
 import { Picker } from '@/types';
 import { supabase } from '@/services/supabase';
-import { attendanceRowOf, payForRange, pieceRateOn, nzDateOf, PAY_RULES, type DailyPieceRate } from '@/services/harvestMetrics';
+import { attendanceRowOf, payForRange, pieceRateOn, nzDateOf, PAY_RULES, type ContractRates, type DailyPieceRate } from '@/services/harvestMetrics';
+import { contractRateOn, round2, type PayDay } from '@/services/harvestMetrics/pay';
+import { tonsToBuckets } from '@/services/harvestMetrics/buckets';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
+import { contractRatesByPerson, getContractRates } from '@/repositories/pay-rates.repository';
 import { findTeamLeader } from '@/services/harvestMetrics/roster';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 
 export interface TeamRanking {
+    /** null = sin team leader */
+    leaderId: string | null;
     name: string;
     buckets: number;
     hours: number;
@@ -38,6 +44,10 @@ export interface WeeklyReportData {
     binsTrend: TrendDataPoint[];
     workforceTrend: TrendDataPoint[];
     isLoading: boolean;
+    /** No se pudo leer el pago de la semana, o los gráficos: se dice, no se enseñan ceros */
+    payFailed: boolean;
+    trendsFailed: boolean;
+    retry: () => void;
 
     // Aggregations
     totalBuckets: number;
@@ -94,10 +104,14 @@ export function buildWeekBreakdown(params: {
     minWage: number;
     /** Precios por día (piece_rates) del rango; sin ellos, pieceRate */
     dailyRates?: ReadonlyArray<DailyPieceRate>;
+    contracts?: ContractRates;
+    /** Días que se cuentan. Los datos traen uno más por cada lado: un turno de noche acaba al día siguiente */
+    range?: { from: string; to: string };
     now?: Date;
 }): PickerBreakdown[] {
     const dailyRates = params.dailyRates ?? [];
-    const minWage = Math.max(params.minWage, PAY_RULES.minWageFloor);
+    const companyMin = Math.max(params.minWage, PAY_RULES.minWageFloor);
+    const minWage = (pickerId: string, date: string) => Math.max(companyMin, contractRateOn(params.contracts?.get(pickerId) ?? [], date));
     const rows = payForRange({
         // Igual que nómina (tope de 14 h salvo corrección posterior a la salida)
         attendance: params.attendance.map(attendanceRowOf),
@@ -114,79 +128,121 @@ export function buildWeekBreakdown(params: {
         minWage,
         now: params.now,
     });
-    return rows.map(r => ({
-        picker_id: r.pickerId,
-        picker_name: params.crew.find(c => c.id === r.pickerId)?.name || 'Unknown',
-        buckets: r.buckets,
-        hours_worked: r.hours,
-        piece_rate_earnings: r.pieceEarnings,
-        holiday_premium: r.holidayPremium,
-        hourly_rate: r.hours > 0 ? Math.round((r.pieceEarnings / r.hours) * 100) / 100 : 0,
-        minimum_required: Math.round(r.hours * minWage * 100) / 100,
-        top_up_required: r.topUp,
-        total_earnings: r.total,
-        is_below_minimum: r.daysBelowMinimum > 0,
-        estimated_days: r.estimatedDays,
-    }));
+    const { range } = params;
+    return rows.flatMap(r => {
+        const days = range ? r.dayDetails.filter(d => d.date >= range.from && d.date <= range.to) : r.dayDetails;
+        if (days.length === 0) return [];
+        const sum = (of: (d: PayDay) => number) => days.reduce((s, d) => round2(s + of(d)), 0);
+        const hours = sum(d => d.hours);
+        const pieceEarnings = sum(d => d.pieceEarnings);
+        return [{
+            picker_id: r.pickerId,
+            picker_name: params.crew.find(c => c.id === r.pickerId)?.name || translate('common.unknown'),
+            buckets: sum(d => d.buckets),
+            hours_worked: hours,
+            piece_rate_earnings: pieceEarnings,
+            holiday_premium: sum(d => d.holidayPremium),
+            hourly_rate: hours > 0 ? round2(pieceEarnings / hours) : 0,
+            minimum_required: sum(d => d.hours * minWage(r.pickerId, d.date) * (d.isPublicHoliday ? PAY_RULES.publicHolidayMultiplier : 1)),
+            top_up_required: sum(d => d.topUp),
+            total_earnings: sum(d => d.total),
+            is_below_minimum: days.some(d => d.belowMinimum),
+            estimated_days: days.filter(d => d.estimated).length,
+            days,
+        }];
+    });
 }
 
 /** Totales de la semana a partir del desglose por picker. */
 export function summarizeBreakdown(pickers: ReadonlyArray<PickerBreakdown>) {
     let hours = 0, earnings = 0, buckets = 0;
     for (const p of pickers) {
-        hours += p.hours_worked;
-        earnings += p.total_earnings;
+        hours = round2(hours + p.hours_worked);
+        earnings = round2(earnings + p.total_earnings);
         buckets += p.buckets;
     }
     return {
-        totalHours: Math.round(hours * 100) / 100,
-        totalEarnings: Math.round(earnings * 100) / 100,
-        costPerBin: buckets > 0 ? Math.round((earnings / buckets) * 100) / 100 : 0,
+        paidBuckets: buckets,
+        totalHours: hours,
+        totalEarnings: earnings,
+        costPerBin: buckets > 0 ? round2(earnings / buckets) : 0,
         avgBPA: hours > 0 ? Math.round((buckets / hours) * 10) / 10 : 0,
     };
 }
 
+/** Reparto por team leader (por su id: dos pueden llamarse igual), el de más cubetas por hora primero */
+export function rankTeams(
+    pickers: ReadonlyArray<Pick<PickerBreakdown, 'picker_id' | 'buckets' | 'hours_worked' | 'total_earnings'>>,
+    crew: Array<Pick<Picker, 'id' | 'name'> & Partial<Picker>>,
+    noLeader: string,
+): TeamRanking[] {
+    const teams = new Map<string | null, TeamRanking>();
+    for (const p of pickers) {
+        // picker_breakdown.picker_id es el id de la persona (UUID), no su código
+        const leader = findTeamLeader(crew as Picker[], crew.find(c => c.id === p.picker_id) as Picker | undefined);
+        const leaderId = leader?.id ?? null;
+        const team = teams.get(leaderId) ?? { leaderId, name: leader?.name ?? noLeader, buckets: 0, hours: 0, earnings: 0, count: 0, bpa: 0 };
+        teams.set(leaderId, {
+            ...team,
+            buckets: team.buckets + p.buckets,
+            hours: round2(team.hours + p.hours_worked),
+            earnings: round2(team.earnings + p.total_earnings),
+            count: team.count + 1,
+        });
+    }
+    return [...teams.values()]
+        .map(team => ({ ...team, bpa: team.hours > 0 ? team.buckets / team.hours : 0 }))
+        .sort((a, b) => b.bpa - a.bpa);
+}
+
 export function useWeeklyReport(): WeeklyReportData {
-    const { locale } = useTranslation();
+    const { t, locale } = useTranslation();
     const orchardId = useHarvestStore(s => s.orchard?.id);
     const orchard = useHarvestStore(s => s.orchard);
     const settings = useHarvestStore(s => s.settings);
     const crew = useHarvestStore(s => s.crew);
     const openPickerProfile = useHarvestStore(s => s.openPickerProfile);
 
-    const dailyBinTarget = settings?.target_tons
-        ? Math.round((settings.target_tons * 72) / 30)
-        : undefined;
+    // «Daily Target (tons)» de Ajustes ya es por día
+    const dailyBinTarget = settings?.target_tons ? tonsToBuckets(settings.target_tons) : undefined;
 
     const [pickers, setPickers] = useState<PickerBreakdown[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [payFailed, setPayFailed] = useState(false);
+    const [trendsFailed, setTrendsFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
     const [binsTrend, setBinsTrend] = useState<TrendDataPoint[]>([]);
     const [workforceTrend, setWorkforceTrend] = useState<TrendDataPoint[]>([]);
     const [selectedDayMeta, setSelectedDayMeta] = useState<DayMeta | null>(null);
     const [showExportModal, setShowExportModal] = useState(false);
 
     useEffect(() => {
+        // Lo que llegue tarde de otro huerto no pisa el de la pantalla
+        let cancelled = false;
         const load = async () => {
             if (!orchardId) { setIsLoading(false); return; }
             setIsLoading(true);
+            setPayFailed(false);
+            setTrendsFailed(false);
+            setSelectedDayMeta(null);
             const payrollPromise = payrollService.calculateThisWeek(orchardId)
-                .then(result => setPickers(result.picker_breakdown))
+                .then(result => { if (!cancelled) setPickers(result.picker_breakdown); })
                 .catch(async (e) => {
                     logger.warn('[WeeklyReport] Payroll edge function failed — activating client-side fallback:', e);
                     try {
                         // Fallback: mismo cálculo que la Edge Function (pay.ts), día a día.
-                        const nzFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' });
-                        const todayStr = nzFmt.format(new Date());
-                        const weekStart = startOfWeekNZ();
+                        const range = { from: startOfWeekNZ(), to: todayNZST() };
+                        const readFrom = addDaysYMD(range.from, -1);
+                        const readTo = addDaysYMD(range.to, 1);
 
-                        const [bucketRows, attendanceRows, dailyRates] = await Promise.all([
+                        const [bucketRows, attendanceRows, dailyRates, contracts] = await Promise.all([
                             fetchAllRows<WeekBucketRow>((from, to) => supabase
                                 .from('bucket_records')
                                 .select('picker_id, orchard_id, variety, scanned_at, quality_grade')
                                 .eq('orchard_id', orchardId)
                                 .is('deleted_at', null)
-                                .gte('scanned_at', nzMidnight(weekStart))
-                                .lte('scanned_at', nzEndOfDay(todayStr))
+                                .gte('scanned_at', nzMidnight(readFrom))
+                                .lte('scanned_at', nzEndOfDay(readTo))
                                 // (scanned_at, id): el índice ya da el orden, sin reordenar la semana en cada página
                                 .order('scanned_at')
                                 .order('id')
@@ -196,12 +252,14 @@ export function useWeeklyReport(): WeeklyReportData {
                                 .select('picker_id, orchard_id, date, check_in, check_out, break_start, break_minutes, corrected_at')
                                 .eq('orchard_id', orchardId)
                                 .is('deleted_at', null)
-                                .gte('date', weekStart)
-                                .lte('date', todayStr)
+                                .gte('date', readFrom)
+                                .lte('date', readTo)
                                 .order('id')
                                 .range(from, to)),
-                            pieceRatesRepository.loadRange(weekStart, todayStr, orchardId).catch(() => [] as DailyPieceRate[]),
+                            pieceRatesRepository.loadRange(readFrom, readTo, orchardId),
+                            getContractRates(),
                         ]);
+                        if (cancelled) return;
 
                         const breakdown = buildWeekBreakdown({
                             attendance: attendanceRows,
@@ -210,11 +268,14 @@ export function useWeeklyReport(): WeeklyReportData {
                             pieceRate: settings?.piece_rate ?? 6.5,
                             minWage: settings?.min_wage_rate ?? PAY_RULES.minWageFloor,
                             dailyRates,
+                            contracts: contractRatesByPerson(contracts),
+                            range,
                         });
                         setPickers(breakdown);
                         logger.info(`[WeeklyReport] Client-side fallback: ${breakdown.length} pickers computed`);
                     } catch (fallbackErr) {
                         logger.error('[WeeklyReport] Both edge function and fallback failed:', fallbackErr);
+                        if (!cancelled) setPayFailed(true);
                     }
                 });
             const trendsPromise = (async () => {
@@ -224,60 +285,49 @@ export function useWeeklyReport(): WeeklyReportData {
                     timeZone: 'Pacific/Auckland',
                     weekday: 'short',
                 });
-                const nzFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' });
-                const endDateNZ = nzFmt.format(new Date());
-                const startDateNZ = startOfWeekNZ();
-
-                const trends = await analyticsService.getDailyTrendsV2(orchardId, startDateNZ, endDateNZ);
+                const trends = await analyticsService.getDailyTrendsV2(orchardId, startOfWeekNZ(), todayNZST());
+                if (cancelled) return;
 
                 const applyLabel = <T extends { label: string }>(pts: T[]) =>
                     pts.map(p => ({ ...p, label: weekdayFmt.format(new Date(p.label + 'T00:00:00Z')) }));
                 setBinsTrend(applyLabel(trends.totalBins));
                 setWorkforceTrend(applyLabel(trends.workforceSize));
 
-            })().catch(e => logger.warn('[WeeklyReport] Trends failed:', e));
+            })().catch(e => {
+                logger.warn('[WeeklyReport] Trends failed:', e);
+                if (!cancelled) setTrendsFailed(true);
+            });
             await Promise.allSettled([payrollPromise, trendsPromise]);
-            setIsLoading(false);
+            if (!cancelled) setIsLoading(false);
         };
         load();
+        return () => { cancelled = true; };
     // crew y settings NO son dependencias intencionales: el re-fetch solo debe dispararse
     // cuando cambia el orchard o el idioma. El fallback usa crew/settings del momento de
     // la llamada (stale closure aceptable — crew ya está hidratado cuando el fallback activa).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [orchardId, locale]);
+    }, [orchardId, locale, attempt]);
 
     // KPIs semanales. Cubetas: las del gráfico (getDailyTrendsV2).
     // Horas, pago y coste por cubeta: suma del desglose por picker, calculado
     // día a día con pay.ts (incluye el complemento al mínimo).
-    const totalBuckets = useMemo(
-        () => binsTrend.reduce((sum, pt) => sum + pt.value, 0),
-        [binsTrend],
-    );
-    const { totalHours, totalEarnings, costPerBin, avgBPA } = useMemo(
+    const { paidBuckets, totalHours, totalEarnings, costPerBin, avgBPA } = useMemo(
         () => summarizeBreakdown(pickers),
         [pickers],
     );
+    const totalBuckets = useMemo(
+        () => trendsFailed ? paidBuckets : binsTrend.reduce((sum, pt) => sum + pt.value, 0),
+        [binsTrend, trendsFailed, paidBuckets],
+    );
 
-    // Team rankings — siguen derivándose desde payrollService para el leaderboard
-    const teamRankings = useMemo(() => {
-        const teamMap = new Map<string, { buckets: number; hours: number; earnings: number; count: number }>();
-        pickers.forEach(p => {
-            // picker_breakdown.picker_id es el id de la persona (UUID), no su código
-            const crewMember = crew.find(c => c.id === p.picker_id);
-            const teamName = findTeamLeader(crew, crewMember)?.name || 'Unassigned';
-            const entry = teamMap.get(teamName) ?? { buckets: 0, hours: 0, earnings: 0, count: 0 };
-            const updated = {
-                buckets: entry.buckets + p.buckets,
-                hours: entry.hours + p.hours_worked,
-                earnings: entry.earnings + p.total_earnings,
-                count: entry.count + 1,
-            };
-            teamMap.set(teamName, updated);
-        });
-        return Array.from(teamMap.entries())
-            .map(([name, data]) => ({ name, ...data, bpa: data.hours > 0 ? data.buckets / data.hours : 0 }))
-            .sort((a, b) => b.bpa - a.bpa);
-    }, [pickers, crew]);
+    // Al tocar un día: su coste por cubeta y su complemento, los de la nómina
+    const dayPay = useMemo(() => new Map(dailyTotals(pickers).map(d => [d.date, d])), [pickers]);
+    const [binsWithPay, workforceWithPay] = useMemo(() => [binsTrend, workforceTrend].map(points => points.map(p => {
+        const d = dayPay.get(p.meta?.date ?? '');
+        return d ? { ...p, meta: { ...p.meta, topUpCost: d.topUp, ...(d.buckets > 0 ? { costPerBin: round2(d.total / d.buckets) } : {}) } } : p;
+    })), [binsTrend, workforceTrend, dayPay]);
+
+    const teamRankings = useMemo(() => rankTeams(pickers, crew, t('panel.picker.unassigned')), [pickers, crew, t]);
 
     const openProfile = (pickerId: string) => {
         // bucket_records.picker_id == pickers.id (UUID) — mismo ID que espera openPickerProfile
@@ -285,7 +335,8 @@ export function useWeeklyReport(): WeeklyReportData {
     };
 
     return {
-        pickers, binsTrend, workforceTrend, isLoading,
+        pickers, binsTrend: binsWithPay, workforceTrend: workforceWithPay, isLoading,
+        payFailed, trendsFailed, retry: () => setAttempt(n => n + 1),
         totalBuckets, totalHours, totalEarnings, avgBPA, costPerBin, dailyBinTarget,
         teamRankings,
         selectedDayMeta, setSelectedDayMeta,

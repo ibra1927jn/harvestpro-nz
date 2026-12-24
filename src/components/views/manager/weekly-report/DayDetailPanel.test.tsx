@@ -28,7 +28,7 @@ describe('DayDetailPanel', () => {
         expect(screen.getByText('Pickers')).toBeTruthy();
         expect(screen.getByText('Buckets')).toBeTruthy();
         expect(screen.getByText('Tons')).toBeTruthy();
-        expect(screen.getByText('Cost/Bin')).toBeTruthy();
+        expect(screen.getByText('Cost/Bucket')).toBeTruthy();
         expect(screen.getByText('Top-Up')).toBeTruthy();
     });
 
@@ -66,7 +66,8 @@ describe('DayDetailPanel', () => {
     it('renders dash for missing values', () => {
         const emptyMeta = { date: '2026-03-05' } as any;
         render(<DayDetailPanel meta={emptyMeta} onClose={onClose} />);
-        const dashes = screen.getAllByText('—');
-        expect(dashes.length).toBeGreaterThan(0);
+        // También el complemento: sin dato no es $0
+        expect(screen.getAllByText('—')).toHaveLength(5);
+        expect(screen.queryByText('$0')).toBeNull();
     });
 });

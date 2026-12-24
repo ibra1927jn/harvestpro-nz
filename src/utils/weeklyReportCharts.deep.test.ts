@@ -2,7 +2,7 @@
  * Deep tests for weeklyReportCharts.ts — SVG/HTML chart builders
  */
 import { describe, it, expect } from 'vitest';
-import { buildSparkline, buildChartSection, buildDistribution, buildCostAnalysis, buildDailySummary, buildDailySummaryTable } from './weeklyReportCharts';
+import { buildSparkline, buildChartSection, buildDistribution, buildCostAnalysis, buildDailySummaryTable } from './weeklyReportCharts';
 
 describe('buildSparkline', () => {
     it('returns SVG with polyline for data', () => {
@@ -62,15 +62,6 @@ describe('buildCostAnalysis', () => {
         const html = buildCostAnalysis(pickers);
         expect(typeof html).toBe('string');
         expect(html.length).toBeGreaterThan(0);
-    });
-});
-
-describe('buildDailySummary', () => {
-    it('generates daily rows', () => {
-        const bins = [{ label: 'Mon', value: 100 }];
-        const workforce = [{ label: 'Mon', value: 10 }];
-        const html = buildDailySummary(bins, workforce, 5, 8.5);
-        expect(html).toContain('Mon');
     });
 });
 

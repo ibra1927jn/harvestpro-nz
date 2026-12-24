@@ -8,7 +8,9 @@
  */
 import { PickerBreakdown } from '@/services/payroll.service';
 import { TrendDataPoint } from '@/components/charts/TrendLineChart';
-import { PAY_RULES } from '@/services/harvestMetrics/pay';
+import { dailyTotals } from '@/utils/weeklyReportDays';
+import { formatNZDate } from '@/utils/nzFormat';
+import { round2 } from '@/services/harvestMetrics/pay';
 import { escapeHtml } from '@/utils/escape';
 
 // ── SVG Sparkline builder ──
@@ -49,7 +51,7 @@ export function buildChartSection(binsSvg: string, workforceSvg: string): string
         <div style="display: flex; align-items: center; gap: 4px; margin-bottom: 4px;">
             <span style="font-size: 11px;">📈</span>
             <span style="font-size: 10px; font-weight: 800; color: #065f46;">Harvest Velocity</span>
-            <span style="font-size: 8px; color: #94a3b8; margin-left: auto;">bins/day</span>
+            <span style="font-size: 8px; color: #94a3b8; margin-left: auto;">buckets/day</span>
         </div>
         ${binsSvg}
     </div>
@@ -67,13 +69,14 @@ export function buildChartSection(binsSvg: string, workforceSvg: string): string
 // ── Performance distribution histogram ──
 export function buildDistribution(sortedPickers: PickerBreakdown[]): string {
     const brackets = [
-        { label: '3.0+ (Excellent)', min: 3.0, max: Infinity, color: '#059669', count: 0 },
-        { label: '2.0–3.0 (Good)', min: 2.0, max: 3.0, color: '#0284c7', count: 0 },
-        { label: '1.0–2.0 (Below Target)', min: 1.0, max: 2.0, color: '#f59e0b', count: 0 },
-        { label: '<1.0 (Needs Action)', min: 0, max: 1.0, color: '#ef4444', count: 0 },
+        { label: '3.0 or more', min: 3.0, max: Infinity, color: '#059669', count: 0 },
+        { label: '2.0 to 3.0', min: 2.0, max: 3.0, color: '#0284c7', count: 0 },
+        { label: '1.0 to 2.0', min: 1.0, max: 2.0, color: '#f59e0b', count: 0 },
+        { label: 'Under 1.0', min: 0, max: 1.0, color: '#ef4444', count: 0 },
     ];
-    sortedPickers.forEach(p => {
-        const bpa = p.hours_worked > 0 ? p.buckets / p.hours_worked : 0;
+    // Sin horas no hay ritmo que clasificar
+    sortedPickers.filter(p => p.hours_worked > 0).forEach(p => {
+        const bpa = p.buckets / p.hours_worked;
         const b = brackets.find(br => bpa >= br.min && bpa < br.max);
         if (b) b.count++;
     });
@@ -93,7 +96,7 @@ export function buildDistribution(sortedPickers: PickerBreakdown[]): string {
 // ── Cost analysis (top 5 efficient vs. top 5 costly) ──
 export function buildCostAnalysis(sortedPickers: PickerBreakdown[]): string {
     const pickersWithCost = sortedPickers.filter(p => p.buckets > 0).map(p => ({
-        ...p, costPerBin: p.total_earnings / p.buckets,
+        ...p, costPerBin: round2(p.total_earnings / p.buckets),
         effRate: p.hours_worked > 0 ? p.total_earnings / p.hours_worked : 0
     }));
     const top5Eff = [...pickersWithCost].sort((a, b) => a.costPerBin - b.costPerBin).slice(0, 5);
@@ -104,41 +107,34 @@ export function buildCostAnalysis(sortedPickers: PickerBreakdown[]): string {
         <td style="padding:4px 8px;text-align:right;font-size:10px;font-weight:800;color:#0284c7;">${p.buckets}</td>
         <td style="padding:4px 8px;text-align:right;font-size:10px;color:#475569;">$${p.total_earnings.toFixed(2)}</td>
         <td style="padding:4px 8px;text-align:right;font-size:11px;font-weight:800;color:${isBottom ? '#dc2626' : '#059669'};">$${p.costPerBin.toFixed(2)}</td>
-        <td style="padding:4px 8px;text-align:right;font-size:10px;color:${p.effRate < PAY_RULES.minWageFloor ? '#dc2626' : '#059669'};font-weight:700;">$${p.effRate.toFixed(2)}/hr</td>
+        <td style="padding:4px 8px;text-align:right;font-size:10px;color:${p.top_up_required > 0 ? '#d97706' : '#059669'};font-weight:700;">$${p.effRate.toFixed(2)}/hr</td>
     </tr>`).join('');
     const thStyle = 'padding: 4px 8px; font-size: 8px; text-transform: uppercase; color: #94a3b8;';
-    const headers = `<th style="${thStyle}">#</th><th style="${thStyle} text-align: left;">Name</th><th style="${thStyle} text-align: right;">Bins</th><th style="${thStyle} text-align: right;">Earned</th><th style="${thStyle} text-align: right;">$/Bin</th><th style="${thStyle} text-align: right;">$/Hr</th>`;
+    const headers = `<th style="${thStyle}">#</th><th style="${thStyle} text-align: left;">Name</th><th style="${thStyle} text-align: right;">Buckets</th><th style="${thStyle} text-align: right;">Earned</th><th style="${thStyle} text-align: right;">$/Bucket</th><th style="${thStyle} text-align: right;">$/Hr</th>`;
     return `<div style="margin-top: 12px; display: flex; gap: 16px;">
     <div style="flex: 1;">
-        <div class="section-title" style="color: #059669;">✅ Top 5 Most Efficient <span style="font-weight: 400; color: #94a3b8; font-size: 9px; margin-left: 4px;">Lowest $/bin</span></div>
+        <div class="section-title" style="color: #059669;">✅ Top 5 Most Efficient <span style="font-weight: 400; color: #94a3b8; font-size: 9px; margin-left: 4px;">Lowest $/bucket</span></div>
         <table style="border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden;"><thead><tr style="background: #f0fdf4; border-bottom: 1px solid #e2e8f0;">${headers}</tr></thead><tbody>${costRow(top5Eff, false)}</tbody></table>
     </div>
     <div style="flex: 1;">
-        <div class="section-title" style="color: #dc2626;">⚠ Top 5 Most Costly <span style="font-weight: 400; color: #94a3b8; font-size: 9px; margin-left: 4px;">Highest $/bin</span></div>
+        <div class="section-title" style="color: #dc2626;">⚠ Top 5 Most Costly <span style="font-weight: 400; color: #94a3b8; font-size: 9px; margin-left: 4px;">Highest $/bucket</span></div>
         <table style="border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden;"><thead><tr style="background: #fef2f2; border-bottom: 1px solid #e2e8f0;">${headers}</tr></thead><tbody>${costRow(bottom5Eff, true)}</tbody></table>
     </div>
 </div>`;
 }
 
-// ── Daily summary rows (bins, pickers, cost per day) ──
-export function buildDailySummary(binsTrend: TrendDataPoint[], workforceTrend: TrendDataPoint[], avgBPA: number, costPerBin: number): string {
-    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return binsTrend.map((d, i) => {
-        const wf = workforceTrend[i];
-        const pickers = wf?.value || 0;
-        const bins = d.value || 0;
-        const estHours = pickers * 8;
-        const estAvgBpa = estHours > 0 ? bins / estHours : 0;
-        const estCost = bins * costPerBin;
-        const estCpb = bins > 0 ? estCost / bins : 0;
+// ── Daily summary rows: lo pagado cada día (no una estimación) ──
+export function buildDailySummary(pickers: PickerBreakdown[], avgBPA: number): string {
+    return dailyTotals(pickers).map((d, i) => {
+        const pace = d.hours > 0 ? d.buckets / d.hours : null;
         return `<tr style="border-bottom:1px solid #f1f5f9;background:${i % 2 === 0 ? '#fff' : '#f8fafc'};">
-            <td style="padding:5px 10px;font-weight:700;font-size:11px;color:#1e293b;">${escapeHtml(d.label || dayNames[i] || 'Day ' + (i + 1))}</td>
-            <td style="padding:5px 10px;text-align:center;font-size:10px;font-weight:700;color:#4338ca;">${pickers}</td>
-            <td style="padding:5px 10px;text-align:right;font-size:11px;font-weight:800;color:#0284c7;">${bins}</td>
-            <td style="padding:5px 10px;text-align:right;font-size:10px;color:#64748b;">${estHours.toFixed(0)}h</td>
-            <td style="padding:5px 10px;text-align:right;font-size:10px;font-weight:700;color:${estAvgBpa >= avgBPA ? '#059669' : '#dc2626'};">${estAvgBpa.toFixed(1)}</td>
-            <td style="padding:5px 10px;text-align:right;font-size:10px;color:#475569;">$${estCost.toFixed(0)}</td>
-            <td style="padding:5px 10px;text-align:right;font-size:10px;color:#be123c;font-weight:700;">$${estCpb.toFixed(2)}</td>
+            <td style="padding:5px 10px;font-weight:700;font-size:11px;color:#1e293b;">${formatNZDate(d.date, 'weekday')}</td>
+            <td style="padding:5px 10px;text-align:center;font-size:10px;font-weight:700;color:#4338ca;">${d.pickers}</td>
+            <td style="padding:5px 10px;text-align:right;font-size:11px;font-weight:800;color:#0284c7;">${d.buckets}</td>
+            <td style="padding:5px 10px;text-align:right;font-size:10px;color:#64748b;">${d.hours.toFixed(1)}h</td>
+            <td style="padding:5px 10px;text-align:right;font-size:10px;font-weight:700;color:${pace !== null && pace >= avgBPA ? '#059669' : '#dc2626'};">${pace === null ? '—' : pace.toFixed(1)}</td>
+            <td style="padding:5px 10px;text-align:right;font-size:10px;color:#475569;">$${d.total.toFixed(2)}</td>
+            <td style="padding:5px 10px;text-align:right;font-size:10px;color:#be123c;font-weight:700;">${d.buckets > 0 ? `$${round2(d.total / d.buckets).toFixed(2)}` : '—'}</td>
         </tr>`;
     }).join('');
 }
@@ -150,11 +146,11 @@ export function buildDailySummaryTable(rows: string): string {
     <thead><tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
         <th style="${thStyle} text-align: left;">Day</th>
         <th style="${thStyle} text-align: center;">Pickers</th>
-        <th style="${thStyle} text-align: right;">Bins</th>
+        <th style="${thStyle} text-align: right;">Buckets</th>
         <th style="${thStyle} text-align: right;">Hours</th>
-        <th style="${thStyle} text-align: right;">Avg B/Hr</th>
-        <th style="${thStyle} text-align: right;">Est. Cost</th>
-        <th style="${thStyle} text-align: right;">Cost/Bin</th>
+        <th style="${thStyle} text-align: right;">Buckets/Hr</th>
+        <th style="${thStyle} text-align: right;">Labour Cost</th>
+        <th style="${thStyle} text-align: right;">Cost/Bucket</th>
     </tr></thead>
     <tbody>${rows}</tbody>
 </table>`;

@@ -4,7 +4,6 @@
  * Solo en memoria (no se guardan en el dispositivo). El team leader no los lee (RLS).
  */
 import { useEffect } from 'react';
-import type { ContractRate } from '@/services/harvestMetrics/pay';
 import { logger } from '@/utils/logger';
 import { useHarvestStore } from './useHarvestStore';
 
@@ -15,11 +14,8 @@ export async function loadContractRates(): Promise<void> {
     const before = useHarvestStore.getState();
     if (!before.contractRates) useHarvestStore.setState({ contractsStatus: 'loading' });
     try {
-        const { getContractRates } = await import('@/repositories/pay-rates.repository');
-        const contractRates = new Map<string, ContractRate[]>();
-        for (const { employee_id, ...contract } of await getContractRates()) {
-            contractRates.set(employee_id, [...(contractRates.get(employee_id) ?? []), contract]);
-        }
+        const { contractRatesByPerson, getContractRates } = await import('@/repositories/pay-rates.repository');
+        const contractRates = contractRatesByPerson(await getContractRates());
         // Sin cambios se deja el mismo mapa: uno nuevo haría pedir otra vez la semana entera
         const old = useHarvestStore.getState().contractRates;
         const same = old && JSON.stringify([...old]) === JSON.stringify([...contractRates]);

@@ -18,23 +18,26 @@ import { exportCSV, exportPDF } from '@/utils/weeklyReportExport';
 import { TrendDataPoint } from '@/components/charts/TrendLineChart';
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import { KpiCards, TrendChartCard, DayDetailPanel, ExportModal } from './weekly-report';
+import { selectUnassigned } from '@/services/harvestMetrics/roster';
 import ClickableRow from '@/components/primitives/ClickableRow';
 import TeamDrawer, { SelectedTeamData } from './TeamDrawer';
 import { useTranslation } from '@/i18n';
 import { TeamRanking } from '@/hooks/useWeeklyReport';
-import { formatNZDate } from '@/utils/nzFormat';
+import { formatNZD, formatNZDate } from '@/utils/nzFormat';
+import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
+import { useHarvestStore } from '@/stores/useHarvestStore';
 
 const WeeklyReportView: React.FC = () => {
     const report = useWeeklyReport();
     const { t } = useTranslation();
     const [selectedTeam, setSelectedTeam] = useState<SelectedTeamData | null>(null);
+    const targetPerHour = useHarvestStore(s => s.settings?.min_buckets_per_hour);
 
     const buildTeamData = (team: TeamRanking): SelectedTeamData => {
-        // El líder del equipo es el crew member cuyo nombre coincide con el nombre del equipo
-        const leader = report.crew.find(c => c.name === team.name);
-        const members = leader
-            ? report.crew.filter(c => c.team_leader_id === leader.id || c.id === leader.id)
-            : [];
+        const { leaderId } = team;
+        const members = leaderId
+            ? report.crew.filter(c => c.team_leader_id === leaderId || c.id === leaderId)
+            : selectUnassigned(report.crew);
         return { name: team.name, ranking: team, members };
     };
 
@@ -58,15 +61,18 @@ const WeeklyReportView: React.FC = () => {
         totalEarnings: report.totalEarnings,
         avgBPA: report.avgBPA,
         costPerBin: report.costPerBin,
+        targetPerHour,
         exportSections: { summary: true, charts: true, teams: true, pickerDetail: true },
     };
 
+    // Sin haber podido leer el pago no hay cifras que enseñar (0 h y $0 parecían verdad)
+    const paid = (text: string) => report.payFailed ? '—' : text;
     const kpiCards = [
-        { icon: 'inventory_2', label: t('insights.weekly.total_bins'), value: report.totalBuckets.toString(), gradient: 'from-sky-50 to-blue-50', iconBg: 'bg-sky-100 text-sky-600' },
-        { icon: 'schedule', label: t('insights.weekly.total_hours'), value: `${report.totalHours.toFixed(0)}h`, gradient: 'from-amber-50 to-orange-50', iconBg: 'bg-amber-100 text-amber-600' },
-        { icon: 'payments', label: t('insights.weekly.total_labour'), value: `$${report.totalEarnings.toFixed(0)}`, gradient: 'from-emerald-50 to-teal-50', iconBg: 'bg-emerald-100 text-emerald-600' },
-        { icon: 'speed', label: t('insights.weekly.avg_bins_hr'), value: report.avgBPA.toFixed(1), gradient: 'from-purple-50 to-violet-50', iconBg: 'bg-purple-100 text-purple-600' },
-        { icon: 'attach_money', label: t('insights.weekly.cost_per_bin'), value: `$${report.costPerBin.toFixed(2)}`, gradient: 'from-rose-50 to-pink-50', iconBg: 'bg-rose-100 text-rose-600' },
+        { icon: 'inventory_2', label: t('insights.weekly.total_bins'), value: report.payFailed && report.trendsFailed ? '—' : report.totalBuckets.toString(), gradient: 'from-sky-50 to-blue-50', iconBg: 'bg-sky-100 text-sky-600' },
+        { icon: 'schedule', label: t('insights.weekly.total_hours'), value: paid(`${report.totalHours.toFixed(0)}h`), gradient: 'from-amber-50 to-orange-50', iconBg: 'bg-amber-100 text-amber-600' },
+        { icon: 'payments', label: t('insights.weekly.total_labour'), value: paid(formatNZD(report.totalEarnings, 0)), gradient: 'from-emerald-50 to-teal-50', iconBg: 'bg-emerald-100 text-emerald-600' },
+        { icon: 'speed', label: t('insights.weekly.avg_bins_hr'), value: paid(report.avgBPA.toFixed(1)), gradient: 'from-purple-50 to-violet-50', iconBg: 'bg-purple-100 text-purple-600' },
+        { icon: 'attach_money', label: t('insights.weekly.cost_per_bin'), value: paid(report.costPerBin > 0 ? formatNZD(report.costPerBin) : '—'), gradient: 'from-rose-50 to-pink-50', iconBg: 'bg-rose-100 text-rose-600' },
     ];
 
     if (report.isLoading) {
@@ -90,16 +96,19 @@ const WeeklyReportView: React.FC = () => {
                 </div>
                 <button
                     onClick={() => report.setShowExportModal(true)}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl gradient-primary glow-primary text-white font-bold text-sm hover:scale-105 transition-all active:scale-95 shadow-lg"
+                    disabled={report.payFailed}
+                    className="disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2 px-5 py-2.5 rounded-xl gradient-primary glow-primary text-white font-bold text-sm hover:scale-105 transition-all active:scale-95 shadow-lg"
                 >
                     <span aria-hidden="true" className="material-symbols-outlined text-lg">download</span> {t('insights.weekly.export')}
                 </button>
             </div>
 
+            {(report.payFailed || report.trendsFailed) && <LoadFailedNotice onRetry={report.retry} />}
+
             <KpiCards cards={kpiCards} />
 
             {/* Trend Charts */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {!report.trendsFailed && <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <TrendChartCard
                     title={t('insights.weekly.velocity_title')} subtitle={t('insights.weekly.velocity_subtitle')}
                     icon="show_chart" colorTheme="emerald"
@@ -114,12 +123,13 @@ const WeeklyReportView: React.FC = () => {
                     data={report.workforceTrend}
                     valueSuffix={` ${t('insights.weekly.pickers_suffix')}`} staggerClass="stagger-4" onPointClick={handlePointClick}
                 />
-            </div>
+            </div>}
 
             {report.selectedDayMeta && (
                 <DayDetailPanel meta={report.selectedDayMeta} onClose={() => report.setSelectedDayMeta(null)} />
             )}
 
+            {!report.payFailed && <>
             {/* Team Rankings */}
             <div className="bg-white rounded-2xl p-5 shadow-lg shadow-slate-200/50 border border-slate-100 dash-card-enter anim-delay" style={{ '--delay': '250ms' } as React.CSSProperties}>
                 <h3 className="font-bold text-text-main mb-4 flex items-center gap-2">
@@ -137,7 +147,7 @@ const WeeklyReportView: React.FC = () => {
                     <div className="space-y-2">
                         {report.teamRankings.map((team, i) => (
                             <ClickableRow
-                                key={team.name}
+                                key={team.leaderId ?? 'none'}
                                 onClick={() => setSelectedTeam(buildTeamData(team))}
                                 className="flex items-center gap-3 p-3 rounded-xl bg-slate-50"
                             >
@@ -150,7 +160,7 @@ const WeeklyReportView: React.FC = () => {
                                 </div>
                                 <div className="text-right">
                                     <p className="text-sm font-bold text-text-main">{team.bpa.toFixed(1)} {t('insights.weekly.bins_hr_suffix')}</p>
-                                    <p className="text-[10px] text-text-muted">{t('insights.weekly.bins_count').replace('{n}', String(team.buckets))} • ${team.earnings.toFixed(0)}</p>
+                                    <p className="text-[10px] text-text-muted">{t('insights.weekly.bins_count').replace('{n}', String(team.buckets))} • {formatNZD(team.earnings, 0)}</p>
                                 </div>
                             </ClickableRow>
                         ))}
@@ -183,12 +193,14 @@ const WeeklyReportView: React.FC = () => {
                                 <span className="flex-1 text-sm font-medium text-text-main">{p.picker_name}</span>
                                 <span className="text-xs text-sky-600 font-bold bg-sky-50 px-2 py-0.5 rounded-full">{t('insights.weekly.bins_count').replace('{n}', String(p.buckets))}</span>
                                 <span className="text-xs text-text-muted">{p.hours_worked.toFixed(1)}h</span>
-                                <span className="text-xs text-emerald-600 font-bold">${p.total_earnings.toFixed(0)}</span>
+                                <span className="text-xs text-emerald-600 font-bold">{formatNZD(p.total_earnings, 0)}</span>
                             </ClickableRow>
                         ))}
                     </div>
                 )}
             </div>
+
+            </>}
 
             {report.showExportModal && (
                 <ExportModal

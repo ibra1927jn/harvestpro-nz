@@ -19,7 +19,7 @@ const DayDetailPanel: React.FC<DayDetailPanelProps> = ({ meta, onClose }) => {
         { label: t('tl.home.buckets'), value: String(meta.totalBuckets ?? '—') },
         { label: t('tl.home.tons'), value: meta.totalTons?.toFixed(1) ?? '—' },
         { label: t('mgr.cost_per_bin'), value: meta.costPerBin != null ? formatNZD(meta.costPerBin) : '—' },
-        { label: t('mgr.top_up'), value: formatNZD(meta.topUpCost || 0, 0), isNegative: (meta.topUpCost || 0) > 0 },
+        { label: t('mgr.top_up'), value: meta.topUpCost != null ? formatNZD(meta.topUpCost, 0) : '—', isNegative: (meta.topUpCost || 0) > 0 },
     ];
 
     return (

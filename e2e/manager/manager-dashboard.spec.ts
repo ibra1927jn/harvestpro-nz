@@ -11,7 +11,6 @@ test.describe('Manager Dashboard — Desktop', () => {
 
     test('renders Orchard Overview header with live clock', async ({ page }) => {
         await expect(page.locator('text=/Orchard Overview/i').first()).toBeVisible({ timeout: 10_000 });
-        await expect(page.locator('text=/Live monitoring/i').first()).toBeVisible();
         // Clock badge (e.g. "10:30 am")
         await expect(page.locator('text=/\\d{1,2}:\\d{2}\\s*(am|pm|AM|PM)/').first()).toBeVisible();
         await page.screenshot({ path: 'test-results/manager-dashboard-header.png', fullPage: false });

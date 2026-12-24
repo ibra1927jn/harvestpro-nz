@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 const { read } = vi.hoisted(() => ({ read: vi.fn() }));
-vi.mock('@/repositories/pay-rates.repository', () => ({ getContractRates: read }));
+vi.mock('@/services/supabase', () => ({ supabase: {} }));
+vi.mock('@/repositories/pay-rates.repository', async importOriginal => ({ ...(await importOriginal<typeof import('@/repositories/pay-rates.repository')>()), getContractRates: read }));
 
 import { useHarvestStore } from './useHarvestStore';
 import { loadContractRates } from './contractRates';

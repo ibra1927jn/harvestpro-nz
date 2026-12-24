@@ -3,8 +3,8 @@
  * Historical HeatMap & Trend Analytics (Phase 6+)
  * Queries repositories for day_closures, attendance, bucket_records
  */
-import { countsAsBucket, DEFAULT_ROW_TARGET } from './harvestMetrics/buckets';
-import { analyticsTrendsRepository } from '@/repositories/analytics-trends.repository';
+import { bucketsToTons, countsAsBucket, DEFAULT_ROW_TARGET } from './harvestMetrics/buckets';
+import { analyticsTrendsRepository, type DailyAggregate } from '@/repositories/analytics-trends.repository';
 import { attendanceRowOf, contractRateOn, payForRange, pieceRateOn, nzDateOf, round2, type DailyPieceRate } from '@/services/harvestMetrics/pay';
 import type { ContractRates } from '@/services/harvestMetrics/perPicker';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
@@ -15,7 +15,7 @@ import { addDaysYMD } from '@/utils/nzst';
 export interface DailyTrendPoint {
     label: string;
     value: number;
-    meta?: { date: string; totalBuckets?: number; costPerBin?: number; topUpCost?: number };
+    meta?: { date: string; totalPickers?: number; totalBuckets?: number; totalTons?: number; costPerBin?: number; topUpCost?: number };
 }
 
 export interface DailyTrendsV2 {
@@ -209,16 +209,19 @@ export class AnalyticsTrendsService {
             settings ? this.getDailyPay(orchardId, startDate, endDate, settings) : Promise.resolve(null),
         ]);
 
+        const metaOf = (d: DailyAggregate) => ({
+            date: d.date, totalPickers: d.workforce_count, totalBuckets: d.total_buckets, totalTons: bucketsToTons(d.total_buckets),
+        });
         const totalBins: DailyTrendPoint[] = aggregates.map(d => ({
             label: d.date,
             value: d.total_buckets,
-            meta: { date: d.date, totalBuckets: d.total_buckets },
+            meta: metaOf(d),
         }));
 
         const workforceSize: DailyTrendPoint[] = aggregates.map(d => ({
             label: d.date,
             value: d.workforce_count,
-            meta: { date: d.date },
+            meta: metaOf(d),
         }));
 
         const costPerBin: DailyTrendPoint[] = dailyPay
