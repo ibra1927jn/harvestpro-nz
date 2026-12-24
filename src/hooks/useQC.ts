@@ -5,7 +5,7 @@
  * from QualityControl.tsx following the usePayroll pattern.
  */
 import { announce } from '@/services/announcer';
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { qcService, QCInspection, GradeDistribution, InspectionDetails } from '@/services/qc.service';
 import { distributionOf } from '@/services/qcDistribution';
 import { useHarvestStore } from '@/stores/useHarvestStore';
@@ -17,6 +17,7 @@ import { pendingFiles } from '@/services/pending-uploads.service';
 import { useTranslation } from '@/i18n';
 import { todayNZST } from '@/utils/nzst';
 import { canViewWellbeing } from '@/services/qcAlerts';
+import { useOrchardLoad } from './useOrchardLoad';
 
 type QualityGrade = 'A' | 'B' | 'C' | 'reject';
 
@@ -28,6 +29,8 @@ export interface UseQCResult {
   notes: string;
   isSubmitting: boolean;
   isLoading: boolean;
+  /** Las inspecciones de hoy no se han podido leer (lo que haya en la lista es lo último leído) */
+  loadFailed: boolean;
   lastGrade: { grade: QualityGrade; picker: string } | null;
   gradeError: string | null;
   /** Aviso si la foto se perdió (no cabía en el móvil sin cobertura) */
@@ -61,27 +64,39 @@ export function useQC(): UseQCResult {
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Sin huerto porque no se pudo leer: tampoco se sabe si hay inspecciones
+  const { status: orchardStatus, retry: reloadOrchard } = useOrchardLoad('team');
   const [lastGrade, setLastGrade] = useState<{ grade: QualityGrade; picker: string } | null>(null);
   const [gradeError, setGradeError] = useState<string | null>(null);
   /** La foto no se pudo subir ni guardar en el móvil (la inspección sí se guardó) */
   const [photoWarning, setPhotoWarning] = useState<string | null>(null);
 
+  const loadedFor = useRef<string | undefined>(undefined);
   const loadInspections = useCallback(async () => {
     if (!orchardId) {
       setIsLoading(false);
+      if (orchardStatus === 'failed') await reloadOrchard();
       return;
     }
-    setIsLoading(true);
+    // Al reintentar no se vacía la pantalla (la pestaña y lo que se está anotando siguen)
+    if (loadedFor.current !== orchardId) {
+      setIsLoading(true);
+      setInspections([]);
+    }
+    loadedFor.current = orchardId;
     try {
       // Una consulta: el reparto sale de las mismas inspecciones (antes se pedían dos veces)
       const data = await qcService.getInspections(orchardId);
       setInspections(data);
+      setLoadFailed(false);
     } catch (err) {
       logger.warn('[QC] Failed to load inspections:', err);
+      setLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
-  }, [orchardId]);
+  }, [orchardId, orchardStatus, reloadOrchard]);
 
   // El reparto de notas siempre sale de la lista que hay en pantalla
   useEffect(() => {
@@ -161,7 +176,8 @@ export function useQC(): UseQCResult {
     selectedPicker,
     notes,
     isSubmitting,
-    isLoading,
+    isLoading: isLoading || (!orchardId && orchardStatus === 'loading'),
+    loadFailed: loadFailed || (!orchardId && orchardStatus === 'failed'),
     lastGrade,
     gradeError,
     photoWarning,

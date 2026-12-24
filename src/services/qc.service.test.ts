@@ -109,10 +109,10 @@ describe('qcService.getInspections', () => {
         expect(res).toHaveLength(2);
     });
 
-    it('devuelve [] cuando repo throws', async () => {
+    it('si no se puede leer lo dice: [] sería «hoy no hay inspecciones»', async () => {
         vi.spyOn(qcRepository, 'getByOrchardAndDateRange').mockRejectedValue(new Error('db'));
-        vi.spyOn(logger, 'error').mockImplementation(() => {});
-        expect(await qcService.getInspections('o1', '2026-04-18')).toEqual([]);
+        await expect(qcService.getInspections('o1', '2026-04-18')).rejects.toThrow('db');
+        await expect(qcService.getGradeDistribution('o1', '2026-04-18')).rejects.toThrow('db');
     });
 });
 
@@ -161,9 +161,8 @@ describe('qcService.getPickerInspections', () => {
         expect(spy).toHaveBeenCalledWith('p1', 5);
     });
 
-    it('devuelve [] cuando repo throws', async () => {
+    it('si no se puede leer lo dice', async () => {
         vi.spyOn(qcRepository, 'getByPicker').mockRejectedValue(new Error('fail'));
-        vi.spyOn(logger, 'error').mockImplementation(() => {});
-        expect(await qcService.getPickerInspections('p1')).toEqual([]);
+        await expect(qcService.getPickerInspections('p1')).rejects.toThrow('fail');
     });
 });

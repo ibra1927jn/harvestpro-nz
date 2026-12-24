@@ -20,6 +20,7 @@ import { useTranslation } from '@/i18n';
 import { useMessaging } from '@/context/MessagingContext';
 import { withChatBadge } from '@/config/navigation/chat.nav';
 import ChatTabView from '@/components/common/messaging/ChatTabView';
+import { CouldNotLoad, SavedCopyNotice } from '@/components/common/LoadState';
 
 // Lazy-loaded views (code-split for performance)
 const InspectTab = React.lazy(() => import('@/components/views/qc/InspectTab'));
@@ -37,6 +38,9 @@ export default function QualityControl() {
     const { t } = useTranslation();
     const [activeTab, setActiveTab] = useState<QCTab>('inspect');
     const qc = useQC();
+    // «No se pudo leer» no es «hoy no hay inspecciones»
+    const unread = qc.loadFailed && qc.inspections.length === 0;
+    const couldNotLoad = <CouldNotLoad onRetry={qc.loadInspections} />;
     const { unreadCount } = useMessaging();
     const navTabs = withChatBadge(QC_NAV_TABS, unreadCount);
 
@@ -74,6 +78,7 @@ export default function QualityControl() {
                 <div className="absolute bottom-[-5%] right-[-10%] w-[50%] h-[40%] rounded-full bg-orange-500/10 blur-[80px] pointer-events-none" />
 
                 <div key={activeTab} className="animate-fade-in relative z-10">
+                    {qc.loadFailed && !unread && ['inspect', 'history', 'stats'].includes(activeTab) && <SavedCopyNotice className="mb-3" onRetry={qc.loadInspections} />}
                     <Suspense fallback={<TabLoader />}>
                         {activeTab === 'inspect' && qc.photoWarning && (
                             <p role="alert" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">{qc.photoWarning}</p>
@@ -92,20 +97,23 @@ export default function QualityControl() {
                                     lastGrade={qc.lastGrade}
                                     gradeError={qc.gradeError}
                                     onGrade={qc.handleGrade}
+                                    gradesUnread={unread}
+                                    onReload={qc.loadInspections}
                                 />
                             </ComponentErrorBoundary>
                         )}
                         {activeTab === 'history' && (
                             <ComponentErrorBoundary componentName="Inspection History">
-                                <HistoryTab inspections={qc.inspections} crew={qc.crew} canViewWellbeing={qc.canViewWellbeing} />
+                                {unread ? couldNotLoad : <HistoryTab inspections={qc.inspections} crew={qc.crew} canViewWellbeing={qc.canViewWellbeing} />}
                             </ComponentErrorBoundary>
                         )}
                         {activeTab === 'stats' && (
                             <ComponentErrorBoundary componentName="Quality Stats">
-                                <StatsTab distribution={qc.distribution} inspections={qc.inspections} />
+                                {unread ? couldNotLoad : <StatsTab distribution={qc.distribution} inspections={qc.inspections} />}
                             </ComponentErrorBoundary>
                         )}
                         {activeTab === 'messaging' && <ChatTabView />}
+                        {activeTab === 'trends' && !qc.orchardId && qc.loadFailed && couldNotLoad}
                         {activeTab === 'trends' && qc.orchardId && (
                             <ComponentErrorBoundary componentName="Quality Trends">
                                 <TrendsTab orchardId={qc.orchardId} />

@@ -12,6 +12,8 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { GradeDistribution, InspectionDetails, QCInspection } from '@/services/qc.service';
 import { Picker } from '@/types';
 import DistributionBar from './DistributionBar';
+import { CouldNotLoad, isUnread, NotReadYet } from '@/components/common/LoadState';
+import { useOrchardLoad } from '@/hooks/useOrchardLoad';
 import { usePhotoCapture } from '@/hooks/usePhotoCapture';
 import { useTranslation } from '@/i18n';
 import { gradeLabel, gradeLongLabel } from './gradeLabel';
@@ -107,6 +109,9 @@ interface InspectTabProps {
     /** Fallo al guardar la última inspección */
     gradeError?: string | null;
     onGrade: (grade: QualityGrade, photoBlob?: Blob | null, details?: InspectionDetails) => Promise<boolean> | void;
+    /** Las inspecciones de hoy no se han podido leer: ni recuento ni reparto */
+    gradesUnread?: boolean;
+    onReload?: () => unknown;
 }
 
 /** Espera antes del avance automático en Turbo: da tiempo a ver el aviso y a cancelarlo */
@@ -117,9 +122,10 @@ const noop = () => undefined;
 
 export default function InspectTab({
     crew, inspections, distribution, selectedPicker, setSelectedPicker,
-    notes, setNotes, isSubmitting, lastGrade, gradeError, onGrade,
+    notes, setNotes, isSubmitting, lastGrade, gradeError, onGrade, gradesUnread = false, onReload,
 }: InspectTabProps) {
     const { t } = useTranslation();
+    const { status: crewStatus, retry: reloadCrew } = useOrchardLoad('team');
     const [searchQuery, setSearchQuery] = React.useState('');
     const [turboMode, setTurboMode] = React.useState(false);
     const [showAll, setShowAll] = React.useState(false);
@@ -348,7 +354,7 @@ export default function InspectTab({
                                 </div>
                             );
                         })}
-                        {visible.length === 0 && (
+                        {crew.length === 0 && isUnread(crewStatus) ? <NotReadYet status={crewStatus} onRetry={reloadCrew} /> : visible.length === 0 && (
                             <p className="text-[11px] font-bold text-slate-400 text-center py-6 uppercase tracking-widest">{t('qc.no_pickers')}</p>
                         )}
                     </div>
@@ -543,7 +549,7 @@ export default function InspectTab({
                                             </div>
                                             <div className={`${turboMode ? 'text-sm' : 'text-[11px]'} text-slate-500 font-bold mt-0.5`}>{t(config.sublabel)}</div>
                                             <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-2">
-                                                {t('qc.n_today', { n: distribution[grade as keyof Omit<GradeDistribution, 'total'>] })}
+                                                {t('qc.n_today', { n: gradesUnread ? '—' : distribution[grade as keyof Omit<GradeDistribution, 'total'>] })}
                                             </div>
                                         </div>
                                         {turboMode && selectedPicker && (
@@ -560,6 +566,7 @@ export default function InspectTab({
             </Card>
 
             {/* Today's Stats */}
+            {gradesUnread && <CouldNotLoad title={t('qc.today_distribution')} onRetry={onReload} />}
             {distribution.total > 0 && (
                 <div className="bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] relative overflow-hidden p-5">
                     <h3 className="text-[12px] font-bold text-slate-400 uppercase tracking-widest mb-4 text-center">{t('qc.today_distribution')}</h3>
