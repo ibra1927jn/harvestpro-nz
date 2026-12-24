@@ -5,6 +5,7 @@ import { useToast } from '@/hooks/useToast';
 import ModalOverlay from '@/components/ui/ModalOverlay';
 import Toast from '@/components/ui/Toast';
 import { PersonElsewhereError } from '@/utils/personElsewhereError';
+import { unlinkErrorKey } from '@/utils/unlinkError';
 import {
     batchAssignToast,
     countRole,
@@ -155,9 +156,8 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
             showToast(t('staff.unlinked'), 'success');
         } catch (err) {
             logger.error('Failed to unlink from modal:', err);
-            const elsewhere = err instanceof PersonElsewhereError;
-            showToast(t(elsewhere ? 'staff.works_elsewhere' : 'staff.unlink_failed'), 'error');
-            if (elsewhere) setReloadKey(k => k + 1);
+            showToast(t(unlinkErrorKey(err), { tab: t('nav.timesheets') }), 'error');
+            if (err instanceof PersonElsewhereError) setReloadKey(k => k + 1);
         } finally {
             setUnlinkingId(null);
         }

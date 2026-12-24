@@ -137,6 +137,7 @@ const manager3: TranslationDict = {
     'tse.left': 'No longer works here',
     'tse.elsewhere': 'From another orchard',
     'tse.elsewhere_hint': 'Someone from another orchard? Type their exact code or full name.',
+    'staff.still_checked_in': 'Not unlinked: this person is still checked in. Check them out in {tab} first.',
 };
 
 export default manager3;

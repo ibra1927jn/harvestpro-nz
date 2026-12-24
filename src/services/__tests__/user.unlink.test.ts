@@ -26,10 +26,20 @@ beforeEach(() => {
       { id: 'moved', orchard_id: 'o2', status: 'active' },
       { id: 'no-account', orchard_id: 'o1', status: 'active' },
     ],
+    daily_attendance: [],
   });
   vi.spyOn(supabase, 'from').mockImplementation(((t: string) => db.from(t)) as never);
 });
 const row = (table: string, id: string) => db.tables[table].find(r => r.id === id);
+
+// Vincular a la persona equivocada le abría un turno que no trabajó: al día siguiente, sin
+// salida, y la semana de pago no se podía cerrar. Ahora la ficha el manager, con su botón
+it('linking someone to an orchard does not clock them in', async () => {
+  await userService.assignUserToOrchard('moved', 'o1');
+  expect(row('users', 'moved')?.orchard_id).toBe('o1');
+  expect(row('pickers', 'moved')).toMatchObject({ orchard_id: 'o1', status: 'active' });
+  expect(db.tables.daily_attendance).toEqual([]);
+});
 
 describe('unlinking someone from an orchard', () => {
   it('leaves alone a person who now works in another orchard, and says so', async () => {

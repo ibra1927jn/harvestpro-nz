@@ -108,7 +108,7 @@ describe('userServiceRepository.clearUserOrchard', () => {
     });
 });
 
-describe('userServiceRepository.findPickerById / verifyPickerState / findTodayAttendance', () => {
+describe('userServiceRepository.findPickerById / verifyPickerState', () => {
     it('findPickerById devuelve data o null', async () => {
         vi.spyOn(supabase, 'from').mockReturnValue(mockChain({ data: { id: 'p1' }, error: null }) as never);
         expect(await userServiceRepository.findPickerById('p1')).toEqual({ id: 'p1' });
@@ -119,13 +119,6 @@ describe('userServiceRepository.findPickerById / verifyPickerState / findTodayAt
         vi.spyOn(supabase, 'from').mockReturnValue(chain as never);
         const r = await userServiceRepository.verifyPickerState('p1');
         expect(r).toMatchObject({ orchard_id: 'o1', status: 'active' });
-    });
-
-    it('findTodayAttendance filtra picker + date', async () => {
-        const chain = mockChain({ data: { id: 'att1' }, error: null });
-        vi.spyOn(supabase, 'from').mockReturnValue(chain as never);
-        await userServiceRepository.findTodayAttendance('p1', '2026-04-18');
-        expect((chain.eq as ReturnType<typeof vi.fn>)).toHaveBeenNthCalledWith(1, 'picker_id', 'p1');
     });
 });
 
@@ -139,10 +132,5 @@ describe('userServiceRepository picker CRUD wrappers (updatePicker/insertPicker)
         vi.spyOn(supabase, 'from').mockReturnValue(mockChain({ data: null, error: { message: 'dup' } }) as never);
         const res = await userServiceRepository.insertPicker({ id: 'p1' });
         expect(res.error).toMatchObject({ message: 'dup' });
-    });
-
-    it('insertAttendance devuelve {error}', async () => {
-        vi.spyOn(supabase, 'from').mockReturnValue(mockChain({ data: null, error: null }) as never);
-        expect(await userServiceRepository.insertAttendance({ picker_id: 'p1' })).toEqual({ error: null });
     });
 });

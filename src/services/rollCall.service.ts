@@ -17,11 +17,14 @@
  * el desfase en el fichaje.
  */
 import { attendanceService } from './attendance.service';
+import { attendanceRepository } from '@/repositories/attendance.repository';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { logger } from '@/utils/logger';
+import { todayNZST } from '@/utils/nzst';
 import { appliedSkew, correctedNow } from '@/utils/phoneClock';
 import { orderGroupOf, personGroup } from './sync-queue/orderGroup';
 import { personFromPayload } from './rosterCache';
+import { attendanceOnPhone } from './phoneRoster';
 import type { AttendancePayload, PickerPayload } from './sync-processors/types';
 import type { AttendanceRecord, Picker } from '@/types';
 
@@ -144,6 +147,24 @@ export const rollCallService = {
 
     /** Lo que sigue en la cola de este móvil (para pintarlo como «pendiente de enviar») */
     listQueued: queuedItems,
+
+    /**
+     * ¿Sigue fichada en este huerto? Lo dice el servidor; sin señal o sin respuesta, lo que
+     * hay en el móvil. Una salida que espera en la cola ya cuenta.
+     */
+    async isCheckedIn(pickerId: string, orchardId: string): Promise<boolean> {
+        let shifts = attendanceOnPhone(useHarvestStore.getState().crew.filter(p => p.id === pickerId));
+        if (isOnline()) {
+            try {
+                const open = await attendanceRepository.getOpenShiftToday(pickerId, orchardId, todayNZST());
+                shifts = open ? [{ ...open, status: 'present' }] : [];
+            } catch (e) {
+                logger.warn('[RollCall] Could not read the open shift, using what is on the phone:', e);
+            }
+        }
+        const queued = (await queuedItems()).filter(q => q.picker_id === pickerId);
+        return applyQueuedRollCall(shifts, queued).some(s => s.orchard_id === orchardId && !s.check_out);
+    },
 
     /** Dadas de alta sin red (para este equipo, si se dice) y aún sin enviar: su fichaje va detrás */
     async listQueuedPeople(teamLeaderId?: string): Promise<Picker[]> {

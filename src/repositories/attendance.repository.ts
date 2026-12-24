@@ -54,6 +54,21 @@ export const attendanceRepository = {
         return data?.[0] ?? null;
     },
 
+    /** Turno de hoy en ese huerto que sigue abierto */
+    async getOpenShiftToday(pickerId: string, orchardId: string, today: string) {
+        const { data, error } = await supabase
+            .from('daily_attendance')
+            .select('id, picker_id, orchard_id, check_in, check_out')
+            .eq('picker_id', pickerId)
+            .eq('orchard_id', orchardId)
+            .eq('date', today)
+            .is('check_out', null)
+            .is('deleted_at', null)
+            .limit(1);
+        if (error) throw error;
+        return data?.[0] ?? null;
+    },
+
     /** Insert new attendance record */
     async insert(record: Record<string, unknown>) {
         const { data, error } = await supabase

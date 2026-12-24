@@ -19,7 +19,7 @@ import { useLeaveOnDay } from '@/hooks/useLeave';
 import { useToast } from '@/hooks/useToast';
 import Toast from '@/components/ui/Toast';
 import { logger } from '@/utils/logger';
-import { PersonElsewhereError } from '@/utils/personElsewhereError';
+import { unlinkErrorKey } from '@/utils/unlinkError';
 import { matchesSearch, searchWords } from '@/utils/searchText';
 import { PresenceBadge } from '@/components/common/PresenceBadge';
 import { presenceOf } from '@/services/presence';
@@ -57,7 +57,7 @@ const TeamsView: React.FC<TeamsViewProps> = ({
             await onRemoveUser(userId);
         } catch (err) {
             logger.error('[Teams] Unlink failed:', err);
-            showToast(t(err instanceof PersonElsewhereError ? 'staff.works_elsewhere' : 'staff.unlink_failed'), 'error');
+            showToast(t(unlinkErrorKey(err), { tab: t('nav.timesheets') }), 'error');
         }
     }), [onRemoveUser, showToast, t]);
 

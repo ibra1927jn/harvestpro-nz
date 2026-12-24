@@ -137,6 +137,7 @@ const manager3: TranslationDict = {
     'tse.left': 'Ya no trabaja aquí',
     'tse.elsewhere': 'De otro huerto',
     'tse.elsewhere_hint': '¿Alguien de otro huerto? Escribe su código exacto o su nombre completo.',
+    'staff.still_checked_in': 'Sin cambios: esta persona sigue fichada. Ficha antes su salida en {tab}.',
 };
 
 export default manager3;

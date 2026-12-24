@@ -511,17 +511,5 @@ describe('userServiceRepository', () => {
         const result = await repo.verifyPickerState('p1');
         expect(result?.status).toBe('active');
     });
-
-    it('findTodayAttendance returns data', async () => {
-        fromSpy.mockReturnValue(mockChain({ data: [{ id: 'a1' }], error: null }) as never);
-        const result = await repo.findTodayAttendance('u1', '2026-03-01');
-        expect(result).toEqual({ id: 'a1' });
-    });
-
-    it('insertAttendance returns error status', async () => {
-        fromSpy.mockReturnValue(mockChain({ error: null }) as never);
-        const { error } = await repo.insertAttendance({ picker_id: 'p1' });
-        expect(error).toBeNull();
-    });
 });
 
