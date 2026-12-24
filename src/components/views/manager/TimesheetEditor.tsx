@@ -31,6 +31,7 @@ import {
   isCheckOutBeforeCheckIn,
   isFlagged,
   isMealBreakMissing,
+  isOvernightTooLong,
 } from './timesheet-utils';
 import TimesheetRow from './TimesheetRow';
 import TimesheetBatchPanel from './TimesheetBatchPanel';
@@ -204,6 +205,10 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
     const updates = buildCorrectionUpdates(record, editValues);
     if (isCheckOutBeforeCheckIn(record, updates)) {
       showToast(t('tse.check_out_before_check_in'), 'warning');
+      return;
+    }
+    if (isOvernightTooLong(record, updates)) {
+      showToast(t('tse.overnight_too_long'), 'warning');
       return;
     }
 

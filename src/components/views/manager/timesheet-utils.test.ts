@@ -10,7 +10,7 @@ vi.mock('@/utils/logger', () => ({
 import {
     formatTimeForInput, formatTime, calculateHours, isAbnormal, nzTimeToIso,
     buildCorrectionUpdates, correctionFormFor, dailyTimesheetTotals, isMealBreakMissing,
-    buildBatchItems, isFlagged, isBreakUnfinished, isBreakMinutesValid, endsNextDay, isCheckOutBeforeCheckIn,
+    buildBatchItems, isFlagged, isBreakUnfinished, isBreakMinutesValid, endsNextDay, isCheckOutBeforeCheckIn, isOvernightTooLong,
 } from './timesheet-utils';
 
 describe('timesheet-utils', () => {
@@ -231,6 +231,18 @@ describe('shift that ends after midnight', () => {
         expect(isCheckOutBeforeCheckIn(day, {})).toBe(false);
     });
 
+    it('a forgotten check-out marked the next morning cannot be confirmed by correcting something else', () => {
+        // 07:00 → 07:30 del día siguiente (24.5 h): anotar el descanso la daba por revisada y pagaba las 24 h
+        const forgotten = { ...night, check_in: '2026-10-12T18:00:00Z', check_out: '2026-10-13T18:30:00Z', break_start: null, break_end: null };
+        const f = correctionFormFor(forgotten);
+        expect(isOvernightTooLong(forgotten, buildCorrectionUpdates(forgotten, { ...f, breakStart: '12:00' }))).toBe(true);
+        expect(isOvernightTooLong(forgotten, buildCorrectionUpdates(forgotten, { ...f, checkOut: '16:30' }))).toBe(false);
+        expect(isOvernightTooLong(night, buildCorrectionUpdates(night, form({ breakStart: '20:30' })))).toBe(false);
+        // Más de 14 h sin pasar de medianoche: como siempre, la hora que ve quien corrige
+        const long = { ...night, check_in: '2026-10-12T16:00:00Z', check_out: '2026-10-13T08:00:00Z' }; // 05:00 → 21:00
+        expect(isOvernightTooLong(long, buildCorrectionUpdates(long, correctionFormFor(long)))).toBe(false);
+    });
+
     it('works across the daylight saving change (Sunday 27-09-2026, 02:00 → 03:00)', () => {
         // Sábado 26 a las 18:00 (+12) → 03:30 del domingo (+13): 8.5 h
         const dst = { ...night, date: '2026-09-26', check_in: '2026-09-26T06:00:00Z', check_out: null, break_start: null };
@@ -274,6 +286,8 @@ describe('batch correction (#9)', () => {
         expect(isBreakUnfinished({ ...row, break_end: null })).toBe(true);
         expect(isFlagged({ ...row, break_end: null }, '2026-10-13')).toBe(true);
         expect(isBreakUnfinished({ ...row, break_end: '2026-10-12T23:30:00Z' })).toBe(false);
+        // Antes el servidor lo cerraba a la hora de salida y descontaba hasta 120 min
+        expect(isBreakUnfinished({ ...row, break_end: '2026-10-13T02:00:00+00:00', break_minutes: 120 })).toBe(true);
         // Aún trabajando: está en descanso, no falta nada
         expect(isBreakUnfinished({ ...row, check_out: null, break_end: null })).toBe(false);
         expect(isBreakUnfinished({ ...row, break_start: null, break_end: null })).toBe(false);

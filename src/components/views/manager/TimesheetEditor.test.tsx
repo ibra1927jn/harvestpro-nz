@@ -294,6 +294,24 @@ describe('TimesheetEditor', () => {
         expect(mockCorrectAttendance.mock.calls.at(-1)![1].check_out).toBe('2026-03-10T12:00:00.000Z');
     });
 
+    it('a check-out marked the next morning must be fixed before saving anything else', async () => {
+        mockGetAttendanceByDate.mockResolvedValue([
+            { ...mockRecords[0], check_in: '2026-03-10T07:00:00+13:00', check_out: '2026-03-11T07:30:00+13:00' },
+        ]);
+        render(<TimesheetEditor orchardId="o1" />);
+        await waitFor(() => screen.getByText('Alice Smith'));
+        fireEvent.click(screen.getByLabelText("Edit Alice Smith's timesheet"));
+        fireEvent.change(screen.getByPlaceholderText('Reason for correction *'), { target: { value: 'Break at noon' } });
+        fireEvent.change(screen.getByTitle('Break start time'), { target: { value: '12:00' } });
+        fireEvent.click(screen.getByLabelText('Save correction'));
+        expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('over 14 h'), 'warning');
+        expect(mockCorrectAttendance).not.toHaveBeenCalled();
+        fireEvent.change(screen.getByTitle('Check-out time'), { target: { value: '16:30' } });
+        fireEvent.click(screen.getByLabelText('Save correction'));
+        await waitFor(() => expect(mockCorrectAttendance).toHaveBeenCalled());
+        expect(mockCorrectAttendance.mock.calls.at(-1)![1].check_out).toBe('2026-03-10T03:30:00.000Z');
+    });
+
     it('shows empty state when no records for date', async () => {
         mockGetAttendanceByDate.mockResolvedValue([]);
         render(<TimesheetEditor orchardId="o1" />);

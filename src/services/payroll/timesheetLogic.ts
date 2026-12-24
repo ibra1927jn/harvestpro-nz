@@ -64,7 +64,7 @@ export interface AttendanceForTimesheet {
   check_in: string | null;
   check_out: string | null;
   break_start?: string | null;
-  /** null con el turno cerrado = nadie marcó el fin del descanso */
+  /** Fin del descanso (ver breakEndMissing) */
   break_end?: string | null;
   break_minutes?: number | null;
   verified_by: string | null;
@@ -75,6 +75,17 @@ export interface AttendanceForTimesheet {
   updated_at?: string;
   /** Corregida a mano (manage-attendance correct): un tramo largo ya está revisado */
   corrected_at?: string | null;
+}
+
+/**
+ * ¿Turno cerrado con un descanso que nadie terminó? Sin fin anotado, o cerrado
+ * por el servidor a la misma hora de la salida: así lo hacía hasta el
+ * 24-12-2026, descontando hasta 120 min, y esas filas no se han reescrito.
+ */
+export function breakEndMissing(a: Pick<AttendanceForTimesheet, 'check_out' | 'break_start' | 'break_end' | 'break_minutes'>): boolean {
+  if (!a.check_out || !a.break_start || a.break_end === undefined) return false;
+  if (a.break_end === null) return true;
+  return (a.break_minutes ?? 0) > PAY_RULES.mealBreakMinutes && Date.parse(a.break_end) === Date.parse(a.check_out);
 }
 
 /**
@@ -99,7 +110,7 @@ export function buildTimesheetEntry(
   const longShift = shiftNeedsReview({ checkIn: a.check_in, checkOut: a.check_out, corrected }, now);
   const hoursWorked = a.check_out ? (hoursFromDay ?? shift?.hours ?? 0) : 0;
   const staleOpen = !!a.check_in && !a.check_out && a.date < todayNZ;
-  const breakUnfinished = !!a.check_out && !!a.break_start && a.break_end === null;
+  const breakUnfinished = breakEndMissing(a);
   return {
     id: a.id,
     picker_id: a.picker_id,
