@@ -14,41 +14,31 @@
 | **Audit logs**              | 7 years          | Best practice; aligns with financial record rules |
 | **Bucket scan records**     | 7 years          | Linked to payroll calculations                    |
 
-## Automatic Purge Schedule (Future Implementation)
+## What Happens Today
 
-A scheduled Edge Function should be implemented to:
+**There is no automatic purge.** Nothing is archived or deleted when a period ends: records stay until someone deletes them by hand. The periods above are minimums to keep, not deletion dates that the system enforces.
 
-1. **Run weekly** — Every Monday at 03:00 NZST
-2. **Archive records** older than the retention period to cold storage (Supabase Storage bucket)
-3. **Delete archived records** from the main database after confirming archive integrity
-4. **Log every purge action** in the `audit_logs` table
+- The only scheduled clean-up in the database is the queue of push notifications.
+- Do **not** schedule the database function `cleanup_old_audit_logs()`. It is an old helper that nothing calls, and it deletes audit entries after 90 days, not 7 years.
+- When a person leaves, their account is closed and their devices are signed out. Their records and HR documents stay.
 
-### Recommended Implementation
-
-```sql
--- Example: Archive attendance records older than 6 years
-INSERT INTO attendance_archive
-SELECT * FROM daily_attendance
-WHERE check_in_time < NOW() - INTERVAL '6 years';
-
-DELETE FROM daily_attendance
-WHERE check_in_time < NOW() - INTERVAL '6 years';
-```
+An automatic purge needs a decision by the owner first: which data, after how long, and whether it is archived before it is deleted. Pay, attendance and leave history must never be part of it before the periods above.
 
 ## Data Subject Requests (IPP 6)
 
-- Users can request data export via `dataExportService.downloadAsJSON(userId)`
-- All export requests are logged in `audit_logs` for compliance tracking
-- Export includes: profile, attendance, scans, consent history, message count
+- A person asks their orchard manager or writes to privacy@harvestpro.nz. The answer is due within 20 working days.
+- **There is no export button in the app.** The answer is prepared by hand from the database.
+- `src/services/data-export.service.ts` is not connected to any screen and is not a complete answer: it does not work for pickers without an account, and it leaves out phone, contracts, leave, HR documents, pay and quality inspections.
+- Requests are not recorded by the system. Whoever answers keeps a note of the request, the date and what was sent.
 
 ## Data Deletion Requests (IPP 7)
 
-Right to erasure is limited by legal retention obligations:
+There is no deletion tool in the app either: it is done by hand, and limited by legal retention obligations:
 
 - Personal data linked to payroll/tax **cannot** be deleted before 7 years
-- Non-essential metadata (e.g., device fingerprints, analytics) **can** be deleted upon request
-- Deletion requests should be logged even if partially denied (legal basis must be cited)
+- Non-essential data (e.g., profile photo, phone number, push devices) **can** be deleted upon request
+- Keep a note of every request, also when it is partly refused (cite the legal basis)
 
 ---
 
-_Policy version: 1.0 — 19 March 2026_
+_Policy version: 1.1 — 24 December 2026_

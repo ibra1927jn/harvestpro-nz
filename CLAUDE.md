@@ -94,7 +94,11 @@ Version: 9.9.0
   20261023070000): mensajes nuevos, reacciones (Broadcast desde la base) y «Escribiendo…» (Broadcast, sin tabla)
 - Archivos sin red (adjuntos y notas de voz del chat, fotos de QC): tabla `pending_files`, cifrados, tope 50 MB
   (`services/pending-uploads.service.ts`); salen con la bandeja del chat / la cola QC_INSPECTION
-- Encrypt-before-write con AES-256-GCM
+- Qué se cifra en el dispositivo (AES-256-GCM, `dbCrypto`): el texto y el adjunto de los mensajes en cola y los bytes
+  de `pending_files`. El resto va SIN cifrar: `sync_queue`, fallidos, conflictos, `auth_cache`, localStorage y la copia
+  de respuestas del service worker. No prometer más en avisos ni documentos (lista: docs/legal/PRIVACY_POLICY.md 5.1)
+- Service worker: solo guarda las tablas de `OFFLINE_TABLES` (`public/sw-api-cache.js`), por persona y 7 días. Una
+  pantalla de campo que lea una tabla nueva sin red tiene que añadirla ahí; nunca RRHH, nómina, ni correo o teléfono
 - Dead letter queue para items fallidos
 - Cross-tab mutex via Web Locks API
 - Delta sync con 2-min buffer
