@@ -159,6 +159,19 @@ describe('changePassword', () => {
         expect(repo.updatePassword).not.toHaveBeenCalled();
     });
 
+    it('the first attempt was saved but its answer was lost: trying again is not «wrong password»', async () => {
+        repo.verifyPassword.mockResolvedValueOnce(true);
+        repo.updatePassword.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        expect(await changePassword('a@b.nz', 'oldpass123', 'newpass123', 'newpass123')).toMatchObject({ ok: false, error: { code: 'PASSWORD_FAILED' } });
+        repo.updatePassword.mockClear();
+        // La actual ya no vale; la nueva sí
+        repo.verifyPassword.mockImplementation(async (_email: string, password: string) => password === 'newpass123');
+        expect(await changePassword('a@b.nz', 'oldpass123', 'newpass123', 'newpass123')).toMatchObject({ ok: true });
+        expect(repo.updatePassword).not.toHaveBeenCalled();
+        // Una contraseña mal escrita sigue siendo un error
+        expect(await changePassword('a@b.nz', 'bad', 'another-1', 'another-1')).toMatchObject({ ok: false, error: { code: 'WRONG_PASSWORD' } });
+    });
+
     it('checks length, repeat and sameness locally first', async () => {
         expect(await changePassword('a@b.nz', 'old', 'short', 'short')).toMatchObject({ ok: false, error: { code: 'PASSWORD_TOO_SHORT' } });
         expect(await changePassword('a@b.nz', 'old', 'newpass123', 'other')).toMatchObject({ ok: false, error: { code: 'PASSWORD_MISMATCH' } });

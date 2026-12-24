@@ -182,6 +182,24 @@ export async function removeAvatar(userId: string, currentPath: string | null | 
 
 // ─── Contraseña ──────────────────────────────────────────────────────────────
 
+/**
+ * La que se mandó en un intento sin respuesta (mala señal): pudo quedar guardada, y al
+ * repetirlo la app decía «debe ser distinta» o «la actual no es correcta».
+ */
+let unanswered: string | null = null;
+
+async function savePassword(next: string): Promise<void> {
+    unanswered = next;
+    try {
+        await accountRepository.updatePassword(next);
+    } catch (e) {
+        // Con código, el servidor contestó que no
+        if ((e as { code?: string } | null)?.code) unanswered = null;
+        throw e;
+    }
+    unanswered = null;
+}
+
 /** Comprueba la contraseña actual (sin tocar la sesión) y pone la nueva */
 export async function changePassword(
     email: string,
@@ -198,13 +216,17 @@ export async function changePassword(
     let valid: boolean;
     try {
         valid = await accountRepository.verifyPassword(email, current);
+        if (!valid && next === unanswered && (await accountRepository.verifyPassword(email, next))) {
+            unanswered = null;
+            return Ok(null);
+        }
     } catch (e) {
         return Err('PASSWORD_FAILED', errorMessage(e), e);
     }
     if (!valid) return Err('WRONG_PASSWORD', 'current password rejected');
 
     try {
-        await accountRepository.updatePassword(next);
+        await savePassword(next);
     } catch (e) {
         return Err('PASSWORD_FAILED', errorMessage(e), e);
     }
@@ -219,13 +241,14 @@ export async function setNewPassword(next: string, repeat: string): Promise<Resu
     if (isOffline()) return Err('OFFLINE', 'No connection');
     if (next.length < PASSWORD_MIN) return Err('PASSWORD_TOO_SHORT', `min ${PASSWORD_MIN}`);
     if (next !== repeat) return Err('PASSWORD_MISMATCH', 'repeat differs');
+    const sentBefore = next === unanswered;
     try {
-        await accountRepository.updatePassword(next);
+        await savePassword(next);
     } catch (e) {
         const code = (e as { code?: string } | null)?.code;
-        if (code === 'same_password') return Err('PASSWORD_SAME', errorMessage(e), e);
+        if (code === 'same_password' && !sentBefore) return Err('PASSWORD_SAME', errorMessage(e), e);
         if (code === 'insufficient_aal') return Err('CODE_NEEDED', errorMessage(e), e);
-        return Err('PASSWORD_FAILED', errorMessage(e), e);
+        if (code !== 'same_password') return Err('PASSWORD_FAILED', errorMessage(e), e);
     }
     // La contraseña ya está cambiada: si esto falla no se deja a la persona fuera
     await accountRepository.signOutOtherDevices().catch(e =>
