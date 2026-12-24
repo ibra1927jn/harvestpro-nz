@@ -7,6 +7,7 @@
  * Los equipos se montan después (team leaders con cuenta, en Equipos).
  */
 import React, { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useTranslation } from '@/i18n';
 import { logger } from '@/utils/logger';
@@ -85,7 +86,7 @@ export default function SetupWizard({ onComplete, onCancel }: SetupWizardProps) 
         }
     };
 
-    return (
+    return createPortal(
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
             <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="setup-wizard-title" className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col animate-in fade-in zoom-in-95">
 
@@ -178,6 +179,7 @@ export default function SetupWizard({ onComplete, onCancel }: SetupWizardProps) 
                     </div>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }

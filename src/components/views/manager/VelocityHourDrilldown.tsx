@@ -7,6 +7,7 @@
  * - Slide-up en mobile, centrado en desktop.
  */
 import React, { useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useTranslation } from '@/i18n';
 import type { DrilldownData, DrilldownPickerRow } from '@/services/harvestMetrics/drilldown';
@@ -46,7 +47,7 @@ const VelocityHourDrilldown: React.FC<VelocityHourDrilldownProps> = ({ isOpen, d
 
     if (!isOpen) return null;
 
-    return (
+    return createPortal(
         /* Backdrop */
         <div
             className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm"
@@ -142,7 +143,8 @@ const VelocityHourDrilldown: React.FC<VelocityHourDrilldownProps> = ({ isOpen, d
                     )}
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

@@ -9,6 +9,7 @@
  * - Download via signed URL (5 min expiry)
  */
 import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
     hrDocumentsRepository,
@@ -306,9 +307,9 @@ const UploadModal: React.FC<UploadModalProps> = ({ orchardId, staff, onClose, on
         }
     };
 
-    return (
+    return createPortal(
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-            <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="hr-upload-title" className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="hr-upload-title" className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 dialog-panel">
                 <h3 id="hr-upload-title" className="font-bold text-lg">{t('hr.docs.upload_title')}</h3>
 
                 {err && <div role="alert" className="bg-red-50 border border-red-200 text-red-800 text-sm rounded px-3 py-2">{err}</div>}
@@ -403,7 +404,8 @@ const UploadModal: React.FC<UploadModalProps> = ({ orchardId, staff, onClose, on
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

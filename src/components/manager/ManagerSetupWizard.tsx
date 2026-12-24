@@ -10,6 +10,7 @@
  * ni filas, enlaza a «Estructura del huerto» (temporadas, bloques y filas).
  */
 import React, { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { settingsService } from '@/services/settings.service';
@@ -82,7 +83,7 @@ const ManagerSetupWizard: React.FC<ManagerSetupWizardProps> = ({ onComplete, onC
 
     const field = 'w-full px-3 py-2 rounded-lg border border-border-light text-sm bg-white';
 
-    return (
+    return createPortal(
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
             <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="manager-setup-title" className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
                 <div className="px-6 py-4 border-b border-border-light flex items-center justify-between">
@@ -141,7 +142,8 @@ const ManagerSetupWizard: React.FC<ManagerSetupWizardProps> = ({ onComplete, onC
                     </div>
                 </form>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

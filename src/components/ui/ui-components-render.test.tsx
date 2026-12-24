@@ -253,12 +253,12 @@ describe('ModalOverlay', () => {
     it('renders children inside overlay', async () => {
         const mod = await import('@/components/ui/ModalOverlay');
         const ModalOverlay = mod.default;
-        const { container } = render(
+        const { baseElement } = render(
             <ModalOverlay onClose={vi.fn()}>
                 <div>Modal Content</div>
             </ModalOverlay>
         );
-        expect(container.textContent).toContain('Modal Content');
+        expect(baseElement.textContent).toContain('Modal Content');
     });
 });
 

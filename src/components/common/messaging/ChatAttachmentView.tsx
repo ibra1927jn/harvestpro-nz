@@ -9,6 +9,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { chatAttachmentsService, formatBytes, formatDuration } from '@/services/chat-attachments.service';
 import { pendingFiles } from '@/services/pending-uploads.service';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useTranslation } from '@/i18n';
 import type { DBMessage } from '@/context/messaging.types';
@@ -46,13 +47,14 @@ const PhotoViewer: React.FC<{ url: string; name: string; onClose: () => void }> 
     const { t } = useTranslation();
     const ref = useRef<HTMLDivElement>(null);
     useDialogA11y(ref, { onClose });
-    return (
+    return createPortal(
         <div ref={ref} role="dialog" aria-modal="true" aria-label={name} className="fixed inset-0 z-[60] bg-slate-950/90 flex items-center justify-center p-4" onClick={onClose}>
             <button type="button" onClick={onClose} aria-label={t('common.close')} className="absolute top-4 right-4 size-11 rounded-full bg-white/10 text-white flex items-center justify-center hover:bg-white/20">
                 <span aria-hidden="true" className="material-symbols-outlined">close</span>
             </button>
             <img src={url} alt={name} className="max-w-full max-h-full object-contain rounded-lg" onClick={e => e.stopPropagation()} />
-        </div>
+        </div>,
+        document.body
     );
 };
 

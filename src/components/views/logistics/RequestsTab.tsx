@@ -5,6 +5,8 @@
 import React, { useState, useMemo } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
 import FilterBar from '@/components/ui/FilterBar';
+import Toast from '@/components/ui/Toast';
+import { useToast } from '@/hooks/useToast';
 import {
     TransportRequest, Tractor,
     assignVehicleToRequest, completeTransportRequest, cancelTransportRequest
@@ -43,7 +45,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
     const [selectedVehicle, setSelectedVehicle] = useState('');
     // Por defecto sin carretillas: mueven bins dentro de la zona, no entre zonas
     const [vehicleType, setVehicleType] = useState<TransportVehicleFilter>('not_forklift');
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const { toast, showToast: show, hideToast } = useToast();
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
 
@@ -62,8 +64,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
     }), [requests, searchQuery, activeFilters]);
 
     const showToast = (message: string, type: 'success' | 'error' = 'success') => {
-        setToast({ message, type });
-        setTimeout(() => setToast(null), 3000);
+        show(message, type);
     };
 
     const availableTractors = vehiclesForTransport(tractors, vehicleType);
@@ -101,16 +102,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
 
     return (
         <div className="space-y-3 relative">
-            {/* Toast */}
-            {toast && (
-                <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2
-                    ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
-                    <span aria-hidden="true" className="material-symbols-outlined text-sm">
-                        {toast.type === 'success' ? 'check_circle' : 'warning'}
-                    </span>
-                    {toast.message}
-                </div>
-            )}
+            {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
 
             {/* Read-only badge */}
             {readOnly && (

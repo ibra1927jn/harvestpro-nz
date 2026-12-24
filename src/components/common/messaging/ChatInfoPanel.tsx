@@ -9,6 +9,7 @@
  * - Adjuntos compartidos (de los mensajes cargados).
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useTranslation } from '@/i18n';
 import { roleLabel } from '@/i18n/roleLabel';
@@ -96,7 +97,7 @@ const ChatInfoPanel: React.FC<Props> = ({
 
     const personName = (p: ChatParticipant) => (p.id === appUserId ? t('chat.you') : p.full_name || t('chat.unknown_person'));
 
-    return (
+    return createPortal(
         <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40" onClick={onClose}>
             <div ref={ref} role="dialog" aria-modal="true" aria-label={t('chat.info')}
                 className="w-full max-w-sm h-full bg-white shadow-2xl flex flex-col overflow-y-auto" onClick={e => e.stopPropagation()}>
@@ -240,7 +241,8 @@ const ChatInfoPanel: React.FC<Props> = ({
                     )}
                 </section>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

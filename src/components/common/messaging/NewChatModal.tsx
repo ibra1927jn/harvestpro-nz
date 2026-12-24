@@ -2,6 +2,7 @@
  * NewChatModal — Create new DM or group conversation
  */
 import React, { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { getAvatarColor, getRoleBadge } from './messagingHelpers';
 import { useTranslation } from '@/i18n';
@@ -46,7 +47,7 @@ const NewChatModal: React.FC<Props> = ({
         u.id !== currentUserId && u.name.toLowerCase().includes(search.toLowerCase())
     );
 
-    return (
+    return createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onClick={onClose}>
             <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('chat.new_chat')} className="bg-white rounded-3xl w-full max-w-md overflow-hidden flex flex-col max-h-[85vh] shadow-2xl" onClick={e => e.stopPropagation()}>
                 {/* Header */}
@@ -134,7 +135,8 @@ const NewChatModal: React.FC<Props> = ({
                     </div>
                 )}
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

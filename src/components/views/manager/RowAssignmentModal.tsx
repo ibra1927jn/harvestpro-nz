@@ -4,6 +4,7 @@
  * Sub-components: RowTeamDisplay, RowGrid
  */
 import React, { useState, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useHarvestStore as useHarvest } from '@/stores/useHarvestStore';
 import { Picker } from '@/types';
@@ -114,9 +115,9 @@ const RowAssignmentModal: React.FC<RowAssignmentModalProps> = ({ onClose, initia
         }
     };
 
-    return (
+    return createPortal(
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={onClose}>
-            <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('pd.assign_rows')} className="bg-white w-full max-w-sm rounded-2xl shadow-2xl relative overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('pd.assign_rows')} className="bg-white w-full max-w-sm rounded-2xl shadow-2xl relative dialog-panel" onClick={(e) => e.stopPropagation()}>
                 {/* Header */}
                 <div className="px-5 pt-5 pb-3 border-b border-slate-100">
                     <div className="flex items-center justify-between">
@@ -252,7 +253,8 @@ const RowAssignmentModal: React.FC<RowAssignmentModalProps> = ({ onClose, initia
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

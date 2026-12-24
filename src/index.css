@@ -470,6 +470,16 @@ html.dark body {
 /* =========================================
    MODAL OVERLAYS
    ========================================= */
+/* Nunca más alto que la parte visible de la pantalla (barra del navegador, móvil
+   tumbado): lo que no cabe se desplaza por dentro y los botones se alcanzan.
+   vh es para navegadores sin dvh */
+.dialog-panel {
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 [class*='bg-black\\/'] {
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);

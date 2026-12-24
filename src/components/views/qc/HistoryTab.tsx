@@ -7,6 +7,7 @@
  * que dijeron no estar informadas o no estar a gusto en el equipo.
  */
 import { useState, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import EmptyState from '@/components/ui/EmptyState';
 import FilterBar from '@/components/ui/FilterBar';
@@ -214,7 +215,7 @@ export default function HistoryTab({ inspections, crew, canViewWellbeing = false
             </div>
 
             {/* Lightbox overlay */}
-            {lightboxUrl && (
+            {lightboxUrl && createPortal(
                 <div
                     className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
                     onClick={() => setLightboxUrl(null)}
@@ -238,7 +239,8 @@ export default function HistoryTab({ inspections, crew, canViewWellbeing = false
                             <span aria-hidden="true" className="material-symbols-outlined text-text-sub">close</span>
                         </button>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
         </>
     );
