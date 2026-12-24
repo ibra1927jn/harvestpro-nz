@@ -11,6 +11,8 @@ function mockChain(result: { data?: unknown; error?: unknown }) {
         select: vi.fn(() => chain),
         eq: vi.fn(() => chain),
         upsert: vi.fn(() => chain),
+        update: vi.fn(() => chain),
+        lt: vi.fn(() => chain),
         single: vi.fn(() => chain),
         then: (onF?: (v: unknown) => unknown, onR?: (r: unknown) => unknown) =>
             Promise.resolve(result).then(onF, onR),
@@ -64,5 +66,20 @@ describe('settingsRepository.upsert', () => {
             { orchard_id: 'o1', piece_rate: 7, min_wage_rate: 24 },
             { onConflict: 'orchard_id' },
         );
+    });
+});
+
+describe('settingsRepository.raiseBucketsTarget', () => {
+    it('only raises: the database checks the stored value is lower', async () => {
+        const chain = mockChain({ data: [{ orchard_id: 'o1' }], error: null });
+        fromSpy.mockReturnValue(chain as never);
+        expect(await settingsRepository.raiseBucketsTarget('o1', 4)).toBe(true);
+        expect(chain.update).toHaveBeenCalledWith({ min_buckets_per_hour: 4 });
+        expect(chain.lt).toHaveBeenCalledWith('min_buckets_per_hour', 4);
+    });
+
+    it('says false when somebody already set a higher one', async () => {
+        fromSpy.mockReturnValue(mockChain({ data: [], error: null }) as never);
+        expect(await settingsRepository.raiseBucketsTarget('o1', 4)).toBe(false);
     });
 });

@@ -7,9 +7,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
 const updateHarvestSettings = vi.fn();
+const raiseBucketsTarget = vi.fn();
 vi.mock('@/services/settings.service', () => ({
     settingsService: {
         updateHarvestSettings: (...a: unknown[]) => updateHarvestSettings(...a),
+        raiseBucketsTarget: (...a: unknown[]) => raiseBucketsTarget(...a),
         getHarvestSettings: vi.fn().mockResolvedValue(null),
     },
 }));
@@ -29,6 +31,7 @@ describe('useSettings — handleSave', () => {
     beforeEach(() => {
         vi.restoreAllMocks();
         updateHarvestSettings.mockReset().mockResolvedValue({ ok: true });
+        raiseBucketsTarget.mockReset().mockResolvedValue(true);
         vi.spyOn(supabase, 'from').mockReturnValue(orchardsQuery() as never);
         act(() => {
             useHarvestStore.setState(s => ({
@@ -158,7 +161,28 @@ describe('useSettings — handleSave', () => {
         const { result } = renderHook(() => useSettings());
         act(() => result.current.handleChange('target_tons', 50));
         await act(async () => { await result.current.handleSave(); });
-        expect(updateHarvestSettings).toHaveBeenCalledWith('o1', { target_tons: 50, min_buckets_per_hour: 4 });
+        // Aparte y solo hacia arriba: mandarlo junto devolvía a 4 el 7 que acababa de poner otra persona
+        expect(updateHarvestSettings).toHaveBeenCalledWith('o1', { target_tons: 50 });
+        expect(raiseBucketsTarget).toHaveBeenCalledWith('o1', 4);
+        expect(useHarvestStore.getState().settings?.min_buckets_per_hour).toBe(4);
+    });
+
+    it('si otra persona ya puso un objetivo más alto, la subida automática no lo da por guardado', async () => {
+        raiseBucketsTarget.mockResolvedValue(false);
+        act(() => useHarvestStore.setState(s => ({ settings: { ...s.settings, min_buckets_per_hour: 2 } })));
+        const { result } = renderHook(() => useSettings());
+        act(() => result.current.handleChange('shift_start_time', '06:15'));
+        await act(async () => { await result.current.handleSave(); });
+        expect(useHarvestStore.getState().settings).toMatchObject({ shift_start_time: '06:15', min_buckets_per_hour: 2 });
+        expect(result.current.saveStatus).toBe('saved');
+    });
+
+    it('sin subida automática no hay segunda escritura', async () => {
+        const { result } = renderHook(() => useSettings());
+        act(() => result.current.handleChange('min_buckets_per_hour', 7));
+        await act(async () => { await result.current.handleSave(); });
+        expect(updateHarvestSettings).toHaveBeenCalledWith('o1', { min_buckets_per_hour: 7 });
+        expect(raiseBucketsTarget).not.toHaveBeenCalled();
     });
 
     it('setGeneralRate (precio de hoy del editor) no marca cambios y recalcula el mínimo de cubetas/hora', () => {

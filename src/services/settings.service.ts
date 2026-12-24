@@ -43,4 +43,15 @@ export const settingsService = {
             return { ok: false, reason };
         }
     },
+
+    /** Sube el objetivo de cubetas/hora al mínimo legal; false si ya había uno igual o más alto (o no se pudo) */
+    async raiseBucketsTarget(orchardId: string, floor: number): Promise<boolean> {
+        try {
+            return await settingsRepository.raiseBucketsTarget(orchardId, floor);
+        } catch (error) {
+            // Lo que cambió la persona ya está guardado; esto se repite al guardar la próxima vez
+            logger.warn('[SettingsService] Buckets target not raised:', error);
+            return false;
+        }
+    },
 };

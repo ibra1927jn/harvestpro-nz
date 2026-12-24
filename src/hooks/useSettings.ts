@@ -187,10 +187,8 @@ export function useSettings() {
             const touched = edited.current;
             const payload: Partial<Pick<HarvestSettings, EditableField>> = {};
             if (touched.has('min_wage_rate') && canEditMinWage) payload.min_wage_rate = Number(formData.min_wage_rate);
-            // La pantalla lo sube sola al mínimo legal: también cuenta como cambio
-            if (touched.has('min_buckets_per_hour') || Number(formData.min_buckets_per_hour) !== settings?.min_buckets_per_hour) {
-                payload.min_buckets_per_hour = Number(formData.min_buckets_per_hour);
-            }
+            const buckets = Number(formData.min_buckets_per_hour);
+            if (touched.has('min_buckets_per_hour')) payload.min_buckets_per_hour = buckets;
             if (touched.has('target_tons')) payload.target_tons = Number(formData.target_tons);
             if (touched.has('shift_start_time')) payload.shift_start_time = formData.shift_start_time;
             const result = await settingsService.updateHarvestSettings(orchardId, payload);
@@ -204,8 +202,12 @@ export function useSettings() {
             for (const field of Object.keys(payload) as EditableField[]) {
                 if (latestForm.current[field] === formData[field]) touched.delete(field);
             }
+            // Lo que la pantalla subió sola al mínimo legal va aparte y solo hacia arriba:
+            // mandado junto, bajaba el objetivo que otra persona acababa de poner
+            const raised = payload.min_buckets_per_hour === undefined && buckets > (settings?.min_buckets_per_hour ?? 0)
+                && await settingsService.raiseBucketsTarget(orchardId, buckets);
             // Ya está guardado: solo actualizar la pantalla (sin volver a escribir)
-            useHarvestStore.setState(state => ({ settings: { ...state.settings, ...payload } }));
+            useHarvestStore.setState(state => ({ settings: { ...state.settings, ...payload, ...(raised && { min_buckets_per_hour: buckets }) } }));
             setSaveStatus('saved');
             setHasChanges(touched.size > 0);
         } catch (e) {
