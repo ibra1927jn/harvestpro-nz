@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MissingRulesNotice, WeekendHolidayNotice } from './WeekendHolidayNotice';
+import { LateBucketsNotice, MissingRulesNotice, WeekendHolidayNotice } from './WeekendHolidayNotice';
 import { NZ_PUBLIC_HOLIDAYS, NZ_WEEKEND_HOLIDAYS } from '@/constants/nz-law';
 import { NZ_MIN_WAGE_HISTORY } from '@/services/harvestMetrics/pay';
+import { PayrollResultSchema } from '@/schemas/api.schemas';
 
 const show = (start: string, end: string) => render(<WeekendHolidayNotice start={start} end={end} />);
 const weekday = (ymd: string) => new Date(`${ymd}T00:00:00Z`).getUTCDay();
@@ -53,5 +54,27 @@ describe('MissingRulesNotice', () => {
   it('warns when the week is beyond the list of public holidays', () => {
     const next = Number([...NZ_PUBLIC_HOLIDAYS].sort().pop()!.slice(0, 4)) + 1;
     expect(notice(`${next}-01-02`)).toContain(`public holidays for ${next}`);
+  });
+});
+
+describe('LateBucketsNotice', () => {
+  const day = (extra: object) => ({
+    date: '2026-10-13', segments: [], hours: 5, breakMinutes: 0, buckets: 2, bucketsByVariety: {}, pieceEarnings: 13,
+    topUp: 0, total: 13, belowMinimum: false, estimated: false, isPublicHoliday: false, ...extra,
+  });
+  const person = (name: string, extra: object) => ({
+    picker_id: name, picker_name: name, buckets: 2, hours_worked: 5, piece_rate_earnings: 13, hourly_rate: 2.6,
+    minimum_required: 0, top_up_required: 0, total_earnings: 13, is_below_minimum: false, days: [day({}), day(extra)],
+  });
+  // Tal como llega del servidor: el esquema quita lo que no conoce
+  const pickers = (...people: object[]) => PayrollResultSchema.shape.picker_breakdown.parse(people);
+
+  it('names who has buckets from well after the check-out', () => {
+    render(<LateBucketsNotice pickers={pickers(person('Ana', { lateBuckets: true }), person('Bo', {}))} />);
+    expect(screen.getByRole('note').textContent).toMatch(/after the last check-out: Ana\./);
+  });
+
+  it('nothing when nobody does', () => {
+    expect(render(<LateBucketsNotice pickers={pickers(person('Bo', {}))} />).container).toBeEmptyDOMElement();
   });
 });

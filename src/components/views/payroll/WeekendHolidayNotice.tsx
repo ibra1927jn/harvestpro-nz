@@ -8,6 +8,8 @@ import { weekendHolidaysIn } from '@/constants/nz-law';
 import { holidaysKnownOn, minWageKnownOn } from '@/services/harvestMetrics/pay';
 import { useTranslation } from '@/i18n';
 import { formatNZDate } from '@/utils/nzFormat';
+import type { PickerBreakdown } from '@/services/payroll.service';
+import { namePreview } from './payrollTabsLogic';
 
 export const WeekendHolidayNotice: React.FC<{ start: string; end: string }> = ({ start, end }) => {
     const { t } = useTranslation();
@@ -40,5 +42,21 @@ export const MissingRulesNotice: React.FC<{ end: string }> = ({ end }) => {
             {!holidays && <p>{t('pay.holidays_missing', { year: end.slice(0, 4) })}</p>}
             {!minWage && <p>{t('pay.min_wage_missing')}</p>}
         </div>
+    );
+};
+
+/**
+ * Aviso si hay cubetas de bastante después de la última salida del día: o la
+ * salida está mal puesta (y faltan horas por pagar) o son de otra persona. Las
+ * cubetas se pagan igual; el día sale marcado en el detalle de la persona.
+ */
+export const LateBucketsNotice: React.FC<{ pickers: readonly PickerBreakdown[] }> = ({ pickers }) => {
+    const { t } = useTranslation();
+    const names = pickers.filter(p => p.days?.some(d => d.lateBuckets)).map(p => p.picker_name);
+    if (names.length === 0) return null;
+    return (
+        <p role="note" data-testid="late-buckets-notice" className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm font-semibold text-amber-900">
+            {t('pay.late_buckets', { names: namePreview(names) })}
+        </p>
     );
 };

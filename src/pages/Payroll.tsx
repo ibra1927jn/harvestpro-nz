@@ -15,7 +15,7 @@ import { usePayroll } from '@/hooks/usePayroll';
 import { SummaryCard, PayrollDashboard, TimesheetsTab, WageCalculatorTab, ExportTab } from '@/components/views/payroll/PayrollTabs';
 import ExportHistoryTab from '@/components/views/payroll/ExportHistoryTab';
 import { PayWeekCloseBar } from '@/components/views/payroll/PayWeekCloseBar';
-import { MissingRulesNotice, WeekendHolidayNotice } from '@/components/views/payroll/WeekendHolidayNotice';
+import { LateBucketsNotice, MissingRulesNotice, WeekendHolidayNotice } from '@/components/views/payroll/WeekendHolidayNotice';
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
 import { UnclosedShiftsAlert } from '@/components/common/UnclosedShiftsAlert';
@@ -91,6 +91,7 @@ const Payroll: React.FC = () => {
 
             <WeekendHolidayNotice start={pay.week.start} end={pay.week.end} />
             <MissingRulesNotice end={pay.week.end} />
+            {!unread && <LateBucketsNotice pickers={pay.pickers} />}
 
             {pay.status === 'stale' && <SavedCopyNotice onRetry={pay.reload} className="mb-4" />}
 

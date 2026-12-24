@@ -721,6 +721,11 @@ export interface PayDay {
      * solo hasta el tope y hay que revisarlo (solo aparece cuando es true)
      */
     needsReview?: true;
+    /**
+     * Hay cubetas de bastante después de la salida (más de una hora): se pagan
+     * igual, pero conviene revisar las horas (solo aparece cuando es true)
+     */
+    lateBuckets?: true;
 }
 
 export interface PickerRangePay {
@@ -1032,6 +1037,22 @@ interface DayContext {
     nowMs: number;
 }
 
+/**
+ * Una hora después de la salida ya no es contar las últimas cubetas: o la salida
+ * está mal puesta (y faltan horas) o son de otra persona. Se pagan y se avisa.
+ */
+const LATE_BUCKET_MS = 60 * 60_000;
+
+/** ¿Alguna cubeta es de bastante después de una salida y no la cubre otro tramo? */
+function hasLateBuckets(rows: ReadonlyArray<AttendanceRow>, scans: ReadonlyArray<ScanForPay>): boolean {
+    const shifts = rows
+        .map(r => ({ start: toMs(r.checkIn), end: toMs(r.checkOut) }))
+        .filter((x): x is { start: number; end: number | null } => x.start !== null);
+    return scans.some(s =>
+        shifts.some(x => x.end !== null && s.ms > x.end)
+        && shifts.every(x => s.ms < x.start || (x.end !== null && s.ms > x.end + LATE_BUCKET_MS)));
+}
+
 /** Detalle de pago de un día de una persona, o null si no hay nada que pagar */
 function payDayOf(date: string, rows: AttendanceRow[], dayScans: ScanForPay[], ctx: DayContext): PayDay | null {
     const h = dayHours(rows, dayScans, date === ctx.today, ctx.nowMs);
@@ -1068,6 +1089,7 @@ function payDayOf(date: string, rows: AttendanceRow[], dayScans: ScanForPay[], c
         estimated: h.estimated || hasStaleOpen,
         isPublicHoliday: holiday,
         ...(h.needsReview ? { needsReview: true as const } : {}),
+        ...(hasLateBuckets(rows, dayScans) ? { lateBuckets: true as const } : {}),
     };
 }
 

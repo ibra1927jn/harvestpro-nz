@@ -45,6 +45,8 @@ const payroll: TranslationDict = {
     'pay.weekend_holiday_hint': 'Por ley, quien trabaja normalmente ese día del fin de semana tiene el festivo ese mismo día: hora y media por lo trabajado y un día alternativo. Para esa persona, la otra fecha es un día normal. La app no sabe los días habituales de cada uno: revísalo a mano antes de cerrar la semana.',
     'pay.holidays_missing': 'La app aún no tiene los festivos de {year}: ningún día de ese año se paga como festivo. Compruébalos a mano.',
     'pay.min_wage_missing': 'La app aún no tiene el salario mínimo legal de esta semana y usa el del año anterior. Comprueba el nuevo a mano antes de cerrar la semana.',
+    'pay.late_buckets': 'Cubetas escaneadas más de 1 h después de la última salida: {names}. Se pagan; revisa las horas en la hoja de horas.',
+    'pay.late_buckets_day': 'Cubetas tras la salida',
     'pay.estimated_review': 'Estimado · revisar',
     'pay.no_checkin': 'Sin entrada · horas estimadas por escaneos',
     'pay.open': '(abierto)',
