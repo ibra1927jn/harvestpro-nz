@@ -1699,6 +1699,7 @@ export type Database = {
           elsewhere_orchard_name: string | null
         }[]
       }
+      reopen_day: { Args: { p_orchard_id: string; p_date: string; p_reason: string }; Returns: boolean }
       check_invitation: {
         Args: { p_token: string }
         Returns: { status: string; email: string | null; full_name: string | null }[]
