@@ -399,7 +399,7 @@ export const TimesheetApprovalSchema = z.object({
   // Se ignora: quien aprueba es siempre quien llama. La pantalla de Nómina
   // manda 'current_user' (no es un UUID) y antes toda aprobación daba 400.
   verified_by: z.string().optional(),
-  current_updated_at: z.string().optional(),
+  current_updated_at: z.string().datetime({ offset: true }).optional(),
 }).superRefine((v, ctx) => {
   // Rechazar vuelve la hoja a quien la corrige: sin motivo no sabe qué cambiar (B10)
   if (v.decision === 'reject' && (!v.reason || v.reason.length < 3 || v.reason.length > 200)) {
@@ -412,7 +412,7 @@ export const TimesheetApprovalSchema = z.object({
 export const TimesheetBatchApprovalSchema = z.object({
   items: z.array(z.object({
     attendance_id: z.string().uuid('attendance_id must be a valid UUID'),
-    current_updated_at: z.string().optional(),
+    current_updated_at: z.string().datetime({ offset: true }).optional(),
   })).min(1).max(500),
 });
 

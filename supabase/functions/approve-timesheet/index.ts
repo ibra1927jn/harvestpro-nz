@@ -10,8 +10,8 @@ import {
     TimesheetBatchApprovalSchema,
 } from '../_shared/security.ts'
 import { writeAudit } from '../_shared/audit.ts'
-import { dbFailure } from '../_shared/errors.ts'
-import { fetchInChunks } from '../_shared/fetch-in-chunks.ts'
+import { lockedPeriodError } from '../_shared/attendance-access.ts'
+import { type DbError, dbFailure } from '../_shared/errors.ts'
 
 /**
  * approve-timesheet — aprobar o rechazar una hoja de horas (con bloqueo optimista)
@@ -24,8 +24,32 @@ import { fetchInChunks } from '../_shared/fetch-in-chunks.ts'
  * - Turno sin salida: no se aprueba (409 SHIFT_OPEN); turno de más de 14 h
  *   sin corregir tampoco (409 LONG_SHIFT, trigger de la BD); rechazar pide
  *   motivo de 3 a 200 caracteres.
+ * - Solo se decide sobre la versión que se vio (current_updated_at): si alguien
+ *   corrigió la hoja mientras tanto no cambia nada. Lo comprueba la BD con la
+ *   fila bloqueada, hoja a hoja también en un lote.
  * - Cada decisión queda en audit_logs.
  */
+
+/** Alguien cambió la hoja después de cargarla (PT409 de review_timesheet) */
+const isChanged = (error: DbError) => Boolean(error.message?.includes('TIMESHEET_CHANGED'))
+
+/** Error de review_timesheet → motivo para quien revisa, igual sola que en un lote */
+function reviewFailure(error: DbError, decision: 'approve' | 'reject'): Error {
+    const message = error.message ?? ''
+    if (isChanged(error)) return new Error('Timesheet has been modified since you loaded it. Please refresh and try again.')
+    if (error.code === '42501') return new AuthError(message, 403)
+    if (message.includes('SHIFT_OPEN')) {
+        return new AuthError('SHIFT_OPEN: this shift has no check-out yet and cannot be approved', 409)
+    }
+    if (message.includes('LONG_SHIFT')) {
+        return new AuthError('LONG_SHIFT: this shift is longer than 14 hours and has not been corrected. Fix the check-out time in Timesheet before approving it.', 409)
+    }
+    if (message.includes('REJECTION_REASON')) {
+        return new AuthError('REJECTION_REASON: a rejection needs a reason of 3 to 200 characters', 400)
+    }
+    return lockedPeriodError(message) ?? dbFailure(`Failed to ${decision} timesheet`, error)
+}
+
 serve(async (req) => {
     const preflight = handlePreflight(req)
     if (preflight) return preflight
@@ -45,27 +69,23 @@ serve(async (req) => {
         // (permisos, semana cerrada) y deja su línea en audit_logs.
         if (Array.isArray(body?.items)) {
             const { items } = TimesheetBatchApprovalSchema.parse(body)
-            const ids = items.map(i => i.attendance_id)
-            const currentRows = await fetchInChunks<{ id: string; updated_at: string | null }>(ids, (chunk, from, to) =>
-                supabase.from('daily_attendance').select('id, updated_at').in('id', chunk).order('id').range(from, to))
-            const currentById = new Map(currentRows.map(r => [r.id, r.updated_at]))
             const results: { attendance_id: string; status: 'approved' | 'conflict' | 'error'; updated_at?: string; reason?: string }[] = []
             const auditRows: Record<string, unknown>[] = []
             const now = new Date().toISOString()
             for (const item of items) {
-                const serverTs = currentById.get(item.attendance_id)
-                if (item.current_updated_at && serverTs && Math.abs(new Date(serverTs).getTime() - new Date(item.current_updated_at).getTime()) > 1000) {
-                    results.push({ attendance_id: item.attendance_id, status: 'conflict', reason: 'MODIFIED_SINCE_LOADED' })
-                    continue
-                }
                 const { data: rows, error } = await supabase.rpc('review_timesheet', {
                     p_attendance_id: item.attendance_id,
                     p_decision: 'approve',
                     p_reason: null,
+                    p_expected_updated_at: item.current_updated_at ?? null,
                 })
+                if (error && isChanged(error)) {
+                    results.push({ attendance_id: item.attendance_id, status: 'conflict', reason: 'MODIFIED_SINCE_LOADED' })
+                    continue
+                }
                 const updated = (rows as { id: string; updated_at: string }[] | null)?.[0]
                 if (error || !updated) {
-                    results.push({ attendance_id: item.attendance_id, status: 'error', reason: error?.message ?? 'no row returned' })
+                    results.push({ attendance_id: item.attendance_id, status: 'error', reason: error ? reviewFailure(error, 'approve').message : 'no row returned' })
                     continue
                 }
                 results.push({ attendance_id: item.attendance_id, status: 'approved', updated_at: updated.updated_at })
@@ -89,50 +109,14 @@ serve(async (req) => {
 
         const { attendance_id, current_updated_at, decision, reason } = TimesheetApprovalSchema.parse(body)
 
-        // ── Optimistic Locking Check ─────────────────
-        if (current_updated_at) {
-            const { data: current, error: currentErr } = await supabase
-                .from('daily_attendance')
-                .select('updated_at')
-                .eq('id', attendance_id)
-                .maybeSingle()
-            if (currentErr) throw dbFailure('Timesheet lookup failed', currentErr)
-
-            // L-4: Use numeric timestamp comparison to avoid ISO string format differences
-            if (current && current.updated_at) {
-                const serverTs = new Date(current.updated_at).getTime()
-                const clientTs = new Date(current_updated_at).getTime()
-                if (Math.abs(serverTs - clientTs) > 1000) {  // 1s tolerance for rounding
-                    throw new Error(
-                        'Timesheet has been modified since you loaded it. ' +
-                        'Please refresh and try again.'
-                    )
-                }
-            }
-        }
-
         // ── Aprobar / rechazar (reglas en la BD) ─────
         const { data: rows, error: reviewErr } = await supabase.rpc('review_timesheet', {
             p_attendance_id: attendance_id,
             p_decision: decision,
             p_reason: decision === 'reject' ? (reason ?? null) : null,
+            p_expected_updated_at: current_updated_at ?? null,
         })
-        if (reviewErr) {
-            if (reviewErr.code === '42501') throw new AuthError(reviewErr.message, 403)
-            if (reviewErr.message?.includes('SHIFT_OPEN')) {
-                throw new AuthError('SHIFT_OPEN: this shift has no check-out yet and cannot be approved', 409)
-            }
-            if (reviewErr.message?.includes('LONG_SHIFT')) {
-                throw new AuthError('LONG_SHIFT: this shift is longer than 14 hours and has not been corrected. Fix the check-out time in Timesheet before approving it.', 409)
-            }
-            if (reviewErr.message?.includes('REJECTION_REASON')) {
-                throw new AuthError('REJECTION_REASON: a rejection needs a reason of 3 to 200 characters', 400)
-            }
-            if (reviewErr.message?.includes('PAY_WEEK_CLOSED')) {
-                throw new AuthError('PAY_WEEK_CLOSED: the pay week of this timesheet is closed. Reopen it to change timesheets.', 409)
-            }
-            throw dbFailure(`Failed to ${decision} timesheet`, reviewErr)
-        }
+        if (reviewErr) throw reviewFailure(reviewErr, decision)
         const updated = (rows as { id: string; picker_id: string; verified_by: string | null; rejected_by: string | null; updated_at: string }[] | null)?.[0]
         if (!updated) throw new Error(`Failed to ${decision} timesheet: no row returned`)
 

@@ -7,6 +7,7 @@
  *   pasajeros (retry / 503): el móvil los guarda y los reintenta;
  * - un cierre a medias no deja la semana bloqueada: la marca caduca, y se
  *   suelta si algo está pendiente;
+ * - aprobar mientras se cierra dice que se está cerrando, también en lote;
  * - dos cierres a la vez: el segundo recibe 409.
  * Necesita la migración 20261224030000_pay_week_closing.
  */
@@ -79,6 +80,17 @@ Deno.test({ name: 'close-pay-week: nothing saved is left out of the paid snapsho
             const fix = await correct()
             assertEquals(fix.status, 503, show(fix))
             assertStringIncludes(fix.text, 'PAY_WEEK_CLOSING')
+            // Aprobar tampoco, y se dice por qué: sola (503) y en lote (motivo sin el texto de la BD)
+            const one = await call('approve-timesheet', { token: payroll.token, body: { attendance_id: att!.id } })
+            assertEquals(one.status, 503, show(one))
+            const many = await call<{ results: { status: string; reason?: string }[] }>('approve-timesheet', {
+                token: payroll.token, body: { items: [{ attendance_id: att!.id }, { attendance_id: crypto.randomUUID() }] },
+            })
+            assertEquals(many.json.results?.[0]?.status, 'error', show(many))
+            for (const text of [one.text, many.json.results[0].reason ?? '']) {
+                assertStringIncludes(text, 'PAY_WEEK_CLOSING: payroll is closing this pay week right now. Try again in a minute.')
+            }
+            assertEquals(many.json.results[1].status, 'error', show(many))
             const second = await close()
             assertEquals(second.status, 409, show(second))
             assertStringIncludes(second.text, 'PAY_WEEK_CLOSING')

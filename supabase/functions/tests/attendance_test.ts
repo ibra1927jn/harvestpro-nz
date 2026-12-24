@@ -465,6 +465,26 @@ Deno.test({ name: 'manage-attendance and approve-timesheet', ...testOpts, fn: as
             assertEquals(stale.status, 400, show(stale))
             const unknown = await call('approve-timesheet', { token: managerT.token, body: { attendance_id: crypto.randomUUID() } })
             assertEquals(unknown.status, 400, show(unknown))
+            // Una versión que no es una fecha no se salta la comprobación
+            const broken = await call('approve-timesheet', { token: managerT.token, body: { attendance_id: shiftT, current_updated_at: 'yesterday' } })
+            assertEquals(broken.status, 400, show(broken))
+        })
+
+        await t.step('approve-timesheet: the same batch sent twice (lost answer) is done, a changed timesheet is a conflict', async () => {
+            const people = [await makePicker(orchardT), await makePicker(orchardT)]
+            const { data } = must(await service.from('daily_attendance').insert(people.map(p => ({
+                picker_id: p.id, orchard_id: orchardT, date: '2016-02-11', status: 'present',
+                check_in: '2016-02-10T18:00:00Z', check_out: '2016-02-11T02:00:00Z',
+            }))).select('id, updated_at'), 'shifts')
+            const items = data!.map(r => ({ attendance_id: r.id as string, current_updated_at: r.updated_at as string }))
+            const send = () => call<{ results: { status: string; reason?: string }[] }>('approve-timesheet', { token: managerT.token, body: { items } })
+            must(await service.from('daily_attendance').update({ check_out: '2016-02-11T04:00:00Z' }).eq('id', items[1].attendance_id), 'corrected meanwhile')
+            for (const time of ['first', 'again']) {
+                const r = await send()
+                assertEquals(r.json.results?.map(x => x.status), ['approved', 'conflict'], `${time}: ${show(r)}`)
+            }
+            const { data: rows } = must(await service.from('daily_attendance').select('id, verified_by').in('id', items.map(i => i.attendance_id)), 'rows')
+            assertEquals(items.map(i => rows!.find(r => r.id === i.attendance_id)!.verified_by), [managerT.id, null])
         })
     } finally {
         await cleanupAll()
