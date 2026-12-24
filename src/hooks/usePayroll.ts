@@ -14,6 +14,7 @@ import { logger } from '@/utils/logger';
 import { useAuth } from '@/context/AuthContext';
 import type { PayWeekActionResult } from '@/repositories/payroll.repository';
 import { translate } from '@/i18n';
+import { useOrchardLoad } from './useOrchardLoad';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
 import { useAttendanceLiveRefresh } from './useAttendanceLiveRefresh';
 
@@ -36,8 +37,11 @@ export function shiftPayWeek(week: PayWeek, weeks: number): PayWeek {
 export function usePayroll() {
     const orchardId = useHarvestStore((s) => s.orchard?.id);
     const [week, setWeek] = useState<PayWeek>(() => defaultPayWeek());
-    const [payrollData, setPayrollData] = useState<PayrollResult | null>(null);
+    // Lo calculado, con su semana (y huerto): nunca se enseña bajo el título de otra
+    const [loaded, setLoaded] = useState<{ key: string; data: PayrollResult } | null>(null);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
+    /** Fallo al cerrar o reabrir la semana */
     const [error, setError] = useState<string | null>(null);
     // Solo la primera carga muestra el esqueleto; al cambiar de semana se mantiene la pantalla
     const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
@@ -48,37 +52,50 @@ export function usePayroll() {
     // Manager: solo la parte de SU huerto (decisión del dueño, 2026-10-27; el
     // servidor lo impone aunque se pida la empresa). Nómina ve la empresa entera.
     const orchardOnly = appUser?.role === 'manager';
+    const scopeId = orchardOnly ? orchardId : undefined;
+    const ready = !orchardOnly || !!orchardId;
+    const { status: orchardStatus, retry: reloadOrchard } = useOrchardLoad('team');
+    const key = `${scopeId ?? ''}|${week.start}`;
 
     useEffect(() => {
         let cancelled = false;
         const loadPayroll = async () => {
-            if (!orchardId) { setIsLoading(false); return; }
+            if (!ready) { setIsLoading(false); return; }
             try {
                 setIsLoading(true);
+                setLoadFailed(false);
                 setError(null);
                 // Nómina de la EMPRESA: cada persona suma lo trabajado en todos los
                 // huertos esa semana (hoy en A, mañana en B...). Manager: su huerto.
-                const data = await payrollService.calculatePayroll(orchardOnly ? orchardId : undefined, week.start, week.end);
-                if (!cancelled) setPayrollData(data);
+                const data = await payrollService.calculatePayroll(scopeId, week.start, week.end);
+                if (!cancelled) setLoaded({ key, data });
             } catch (err) {
                 logger.warn('[Payroll] Failed to load payroll data:', err);
-                if (!cancelled) {
-                    setPayrollData(null);
-                    setError(translate('pay.err.calc'));
-                }
+                // Lo que ya se veía de esta semana se queda (status 'stale')
+                if (!cancelled) setLoadFailed(true);
             } finally {
                 if (!cancelled) { setIsLoading(false); setHasLoadedOnce(true); }
             }
         };
         loadPayroll();
         return () => { cancelled = true; };
-    }, [orchardId, week, reloadKey, orchardOnly]);
+    }, [ready, scopeId, week, key, reloadKey]);
+
+    const payrollData = loaded?.key === key ? loaded.data : null;
+    // Sin calcular (loading, failed) las cifras de abajo son 0 de relleno: no se enseñan
+    const status = payrollData ? (loadFailed ? 'stale' : 'ok')
+        : ready ? (loadFailed ? 'failed' : 'loading')
+            : orchardStatus === 'loading' ? 'loading' : 'failed';
+    const reload = () => {
+        if (ready) setReloadKey(k => k + 1);
+        else void reloadOrchard();
+    };
 
     // En vivo (fichajes de hoy o volver a la pestaña), solo si la semana incluye hoy:
     // recalcular la semana entera como mucho una vez por minuto
     const today = todayNZST();
     const weekIsLive = week.start <= today && today <= week.end;
-    useAttendanceLiveRefresh(() => setReloadKey(k => k + 1), { enabled: !!orchardId && weekIsLive });
+    useAttendanceLiveRefresh(() => setReloadKey(k => k + 1), { enabled: ready && weekIsLive });
 
     // Al cambiar de semana se olvida el aviso de la anterior
     useEffect(() => { setCloseResult(null); }, [week]);
@@ -127,7 +144,7 @@ export function usePayroll() {
     const settings = payrollData?.settings || { bucket_rate: 0, min_wage_rate: PAY_RULES.minWageFloor };
 
     return {
-        orchardId, isLoading, hasLoadedOnce, error, week, goToWeek, summary, compliance, pickers, settings,
+        orchardId, isLoading, hasLoadedOnce, status, reload, error, week, goToWeek, summary, compliance, pickers, settings,
         closedInfo, canManageWeek, canExport, orchardOnly, weekFinished, closing, closeResult, closeWeek, reopenWeek,
     };
 }

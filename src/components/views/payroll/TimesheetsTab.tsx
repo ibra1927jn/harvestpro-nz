@@ -5,7 +5,7 @@
  *   lo rechaza: SHIFT_OPEN).
  * - Rechazar pide el motivo (3–200 caracteres): vuelve a quien corrige.
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { payrollService } from '@/services/payroll.service';
 import { logger } from '@/utils/logger';
 import { nzClock } from './payrollTabsLogic';
@@ -13,11 +13,15 @@ import { useTranslation } from '@/i18n';
 import { useLeaveOnDay } from '@/hooks/useLeave';
 import { useAttendanceLiveRefresh } from '@/hooks/useAttendanceLiveRefresh';
 import { useHarvestStore } from '@/stores/useHarvestStore';
+import { useOrchardLoad } from '@/hooks/useOrchardLoad';
+import { NotReadYet, SavedCopyNotice, isUnread } from '@/components/common/LoadState';
 
 /* ── Timesheets Tab ── */
 export const TimesheetsTab: React.FC<{ orchardId?: string }> = ({ orchardId }) => {
     const [timesheets, setTimesheets] = useState<import('@/services/payroll.service').TimesheetEntry[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [loadFailed, setLoadFailed] = useState(false);
+    const orchardLoad = useOrchardLoad('team');
     const { t } = useTranslation();
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
     // Ausencias aprobadas de hoy: se marcan (el pago de la ausencia lo hace el programa de nóminas).
@@ -46,14 +50,29 @@ export const TimesheetsTab: React.FC<{ orchardId?: string }> = ({ orchardId }) =
         setTimeout(() => setToast(null), 3000);
     };
 
+    // Solo cuenta la última petición: la de otro huerto puede llegar tarde
+    const request = useRef(0);
     /** soft: refresco en vivo, sin el indicador de carga (la lista sigue en pantalla) */
     const loadTimesheets = async (soft = false) => {
+        const mine = ++request.current;
         if (!orchardId) { setIsLoading(false); return; }
-        if (!soft) setIsLoading(true);
-        const data = await payrollService.fetchTimesheets(orchardId);
-        setTimesheets(data);
-        setIsLoading(false);
+        if (!soft) { setIsLoading(true); setTimesheets([]); }
+        try {
+            const data = await payrollService.fetchTimesheets(orchardId);
+            if (mine !== request.current) return;
+            setTimesheets(data);
+            setLoadFailed(false);
+        } catch (err) {
+            logger.warn('[Payroll] Timesheets could not be loaded:', err);
+            if (mine === request.current) setLoadFailed(true);
+        } finally {
+            if (mine === request.current) setIsLoading(false);
+        }
     };
+    // No haber podido leer las hojas no es «todas aprobadas»
+    const status = !orchardId ? (orchardLoad.status === 'loading' ? 'loading' : 'failed')
+        : isLoading ? 'loading' : !loadFailed ? 'ok' : timesheets.length > 0 ? 'stale' : 'failed';
+    const unread = isUnread(status);
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(() => { loadTimesheets(); }, [orchardId]);
@@ -171,10 +190,13 @@ export const TimesheetsTab: React.FC<{ orchardId?: string }> = ({ orchardId }) =
                                 {t('pay.ts.approve_all', { count: completePending.length })}
                             </button>
                         )}
-                        <span className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-orange-50 text-orange-600 border border-orange-100 uppercase tracking-widest">{t('pay.ts.pending_count', { n: pending.length })}</span>
+                        {!unread && <span className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-orange-50 text-orange-600 border border-orange-100 uppercase tracking-widest">{t('pay.ts.pending_count', { n: pending.length })}</span>}
                     </div>
                 </div>
-                {isLoading ? (
+                {status === 'stale' && <SavedCopyNotice onRetry={() => loadTimesheets(true)} className="mb-3" />}
+                {status === 'failed' ? (
+                    <NotReadYet status={status} onRetry={orchardId ? () => loadTimesheets() : orchardLoad.retry} />
+                ) : unread ? (
                     <div className="text-center py-8 text-text-muted">
                         <div className="w-8 h-8 border-3 border-orange-200 border-t-orange-600 rounded-full animate-spin mx-auto mb-2" />
                         <p className="text-xs">{t('pay.ts.loading')}</p>

@@ -77,13 +77,23 @@ describe('ExportTab', () => {
         expect(content).not.toContain(BEA);
     });
 
-    it.each([
-        ['no existe', () => Promise.resolve({})],
-        ['no se puede leer', () => Promise.reject(new Error('offline'))],
-    ])('si el código %s, avisa con el nombre y no pone el id interno', async (_case, load) => {
+    // money-4a: decía «falta el código» de gente que lo tiene, y el fichero salía sin él
+    it('si los códigos no se pueden leer lo dice y no exporta hasta tenerlos', async () => {
+        vi.spyOn(payrollRepository, 'fetchPickerCodes').mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ [BEA]: 'EMP-777' });
+        render(<ExportTab pickers={[row({}), row({ picker_id: BEA, picker_name: 'Bea' })]} week={WEEK} />);
+        expect(await screen.findByTestId('could-not-load')).toBeTruthy();
+        expect(screen.queryByTestId('export-no-code-warning')).toBeNull();
+        expect(xeroButton().disabled).toBe(true);
+        fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+        await waitFor(() => expect(xeroButton().disabled).toBe(false));
+        expect(screen.queryByTestId('could-not-load')).toBeNull();
+        expect(screen.queryByTestId('export-no-code-warning')).toBeNull();
+    });
+
+    it('si el código no existe, avisa con el nombre y no pone el id interno', async () => {
         const download = vi.spyOn(exportService, 'downloadFile').mockImplementation(() => {});
         vi.spyOn(payrollExportsRepository, 'log').mockResolvedValue({} as never);
-        vi.spyOn(payrollRepository, 'fetchPickerCodes').mockImplementation(load);
+        vi.spyOn(payrollRepository, 'fetchPickerCodes').mockResolvedValue({});
         render(<ExportTab pickers={[row({}), row({ picker_id: BEA, picker_name: 'Bea' })]} week={WEEK} />);
         const warning = await screen.findByTestId('export-no-code-warning');
         expect(warning.textContent).toContain('Bea');

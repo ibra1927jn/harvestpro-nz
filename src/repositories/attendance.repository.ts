@@ -6,7 +6,6 @@
  */
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
-import { logger } from '@/utils/logger';
 import { addDaysYMD } from '@/utils/nzst';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
 
@@ -172,10 +171,7 @@ export const attendanceRepository = {
             .eq('orchard_id', orchardId)
             .eq('date', date)
             .order('check_in', { ascending: true });
-        if (error) {
-            logger.error('[AttendanceRepo] Error fetching timesheets:', error);
-            return [];
-        }
+        if (error) throw error;
         return data || [];
     },
     /** Update verified_by field on attendance record */

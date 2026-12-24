@@ -360,14 +360,13 @@ describe('Payroll Service', () => {
             expect(fixed[0].long_shift).toBeUndefined();
         });
 
-        it('should return empty array on database error', async () => {
+        it('should fail on database error (empty would read as «all approved»)', async () => {
             (supabase.from as Mock) = createMockFrom(
                 { data: null, error: { message: 'Connection failed' } },
                 { data: null, error: null }
             );
 
-            const timesheets = await payrollService.fetchTimesheets('orchard-001');
-            expect(timesheets).toEqual([]);
+            await expect(payrollService.fetchTimesheets('orchard-001')).rejects.toMatchObject({ message: 'Connection failed' });
         });
 
         it('should handle unknown pickers gracefully', async () => {

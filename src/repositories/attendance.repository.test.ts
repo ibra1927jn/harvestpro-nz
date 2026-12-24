@@ -92,9 +92,8 @@ describe('attendanceRepository', () => {
         expect(result).toEqual([{ id: '1' }]);
     });
 
-    it('getTimesheets returns empty on error', async () => {
+    it('getTimesheets throws on error', async () => {
         fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'err' } }) as never);
-        const result = await attendanceRepository.getTimesheets('o1', '2026-03-01');
-        expect(result).toEqual([]);
+        await expect(attendanceRepository.getTimesheets('o1', '2026-03-01')).rejects.toMatchObject({ message: 'err' });
     });
 });

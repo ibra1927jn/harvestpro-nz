@@ -89,13 +89,12 @@ describe('payrollService.fetchTimesheets', () => {
         expect(result[0].is_verified).toBe(true);
     });
 
-    it('returns empty array on error', async () => {
+    it('fails on error (empty would read as «all approved»)', async () => {
         (payrollRepository.fetchTimesheetAttendance as any).mockResolvedValue({
             data: [],
             error: { message: 'fail' },
         });
-        const result = await payrollService.fetchTimesheets('o1');
-        expect(result).toEqual([]);
+        await expect(payrollService.fetchTimesheets('o1')).rejects.toMatchObject({ message: 'fail' });
     });
 
     it('flags hours > 14 for review', async () => {

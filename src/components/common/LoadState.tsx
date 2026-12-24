@@ -58,9 +58,9 @@ export const SavedCopyNotice: React.FC<{ onRetry?: () => unknown; className?: st
 /** ¿Está vacía porque no hay nada, o porque no se ha leído? Solo en el segundo caso va NotReadYet */
 export const isUnread = (status: string): boolean => status === 'loading' || status === 'failed';
 
-export const NotReadYet: React.FC<{ status: string; onRetry?: () => unknown }> = ({ status, onRetry }) => {
+export const NotReadYet: React.FC<{ status: string; onRetry?: () => unknown; title?: string }> = ({ status, onRetry, title }) => {
     const { t } = useTranslation();
-    if (status === 'failed') return <CouldNotLoad onRetry={onRetry} />;
+    if (status === 'failed') return <CouldNotLoad onRetry={onRetry} title={title} />;
     return (
         <div className="flex justify-center py-12" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="not-read-yet">
             <div className="w-8 h-8 border-3 border-slate-200 border-t-primary rounded-full animate-spin" />

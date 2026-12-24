@@ -74,5 +74,11 @@ describe('ExportHistoryTab', () => {
     list.mockRejectedValue(new Error('offline'));
     render(<ExportHistoryTab />);
     expect(await screen.findByRole('alert')).toBeTruthy();
+    // Ni «0 exports logged» ni «No exports yet»: no se sabe
+    expect(screen.queryByText(/No exports yet/i)).toBeNull();
+    expect(screen.queryByText(/^0 /)).toBeNull();
+    list.mockResolvedValue([rec('e1', 'xero-week.csv')]);
+    fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+    expect(await screen.findByText('xero-week.csv')).toBeTruthy();
   });
 });

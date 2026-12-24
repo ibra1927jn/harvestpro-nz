@@ -134,12 +134,11 @@ describe('payrollService — E2E deep tests', () => {
             expect(entries[0].requires_review).toBe(true);
         });
 
-        it('returns empty on error', async () => {
+        it('fails on error (empty would read as «all approved»)', async () => {
             vi.mocked(payrollRepository.fetchTimesheetAttendance).mockResolvedValueOnce({
                 data: [], error: { message: 'DB error' },
             });
-            const entries = await payrollService.fetchTimesheets('o1');
-            expect(entries).toEqual([]);
+            await expect(payrollService.fetchTimesheets('o1')).rejects.toMatchObject({ message: 'DB error' });
         });
     });
 

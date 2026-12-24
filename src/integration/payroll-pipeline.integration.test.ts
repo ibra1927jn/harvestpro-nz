@@ -162,10 +162,9 @@ describe('Payroll Pipeline — Integration', () => {
         expect(entries[2].picker_name).toBe('Carlos');
     });
 
-    it('fetchTimesheets returns empty array on error', async () => {
+    it('fetchTimesheets fails on error (empty would read as «all approved»)', async () => {
         mockFetchAttendance.mockResolvedValueOnce({ data: null, error: { message: 'DB error' } });
-        const entries = await payrollService.fetchTimesheets('o1', '2026-03-10');
-        expect(entries).toEqual([]);
+        await expect(payrollService.fetchTimesheets('o1', '2026-03-10')).rejects.toMatchObject({ message: 'DB error' });
     });
 
     // ── approveTimesheet via Edge Function ──────────

@@ -60,6 +60,21 @@ describe('TimesheetsTab (Payroll screen)', () => {
     expect(screen.getByRole('heading', { name: /Rejected/ }).textContent).toContain('(1)');
   });
 
+  it('timesheets that cannot be read are not "All timesheets approved"; Retry reads them', async () => {
+    vi.spyOn(payrollService, 'fetchTimesheets').mockRejectedValueOnce(new Error('500')).mockResolvedValue([entry({})]);
+    render(<TimesheetsTab orchardId="o1" />);
+    expect(await screen.findByTestId('could-not-load')).toBeDefined();
+    expect(screen.queryByText('All timesheets approved')).toBeNull();
+    expect(screen.queryByText('0 Pending')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+    expect(await screen.findByText('1 Pending')).toBeDefined();
+  });
+
+  it('without knowing the orchard yet it does not say everything is approved', () => {
+    render(<TimesheetsTab />);
+    expect(screen.queryByText('All timesheets approved')).toBeNull();
+  });
+
   it('Reject asks for a reason, sends it to the server and moves the row to Rejected', async () => {
     invoke.mockResolvedValue({ data: { success: true, attendance_id: 'att-1', updated_at: '2026-10-14T04:00:00Z' }, error: null });
     render(<TimesheetsTab orchardId="o1" />);
