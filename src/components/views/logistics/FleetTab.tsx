@@ -7,7 +7,8 @@
  * tipo, zona y capacidad; WOF / COF y próximo servicio editables; filtro por tipo.
  */
 import React, { useState, useMemo } from 'react';
-import { Tractor, type VehicleType, type VehicleWrite } from '@/services/logistics-dept.service';
+import { vehicleForm, type Tractor, type VehicleForm, type VehicleType, type VehicleWrite } from '@/services/logistics-dept.service';
+import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
 import { formatNZDate } from '@/utils/nzFormat';
 import FilterBar from '@/components/ui/FilterBar';
 import InlineSelect from '@/components/ui/InlineSelect';
@@ -30,7 +31,7 @@ const LOAD_COLORS: Record<string, string> = {
 interface FleetTabProps {
     tractors: Tractor[];
     /** Guarda cambios de un vehículo; lanza (o rechaza) con el motivo si no se guardó */
-    onUpdateTractor?: (id: string, changes: Partial<Tractor>) => Promise<void> | void;
+    onUpdateTractor?: (id: string, changes: Partial<Tractor>, shown?: Partial<Tractor>) => Promise<void> | void;
     onAddVehicle?: (input: VehicleWrite & { name: string }) => Promise<void>;
     onRetireVehicle?: (id: string) => Promise<void>;
     readOnly?: boolean;
@@ -39,9 +40,6 @@ interface FleetTabProps {
 const VEHICLE_TYPES: VehicleType[] = ['tractor', 'forklift', 'truck', 'ute'];
 
 const EMPTY_NEW = { name: '', registration: '', type: 'tractor' as VehicleType, zone: '', max_capacity: '8' };
-
-/** Fecha YYYY-MM-DD para un <input type="date"> */
-const ymd = (d?: string) => (d ? d.slice(0, 10) : '');
 
 const STATUS_SELECT_COLORS: Record<string, string> = {
     active: 'bg-emerald-50 text-emerald-700',
@@ -59,7 +57,10 @@ const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVeh
     const [showAdd, setShowAdd] = useState(false);
     const [newVehicle, setNewVehicle] = useState(EMPTY_NEW);
     const [editingId, setEditingId] = useState<string | null>(null);
-    const [draft, setDraft] = useState<Partial<Tractor>>({});
+    const [draft, setDraft] = useState<Partial<VehicleForm>>({});
+    // Copia de cuando se abrió: la lista se refresca detrás, y mandar el formulario entero
+    // borraba la fecha de WOF que otra persona acababa de guardar
+    const [opened, setOpened] = useState<Partial<VehicleForm>>({});
     const [busy, setBusy] = useState(false);
 
     const run = async (action: () => Promise<void> | void, ok: string) => {
@@ -71,7 +72,12 @@ const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVeh
             setNotice(ok);
             return true;
         } catch (e) {
-            setError(t('logi.fleet.save_failed', { error: e instanceof Error ? e.message : String(e) }));
+            if (e instanceof ChangedMeanwhileError) {
+                setError(t('common.changed_meanwhile'));
+                setEditingId(null);
+            } else {
+                setError(t('logi.fleet.save_failed', { error: e instanceof Error ? e.message : String(e) }));
+            }
             return false;
         } finally {
             setBusy(false);
@@ -80,6 +86,11 @@ const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVeh
     const save = (id: string, changes: Partial<Tractor>) => {
         if (!onUpdateTractor) return;
         void run(() => onUpdateTractor(id, changes), t('logi.fleet.saved'));
+    };
+    const saveForm = async (id: string) => {
+        const changed = (Object.keys(draft) as (keyof VehicleForm)[]).filter(k => draft[k] !== opened[k]);
+        const only = (form: Partial<VehicleForm>) => Object.fromEntries(changed.map(k => [k, form[k]])) as Partial<Tractor>;
+        if (changed.length === 0 || await run(() => onUpdateTractor!(id, only(draft), only(opened)), t('logi.fleet.saved'))) setEditingId(null);
     };
     const canEdit = !readOnly && !!onUpdateTractor;
 
@@ -257,11 +268,8 @@ const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVeh
                                     <button type="button"
                                         onClick={() => {
                                             setEditingId(editingId === tractor.id ? null : tractor.id);
-                                            setDraft({
-                                                name: tractor.name, registration: tractor.registration ?? '', type: tractor.type,
-                                                zone: tractor.zone === 'Unassigned' ? '' : tractor.zone, max_capacity: tractor.max_capacity,
-                                                wof_expiry: ymd(tractor.wof_expiry), cof_expiry: ymd(tractor.cof_expiry), next_service_date: ymd(tractor.next_service_date),
-                                            });
+                                            setDraft(vehicleForm(tractor));
+                                            setOpened(vehicleForm(tractor));
                                         }}
                                         aria-expanded={editingId === tractor.id}
                                         aria-label={t('logi.fleet.edit_for', { name: tractor.name })}
@@ -285,11 +293,7 @@ const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVeh
                                 <form
                                     className="mt-3 grid grid-cols-2 gap-2"
                                     aria-label={t('logi.fleet.edit_for', { name: tractor.name })}
-                                    onSubmit={async e => {
-                                        e.preventDefault();
-                                        const ok = await run(() => onUpdateTractor!(tractor.id, draft), t('logi.fleet.saved'));
-                                        if (ok) setEditingId(null);
-                                    }}
+                                    onSubmit={e => { e.preventDefault(); void saveForm(tractor.id); }}
                                 >
                                     <label className="text-[11px] text-text-secondary flex flex-col">{t('logi.fleet.name')}
                                         <input value={String(draft.name ?? '')} maxLength={60} onChange={e => setDraft(d => ({ ...d, name: e.target.value }))} className="px-2 py-1 rounded border border-border-light text-sm" />

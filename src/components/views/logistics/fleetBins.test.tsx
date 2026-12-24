@@ -7,6 +7,7 @@ import FleetTab from './FleetTab';
 import BinsTab from './BinsTab';
 import RequestsTab from './RequestsTab';
 import { vehiclesForTransport } from './logisticsLogic';
+import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
 import type { Tractor, BinInventory } from '@/services/logistics-dept.service';
 
 const assignVehicleToRequest = vi.fn();
@@ -39,16 +40,47 @@ describe('FleetTab saves what is edited', () => {
         fireEvent.change(screen.getByLabelText('Next service'), { target: { value: '2026-11-30' } });
         fireEvent.change(screen.getByLabelText('Plate'), { target: { value: 'abc123' } });
         fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-        await waitFor(() => expect(onUpdate).toHaveBeenCalledWith('t1', expect.objectContaining({
-            next_service_date: '2026-11-30', registration: 'ABC123', type: 'tractor', max_capacity: 8,
-        })));
+        // Solo lo cambiado, con lo que se veía al abrir
+        await waitFor(() => expect(onUpdate).toHaveBeenCalledWith('t1',
+            { next_service_date: '2026-11-30', registration: 'ABC123' }, { next_service_date: '', registration: '' }));
         expect(await screen.findByRole('status')).toHaveTextContent('Vehicle saved');
+    });
+
+    // offices-10: la fila se refresca detrás del formulario abierto
+    it('what somebody else saved while the form was open is not sent back', async () => {
+        const onUpdate = vi.fn().mockResolvedValue(undefined);
+        const { rerender } = render(<FleetTab tractors={[tractor({})]} onUpdateTractor={onUpdate} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Edit Tractor Alpha' }));
+        rerender(<FleetTab tractors={[tractor({ wof_expiry: '2027-06-30', zone: 'B2' })]} onUpdateTractor={onUpdate} />);
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Tractor Alpha 2' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+        await waitFor(() => expect(onUpdate).toHaveBeenCalledWith('t1', { name: 'Tractor Alpha 2' }, { name: 'Tractor Alpha' }));
+    });
+
+    it('nothing changed: closes without writing', () => {
+        const onUpdate = vi.fn();
+        render(<FleetTab tractors={[tractor({})]} onUpdateTractor={onUpdate} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Edit Tractor Alpha' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+        expect(onUpdate).not.toHaveBeenCalled();
+        expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+    });
+
+    it('the same field changed by somebody else: says so and closes the old form', async () => {
+        const onUpdate = vi.fn().mockRejectedValue(new ChangedMeanwhileError());
+        render(<FleetTab tractors={[tractor({})]} onUpdateTractor={onUpdate} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Edit Tractor Alpha' }));
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'X' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent('Somebody else changed this');
+        expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
     });
 
     it('a refused save is shown, not swallowed', async () => {
         const onUpdate = vi.fn().mockRejectedValue(new Error('Vehicle not saved (no permission or not found)'));
         render(<FleetTab tractors={[tractor({})]} onUpdateTractor={onUpdate} />);
         fireEvent.click(screen.getByRole('button', { name: 'Edit Tractor Alpha' }));
+        fireEvent.change(screen.getByLabelText('Plate'), { target: { value: 'abc123' } });
         fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
         expect(await screen.findByRole('alert')).toHaveTextContent('no permission');
     });

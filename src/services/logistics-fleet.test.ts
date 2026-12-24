@@ -6,6 +6,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { supabase } from '@/services/supabase';
 import { toVehicleWrite, updateVehicle, addVehicle, retireVehicle, setBinStatus, addBin, retireBin, fetchFleet } from './logistics-dept.service';
 import { binIdFor } from '@/utils/binId';
+import { FakeTables } from '@/test/fakeTables';
+import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
 
 function mockChain(result: { data?: unknown; error?: unknown }) {
     const chain: Record<string, unknown> = {
@@ -32,6 +34,16 @@ describe('vehicle writes', () => {
         expect(chain.update).toHaveBeenCalledWith({ driver_name: 'Mere', status: 'active' });
         vi.spyOn(supabase, 'from').mockReturnValue(mockChain({ data: [], error: null }) as never);
         await expect(updateVehicle('t1', { status: 'idle' })).rejects.toThrow(/not saved/);
+    });
+
+    it('from the edit form: only if the field is still as it was shown', async () => {
+        const db = new FakeTables({ fleet_vehicles: [{ id: 't1', name: 'TEST T1', zone: null, registration: '', wof_expiry: '2027-06-30', max_capacity: 8, type: null }] });
+        vi.spyOn(supabase, 'from').mockImplementation(((t: string) => db.from(t)) as never);
+        await updateVehicle('t1', { name: 'TEST T1b', zone: 'B2', registration: 'ABC1' }, { name: 'TEST T1', zone: '', registration: '' });
+        expect(db.tables.fleet_vehicles[0]).toMatchObject({ name: 'TEST T1b', zone: 'B2', registration: 'ABC1', wof_expiry: '2027-06-30' });
+        await expect(updateVehicle('t1', { wof_expiry: '2026-12-30' }, { wof_expiry: '' })).rejects.toBeInstanceOf(ChangedMeanwhileError);
+        expect(db.tables.fleet_vehicles[0].wof_expiry).toBe('2027-06-30');
+        await expect(updateVehicle('t9', { name: 'x' }, { name: 'y' })).rejects.toThrow(/not saved/);
     });
 
     it('adds a vehicle to the orchard (idle) and needs a name', async () => {

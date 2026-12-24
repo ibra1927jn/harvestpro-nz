@@ -65,7 +65,8 @@ const LogisticsWorkspace: React.FC<LogisticsWorkspaceProps> = ({ logistics, acti
     };
     // Flota y bins (B6): cada escritura recarga su lista (realtime también avisa)
     const fleetHandlers = {
-        onUpdateTractor: async (id: string, changes: Parameters<typeof updateVehicle>[1]) => { await updateVehicle(id, changes); await refreshFleet(); },
+        // También si no se guardó: lo que cambió otra persona tiene que verse
+        onUpdateTractor: async (...edit: Parameters<typeof updateVehicle>) => { try { await updateVehicle(...edit); } finally { await refreshFleet(); } },
         onAddVehicle: async (input: Parameters<typeof addVehicle>[1]) => { await addVehicle(requireOrchard(), input); await refreshFleet(); },
         onRetireVehicle: async (id: string) => { await retireVehicle(id); await refreshFleet(); },
     };

@@ -9,6 +9,7 @@
  */
 import { safeUUID } from '@/utils/uuid';
 import { syncService } from '@/services/sync.service';
+import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
 import { logisticsRepository, type VehicleWrite, type BinDbStatus } from '@/repositories/logistics.repository';
 
 export type { VehicleWrite, BinDbStatus };
@@ -117,9 +118,10 @@ export function vehicleTypeOf(raw: unknown): VehicleType {
     return typeof raw === 'string' && (VEHICLE_TYPES as readonly string[]).includes(raw) ? raw as VehicleType : 'tractor';
 }
 
-export async function fetchFleet(orchardId?: string): Promise<Tractor[]> {
-    const data = await logisticsRepository.getFleetAll(orchardId);
-    return data.map(v => ({
+type VehicleRow = Awaited<ReturnType<typeof logisticsRepository.getFleetAll>>[number];
+
+function toTractor(v: VehicleRow): Tractor {
+    return {
         id: v.id,
         name: v.name,
         type: vehicleTypeOf(v.type),
@@ -136,7 +138,26 @@ export async function fetchFleet(orchardId?: string): Promise<Tractor[]> {
         cof_expiry: v.cof_expiry || undefined,
         next_service_date: v.next_service_date || undefined,
         last_update: v.updated_at,
-    }));
+    };
+}
+
+export async function fetchFleet(orchardId?: string): Promise<Tractor[]> {
+    return (await logisticsRepository.getFleetAll(orchardId)).map(toTractor);
+}
+
+/** Fecha YYYY-MM-DD para un <input type="date"> */
+const ymd = (d?: string) => (d ? d.slice(0, 10) : '');
+
+export type VehicleForm = Pick<Tractor, 'name' | 'type' | 'zone' | 'max_capacity'>
+    & Required<Pick<Tractor, 'registration' | 'wof_expiry' | 'cof_expiry' | 'next_service_date'>>;
+
+/** Lo que enseña el formulario de edición de un vehículo */
+export function vehicleForm(v: Tractor): VehicleForm {
+    return {
+        name: v.name, registration: v.registration ?? '', type: v.type,
+        zone: v.zone === 'Unassigned' ? '' : v.zone, max_capacity: v.max_capacity,
+        wof_expiry: ymd(v.wof_expiry), cof_expiry: ymd(v.cof_expiry), next_service_date: ymd(v.next_service_date),
+    };
 }
 
 export async function fetchBinInventory(orchardId?: string): Promise<BinInventory[]> {
@@ -238,8 +259,18 @@ export function toVehicleWrite(changes: Partial<Tractor> & { [k: string]: unknow
     return out as VehicleWrite;
 }
 
-export async function updateVehicle(id: string, changes: Partial<Tractor>): Promise<void> {
-    await logisticsRepository.updateVehicle(id, toVehicleWrite(changes));
+/**
+ * `shown` = lo que ponía en esos campos al abrir el formulario: si otra persona los cambió
+ * mientras (otra fecha de WOF), no se escribe encima. Lanza ChangedMeanwhileError.
+ */
+export async function updateVehicle(id: string, changes: Partial<Tractor>, shown?: Partial<Tractor>): Promise<void> {
+    const write = toVehicleWrite(changes);
+    if (shown) {
+        const row = await logisticsRepository.getVehicle(id);
+        const [now, before] = [row && toVehicleWrite({ ...vehicleForm(toTractor(row)) }), toVehicleWrite(shown)];
+        if (now && (Object.keys(before) as (keyof VehicleWrite)[]).some(k => now[k] !== before[k])) throw new ChangedMeanwhileError();
+    }
+    await logisticsRepository.updateVehicle(id, write);
 }
 
 export async function addVehicle(orchardId: string, input: VehicleWrite & { name: string }): Promise<void> {
