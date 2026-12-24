@@ -29,6 +29,7 @@ export const createIntelligenceSlice: StateCreator<
     [],
     IntelligenceSlice
 > = (set, get) => ({
+    contractsStatus: 'loading',
     payroll: { totalPiece: 0, totalMinimum: 0, finalTotal: 0 },
     notifications: [],
     stats: defaultStats,

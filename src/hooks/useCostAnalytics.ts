@@ -48,6 +48,7 @@ export function useCostAnalytics() {
     const crew = useHarvestStore(s => s.crew);
     const openPickerProfile = useHarvestStore(s => s.openPickerProfile);
     const contracts = useHarvestStore(s => s.contractRates);
+    const contractsPending = useHarvestStore(s => s.contractsStatus === 'loading');
 
     // KPIs del día desde la fuente única de verdad (Zustand store, no Edge Function)
     const { kpis, perPicker, perTeam, efficiency } = useHarvestMetrics();
@@ -69,9 +70,11 @@ export function useCostAnalytics() {
     // Tendencia histórica 7 días — sólo este fetch sigue siendo async.
     // Coste por cubeta de cada día = pago del día (complemento incluido) / cubetas,
     // con el mismo cálculo que la nómina (getDailyPay). Sin ajustes de pago aún
-    // cargados no se pide nada: el gráfico enseña su estado vacío.
+    // cargados no se pide nada: el gráfico enseña su estado vacío. Con los contratos
+    // aún en camino se espera: son miles de cubetas y se bajaban dos veces.
     useEffect(() => {
         if (!orchardId || pieceRate === undefined || minWageRate === undefined) { setIsLoading(false); return; }
+        if (contractsPending) return;
         let cancelled = false;
         setIsLoading(true);
 
@@ -98,7 +101,7 @@ export function useCostAnalytics() {
             })
             .finally(() => { if (!cancelled) setIsLoading(false); });
         return () => { cancelled = true; };
-    }, [orchardId, locale, t, pieceRate, minWageRate, contracts, attempt]);
+    }, [orchardId, locale, t, pieceRate, minWageRate, contracts, contractsPending, attempt]);
 
     // Mapear PickerMetrics → PickerBreakdown para compatibilidad con UI existente
     const pickers = useMemo<PickerBreakdown[]>(() => perPicker.map(breakdownOf), [perPicker]);

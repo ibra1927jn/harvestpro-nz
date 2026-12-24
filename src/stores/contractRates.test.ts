@@ -38,6 +38,15 @@ describe('contract rates of the crew', () => {
     expect(useHarvestStore.getState()).toMatchObject({ contractsStatus: 'failed', contractRates: undefined });
   });
 
+  it('starts as not read yet, and trying again after a failure does not go back to that (the week would be asked for each time)', async () => {
+    expect(useHarvestStore.getInitialState().contractsStatus).toBe('loading');
+    read.mockRejectedValue(new Error('offline'));
+    await loadContractRates();
+    const again = loadContractRates();
+    expect(useHarvestStore.getState().contractsStatus).toBe('failed');
+    await again;
+  });
+
   it('a later read that fails keeps the ones already read', async () => {
     read.mockResolvedValueOnce([row('p1', 26)]).mockRejectedValueOnce(new Error('offline'));
     await loadContractRates();

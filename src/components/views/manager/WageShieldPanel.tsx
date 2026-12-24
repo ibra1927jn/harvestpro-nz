@@ -38,12 +38,15 @@ const WageShieldPanel: React.FC<WageShieldPanelProps> = ({
     const orchardId = useHarvestStore(state => state.orchard?.id);
     const openPickerProfile = useHarvestStore(state => state.openPickerProfile);
     const contractRates = useHarvestStore(state => state.contractRates);
+    const contractsPending = useHarvestStore(state => state.contractsStatus === 'loading');
     const [bleedTrend, setBleedTrend] = useState<TrendDataPoint[]>([]);
     const [trendFailed, setTrendFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
 
-    // Complemento de cada uno de los últimos 7 días, con el cálculo de nómina
+    // Complemento de cada uno de los últimos 7 días, con el cálculo de nómina. Con los
+    // contratos ya leídos (o fallidos): son miles de cubetas y sin esperar se bajaban dos veces
     useEffect(() => {
+        if (contractsPending) return;
         let cancelled = false;
         const bcp47 = locale === 'es' ? 'es-NZ' : locale === 'fr' ? 'fr-NZ' : 'en-NZ';
         analyticsService.getDailyBleed(orchardId, 7, bcp47, { piece_rate, min_wage_rate, contracts: contractRates }).then(data => {
@@ -55,7 +58,7 @@ const WageShieldPanel: React.FC<WageShieldPanelProps> = ({
             if (!cancelled) setTrendFailed(true);
         });
         return () => { cancelled = true; };
-    }, [orchardId, locale, t, piece_rate, min_wage_rate, contractRates, attempt]);
+    }, [orchardId, locale, t, piece_rate, min_wage_rate, contractRates, contractsPending, attempt]);
 
     // Estado salarial de cada picker: MISMO cálculo que Análisis, Informe y Payroll
     // (harvestMetrics/pay.ts). Antes usaba p.hours, que nadie rellena, y por eso

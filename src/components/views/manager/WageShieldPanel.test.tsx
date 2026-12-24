@@ -8,7 +8,7 @@ import WageShieldPanel from './WageShieldPanel';
 import { Picker, Role } from '../../../types';
 import { ORDINARY_WORKDAY, useFixedClock } from '@/test/fixedClock';
 
-const { storeState } = vi.hoisted(() => ({ storeState: { bucketRecords: [] as unknown[], contractRates: undefined as unknown } }));
+const { storeState } = vi.hoisted(() => ({ storeState: { bucketRecords: [] as unknown[], contractRates: undefined as unknown, contractsStatus: undefined as unknown } }));
 vi.mock('../../../stores/useHarvestStore', () => ({
     useHarvestStore: (selector?: (s: Record<string, unknown>) => unknown) => {
         const state = storeState;
@@ -37,6 +37,7 @@ describe('WageShieldPanel', () => {
         vi.clearAllMocks();
         storeState.bucketRecords = [];
         storeState.contractRates = undefined;
+        storeState.contractsStatus = undefined;
         getDailyBleed.mockResolvedValue([]);
     });
 
@@ -52,6 +53,19 @@ describe('WageShieldPanel', () => {
         fireEvent.click(await screen.findByText('Retry'));
         expect(await screen.findByTestId('trend-chart')).toBeTruthy();
         expect(getDailyBleed).toHaveBeenCalledTimes(2);
+    });
+
+    it('waits for the contracts before asking for the week: it is a big download, once is enough', async () => {
+        storeState.contractsStatus = 'loading';
+        const panel = () => <WageShieldPanel crew={[]} teamLeaders={[]} settings={defaultSettings} />;
+        const { rerender } = render(panel());
+        expect(getDailyBleed).not.toHaveBeenCalled();
+        const contracts = new Map();
+        Object.assign(storeState, { contractsStatus: 'ok', contractRates: contracts });
+        rerender(panel());
+        await screen.findByTestId('trend-chart');
+        expect(getDailyBleed).toHaveBeenCalledTimes(1);
+        expect(getDailyBleed.mock.calls[0][3]).toMatchObject({ contracts });
     });
 
     describe('contract rate above the minimum wage', () => {

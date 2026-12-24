@@ -11,8 +11,6 @@ import { useHarvestStore } from './useHarvestStore';
 const REFRESH_MS = 15 * 60_000;
 
 export async function loadContractRates(): Promise<void> {
-    const before = useHarvestStore.getState();
-    if (!before.contractRates) useHarvestStore.setState({ contractsStatus: 'loading' });
     try {
         const { contractRatesByPerson, getContractRates } = await import('@/repositories/pay-rates.repository');
         const contractRates = contractRatesByPerson(await getContractRates());

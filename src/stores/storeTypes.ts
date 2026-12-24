@@ -83,6 +83,7 @@ export interface BucketSlice {
 export interface IntelligenceSlice {
     /** Contratos de la plantilla; sin leer (o quien no los ve), undefined: pago con el mínimo de la empresa */
     contractRates?: ContractRates;
+    /** Solo los pide la página del manager: en las demás se queda en 'loading' */
     contractsStatus?: ReadStatus;
     payroll: {
         totalPiece: number;
