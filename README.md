@@ -104,6 +104,7 @@ cd harvestpro-nz
 npm ci
 
 # Local Supabase (Postgres, Auth, Storage, Edge runtime) in Docker
+npm run supabase:local-only   # once: keeps it closed to the rest of your network (see below)
 supabase start
 supabase db reset          # applies all migrations
 
@@ -115,6 +116,8 @@ psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/seeds
 cp .env.example .env.local   # then paste the API URL and anon key printed by `supabase start`
 npm run dev                  # http://localhost:5173
 ```
+
+> **Do not skip `supabase:local-only`.** By default Supabase publishes the database and the API on every network of the computer, with development keys that are public. Already have it running? `supabase stop`, `npm run supabase:local-only`, `supabase start`: your data stays.
 
 **Demo accounts** (local seeds only): `manager@`, `lead@`, `runner@`, `qc@`, `payroll@`, `hr@`, `logistics@`, `admin@harvestpro.nz` — password `111111`.
 

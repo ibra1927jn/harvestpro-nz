@@ -29,7 +29,8 @@ export default defineConfig(() => {
   return {
     server: {
       port: 3000,
-      host: '0.0.0.0',
+      // Solo este ordenador. Para abrirlo a la red a propósito: npm run dev -- --host
+      host: '127.0.0.1',
     },
     plugins: [
       iconSubsetGuard(),

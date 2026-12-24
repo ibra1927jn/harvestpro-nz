@@ -147,7 +147,7 @@ esquema anterior.
 
 1. Instala Docker Desktop, Node, la CLI de Supabase y el proyecto (`git clone`; el commit actual o uno
    posterior al de la copia).
-2. `supabase start` (base nueva, solo con las migraciones; **no** ejecutes los seeds).
+2. `npm run supabase:local-only` (una vez: cierra la base a la red) y `supabase start` (base nueva, solo con las migraciones; **no** ejecutes los seeds).
 3. Carga la copia más reciente:
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\restore-local.ps1 -Backup <carpeta> -FreshStack
