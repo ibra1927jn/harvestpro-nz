@@ -52,7 +52,7 @@ REVOKE UPDATE, DELETE, TRUNCATE ON public.bucket_records FROM anon, authenticate
 
 -- ── 3. La corrección ────────────────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION public.correct_buckets(
-    p_action text,              -- 'move' | 'remove' | 'restore'
+    p_action text,              -- 'reassign' | 'remove' | 'put_back'
     p_bucket_ids uuid[],
     p_picker_id uuid,           -- de quién son en la pantalla de quien corrige
     p_reason text,
@@ -76,7 +76,7 @@ BEGIN
     IF NOT (v_admin OR public.is_role(ARRAY['manager'])) THEN
         RAISE EXCEPTION 'Not allowed to correct buckets' USING ERRCODE = '42501';
     END IF;
-    IF p_action IS NULL OR p_action NOT IN ('move', 'remove', 'restore') THEN
+    IF p_action IS NULL OR p_action NOT IN ('reassign', 'remove', 'put_back') THEN
         RAISE EXCEPTION 'Unknown correction' USING ERRCODE = '22023';
     END IF;
     IF v_reason = '' THEN
@@ -85,7 +85,7 @@ BEGIN
     IF cardinality(v_ids) = 0 OR cardinality(v_ids) > 1000 THEN
         RAISE EXCEPTION 'Choose between 1 and 1000 buckets' USING ERRCODE = '22023';
     END IF;
-    IF p_action = 'move' AND (p_to_picker_id IS NULL OR p_to_picker_id = p_picker_id) THEN
+    IF p_action = 'reassign' AND (p_to_picker_id IS NULL OR p_to_picker_id = p_picker_id) THEN
         RAISE EXCEPTION 'Choose the person who picked them' USING ERRCODE = '22023';
     END IF;
 
@@ -97,7 +97,7 @@ BEGIN
             RAISE EXCEPTION 'Not allowed to correct buckets of another orchard' USING ERRCODE = '42501';
         END IF;
         -- Otro la cambió mientras tanto, o la pantalla es vieja
-        IF b.picker_id IS DISTINCT FROM p_picker_id OR (b.deleted_at IS NULL) = (p_action = 'restore') THEN
+        IF b.picker_id IS DISTINCT FROM p_picker_id OR (b.deleted_at IS NULL) = (p_action = 'put_back') THEN
             RAISE EXCEPTION 'BUCKET_CHANGED: someone else already changed one of these buckets' USING ERRCODE = 'P0001';
         END IF;
         v_day := (b.scanned_at AT TIME ZONE 'Pacific/Auckland')::date;
@@ -105,7 +105,7 @@ BEGIN
             RAISE EXCEPTION 'DAY_CLOSED: % is closed for this orchard. Reopen the day first.', v_day USING ERRCODE = 'P0001';
         END IF;
 
-        IF p_action = 'move' THEN
+        IF p_action = 'reassign' THEN
             -- Gente del huerto, o prestada por otro que trabajó aquí ese día. También quien ya
             -- se fue: si las recogió, se le pagan
             IF NOT EXISTS (
@@ -153,7 +153,7 @@ SET search_path = public
 AS $$
     WITH day_buckets AS (
         SELECT r.picker_id,
-               count(*) FILTER (WHERE r.deleted_at IS NULL AND r.quality_grade IS DISTINCT FROM 'reject') AS paid,
+               count(*) FILTER (WHERE r.deleted_at IS NULL) AS kept,
                count(*) FILTER (WHERE r.deleted_at IS NOT NULL) AS removed
         FROM public.bucket_records r
         WHERE r.orchard_id = p_orchard_id
@@ -161,7 +161,7 @@ AS $$
           AND r.scanned_at < ((p_day + 1)::timestamp AT TIME ZONE 'Pacific/Auckland')
         GROUP BY r.picker_id
     )
-    SELECT p.id, p.name, p.picker_id, COALESCE(d.paid, 0)::integer, COALESCE(d.removed, 0)::integer
+    SELECT p.id, p.name, p.picker_id, COALESCE(d.kept, 0)::integer, COALESCE(d.removed, 0)::integer
     FROM public.pickers p
     LEFT JOIN day_buckets d ON d.picker_id = p.id
     WHERE d.picker_id IS NOT NULL
@@ -186,14 +186,14 @@ STABLE
 SET search_path = public
 AS $$
     SELECT r.id, r.scanned_at, r.row_number, r.variety, r.quality_grade, s.name, r.deleted_at IS NOT NULL,
-           c.change, CASE WHEN c.change = 'move' THEN f.name END, c.reason, c.user_email
+           c.change, CASE WHEN c.change = 'reassign' THEN f.name END, c.reason, c.user_email
     FROM public.bucket_records r
     LEFT JOIN public.pickers s ON s.id = r.scanned_by
     LEFT JOIN LATERAL (
         SELECT a.user_email, a.new_values ->> 'reason' AS reason, (a.old_values ->> 'picker_id')::uuid AS from_id,
-               CASE WHEN a.old_values ->> 'picker_id' IS DISTINCT FROM a.new_values ->> 'picker_id' THEN 'move'
+               CASE WHEN a.old_values ->> 'picker_id' IS DISTINCT FROM a.new_values ->> 'picker_id' THEN 'reassign'
                     WHEN a.new_values ->> 'deleted_at' IS NOT NULL THEN 'remove'
-                    WHEN a.old_values ->> 'deleted_at' IS NOT NULL THEN 'restore' END AS change
+                    WHEN a.old_values ->> 'deleted_at' IS NOT NULL THEN 'put_back' END AS change
         FROM public.audit_logs a
         WHERE a.table_name = 'bucket_records' AND a.record_id = r.id AND a.action = 'UPDATE'
         ORDER BY a.created_at DESC, (a.new_values ->> 'version')::integer DESC

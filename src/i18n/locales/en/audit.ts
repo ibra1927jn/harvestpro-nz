@@ -34,6 +34,7 @@ const audit: TranslationDict = {
     'audit.action.DELETE': 'Delete',
     'audit.action.CUSTOM': 'Custom',
     'audit.table.daily_attendance': 'Attendance',
+    'audit.table.bucket_records': 'Buckets',
     'audit.table.pickers': 'Pickers',
     'audit.table.piece_rates': 'Piece rates',
     'audit.table.harvest_settings': 'Settings',

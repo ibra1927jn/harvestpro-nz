@@ -34,6 +34,7 @@ const audit: TranslationDict = {
     'audit.action.DELETE': 'Borrado',
     'audit.action.CUSTOM': 'Otro',
     'audit.table.daily_attendance': 'Asistencia',
+    'audit.table.bucket_records': 'Cubetas',
     'audit.table.pickers': 'Personal',
     'audit.table.piece_rates': 'Precios por cubeta',
     'audit.table.harvest_settings': 'Ajustes',

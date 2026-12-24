@@ -50,10 +50,10 @@ FROM unnest(ARRAY['A.manager', 'A.admin', 'B.manager', 'A.team_leader', 'A.runne
 
 -- ── Quién puede ─────────────────────────────────────────────────────────────
 SELECT sec_test.returns(w, 'moves a bucket to another person',
-    $$SELECT correct_buckets('move', ARRAY[{A.bucket2}], {A.picker}, 'Swapped stickers', {A.ben})$$, '1')
+    $$SELECT correct_buckets('reassign', ARRAY[{A.bucket2}], {A.picker}, 'Swapped stickers', {A.ben})$$, '1')
 FROM unnest(ARRAY['A.manager', 'A.admin', 'B.admin']) AS w;
 SELECT sec_test.deny(w, 'cannot correct buckets',
-    $$SELECT correct_buckets('move', ARRAY[{A.bucket2}], {A.picker}, 'Swapped stickers', {A.ben})$$)
+    $$SELECT correct_buckets('reassign', ARRAY[{A.bucket2}], {A.picker}, 'Swapped stickers', {A.ben})$$)
 FROM unnest(ARRAY['anon', 'A.runner', 'A.team_leader', 'A.team_leader2', 'A.qc_inspector', 'A.logistics', 'A.hr_admin',
                   'A.payroll_admin', 'A.inactive_manager', 'A.manager@aal1', 'B.manager']) AS w;
 
@@ -63,15 +63,15 @@ SELECT sec_test.deny('A.manager', 'cannot correct without a reason',
 SELECT sec_test.deny('A.manager', 'an unknown action is refused',
     $$SELECT correct_buckets('erase', ARRAY[{A.bucket2}], {A.picker}, 'x')$$, ARRAY['22023']);
 SELECT sec_test.deny('A.manager', 'moving needs the other person',
-    $$SELECT correct_buckets('move', ARRAY[{A.bucket2}], {A.picker}, 'x')$$, ARRAY['22023']);
+    $$SELECT correct_buckets('reassign', ARRAY[{A.bucket2}], {A.picker}, 'x')$$, ARRAY['22023']);
 SELECT sec_test.deny('A.manager', 'cannot move to someone of another orchard',
-    $$SELECT correct_buckets('move', ARRAY[{A.bucket2}], {A.picker}, 'x', {B.picker})$$, ARRAY['22023']);
+    $$SELECT correct_buckets('reassign', ARRAY[{A.bucket2}], {A.picker}, 'x', {B.picker})$$, ARRAY['22023']);
 SELECT sec_test.returns('A.manager', 'can move to someone lent by another orchard who worked here that day',
-    $$SELECT correct_buckets('move', ARRAY[{A.bucket2}], {A.picker}, 'x', {B.rotated_picker})$$, '1');
+    $$SELECT correct_buckets('reassign', ARRAY[{A.bucket2}], {A.picker}, 'x', {B.rotated_picker})$$, '1');
 SELECT sec_test.deny('A.manager', 'a bucket that is no longer that person''s is not touched',
     $$SELECT correct_buckets('remove', ARRAY[{A.bucket2}], {A.ben}, 'x')$$, ARRAY['P0001']);
 SELECT sec_test.deny('A.manager', 'a bucket already in the pay cannot be put back',
-    $$SELECT correct_buckets('restore', ARRAY[{A.bucket2}], {A.picker}, 'x')$$, ARRAY['P0001']);
+    $$SELECT correct_buckets('put_back', ARRAY[{A.bucket2}], {A.picker}, 'x')$$, ARRAY['P0001']);
 SELECT sec_test.deny('A.manager', 'a bucket that does not exist is not counted as done',
     $$SELECT correct_buckets('remove', ARRAY[{A.bucket2}, gen_random_uuid()], {A.picker}, 'x')$$, ARRAY['P0001']);
 
@@ -94,7 +94,7 @@ SELECT sec_test.record((SELECT count(*) FROM public.audit_logs WHERE table_name 
 -- ── Mover de verdad ─────────────────────────────────────────────────────────
 DO $$ BEGIN
     PERFORM sec_test.become('A.manager');
-    PERFORM public.correct_buckets('move', ARRAY[sec_test.id_of('A.bucket'), sec_test.id_of('A.bucket2')], sec_test.id_of('A.picker'),
+    PERFORM public.correct_buckets('reassign', ARRAY[sec_test.id_of('A.bucket'), sec_test.id_of('A.bucket2')], sec_test.id_of('A.picker'),
         ' Swapped stickers ', sec_test.id_of('A.ben'));
 END $$;
 RESET ROLE;
@@ -136,14 +136,14 @@ SELECT sec_test.returns('A.manager', 'sees who can take them, also someone lent'
 SELECT sec_test.returns('A.manager', 'sees the buckets of a person with their last change',
     $$SELECT string_agg(concat_ws('/', taken_out, row_number, change, change_from, change_reason), ' ' ORDER BY taken_out DESC, row_number NULLS LAST, change NULLS LAST)
       FROM buckets_of_person({A}, {A.ben}, (now() AT TIME ZONE 'Pacific/Auckland')::date)$$,
-    't/7/remove/Scanned twice f/move/SecTest picker A/Swapped stickers f');
+    't/7/remove/Scanned twice f/reassign/SecTest picker A/Swapped stickers f');
 SELECT sec_test.returns('B.manager', 'sees nothing of another orchard',
     $$SELECT count(*)::text FROM buckets_of_person({A}, {A.ben}, (now() AT TIME ZONE 'Pacific/Auckland')::date)$$, '0');
 
 -- ── Devolver a la paga ──────────────────────────────────────────────────────
 DO $$ BEGIN
     PERFORM sec_test.become('A.admin');
-    PERFORM public.correct_buckets('restore', ARRAY[sec_test.id_of('A.bucket')], sec_test.id_of('A.ben'), 'It was right');
+    PERFORM public.correct_buckets('put_back', ARRAY[sec_test.id_of('A.bucket')], sec_test.id_of('A.ben'), 'It was right');
 END $$;
 RESET ROLE;
 SELECT sec_test.record((SELECT deleted_at IS NULL FROM public.bucket_records WHERE id = sec_test.id_of('A.bucket')), 'put back in the pay', NULL);

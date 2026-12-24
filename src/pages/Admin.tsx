@@ -31,6 +31,7 @@ const AdminOrchardsTab = React.lazy(() => import('./admin/AdminOrchardsTab'));
 const AdminUsersTab = React.lazy(() => import('./admin/AdminUsersTab'));
 const AdminComplianceTab = React.lazy(() => import('./admin/AdminComplianceTab'));
 const OrchardStructureView = React.lazy(() => import('@/components/views/orchard-structure/OrchardStructureView'));
+const BucketFixView = React.lazy(() => import('@/components/views/bucket-fix/BucketFixView'));
 const AuditLogViewer = React.lazy(() => import('@/components/AuditLogViewer').then(m => ({ default: m.AuditLogViewer })));
 
 const TabLoader = () => (
@@ -43,7 +44,7 @@ export default function Admin() {
     const { t } = useTranslation();
     const [activeTab, setActiveTab] = useState<AdminTab>('orchards');
     const [showWizard, setShowWizard] = useState(false);
-    // Huerto cuya estructura se edita (por defecto el primero)
+    // Huerto cuya estructura o cuyas cubetas se corrigen (por defecto el primero)
     const [structureOrchardId, setStructureOrchardId] = useState<string | null>(null);
     const admin = useAdmin();
     const { appUser } = useAuth();
@@ -72,6 +73,20 @@ export default function Admin() {
         );
     }
 
+    const pickedOrchard = admin.orchards.find(o => o.id === structureOrchardId) ?? admin.orchards[0] ?? null;
+    const orchardPicker = admin.orchards.length > 1 && (
+        <label className="flex items-center gap-2 text-sm text-text-primary">
+            {t('admin.structure_pick')}
+            <select
+                value={pickedOrchard?.id ?? ''}
+                onChange={e => setStructureOrchardId(e.target.value)}
+                className="px-3 py-1.5 rounded-lg border border-border-light bg-white dark:bg-slate-800 text-sm"
+            >
+                {admin.orchards.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </select>
+        </label>
+    );
+
     const renderContent = () => {
         switch (activeTab) {
             case 'orchards':
@@ -83,28 +98,24 @@ export default function Admin() {
                         onOpenStructure={id => { setStructureOrchardId(id); setActiveTab('structure'); }}
                     />
                 );
-            case 'structure': {
-                const current = admin.orchards.find(o => o.id === structureOrchardId) ?? admin.orchards[0] ?? null;
+            case 'structure':
                 return (
                     <ComponentErrorBoundary componentName="Orchard setup">
                         <div className="space-y-3">
-                            {admin.orchards.length > 1 && (
-                                <label className="flex items-center gap-2 text-sm text-text-primary">
-                                    {t('admin.structure_pick')}
-                                    <select
-                                        value={current?.id ?? ''}
-                                        onChange={e => setStructureOrchardId(e.target.value)}
-                                        className="px-3 py-1.5 rounded-lg border border-border-light bg-white dark:bg-slate-800 text-sm"
-                                    >
-                                        {admin.orchards.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-                                    </select>
-                                </label>
-                            )}
-                            <OrchardStructureView key={current?.id ?? 'none'} orchardId={current?.id} orchardName={current?.name} />
+                            {orchardPicker}
+                            <OrchardStructureView key={pickedOrchard?.id ?? 'none'} orchardId={pickedOrchard?.id} orchardName={pickedOrchard?.name} />
                         </div>
                     </ComponentErrorBoundary>
                 );
-            }
+            case 'buckets':
+                return (
+                    <ComponentErrorBoundary componentName="Fix buckets">
+                        <div className="space-y-3">
+                            {orchardPicker}
+                            {pickedOrchard && <BucketFixView key={pickedOrchard.id} orchardId={pickedOrchard.id} />}
+                        </div>
+                    </ComponentErrorBoundary>
+                );
             case 'users':
                 return (
                     <AdminUsersTab
