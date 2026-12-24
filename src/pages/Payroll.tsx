@@ -24,7 +24,7 @@ import { useTranslation } from '@/i18n';
 import { useMessaging } from '@/context/MessagingContext';
 import { CHAT_NAV_ITEM, CHAT_TAB_ID, withChatBadge } from '@/config/navigation/chat.nav';
 import ChatTabView from '@/components/common/messaging/ChatTabView';
-import { NotReadYet, SavedCopyNotice, isUnread } from '@/components/common/LoadState';
+import { CouldNotLoad, NotReadYet, SavedCopyNotice, isUnread } from '@/components/common/LoadState';
 
 /** Pestañas solo de Nómina: la exportación es la paga entera de cada persona */
 const EXPORT_TABS = new Set(['export', 'history']);
@@ -157,7 +157,8 @@ const Payroll: React.FC = () => {
                 {activeTab === 'dashboard' && <ComponentErrorBoundary componentName="Payroll Dashboard">{unread ? notRead : <PayrollDashboard pickers={pay.pickers} settings={pay.settings} />}</ComponentErrorBoundary>}
                 {activeTab === 'timesheets' && <ComponentErrorBoundary componentName="Timesheets"><TimesheetsTab orchardId={pay.orchardId} /></ComponentErrorBoundary>}
                 {activeTab === 'wages' && <ComponentErrorBoundary componentName="Wage Calculator">{unread ? notRead : <WageCalculatorTab settings={pay.settings} />}</ComponentErrorBoundary>}
-                {activeTab === 'export' && pay.canExport && <ComponentErrorBoundary componentName="Export">{unread ? notRead : <ExportTab pickers={pay.pickers} week={pay.week} isLoading={pay.isLoading} closedAt={pay.closedInfo?.closed_at ?? null} />}</ComponentErrorBoundary>}
+                {/* El fichero es lo que se paga: con cifras sin refrescar no sale */}
+                {activeTab === 'export' && pay.canExport && <ComponentErrorBoundary componentName="Export">{unread ? notRead : pay.status === 'stale' ? <CouldNotLoad onRetry={pay.reload} title={t('pay.err.calc')} /> : <ExportTab pickers={pay.pickers} week={pay.week} isLoading={pay.isLoading} closedAt={pay.closedInfo?.closed_at ?? null} />}</ComponentErrorBoundary>}
                 {activeTab === 'history' && pay.canExport && <ComponentErrorBoundary componentName="Export History"><ExportHistoryTab /></ComponentErrorBoundary>}
             </div>
             </>)}

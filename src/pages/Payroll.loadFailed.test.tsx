@@ -63,4 +63,14 @@ describe('Payroll page, week not read', () => {
         expect(screen.getByText('$700')).toBeInTheDocument();
         expect(screen.getByTestId('saved-copy')).toBeInTheDocument();
     });
+
+    it('those figures are not exported: the file is what gets paid', () => {
+        const picker = { picker_id: 'p1', picker_name: 'Ana', buckets: 10, hours_worked: 8, piece_rate_earnings: 65, minimum_required: 190, top_up_required: 125, total_earnings: 190, is_below_minimum: true };
+        pay.value = { ...base, status: 'stale', pickers: [picker] };
+        render(<Payroll />);
+        fireEvent.click(screen.getAllByText('Export')[0]);
+        expect(screen.getByTestId('could-not-load')).toBeInTheDocument();
+        expect(screen.queryByText(/CSV/)).toBeNull();
+        expect(screen.getAllByRole('button', { name: /Retry/ }).length).toBeGreaterThan(0);
+    });
 });
