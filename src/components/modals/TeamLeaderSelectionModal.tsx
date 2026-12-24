@@ -205,7 +205,7 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
                 </div>
 
                 {/* Filter Tabs + Select All/None */}
-                <div className="px-6 py-3 flex items-center justify-between border-b border-border-light bg-slate-50/50">
+                <div className="px-6 py-3 flex flex-wrap gap-2 items-center justify-between border-b border-border-light bg-slate-50/50">
                     <div className="flex gap-2">
                         {([
                             { key: 'all' as const, label: t('staff.filter_all'), icon: 'people' },
@@ -243,7 +243,7 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
                 </div>
 
                 {/* Staff List */}
-                <div className="flex-1 overflow-y-auto p-6 space-y-2">
+                <div className="flex-1 min-h-48 overflow-y-auto p-6 space-y-2">
                     {loading ? (
                         <div className="text-center py-8">
                             <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
