@@ -16,7 +16,7 @@ import type { LoadUserResult } from '@/hooks/useAuthSession';
 import { notePasswordRecovery } from '@/services/passwordRecovery';
 import { TAB_ID_KEY } from '@/services/authStorageKey';
 import {
-  deviceSessions, isTokenExpired, readStoredSession, SIGNING_OUT_KEY, tokenClaims, whoIsSigningOut,
+  deviceSessions, dropSession, isTokenExpired, readStoredSession, SIGNING_OUT_KEY, tokenClaims, whoIsSigningOut,
 } from '@/services/storedSession';
 import type { AuthState } from '../auth.types';
 import { decideAuthChange } from './authLogic';
@@ -96,6 +96,8 @@ async function openStoredSession(deps: AuthLifecycleDeps): Promise<void> {
         new Promise<null>(resolve => setTimeout(() => resolve(null), RENEW_WAIT_MS)),
       ])
     : fromServer);
+  // Mientras se renovaba, la persona cerró sesión en otra pestaña
+  if (deps.isSigningOutRef.current) return;
   if (session?.user) {
     const sessionId = tokenClaims(session.access_token).session_id;
     if (sessionId) deps.noteSession(sessionId);
@@ -127,15 +129,19 @@ const SIGN_OUT_ELSEWHERE_MS = 20_000;
  */
 function followSignOutElsewhere(deps: AuthLifecycleDeps): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Con el token por renovar tarda en saberse quién está dentro, y el cierre no le llegaba
+  const opening = readStoredSession()?.user.id;
   const onStorage = ({ key, newValue }: StorageEvent) => {
     if (key !== SIGNING_OUT_KEY && key !== null) return;
-    if (newValue && newValue === deps.userIdRef.current) {
+    if (newValue && newValue === (deps.userIdRef.current ?? opening)) {
       deps.isSigningOutRef.current = true;
       timer = setTimeout(() => window.location.reload(), SIGN_OUT_ELSEWHERE_MS);
     } else if (!newValue && (timer || !db.isOpen())) {
       // También una pestaña sin nadie dentro: el cierre borró la base y la suya ya no se vuelve a
       // abrir, así que lo que apuntara quien entrase aquí no se guardaba
       clearTimeout(timer);
+      // Una renovación que contestó tarde pudo volver a guardar la sesión que la otra quitó
+      if (timer) dropSession(sessionStorage.getItem(TAB_ID_KEY) ?? '');
       window.location.reload();
     }
   };
