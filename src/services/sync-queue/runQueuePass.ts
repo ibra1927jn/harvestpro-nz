@@ -121,14 +121,15 @@ async function handleFailure(
   return (await giveUp(deps, item, error, category, newRetryCount)) ? 'removed' : 'kept';
 }
 
-export async function runQueuePass(deps: QueuePassDeps): Promise<void> {
+/** `takes`: qué elementos le tocan a este carril (sin él, todos) */
+export async function runQueuePass(deps: QueuePassDeps, takes: (item: QueuedSyncItem) => boolean = () => true): Promise<void> {
   const syncStartTime = Date.now(); // M-3: hora real de inicio para analytics
   // Zod (~45 KB gzip) no va en el arranque: se carga con la primera pasada (5 s después),
   // aunque no haya nada que enviar. Si se instala una versión nueva con la app abierta, el
   // fichero de esta desaparece y la cola no enviaba nada hasta reabrir
   const loading = import('../sync.schemas');
   loading.catch(() => undefined);
-  const pending = await deps.getQueue();
+  const pending = (await deps.getQueue()).filter(takes);
   if (pending.length === 0 || (await isWaitingForToken())) return;
   // Sin sesión no se envía nada (el servidor lo rechazaría como anónimo) y lo que dejó
   // otra persona en este móvil espera a que vuelva a entrar

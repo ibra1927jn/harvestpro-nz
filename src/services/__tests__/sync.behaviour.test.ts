@@ -40,7 +40,7 @@ vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error
 
 import { db, type QueuedSyncItem } from '../db';
 import { syncService } from '../sync.service';
-import { RETRY_MAX_MS } from '../sync-queue/retryScheduler';
+import { RETRY_MAX_MS } from '../sync-queue/sendLane';
 import { supabase } from '../supabase';
 import { analytics } from '@/config/analytics';
 
@@ -143,6 +143,47 @@ describe('when the phone database fails for a moment', () => {
         await expect(syncService.processQueue()).resolves.toBeUndefined();
         await vi.advanceTimersByTimeAsync(RETRY_MAX_MS);
         await vi.waitFor(() => expect(processors.processUnlink).toHaveBeenCalledTimes(2));
+    });
+});
+
+describe('one request that hangs', () => {
+    const PHOTO_ID = '0f5e2c1a-1111-4222-8333-944455556666';
+    const withPhoto = {
+        id: PHOTO_ID, orchard_id: 'o1', picker_id: 'p1', inspector_id: 'i1', grade: 'B',
+        photo_file_id: PHOTO_ID, photo_path: `e1337e6a-54cc-431c-9c00-980e8ea270a4/2026-10-13/${PHOTO_ID}.webp`,
+    };
+    const CHECK_IN = { action: 'check_in', attendance_id: 'a1', picker_id: 'p1', orchard_id: 'o1', at: '2026-10-13T07:00:00+13:00' };
+
+    it('a photo that does not finish uploading does not hold back the check-ins made after it', async () => {
+        let arrive = (): void => undefined;
+        processors.processQCInspection.mockReturnValue(new Promise<void>(r => { arrive = r; }));
+        const photo = await queue('QC_INSPECTION', withPhoto);
+        const checkIn = await queue('ATTENDANCE', CHECK_IN);
+        const sending = syncService.processQueue();
+        try {
+            await vi.waitFor(async () => expect(await db.sync_queue.get(checkIn.id)).toBeUndefined());
+            expect(processors.processAttendance).toHaveBeenCalledTimes(1);
+            // La foto sigue en su sitio hasta que el servidor la tiene
+            expect(await db.sync_queue.get(photo.id)).toBeDefined();
+        } finally {
+            arrive();
+            await sending;
+        }
+        expect(await db.sync_queue.count()).toBe(0);
+    });
+
+    it('what is recorded while something is being sent goes right after it, not minutes later', async () => {
+        let arrive = (): void => undefined;
+        assignUserToOrchard.mockReturnValueOnce(new Promise<void>(r => { arrive = r; }));
+        await queue('ASSIGNMENT', ASG);
+        const sending = syncService.processQueue();
+        await vi.waitFor(() => expect(assignUserToOrchard).toHaveBeenCalledTimes(1));
+        await syncService.addToQueue('ATTENDANCE', CHECK_IN);
+        arrive();
+        await sending;
+        // Sin adelantar el reloj: antes esperaba al reintento (de 15 s a 5 minutos)
+        await vi.waitFor(async () => expect(await db.sync_queue.count()).toBe(0));
+        expect(processors.processAttendance).toHaveBeenCalledTimes(1);
     });
 });
 

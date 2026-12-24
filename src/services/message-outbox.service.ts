@@ -12,7 +12,7 @@ import { chatAttachmentsService } from './chat-attachments.service';
 import { pendingFiles } from './pending-uploads.service';
 import { isHeldForOwner, isWaitingFor2FA, sessionUserId } from './sync-queue/queueOwner';
 import { maxRetriesFor } from './sync-queue/categorizeError';
-import { createRetryScheduler } from './sync-queue/retryScheduler';
+import { createSendLane, type PassResult } from './sync-queue/sendLane';
 import { logger } from '@/utils/logger';
 
 /** El archivo del adjunto ya no está en el móvil (se borraron los datos de la app) */
@@ -31,17 +31,6 @@ function whyNotSent(e: unknown): 'no_signal' | 'server_busy' | 'rejected' {
     if (/fetch|network|offline|timeout|load failed/i.test(message)) return 'no_signal';
     return code ? 'rejected' : 'server_busy';
 }
-
-/** Los adjuntos van por su carril: una foto que no acaba de subir no retiene los textos */
-type LaneName = 'text' | 'file';
-const newLane = () => ({
-    /** Pasada en marcha */
-    running: null as Promise<number> | null,
-    /** Se pidió enviar con una pasada en marcha: al acabar se mira otra vez */
-    again: false,
-    scheduleRetry: createRetryScheduler(),
-});
-const lanes = { text: newLane(), file: newLane() };
 
 /**
  * Rechazado al reenviar: si un intento anterior llegó al servidor y se perdió la
@@ -70,9 +59,10 @@ const notify = (discardedId?: string) => listeners.forEach(fn => {
     try { fn(discardedId); } catch (e) { logger.warn('[Outbox] listener failed', e); }
 });
 
-/** Una pasada por lo que espera en un carril, del más antiguo al más nuevo */
-async function sendWaiting(lane: LaneName): Promise<{ sent: number; remaining: number }> {
-    const inLane = (m: QueuedMessage) => !!m.upload === (lane === 'file');
+/** Una pasada por lo que espera en su carril, del más antiguo al más nuevo */
+async function sendWaiting(inLane: (m: QueuedMessage) => boolean): Promise<PassResult> {
+    // Sin señal no se intenta: volver a tenerla sí avisa
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return { sent: 0, remaining: 0 };
     const pending = await db.message_queue.where('synced').equals(0).filter(inLane).toArray();
     if (pending.length === 0) return { sent: 0, remaining: 0 };
     // Solo lo de quien ha entrado (null: sin sesión o con el token por renovar)
@@ -135,35 +125,9 @@ async function sendWaiting(lane: LaneName): Promise<{ sent: number; remaining: n
     return { sent, remaining };
 }
 
-/** Vacía un carril. Si queda algo con señal se repite sola: volver a tener señal era el único aviso */
-function sendLane(name: LaneName): Promise<number> {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve(0);
-    const lane = lanes[name];
-    if (lane.running) {
-        lane.again = true;
-        return lane.running;
-    }
-    lane.running = (async () => {
-        let sent = 0;
-        let remaining = 0;
-        try {
-            do {
-                lane.again = false;
-                const pass = await sendWaiting(name);
-                sent += pass.sent;
-                remaining = pass.remaining;
-            } while (lane.again);
-        } finally {
-            lane.running = null;
-            lane.scheduleRetry(remaining, () => {
-                sendLane(name).catch(e => logger.warn('[Outbox] Retry failed:', e));
-            });
-            notify();
-        }
-        return sent;
-    })();
-    return lane.running;
-}
+/** Los adjuntos van por su carril: una foto que no acaba de subir no retiene los textos */
+const texts = createSendLane(() => sendWaiting(m => !m.upload));
+const files = createSendLane(() => sendWaiting(m => !!m.upload));
 
 export const messageOutbox = {
     /** Guarda el mensaje en el móvil; con adjunto, su archivo a la vez (o los dos o ninguno) */
@@ -238,7 +202,7 @@ export const messageOutbox = {
      * una pasada en marcha se une a ella, y después sale también lo recién escrito.
      */
     async flush(): Promise<number> {
-        const [texts, files] = await Promise.all([sendLane('text'), sendLane('file')]);
-        return texts + files;
+        const [sentTexts, sentFiles] = await Promise.all([texts.send(), files.send()]);
+        return sentTexts + sentFiles;
     },
 };
