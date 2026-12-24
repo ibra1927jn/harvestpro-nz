@@ -9,7 +9,7 @@
 import { supabase } from '@/services/supabase';
 import { offlineService } from '@/services/offline.service';
 import { logger } from '@/utils/logger';
-import { todayNZST, nzMidnight } from '@/utils/nzst';
+import { todayNZST, nzMidnight, nzDayRangeMs } from '@/utils/nzst';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import type { BucketRecord } from '@/types';
 import type { HarvestStoreState, ScannedBucket } from './storeTypes';
@@ -540,8 +540,10 @@ export function setupRealtimeSubscriptions(
       payload => {
         if (document.hidden) return;
         logger.info('[Store] Real-time bucket record received');
+        const newRecord = payload.new as BucketRecord;
+        // Escaneo de ayer que otro móvil sube hoy: no es de hoy (la carga normal tampoco lo trae)
+        if (Date.parse(newRecord.scanned_at ?? '') < nzDayRangeMs(todayNZST()).start) return;
         set(state => {
-          const newRecord = payload.new as BucketRecord;
           if (state.bucketRecords.some(b => b.id === newRecord.id)) return state;
           return { bucketRecords: [newRecord, ...state.bucketRecords] };
         });

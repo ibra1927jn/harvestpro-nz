@@ -4,9 +4,14 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { server, channel } = vi.hoisted(() => {
-  const channel = { topic: 'realtime:harvest-live-o1', state: 'joined', on: () => channel, subscribe: () => channel };
-  return { channel, server: { offline: false, buckets: [] as { id: string; picker_id: string; scanned_at: string }[], shifts: [] as { date: string }[], fullLoads: 0 } };
+const { server, channel, live } = vi.hoisted(() => {
+  /** Lo que llega en vivo, por tabla */
+  const live: Record<string, (payload: { new: unknown; eventType: string }) => void> = {};
+  const channel = {
+    topic: 'realtime:harvest-live-o1', state: 'joined', subscribe: () => channel,
+    on: (_type: string, filter: { table: string }, handler: (typeof live)[string]) => { live[filter.table] = handler; return channel; },
+  };
+  return { channel, live, server: { offline: false, buckets: [] as { id: string; picker_id: string; scanned_at: string }[], shifts: [] as { date: string }[], fullLoads: 0 } };
 });
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 vi.mock('@/services/dbCrypto', () => ({ initCrypto: vi.fn() }));
@@ -94,5 +99,15 @@ describe('a screen left open past midnight', () => {
     setHidden(true);
     await vi.advanceTimersByTimeAsync(2 * 60 * 60_000);
     expect(server.fullLoads).toBe(0);
+  });
+
+  it('scans of yesterday that another phone uploads this morning are not counted as today', async () => {
+    await vi.advanceTimersByTimeAsync(8 * 60 * 60_000); // 07:30 del día 16
+    const arrives = (id: string, scanned_at: string) => live.bucket_records({ eventType: 'INSERT', new: { id, picker_id: 'p1', orchard_id: 'o1', quality_grade: 'A', scanned_at } });
+    arrives('late', nz('2026-12-15', '16:00'));
+    arrives('today', nz('2026-12-16', '07:20'));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store().bucketRecords.map(b => b.id)).toEqual(['today']);
+    expect(shown()).toMatchObject({ buckets: 1, tl: 1 });
   });
 });
