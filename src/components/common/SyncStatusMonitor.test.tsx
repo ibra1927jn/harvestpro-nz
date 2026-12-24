@@ -6,7 +6,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, fireEvent, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
     buckets: [] as Array<{ synced: boolean; failed?: boolean }>,
@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
     processQueue: vi.fn(),
     getHeldForOthers: vi.fn(),
     getDeadLetters: vi.fn().mockResolvedValue([]),
+    retryDeadLetters: vi.fn(),
+    userId: 'u-lead',
 }));
 
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
@@ -26,7 +28,7 @@ vi.mock('@/services/config.service', () => ({
     getConfig: () => ({ SUPABASE_URL: 'x', SUPABASE_ANON_KEY: 'k' }),
 }));
 vi.mock('../../stores/useHarvestStore', () => ({
-    useHarvestStore: (selector: (s: any) => any) => selector({ buckets: mocks.buckets }),
+    useHarvestStore: (selector: (s: any) => any) => selector({ buckets: mocks.buckets, crew: [{ id: 'ana', name: 'Ana Tui' }], currentUser: { id: mocks.userId } }),
 }));
 vi.mock('../../services/offline.service', () => ({
     offlineService: { getPendingCount: mocks.getPendingCount },
@@ -37,6 +39,7 @@ vi.mock('../../services/sync.service', () => ({
         getMaxRetryCount: mocks.getMaxRetryCount,
         getLastSyncTime: mocks.getLastSyncTime,
         getDeadLetters: mocks.getDeadLetters,
+        retryDeadLetters: mocks.retryDeadLetters,
         getHeldForOthers: mocks.getHeldForOthers,
     },
 }));
@@ -83,6 +86,51 @@ describe('SyncStatusMonitor', () => {
         expect(await screen.findByText(/1 change could not be sent/)).toBeInTheDocument();
         act(() => { screen.getByRole('button').click(); });
         expect(screen.getByText(/the day was already closed when it was sent/)).toBeInTheDocument();
+    });
+
+    describe('try again (nothing else on screen could send them again)', () => {
+        const madeAt = Date.parse('2026-12-17T18:30:00Z');
+        const failed = (id: string, extra = {}) => ({
+            id, type: 'ATTENDANCE', failureReason: 'DAY_CLOSED: this day is closed.', madeAt, movedAt: madeAt + 60_000, personId: 'ana', ...extra,
+        });
+        const open = async (rows: unknown[]) => {
+            mocks.getDeadLetters.mockResolvedValue(rows);
+            render(<SyncStatusMonitor />);
+            fireEvent.click(await screen.findByRole('button', { name: /could not be sent/ }));
+        };
+
+        it('says who it was about and when, and sends that one again', async () => {
+            await open([failed('a1'), failed('a2', { personId: 'gone' })]);
+            const row = screen.getAllByRole('listitem')[0];
+            expect(row).toHaveTextContent(/Check-in\/out — Ana Tui/);
+            expect(row).toHaveTextContent('18/12/2026, 07:30');
+            mocks.retryDeadLetters.mockImplementation(async () => { mocks.getDeadLetters.mockResolvedValue([failed('a2')]); return 1; });
+            fireEvent.click(within(row).getByRole('button', { name: /Try again/ }));
+            await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
+            expect(mocks.retryDeadLetters).toHaveBeenCalledWith('u-lead', ['a1']);
+            expect(screen.queryByText(/Still not accepted/)).toBeNull();
+        });
+
+        it('stays on screen while it is being sent, and says so when it is refused again', async () => {
+            await open([failed('a1'), failed('a2')]);
+            let finish: (n: number) => void = () => {};
+            mocks.retryDeadLetters.mockReturnValue(new Promise<number>(resolve => { finish = resolve; }));
+            fireEvent.click(screen.getByRole('button', { name: 'Try all again (2)' }));
+            for (const b of screen.getAllByRole('button', { name: /again|Retrying/ })) expect(b).toBeDisabled();
+            mocks.getDeadLetters.mockResolvedValue([failed('a1', { movedAt: madeAt + 120_000, failureReason: 'PAY_WEEK_CLOSED' })]);
+            await act(async () => { finish(2); });
+            expect(await screen.findByText(/Still not accepted/)).toBeInTheDocument();
+            expect(mocks.retryDeadLetters).toHaveBeenCalledWith('u-lead', undefined);
+            expect(screen.getAllByRole('listitem')).toHaveLength(1);
+            expect(screen.getByRole('button', { name: /Try again/ })).toBeEnabled();
+        });
+
+        it('what another person did cannot be sent from this account: it says whose it is', async () => {
+            await open([failed('a1', { heldFor: 'Lena Lead' })]);
+            expect(mocks.getDeadLetters).toHaveBeenCalledWith(50, 'u-lead');
+            expect(screen.getByRole('listitem')).toHaveTextContent('Lena Lead');
+            expect(screen.queryByRole('button', { name: /again/ })).toBeNull();
+        });
     });
 
     it('renders nothing when online and no pending items', () => {

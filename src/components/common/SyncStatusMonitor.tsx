@@ -1,13 +1,12 @@
 import { logger } from '@/utils/logger';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useHarvestStore } from '../../stores/useHarvestStore';
 import { offlineService } from '../../services/offline.service';
 import { syncService } from '../../services/sync.service';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { announce } from '../../services/announcer';
 import { useTranslation } from '@/i18n';
-import { formatNZDateTime } from '@/utils/nzFormat';
-import { syncTypeLabel, syncFailureReason } from './syncTypeLabel';
+import FailedChangesBanner, { type FailedChange } from './FailedChangesBanner';
 import { onLocalDbChange } from '../../services/dbChanges';
 
 const SyncStatusMonitor: React.FC = () => {
@@ -20,10 +19,12 @@ const SyncStatusMonitor: React.FC = () => {
     const [maxRetries, setMaxRetries] = useState(0);
     const [showSuccess, setShowSuccess] = useState(false);
     const [isSyncing, setIsSyncing] = useState(false);
-    // Cambios que no se pudieron enviar (dead letter queue de este móvil).
-    // Antes no se enseñaban en ninguna pantalla (la vista DLQ no está montada).
-    const [deadLetters, setDeadLetters] = useState<Awaited<ReturnType<typeof syncService.getDeadLetters>>>([]);
-    const [showDeadLetters, setShowDeadLetters] = useState(false);
+    // Cambios que no se pudieron enviar (dead letter queue de este móvil)
+    const [deadLetters, setDeadLetters] = useState<FailedChange[]>([]);
+    const [retryingFailed, setRetryingFailed] = useState(false);
+    const [refusedAgain, setRefusedAgain] = useState(false);
+    // Mientras se reintentan siguen en pantalla: salen de la lista y pueden volver enseguida
+    const retryingRef = useRef(false);
     const userId = useHarvestStore(s => s.currentUser?.id);
     const [held, setHeld] = useState<Awaited<ReturnType<typeof syncService.getHeldForOthers>>>(null);
 
@@ -41,6 +42,17 @@ const SyncStatusMonitor: React.FC = () => {
         }
     }, [wasOffline, isOnline, clearWasOffline]);
 
+    const loadDeadLetters = useCallback(async (): Promise<FailedChange[]> => {
+        const dead = await syncService.getDeadLetters(50, userId);
+        if (!retryingRef.current) {
+            setDeadLetters(prev =>
+                prev.length === dead.length && prev.every((d, i) => d.id === dead[i].id && d.movedAt === dead[i].movedAt && d.heldFor === dead[i].heldFor)
+                    ? prev : dead
+            );
+        }
+        return dead;
+    }, [userId]);
+
     // Pendientes reales en Dexie + metadatos: se relee cuando cambia la BD local (no cada 5 s)
     useEffect(() => {
         const checkStatus = async () => {
@@ -50,10 +62,7 @@ const SyncStatusMonitor: React.FC = () => {
 
                 // Update retry count from sync queue (now async — Dexie)
                 setMaxRetries(await syncService.getMaxRetryCount());
-                const dead = await syncService.getDeadLetters();
-                setDeadLetters(prev =>
-                    prev.length === dead.length && prev.every((d, i) => d.id === dead[i].id) ? prev : dead
-                );
+                await loadDeadLetters();
 
                 setHeld(await syncService.getHeldForOthers(userId));
 
@@ -68,7 +77,7 @@ const SyncStatusMonitor: React.FC = () => {
 
         checkStatus();
         return onLocalDbChange(checkStatus);
-    }, [userId]);
+    }, [userId, loadDeadLetters]);
 
     // Show success toast when items finish syncing
     const displayCount = Math.max(storePending, vaultPending);
@@ -93,6 +102,26 @@ const SyncStatusMonitor: React.FC = () => {
             setIsSyncing(false);
         }
     }, [isOnline, isSyncing]);
+
+    // Volver a enviar lo que el servidor no aceptó
+    const handleRetryFailed = useCallback(async (ids?: string[]) => {
+        if (retryingRef.current) return;
+        const before = new Map(deadLetters.map(d => [d.id, d.movedAt]));
+        retryingRef.current = true;
+        setRetryingFailed(true);
+        setRefusedAgain(false);
+        try {
+            await syncService.retryDeadLetters(userId, ids);
+        } catch (error) {
+            logger.error('Failed to retry refused changes:', error);
+        } finally {
+            retryingRef.current = false;
+            setRetryingFailed(false);
+            const refused = (await loadDeadLetters()).some(d => before.has(d.id) && before.get(d.id) !== d.movedAt);
+            setRefusedAgain(refused);
+            if (refused) announce(t('sync.dead_still'), 'assertive');
+        }
+    }, [userId, deadLetters, loadDeadLetters, t]);
 
     // Calcular si ultima sync fue hace mas de 30 minutos
     const [lastSyncMs, setLastSyncMs] = useState<number | null>(null);
@@ -196,36 +225,12 @@ const SyncStatusMonitor: React.FC = () => {
     // 2b. Cambios que no se enviaron (no se reintentan solos): visibles, con motivo
     if (deadLetters.length > 0) {
         return (
-            <div
-                className="bg-red-50 border-b border-red-200 px-4 py-2 shrink-0 z-50"
-                role="alert"
-                data-testid="dead-letter-banner"
-            >
-                <button
-                    type="button"
-                    onClick={() => setShowDeadLetters(v => !v)}
-                    className="w-full flex items-center justify-between gap-2 text-left"
-                >
-                    <span className="flex items-center gap-2">
-                        <span className="material-symbols-outlined text-red-600 text-lg" aria-hidden="true">sync_problem</span>
-                        <span className="text-red-800 text-xs font-bold">
-                            {t(deadLetters.length === 1 ? 'sync.dead_one' : 'sync.dead_other', { n: deadLetters.length })}
-                        </span>
-                    </span>
-                    <span className="material-symbols-outlined text-red-600 text-base" aria-hidden="true">
-                        {showDeadLetters ? 'expand_less' : 'expand_more'}
-                    </span>
-                </button>
-                {showDeadLetters && (
-                    <ul className="mt-1 pl-7 text-[11px] text-red-700 list-disc space-y-0.5">
-                        {deadLetters.map(d => (
-                            <li key={d.id}>
-                                {syncTypeLabel(t, d.type)} — {syncFailureReason(t, d.failureReason)} ({formatNZDateTime(d.movedAt)})
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </div>
+            <FailedChangesBanner
+                items={deadLetters}
+                retrying={retryingFailed}
+                refusedAgain={refusedAgain}
+                onRetry={ids => { void handleRetryFailed(ids); }}
+            />
         );
     }
 

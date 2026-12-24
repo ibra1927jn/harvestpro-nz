@@ -84,6 +84,10 @@ export interface DeadLetterItem {
   failureReason: string;
   errorCode?: string;
   movedAt: number; // when the item was moved to DLQ
+  /** Lo que hace falta para volver a enviarlo igual (ver QueuedSyncItem) */
+  updated_at?: string;
+  owner_id?: string;
+  owner_name?: string;
 }
 
 /** 🔧 M-5 Fix: Typed cache for bucket runners (was `unknown`). Shape mirrors RunnerData. */

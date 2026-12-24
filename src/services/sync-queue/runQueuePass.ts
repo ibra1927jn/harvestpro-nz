@@ -67,7 +67,7 @@ async function giveUp(
     error instanceof Error ? error.message : String(error),
     retryCount
   );
-  // 🔧 V28: solo se borra de sync_queue si entró en la DLQ
+  // 🔧 V28: solo sale de sync_queue si entró en la DLQ (moveToDeadLetter hace las dos cosas)
   if (moved) analytics.trackDLQError(category, retryCount > 30 ? 'critical' : 'high');
   return moved;
 }
@@ -128,6 +128,7 @@ export async function runQueuePass(deps: QueuePassDeps): Promise<void> {
   const schemas = await import('../sync.schemas');
 
   const processedIds: string[] = [];
+  let refused = 0; // ya salieron de la cola al pasar a fallidos (putDeadLetter)
   const state: PassState = { consecutiveNetworkErrors: 0, blockedGroups: new Set() };
 
   for (const item of queue) {
@@ -138,19 +139,19 @@ export async function runQueuePass(deps: QueuePassDeps): Promise<void> {
         processedIds.push(item.id);
         state.consecutiveNetworkErrors = 0;
       } else if (await deadLetterUnknownType(deps, item)) {
-        processedIds.push(item.id);
+        refused++;
       }
     } catch (e) {
       const outcome = await handleFailure(deps, item, e, state);
       if (outcome === 'stop') break;
-      if (outcome === 'removed') processedIds.push(item.id);
+      if (outcome === 'removed') refused++;
       else if (group) state.blockedGroups.add(group);
     }
   }
 
-  if (processedIds.length === 0) return;
+  if (processedIds.length + refused === 0) return;
   await db.sync_queue.bulkDelete(processedIds);
   await deps.setLastSyncTime();
   // 📊 PostHog: lote sincronizado y duración real
-  analytics.trackSync(processedIds.length, Date.now() - syncStartTime, true);
+  analytics.trackSync(processedIds.length + refused, Date.now() - syncStartTime, true);
 }
