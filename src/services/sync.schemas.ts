@@ -90,6 +90,7 @@ export const QCInspectionPayloadSchema = z.object({
   informed: z.boolean().nullable().optional(),
   comfortable: z.boolean().nullable().optional(),
   wellbeing_notes: z.string().max(500).nullable().optional(),
+  inspected_at: z.string().optional(),
   /** Foto en el móvil (pending_files) y ruta donde subirla en qc-photos */
   photo_file_id: z.string().nullable().optional(),
   photo_path: z.string().max(1000).regex(/^[0-9a-f-]{36}\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\.webp$/).nullable().optional(),

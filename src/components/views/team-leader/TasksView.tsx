@@ -21,17 +21,16 @@ import Toast from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import { selectTeamOf } from '@/services/harvestMetrics/roster';
 import { selectTeamRowAssignments } from '@/services/harvestMetrics/rowTeams';
+import { bucketsByRow, countsAsBucket, DEFAULT_ROW_TARGET } from '@/services/harvestMetrics/buckets';
 import { useOrchardLoad } from '@/hooks/useOrchardLoad';
 import { isUnread, NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
-
-const TARGET_BUCKETS_PER_ROW = 60;
 
 const TasksView = () => {
     const { t } = useTranslation();
     // Confirmación al asignar fila (el modal se cierra; los errores los enseña el modal)
     const { toast, showToast, hideToast } = useToast();
     const { appUser } = useAuth();
-    const { rowAssignments, bucketRecords, moveTeamToRow, crew, settings, orchardBlocks } = useHarvest();
+    const { rowAssignments, bucketRecords, moveTeamToRow, crew, rowTargets, orchardBlocks } = useHarvest();
     const { broadcasts } = useMessaging();
     // Fila preseleccionada al abrir el modal desde el mapa (null = sin preselección)
     const [assignRowNumber, setAssignRowNumber] = useState<number | null>(null);
@@ -66,14 +65,10 @@ const TasksView = () => {
         );
     }, [broadcasts]);
 
-    const getRowProgress = (rowNumber: number) => {
-        const rowBuckets = bucketRecords.filter(
-            r => r.row_number === rowNumber &&
-                new Date(r.scanned_at || '').toDateString() === new Date().toDateString()
-        ).length;
-
-        return Math.min((rowBuckets / TARGET_BUCKETS_PER_ROW) * 100, 100);
-    };
+    // Las mismas cubetas y el mismo objetivo por fila que el mapa de arriba (useOrchardMap)
+    const rowCounts = useMemo(() => bucketsByRow(bucketRecords.filter(countsAsBucket)), [bucketRecords]);
+    const getRowProgress = (rowNumber: number) =>
+        Math.min(((rowCounts.get(rowNumber) ?? 0) / (rowTargets?.[rowNumber] || DEFAULT_ROW_TARGET)) * 100, 100);
 
     // Filas que el manager asignó a mi equipo: las únicas a las que puedo moverlo
     // (el servidor rechaza otras: migración 20261027040000)
@@ -111,7 +106,6 @@ const TasksView = () => {
                 <OrchardMapView
                     crew={crew}
                     bucketRecords={bucketRecords}
-                    targetBucketsPerRow={settings?.min_buckets_per_hour ?? 30}
                     onRowClick={rowNum => openAssign(rowNum)}
                     highlightTeamLeaderId={appUser?.id}
                 />

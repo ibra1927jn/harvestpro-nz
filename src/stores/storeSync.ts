@@ -151,13 +151,16 @@ export async function fetchOrchardData(
   });
 
   // Al desbloquear el móvil (catchUp) solo se pide lo que cambia durante el día:
-  // huerto, ajustes de pago y bloques/filas ya están en memoria. En el campo el
+  // huerto y bloques/filas ya están en memoria. En el campo el
   // teléfono se bloquea y desbloquea decenas de veces al día y cada vez se
   // repetían 11 consultas (prueba de carga 2026-10-21).
   const light = !!opts.catchUp && useDelta && !settingsUnread && !!state.orchard?.id && !orchardId;
   let activeOrchard: ActiveOrchard;
+  let settingsRead: Promise<void> | undefined;
   if (light) {
     activeOrchard = state.orchard as ActiveOrchard;
+    // A la vez que la cuadrilla y las cubetas: no las retrasa
+    settingsRead = refreshSettings(get, set, state.orchard!.id, today);
   } else {
     let settings: Awaited<ReturnType<typeof storeSyncRepository.getSettings>> = null;
     let unread = false;
@@ -181,9 +184,7 @@ export async function fetchOrchardData(
     // Precios, mínimo y meta son de cada huerto: los del anterior no valen para este
     const known = switched ? defaultSettings : get().settings;
     if (settings && settings.piece_rates === null) {
-      // Solo faltan los precios de hoy: siguen los últimos conocidos, no «sin precios por variedad»
-      const rates = known.piece_rates;
-      settings = { ...settings, piece_rates: rates, piece_rate: pieceRateOn(rates ?? [], activeOrchard?.id, null, today, settings.piece_rate) };
+      settings = withKnownRates(settings, known.piece_rates, activeOrchard?.id, today);
       unread = true;
     }
     settingsUnread = unread;
@@ -251,8 +252,36 @@ export async function fetchOrchardData(
     }
   }
 
+  await settingsRead;
   // Quien llama abre el tiempo real del huerto que devolvemos: nunca el anterior
   return isCurrent() ? activeOrchard : get().orchard;
+}
+
+type ReadSettings = NonNullable<Awaited<ReturnType<typeof storeSyncRepository.getSettings>>>;
+
+/** Solo faltan los precios de hoy: siguen los últimos conocidos, no «sin precios por variedad» */
+function withKnownRates(read: ReadSettings, rates: HarvestStoreState['settings']['piece_rates'], orchardId: string | undefined, today: string): ReadSettings {
+  return { ...read, piece_rates: rates, piece_rate: pieceRateOn(rates ?? [], orchardId, null, today, read.piece_rate) };
+}
+
+/**
+ * Precio, mínimo y metas al desbloquear: con la pantalla apagada el canal en vivo está
+ * cortado, y el team leader seguía diciendo el precio de antes. El store solo cambia si
+ * algo cambió (si no, borraría lo que un manager está escribiendo en Ajustes).
+ */
+async function refreshSettings(get: StoreGetter, set: StoreSetter, orchardId: string, today: string): Promise<void> {
+  const known = get().settings;
+  try {
+    const read = await storeSyncRepository.getSettings(orchardId);
+    // Cambiaron mientras tanto (huerto, o lo que acaba de guardar el manager): lo leído es más viejo
+    if (!read || get().orchard?.id !== orchardId || get().settings !== known) return;
+    const settings = read.piece_rates === null ? withKnownRates(read, known.piece_rates, orchardId, today) : read;
+    if (JSON.stringify(settings) === JSON.stringify(known)) return;
+    set({ settings });
+    get().recalculateIntelligence();
+  } catch (e) {
+    logger.warn('[Sync] Pay settings could not be read on unlock — keeping the last known ones:', e);
+  }
 }
 
 /**
@@ -790,8 +819,7 @@ export function setupRealtimeSubscriptions(
         filter: `orchard_id=eq.${orchardId}`,
       },
       () => {
-        // El manager cambió el precio de hoy (raro y barato: también en segundo plano,
-        // porque al volver a la app la sincronización ligera no relee los ajustes)
+        // El manager cambió el precio de hoy (raro y barato: también en segundo plano)
         logger.info('[Store] Realtime piece_rates change');
         void refreshTodayPieceRates(orchardId, get, set);
       }

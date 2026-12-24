@@ -1,4 +1,6 @@
 import { logger } from '@/utils/logger';
+import { syncFailureReason } from '@/components/common/syncTypeLabel';
+import { useRestAfterChange } from '@/hooks/useRestAfterChange';
 import { useAuth } from '../../../context/AuthContext';
 import { useAttendance } from '../../../hooks/useAttendance';
 import { useHarvestStore } from '@/stores/useHarvestStore';
@@ -17,6 +19,9 @@ interface Picker {
     name: string;
     avatar?: string;
 }
+
+/** Una salida a los pocos minutos de la entrada casi siempre es un segundo toque: se pregunta */
+const EARLY_CHECK_OUT_MS = 10 * 60_000;
 
 const AttendanceView = () => {
     const { t } = useTranslation();
@@ -45,10 +50,24 @@ const AttendanceView = () => {
     const myLeave = useMyLeaveRequests(appUser?.id);
     const [leaveFor, setLeaveFor] = useState<Picker | null>(null);
     const onLeaveCount = useMemo(
-        () => mergedList.filter(i => !i.isPresent && leaveToday.has(i.id)).length,
+        () => mergedList.filter(i => !i.isPresent && !i.left && leaveToday.has(i.id)).length,
         [mergedList, leaveToday],
     );
     const names = useMemo(() => new Map(mergedList.map(i => [i.id, i.name])), [mergedList]);
+
+    // Lo que cambia los botones de cada tarjeta
+    const isResting = useRestAfterChange(useMemo(
+        () => new Map(mergedList.map(i => [i.id, [i.isPresent, i.onBreak, !!i.attendanceRecord?.break_start].join()])),
+        [mergedList],
+    ));
+    const clockSkew = useHarvestStore(s => s.clockSkew) || 0;
+
+    /** Lo que contestó el servidor, en palabras de la app (llegaba «SHIFT_NOT_FOUND: …» en inglés) */
+    const whyNot = (error: unknown, name: string, fallback: string): string => {
+        const message = (error as Error | undefined)?.message || fallback;
+        const reason = syncFailureReason(t, message);
+        return reason === message ? message : `${name}: ${reason}`;
+    };
 
     // Sin haber leído los fichajes de hoy nadie está «ausente»: ni ceros ni «no ha fichado»
     const unknown = attendanceKnown === false;
@@ -63,19 +82,21 @@ const AttendanceView = () => {
             // Toast visible (y lo anuncia al lector de pantalla): antes solo se anunciaba
             else showToast(t('tl.attendance.sr_checked_in', { name: picker.name }), 'success');
         } catch (error: unknown) {
-            showToast((error as Error).message || t('tl.attendance.check_in_failed'), 'error');
+            showToast(whyNot(error, picker.name, t('tl.attendance.check_in_failed')), 'error');
         }
     };
 
-    const handleCheckOut = async (attendanceId: string, name?: string) => {
+    const handleCheckOut = async (attendanceId: string, name?: string, checkIn?: string) => {
         const who = name ?? t('panel.role.picker');
+        const since = checkIn ? Date.now() + clockSkew - Date.parse(checkIn) : Infinity;
+        if (since < EARLY_CHECK_OUT_MS && !window.confirm(t('tl.attendance.early_check_out', { name: who, n: Math.max(0, Math.round(since / 60_000)) }))) return;
         try {
             const res = await checkOut(attendanceId);
             if (res.state === 'queued') showToast(t('tl.attendance.queued_check_out', { name: who }), 'info');
             else showToast(t('tl.attendance.sr_checked_out', { name: who }), 'success');
         } catch (err) {
             logger.error(err);
-            showToast((err as Error)?.message || t('tl.attendance.check_out_failed'), 'error');
+            showToast(whyNot(err, who, t('tl.attendance.check_out_failed')), 'error');
         }
     };
 
@@ -86,7 +107,7 @@ const AttendanceView = () => {
             else showToast(t(ending ? 'tl.attendance.sr_break_ended' : 'tl.attendance.sr_break_started', { name }), 'success');
         } catch (err) {
             logger.error(err);
-            showToast((err as Error)?.message || t('tl.attendance.break_failed'), 'error');
+            showToast(whyNot(err, name, t('tl.attendance.break_failed')), 'error');
         }
     };
 
@@ -142,6 +163,7 @@ const AttendanceView = () => {
                     : <SavedCopyNotice onRetry={refresh} />)}
                 {mergedList.map(item => {
                     const leave = !item.isPresent ? leaveToday.get(item.id) : undefined;
+                    const resting = isResting(item.id);
                     return (
                     <div
                         key={item.id}
@@ -176,6 +198,7 @@ const AttendanceView = () => {
                                         ? t('tl.attendance.in_at', { time: formatNZTime(item.attendanceRecord.check_in) })
                                         : !unknown && t('tl.attendance.not_checked_in')
                                     }
+                                    {item.attendanceRecord?.check_out && ` · ${t('tl.attendance.out_at', { time: formatNZTime(item.attendanceRecord.check_out) })}`}
                                 </span>
                                 {item.onBreak && item.attendanceRecord?.break_start && (
                                     <span className="block text-xs font-bold text-blue-700" data-testid={`on-break-${item.id}`}>
@@ -205,7 +228,7 @@ const AttendanceView = () => {
 
                         {/* Action Button */}
                         <div className="flex items-center gap-2">
-                            <button
+                            {!item.left && <button
                                 type="button"
                                 onClick={() => setLeaveFor(item)}
                                 aria-label={t('comms.leave_request_for', { name: item.name })}
@@ -213,7 +236,7 @@ const AttendanceView = () => {
                                 className="size-9 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-blue-600 hover:border-blue-200 flex items-center justify-center"
                             >
                                 <span aria-hidden="true" className="material-symbols-outlined text-lg">event_busy</span>
-                            </button>
+                            </button>}
                             {processing === item.id || (item.attendanceRecord?.id && processing === item.attendanceRecord.id) ? (
                                 <span aria-hidden="true" className="material-symbols-outlined animate-spin text-slate-400">progress_activity</span>
                             ) : item.isPresent ? (
@@ -221,26 +244,29 @@ const AttendanceView = () => {
                                 {item.attendanceRecord?.id && (item.onBreak || !item.attendanceRecord.break_start) && (
                                     <button
                                         type="button"
+                                        disabled={resting}
                                         aria-label={t(item.onBreak ? 'tl.attendance.break_end_name' : 'tl.attendance.break_start_name', { name: item.name })}
                                         onClick={() => item.attendanceRecord?.id && handleBreak(item.attendanceRecord.id, item.name, item.onBreak)}
-                                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${item.onBreak ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700' : 'bg-blue-50 text-blue-700 border-blue-100 hover:bg-blue-100'}`}
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors disabled:opacity-40 ${item.onBreak ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700' : 'bg-blue-50 text-blue-700 border-blue-100 hover:bg-blue-100'}`}
                                     >
                                         {t(item.onBreak ? 'tl.attendance.break_end' : 'tl.attendance.break_start')}
                                     </button>
                                 )}
                                 <button
                                     aria-label={t('tl.attendance.check_out_name', { name: item.name })}
-                                    onClick={() => item.attendanceRecord?.id && handleCheckOut(item.attendanceRecord.id, item.name)}
-                                    className="bg-red-50 text-red-600 px-3 py-1.5 rounded-lg text-xs font-bold border border-red-100 hover:bg-red-100 transition-colors"
+                                    disabled={resting}
+                                    onClick={() => item.attendanceRecord?.id && handleCheckOut(item.attendanceRecord.id, item.name, item.attendanceRecord.check_in)}
+                                    className="disabled:opacity-40 bg-red-50 text-red-600 px-3 py-1.5 rounded-lg text-xs font-bold border border-red-100 hover:bg-red-100 transition-colors"
                                 >
                                     {t('tl.attendance.check_out')}
                                 </button>
                                 </>
-                            ) : leave ? null : (
+                            ) : leave || item.left ? null : (
                                 <button
+                                    disabled={resting}
                                     aria-label={t('tl.attendance.check_in_name', { name: item.name })}
                                     onClick={() => handleCheckIn(item)}
-                                    className="bg-green-600 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-lg shadow-green-200 hover:bg-green-700 transition-all flex items-center gap-1"
+                                    className="disabled:opacity-40 bg-green-600 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-lg shadow-green-200 hover:bg-green-700 transition-all flex items-center gap-1"
                                 >
                                     <span aria-hidden="true" className="material-symbols-outlined text-lg">login</span>
                                     {t('tl.attendance.check_in')}

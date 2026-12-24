@@ -12,6 +12,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import FilterBar from '@/components/ui/FilterBar';
 import VirtualList from '@/components/ui/VirtualList';
 import { QCInspection } from '@/services/qc.service';
+import { madeAt } from '@/services/qcAlerts';
 import { Picker } from '@/types';
 import { useTranslation } from '@/i18n';
 import { formatNZTime } from '@/utils/nzFormat';
@@ -129,7 +130,7 @@ export default function HistoryTab({ inspections, crew, canViewWellbeing = false
                                             <p className="text-xs text-text-muted mt-1">{insp.wellbeing_notes}</p>
                                         )}
                                     </div>
-                                    <span className="text-xs text-text-muted">{formatNZTime(insp.created_at)}</span>
+                                    <span className="text-xs text-text-muted">{formatNZTime(madeAt(insp))}</span>
                                 </li>
                             ))}
                         </ul>
@@ -197,7 +198,7 @@ export default function HistoryTab({ inspections, crew, canViewWellbeing = false
                                         {gradeLetter(t, insp.grade as QCGrade)}
                                     </span>
                                     <span className="text-xs text-text-muted">
-                                        {formatNZTime(insp.created_at)}
+                                        {formatNZTime(madeAt(insp))}
                                     </span>
                                 </div>
                             );

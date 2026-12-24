@@ -11,6 +11,7 @@ import { syncService } from '@/services/sync.service';
 import type { PickerPayload } from '@/services/sync-processors/types';
 import { auditService } from '@/services/audit.service';
 import { BadgeTakenError } from '@/utils/badgeTakenError';
+import { matchCode } from '@/services/scanLookup';
 import { logger } from '@/utils/logger';
 import { safeUUID } from '@/utils/uuid';
 import { Picker } from '@/types';
@@ -31,9 +32,10 @@ export const createCrewSlice: StateCreator<
         if (!orchardId) return;
 
         // El distintivo es único: si ya lo lleva alguien de aquí se dice al momento,
-        // también sin red (antes no se sabía hasta que el servidor lo rechazaba)
+        // también sin red (antes no se sabía hasta que el servidor lo rechazaba).
+        // «a12» y «A12» son el mismo: escrito a mano no se sabría de quién es
         const badge = (picker.picker_id ?? '').trim();
-        const taken = badge ? get().crew.find(p => p.picker_id === badge) : undefined;
+        const [taken] = badge ? matchCode(get().crew, badge, p => [p.picker_id]) : [];
         if (taken) throw new BadgeTakenError(badge, taken.name);
 
         // 🔧 V20: Generate UUID on frontend (not Supabase) to prevent zombie picker race

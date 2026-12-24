@@ -41,8 +41,8 @@ export async function processTransport(payload: TransportPayload, expectedUpdate
 }
 
 /** Ya está como se pedía: el envío anterior llegó y se perdió la respuesta */
-function isAlreadyDone(row: Record<string, unknown> | undefined, updates: Record<string, unknown>): boolean {
-    return !!row && row.status === updates.status
+function isAlreadyDone(row: Record<string, unknown>, updates: Record<string, unknown>): boolean {
+    return row.status === updates.status
         && (updates.assigned_vehicle === undefined || row.assigned_vehicle === updates.assigned_vehicle);
 }
 
@@ -61,11 +61,10 @@ async function updateRequest(
             recordId: requestId,
             expectedUpdatedAt: seen === expectedUpdatedAt ? left : expectedUpdatedAt,
             updates,
+            isDone: row => isAlreadyDone(row, updates),
         });
-        const row = result.data ?? result.conflict?.server_values;
-        if (!result.success && !isAlreadyDone(row, updates)) {
-            throw new Error(`Optimistic lock conflict on transport ${requestId}`);
-        }
+        if (!result.success) throw new Error(`Optimistic lock conflict on transport ${requestId}`);
+        const row = result.data;
         if (row?.updated_at) await db.sync_meta.put({ id: ownKey, value: `${expectedUpdatedAt}|${String(row.updated_at)}` });
     } else {
         const { error } = await transportRequestRepo.update(requestId, updates);

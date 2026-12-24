@@ -117,6 +117,12 @@ interface InspectTabProps {
 /** Espera antes del avance automático en Turbo: da tiempo a ver el aviso y a cancelarlo */
 const TURBO_ADVANCE_MS = 300;
 
+/**
+ * Las notas no responden este rato después de guardar y de que se vea a la persona
+ * siguiente: el segundo toque de un doble toque caía en otra nota, o en otra persona.
+ */
+const GRADE_REST_MS = 1500;
+
 /** El hook borra la nota guardada a los 3 s */
 const noop = () => undefined;
 
@@ -161,8 +167,24 @@ export default function InspectTab({
             advanceTimer.current = null;
         }
     };
+    // Las notas en pausa. El ref para dos toques entre dos renders; el estado para pintarlas
+    const gradesBusy = useRef(false);
+    const [resting, setResting] = React.useState(false);
+    const restTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const restGrades = () => {
+        gradesBusy.current = true;
+        setResting(true);
+        if (restTimer.current) clearTimeout(restTimer.current);
+        restTimer.current = setTimeout(() => {
+            gradesBusy.current = false;
+            setResting(false);
+        }, GRADE_REST_MS);
+    };
+    /** Lo último guardado, junto a las notas (el aviso de arriba dura 3 s y el pulgar lo tapa) */
+    const [logged, setLogged] = React.useState<{ name: string; grade: QualityGrade } | null>(null);
     useEffect(() => () => {
         if (advanceTimer.current) clearTimeout(advanceTimer.current);
+        if (restTimer.current) clearTimeout(restTimer.current);
     }, []);
 
     // Tocar al seleccionado lo deselecciona (y cancela el avance pendiente del Turbo)
@@ -184,6 +206,8 @@ export default function InspectTab({
     };
     const prevPickerId = useRef<string | null>(null);
     const selectedId = selectedPicker?.id ?? null;
+    const selectedNow = useRef(selectedId);
+    selectedNow.current = selectedId;
     useEffect(() => {
         // Lo marcado era de otra persona: no se arrastra al siguiente picker
         if (selectedId && prevPickerId.current && prevPickerId.current !== selectedId) {
@@ -191,8 +215,11 @@ export default function InspectTab({
             setInformed(null);
             setComfortable(null);
             setWellbeingNotes('');
+            setNotes('');
+            clearPhoto();
         }
         if (selectedId) prevPickerId.current = selectedId;
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar de persona
     }, [selectedId]);
 
     // Segundo toque en el mismo estado lo desmarca
@@ -211,7 +238,8 @@ export default function InspectTab({
 
     // Tocar una nota final guarda la inspección (haptic en Turbo, avance si los 6 criterios están marcados)
     const handleTurboGrade = async (grade: QualityGrade) => {
-        if (!selectedPicker) return;
+        if (!selectedPicker || gradesBusy.current) return;
+        gradesBusy.current = true;
         const currentId = selectedPicker.id;
         const advance = turboMode && complete;
         // Haptic feedback
@@ -228,15 +256,27 @@ export default function InspectTab({
         };
         const saved = await onGrade(grade, photoBlob, details);
         // Si no se guardó, se queda todo igual (picker, criterios, foto) para reintentar
-        if (saved === false) return;
+        if (saved === false) {
+            gradesBusy.current = false;
+            return;
+        }
+        restGrades();
+        setLogged({ name: selectedPicker.name, grade });
+        // Con red lenta ya se ha elegido a otra persona: lo que hay en pantalla es suyo
+        if (selectedNow.current && selectedNow.current !== currentId) return;
         clearPhoto();
         resetInspection();
+        prevPickerId.current = null; // terminada: lo que se escriba ahora es de la siguiente
         if (advance) {
             cancelAdvance();
             advanceTimer.current = setTimeout(() => {
                 advanceTimer.current = null;
                 setSelectedPicker(nextForInspection(listRef.current, currentId));
+                restGrades(); // desde que se ve el nombre nuevo
             }, TURBO_ADVANCE_MS);
+        } else {
+            // Ya tiene su nota: otra para la misma persona se pide volviendo a elegirla
+            setSelectedPicker(null);
         }
     };
 
@@ -263,12 +303,6 @@ export default function InspectTab({
                     <span className={`inline-block h-6 w-6 transform rounded-full bg-white transition-transform duration-300 shadow-sm ${turboMode ? 'translate-x-7' : 'translate-x-1'}`} />
                 </button>
             </div>
-            {gradeError && (
-                <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-center gap-2">
-                    <span aria-hidden="true" className="material-symbols-outlined text-base text-red-600">error</span>
-                    <span className="text-sm text-red-800">{gradeError}</span>
-                </div>
-            )}
             {/* Inspección guardada: toast fijo arriba (la franja de antes quedaba fuera de vista al bajar a la nota) */}
             {lastGrade && (
                 <Toast
@@ -523,6 +557,18 @@ export default function InspectTab({
                 )}
             >
                 <div className="p-5">
+                    {/* Aquí, donde está el dedo: arriba del todo no se veía */}
+                    {gradeError ? (
+                        <div role="alert" className="mb-3 bg-red-50 border border-red-200 rounded-lg p-3 flex items-center gap-2">
+                            <span aria-hidden="true" className="material-symbols-outlined text-base text-red-600">error</span>
+                            <span className="text-sm text-red-800">{gradeError}</span>
+                        </div>
+                    ) : logged && (
+                        <div className="mb-3 bg-emerald-50 border border-emerald-200 rounded-lg p-3 flex items-center gap-2">
+                            <span aria-hidden="true" className="material-symbols-outlined text-base text-emerald-700">check_circle</span>
+                            <span className="text-sm font-bold text-emerald-900">{t('qc.logged_for', { name: logged.name, grade: gradeLongLabel(t, logged.grade) })}</span>
+                        </div>
+                    )}
                     <div className={turboMode ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
                         {(Object.entries(GRADE_CONFIG) as [QualityGrade, GradeConfig][]).map(
                             ([grade, config]) => {
@@ -535,10 +581,10 @@ export default function InspectTab({
                                         aria-label={gradeLongLabel(t, grade)}
                                         aria-pressed={suggested}
                                         onClick={() => handleTurboGrade(grade)}
-                                        disabled={!selectedPicker || isSubmitting}
+                                        disabled={!selectedPicker || isSubmitting || resting || isCapturing}
                                         className={`${config.bg} ${config.border} ${suggested ? config.ring : ''} relative rounded-2xl ${turboMode ? 'p-6' : 'p-4'} min-h-[56px] flex items-center gap-4
                                             transition-all duration-300
-                                            ${!selectedPicker ? 'opacity-40 cursor-not-allowed grayscale' : 'active:scale-95'}
+                                            ${!selectedPicker || resting || isCapturing ? 'opacity-40 cursor-not-allowed grayscale' : 'active:scale-95'}
                                             ${isSubmitting ? 'pointer-events-none' : ''}`}
                                     >
                                         {suggested && (

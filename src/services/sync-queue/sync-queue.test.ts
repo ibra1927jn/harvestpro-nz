@@ -3,6 +3,7 @@ import { categorizeError, maxRetriesFor, isZodError } from './categorizeError';
 import { summarizeQueue } from './queueStore';
 import { dispatchSyncItem } from './dispatchItem';
 import { qcRepository } from '@/repositories/qc.repository';
+import { toNZST } from '@/utils/nzst';
 import type { QueuedSyncItem } from '../db';
 
 describe('categorizeError (pure)', () => {
@@ -82,7 +83,8 @@ describe('dispatchSyncItem', () => {
                 wellbeing_notes: 'needs a briefing',
             };
             await expect(dispatchSyncItem(item(full), schemas)).resolves.toBe(true);
-            expect(insert).toHaveBeenCalledWith(full);
+            // Sin su hora (la guardó una versión anterior): la de cuando entró en la cola
+            expect(insert).toHaveBeenCalledWith({ ...full, inspected_at: toNZST(new Date(1)) });
         });
 
         it('a grade-only payload (previous format) still inserts, with the new columns null', async () => {
@@ -92,6 +94,7 @@ describe('dispatchSyncItem', () => {
             expect(insert).toHaveBeenCalledWith({
                 ...base, notes: null, photo_url: null,
                 criteria: null, score: null, row_number: null, informed: null, comfortable: null, wellbeing_notes: null,
+                inspected_at: toNZST(new Date(1)),
             });
         });
 

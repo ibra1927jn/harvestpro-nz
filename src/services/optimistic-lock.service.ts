@@ -26,6 +26,8 @@ export interface OptimisticLockOptions {
     expectedUpdatedAt: string;
     /** The fields to update */
     updates: Record<string, unknown>;
+    /** ¿Ya está como se pedía? Entonces está hecho (doble toque, respuesta perdida): no es un choque */
+    isDone?: (serverState: Record<string, unknown>) => boolean;
 }
 
 export interface OptimisticLockResult {
@@ -42,7 +44,7 @@ export interface OptimisticLockResult {
 export async function withOptimisticLock(
     options: OptimisticLockOptions
 ): Promise<OptimisticLockResult> {
-    const { table, recordId, expectedUpdatedAt, updates } = options;
+    const { table, recordId, expectedUpdatedAt, updates, isDone } = options;
 
     // ── STEP 1: Atomic conditional update ──────────────────
     const { data, error } = await optimisticLockRepository.conditionalUpdate(
@@ -66,6 +68,8 @@ export async function withOptimisticLock(
             );
             return { success: false, conflict: conflict ?? undefined };
         }
+
+        if (isDone?.(serverState)) return { success: true, data: serverState };
 
         const conflict = await conflictService.detect(
             table, recordId, expectedUpdatedAt,

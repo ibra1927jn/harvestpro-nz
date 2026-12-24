@@ -44,7 +44,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onViewAll, onClos
     const openPickerProfile = useHarvestStore(s => s.openPickerProfile);
     const qcItems = qc.alerts.slice(0, 5);
     // Sin haber podido leer los avisos no se dice «todo listo»
-    const failed = !!loadFailed?.alerts || qc.status === 'failed';
+    const failed = !!loadFailed?.alerts || qc.status === 'failed' || qc.status === 'stale';
     const nothingToShow = qcItems.length === 0 && !broadcasts?.length;
     const reload = () => { qc.reload(); return refreshMessages(); };
 

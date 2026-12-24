@@ -935,6 +935,7 @@ export type Database = {
       }
       harvest_seasons: {
         Row: {
+          activated_at: string | null
           created_at: string | null
           deleted_at: string | null
           end_date: string | null
@@ -946,6 +947,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          activated_at?: string | null
           created_at?: string | null
           deleted_at?: string | null
           end_date?: string | null
@@ -957,6 +959,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          activated_at?: string | null
           created_at?: string | null
           deleted_at?: string | null
           end_date?: string | null
@@ -1233,6 +1236,7 @@ export type Database = {
           grade: string
           id: string
           informed: boolean | null
+          inspected_at: string
           inspector_id: string
           notes: string | null
           orchard_id: string
@@ -1249,6 +1253,7 @@ export type Database = {
           grade: string
           id?: string
           informed?: boolean | null
+          inspected_at?: string
           inspector_id: string
           notes?: string | null
           orchard_id: string
@@ -1265,6 +1270,7 @@ export type Database = {
           grade?: string
           id?: string
           informed?: boolean | null
+          inspected_at?: string
           inspector_id?: string
           notes?: string | null
           orchard_id?: string

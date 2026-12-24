@@ -35,11 +35,29 @@ vi.mock('@/services/native-scanner.service', () => ({
     isNativePlatform: () => false,
     scanNative: vi.fn(),
     stopNativeScan: vi.fn(),
+    cameraProblem: () => Promise.resolve('none'),
   },
 }));
 vi.mock('@/utils/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 
 import ScannerModal from './ScannerModal';
+import type { BatchRow } from '@/services/scanLookup';
+
+/** Como el runner: cada código leído es una fila más del lote */
+const Batch = () => {
+  const [batch, setBatch] = React.useState<BatchRow[]>([]);
+  return (
+    <ScannerModal
+      onClose={vi.fn()}
+      onScan={code => {
+        setBatch(b => [{ code, name: code, count: 1, failed: 0, repeat: false }, ...b]);
+        return { state: 'added', code, known: true, n: batch.length + 1 };
+      }}
+      scanType="BUCKET"
+      batch={batch}
+    />
+  );
+};
 
 describe('ScannerModal camera in batch mode', () => {
   beforeEach(() => {
@@ -50,7 +68,7 @@ describe('ScannerModal camera in batch mode', () => {
   });
 
   it('keeps one camera session while several stickers are scanned', async () => {
-    render(<ScannerModal onClose={vi.fn()} onScan={vi.fn()} scanType="BUCKET" batchMode />);
+    render(<Batch />);
     await act(async () => {});
     expect(cam.created).toBe(1);
 

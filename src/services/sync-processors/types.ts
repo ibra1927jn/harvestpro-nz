@@ -111,6 +111,8 @@ export type QCInspectionPayload = {
     /** Bienestar: ¿está a gusto en el equipo? */
     comfortable?: boolean | null;
     wellbeing_notes?: string | null;
+    /** Cuándo se hizo (hora del móvil); sin ella, cuándo se guardó en la cola */
+    inspected_at?: string;
     /**
      * Foto hecha sin cobertura: espera cifrada en pending_files (id = este) y se
      * sube a photo_path (almacén qc-photos) antes de guardar la inspección.

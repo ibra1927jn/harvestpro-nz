@@ -171,7 +171,7 @@ async function checkAlerts(): Promise<void> {
                 .from('qc_inspections')
                 .select('grade')
                 // Medianoche NZ con su desfase (sin él, Postgres lo leía como UTC)
-                .gte('created_at', nzMidnight(today))
+                .gte('inspected_at', nzMidnight(today))
                 .limit(200);
 
             if (inspections && inspections.length >= 10) {

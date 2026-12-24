@@ -88,7 +88,8 @@ describe('runner without signal', () => {
     expect(store().orchard?.id).toBe(A.id);
 
     const { result } = renderHook(() => useRunnerData());
-    act(() => { result.current.handleScanComplete('TEST-001'); });
+    act(() => { result.current.handleScan('TEST-001'); });
+    act(() => { result.current.closeScanner(); }); // dice qué se ha guardado
     await waitFor(() => expect(result.current.toast?.type).toBe('success'));
     expect(await db.bucket_queue.count()).toBe(1);
   });
@@ -213,11 +214,12 @@ describe('day closed', () => {
     await store().fetchGlobalData(A.id);
     store().setDayClosed(true);
     const { result } = renderHook(() => useRunnerData());
-    act(() => { result.current.handleScanComplete('TEST-001'); });
-    await waitFor(() => expect(result.current.toast?.type).toBe('error'));
+    // Lo dice el propio escáner, que sigue abierto
+    act(() => { expect(result.current.handleScan('TEST-001')).toMatchObject({ state: 'refused', message: expect.stringMatching(/day is closed/) }); });
     expect(await db.bucket_queue.count()).toBe(0);
     setClock('2026-04-15T19:00:00.000Z');
-    act(() => { result.current.handleScanComplete('TEST-001'); });
+    act(() => { result.current.handleScan('TEST-001'); });
+    act(() => { result.current.closeScanner(); }); // dice qué se ha guardado
     await waitFor(() => expect(result.current.toast?.type).toBe('success'));
     expect(await db.bucket_queue.count()).toBe(1);
   });

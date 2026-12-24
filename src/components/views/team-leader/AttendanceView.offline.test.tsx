@@ -65,7 +65,8 @@ describe('AttendanceView without signal', () => {
     it('a server refusal (closed day) is shown to the team leader', async () => {
         render(<AttendanceView />);
         fireEvent.click(screen.getByRole('button', { name: /Check Out/i }));
-        expect(await screen.findByText(/DAY_CLOSED/)).toBeInTheDocument();
+        // En palabras de la app, no el código del servidor en inglés
+        expect(await screen.findByText(/^Ana Present: the day was already closed/)).toBeInTheDocument();
         expect(checkOut).toHaveBeenCalledWith('att-1');
     });
 

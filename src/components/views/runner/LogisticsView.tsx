@@ -6,12 +6,14 @@ import type { RejectedScan } from '@/hooks/useRunnerData';
 import { useTranslation } from '@/i18n';
 import { useTodayPieceRate } from '@/hooks/useTodayPieceRate';
 import { formatNZD } from '@/utils/nzFormat';
+import { syncFailureReason } from '@/components/common/syncTypeLabel';
 
 interface LogisticsViewProps {
-  onScan: (type?: 'BIN' | 'BUCKET') => void;
   pendingUploads?: number;
   /** Escaneos que el servidor no aceptó: no cuentan para la paga hasta que alguien lo resuelva */
   rejectedScans?: RejectedScan[];
+  /** Sin enviar y de un ID que nadie en este móvil tiene */
+  unknownScans?: { id: string; picker_id: string; timestamp: string }[];
   inventory?: {
     empty_bins?: number;
     raw?: { status: string; sunExposureStart?: number }[];
@@ -24,10 +26,12 @@ interface LogisticsViewProps {
   selectedBinId?: string;
 }
 
+const scannedAt = (iso: string) => iso.slice(0, 16).replace('T', ' ');
+
 const LogisticsView: React.FC<LogisticsViewProps> = ({
-  onScan,
   pendingUploads = 0,
   rejectedScans = [],
+  unknownScans = [],
   inventory,
   onOpenNotifications,
   onRequestRefill,
@@ -55,7 +59,8 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
 
   // Calculate Max Sun Exposure from raw bins (if passed)
   const [maxExposure, setMaxExposure] = React.useState('00:00:00');
-  const [showRejected, setShowRejected] = React.useState(false);
+  // Abierta: hay que decirle a alguien de quién eran
+  const [showRejected, setShowRejected] = React.useState(true);
 
   React.useEffect(() => {
     const timer = setInterval(() => {
@@ -163,17 +168,30 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
               <ul className="mt-2 space-y-1 max-h-40 overflow-y-auto">
                 {rejectedScans.map(r => (
                   <li key={r.id} className="text-xs text-red-800">
-                    <span className="font-bold">{r.picker_id}</span> · {r.timestamp.slice(0, 16).replace('T', ' ')} · {r.reason === 'OTHER_ORCHARD' ? t('sync.reason.other_orchard') : r.reason}
+                    <span className="font-bold">{r.picker_id}</span> · {scannedAt(r.timestamp)} · {syncFailureReason(t, r.reason)}
                   </li>
                 ))}
               </ul>
             )}
           </div>
         )}
+        {/* Pegatinas que nadie en este móvil tiene: todas, hasta que el servidor diga de quién son */}
+        {unknownScans.length > 0 && (
+          <div data-testid="unknown-scans" className="bg-amber-50 border-y border-amber-200 px-6 py-3 text-amber-900">
+            <p className="text-sm font-bold">{t('runner.unknown_ids', { n: unknownScans.length })}</p>
+            <ul className="mt-1 space-y-1 max-h-40 overflow-y-auto">
+              {unknownScans.map(u => (
+                <li key={u.id} className="text-xs">
+                  <span className="font-bold break-all">{u.picker_id}</span> · {scannedAt(u.timestamp)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </header>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto px-6 pt-6 pb-28 space-y-5 z-10 no-scrollbar">
+      <div className="flex-1 overflow-y-auto px-6 pt-6 pb-32 md:pb-28 space-y-5 z-10 no-scrollbar">
         {/* Active Bin Card */}
         <div className="group relative bg-white/80 backdrop-blur-md p-6 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/60 overflow-hidden">
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent opacity-70"></div>
@@ -236,17 +254,10 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
             <div className="size-14 rounded-2xl bg-gradient-to-br from-orange-50 to-orange-100 flex items-center justify-center text-orange-500 border border-orange-200/50 shadow-inner">
               <span aria-hidden="true" className="material-symbols-outlined text-[28px] material-icon-filled">wb_sunny</span>
             </div>
-            <div>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                {t('runner.sun_exposure')}
-              </p>
-              {binsKnown && <div className="flex items-center gap-1.5 mt-1">
-                <span className="size-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>
-                <p className="text-sm font-black text-emerald-600 uppercase tracking-wide">
-                  {t('runner.safe_level')}
-                </p>
-              </div>}
-            </div>
+            {/* Solo el tiempo del bin lleno que más lleva: si es «seguro» no lo calcula nadie */}
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+              {t('runner.sun_exposure')}
+            </p>
           </div>
           <div className="text-right bg-slate-50/80 px-4 py-2 rounded-2xl border border-slate-100">
             <p className="text-2xl font-mono font-black text-slate-700 tabular-nums tracking-tight">
@@ -260,7 +271,7 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
           <h3 className="text-xs font-black text-slate-800 uppercase tracking-widest mb-5">
             {t('runner.supply')}
           </h3>
-          <div className="grid grid-cols-2 gap-4 mb-6">
+          <div className="mb-6">
             <div className="bg-gradient-to-b from-slate-50/80 to-slate-100/50 rounded-2xl p-4 border border-slate-100 hover:shadow-md transition-shadow">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{t('runner.empty_bins')}</p>
               <div className="flex items-end justify-between">
@@ -272,17 +283,6 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
                 </span>}
               </div>
             </div>
-            <div className="bg-gradient-to-b from-slate-50/80 to-slate-100/50 rounded-2xl p-4 border border-slate-100 hover:shadow-md transition-shadow">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{t('runner.empty_buckets')}</p>
-              <div className="flex items-end justify-between">
-                <span className="text-3xl font-black text-slate-800 tracking-tight leading-none">
-                  {binsKnown ? Math.max(10, emptyBins * 5) : '—'}
-                </span>
-                {binsKnown && <span className="text-[9px] px-2 py-1 rounded-lg font-black uppercase tracking-widest bg-emerald-50 text-emerald-600 border border-emerald-100">
-                    {t('runner.stock_ok')}
-                </span>}
-              </div>
-            </div>
           </div>
           <button
             onClick={handleRefillRequest}
@@ -290,26 +290,6 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
           >
             <span aria-hidden="true" className="material-symbols-outlined text-[18px]">local_shipping</span>
             {t('runner.request_refill')}
-          </button>
-        </div>
-      </div>
-
-      {/* Floating Action Buttons (Fixed above nav) */}
-      <div className="absolute bottom-5 left-0 w-full px-6 z-30">
-        <div className="flex gap-4">
-          <button
-            onClick={() => onScan('BIN')}
-            className="flex-1 flex flex-col items-center justify-center py-4 bg-white/90 backdrop-blur-md border-2 border-primary/20 text-primary rounded-[1.25rem] font-black text-xs uppercase tracking-widest active:scale-95 shadow-[0_8px_30px_rgba(37,99,235,0.1)] hover:border-primary/50 transition-all"
-          >
-            <span aria-hidden="true" className="material-symbols-outlined mb-1.5 text-[28px]">crop_free</span>
-            {t('runner.scan_bin')}
-          </button>
-          <button
-            onClick={() => onScan('BUCKET')}
-            className="flex-1 flex flex-col items-center justify-center py-4 bg-gradient-to-r from-primary to-blue-500 text-white rounded-[1.25rem] font-black text-xs uppercase tracking-widest shadow-[0_8px_20px_rgba(37,99,235,0.3)] hover:shadow-[0_12px_25px_rgba(37,99,235,0.4)] active:scale-95 transition-all"
-          >
-            <span aria-hidden="true" className="material-symbols-outlined mb-1.5 text-[28px]">label</span>
-            {t('runner.scan_sticker')}
           </button>
         </div>
       </div>

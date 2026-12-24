@@ -125,6 +125,23 @@ describe('RequestsTab', () => {
     expect(screen.queryByText('Transport request completed')).toBeNull();
   });
 
+  it('a double click completes it once; if it could not be stored, or it changes, it can be tapped again', async () => {
+    svc.completeTransportRequest.mockResolvedValue('q1');
+    const { rerender } = render(<RequestsTab {...defaultProps} />);
+    const button = () => screen.getByRole('button', { name: /Mark Completed/ });
+    fireEvent.click(button());
+    fireEvent.click(button());
+    await screen.findByText('Transport request completed');
+    fireEvent.click(button()); // aún sin enviar: la tarjeta sigue igual
+    expect(svc.completeTransportRequest).toHaveBeenCalledTimes(1);
+
+    rerender(<RequestsTab {...defaultProps} requests={[{ ...requests[1], updated_at: '2026-03-10T09:00:00Z' }]} />);
+    svc.completeTransportRequest.mockRejectedValue(new Error('QuotaExceededError'));
+    fireEvent.click(button());
+    await screen.findByText('Not saved: QuotaExceededError');
+    expect(button()).toBeEnabled();
+  });
+
   it('names the assigned vehicle, not its internal id', () => {
     render(<RequestsTab {...defaultProps} requests={[{ ...requests[1], assigned_tractor: 't1' }]} />);
     expect(screen.getByText(/Assigned to Tractor A/)).toBeTruthy();

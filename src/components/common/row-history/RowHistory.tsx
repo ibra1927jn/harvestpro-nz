@@ -7,6 +7,7 @@ import { useRowHistory, type RowHistoryPeriod } from '@/hooks/useRowHistory';
 import type { RowVisit } from '@/types';
 import { useTranslation } from '@/i18n';
 import { formatNZTime, NZ_LOCALE, NZ_TZ } from '@/utils/nzFormat';
+import { SavedCopyNotice } from '@/components/common/LoadState';
 
 const time = (iso: string) => formatNZTime(iso);
 const day = (iso: string) =>
@@ -45,7 +46,7 @@ interface RowHistoryProps {
 export default function RowHistory({ teamLeaderId, title }: RowHistoryProps) {
     const { t } = useTranslation();
     const [period, setPeriod] = useState<RowHistoryPeriod>('today');
-    const { teams, loading, error, reload } = useRowHistory(period, teamLeaderId);
+    const { teams, loading, error, fromCopy, reload } = useRowHistory(period, teamLeaderId);
 
     return (
         <section className="rounded-2xl border border-border-light bg-white p-4" data-testid="row-history">
@@ -73,6 +74,7 @@ export default function RowHistory({ teamLeaderId, title }: RowHistoryProps) {
                     <button type="button" onClick={() => void reload()} className="min-h-11 px-3 font-bold underline">{t('common.retry')}</button>
                 </p>
             )}
+            {!error && fromCopy && <SavedCopyNotice onRetry={reload} className="mb-2" />}
             {!error && !loading && teams.length === 0 && (
                 <p className="text-xs text-text-muted">{period === 'today' ? t('rowHistory.none_today') : t('rowHistory.none_week')}</p>
             )}

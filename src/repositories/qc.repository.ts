@@ -33,15 +33,15 @@ export const qcRepository = {
         return { data, error };
     },
 
-    /** Get inspections for an orchard within a date range */
+    /** Get inspections for an orchard within a date range (cuando se hicieron, no cuando llegaron) */
     async getByOrchardAndDateRange(orchardId: string, startISO: string, endISO: string) {
         const { data, error } = await supabase
             .from('qc_inspections')
             .select('*')
             .eq('orchard_id', orchardId)
-            .gte('created_at', startISO)
-            .lte('created_at', endISO)
-            .order('created_at', { ascending: false });
+            .gte('inspected_at', startISO)
+            .lte('inspected_at', endISO)
+            .order('inspected_at', { ascending: false });
         if (error) throw error;
         return data || [];
     },
@@ -52,7 +52,7 @@ export const qcRepository = {
             .from('qc_inspections')
             .select('*')
             .eq('picker_id', pickerId)
-            .order('created_at', { ascending: false })
+            .order('inspected_at', { ascending: false })
             .limit(limit);
         if (error) throw error;
         return data || [];

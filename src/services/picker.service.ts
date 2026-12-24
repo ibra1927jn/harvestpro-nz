@@ -3,6 +3,7 @@ import { withOptimisticLock } from './optimistic-lock.service';
 import { logger } from '@/utils/logger';
 import { PickerSchema, safeParseArray } from '@/schemas/zod.schemas';
 import { pickerCrudRepository } from '@/repositories/picker-crud.repository';
+import { isStaff } from './harvestMetrics/roster';
 
 export const pickerService = {
     async getPickersByTeam(teamLeaderId?: string, orchardId?: string): Promise<Picker[]> {
@@ -24,7 +25,8 @@ export const pickerService = {
                 hours: 0,
                 total_buckets_today: 0,
                 current_row: p.current_row || 0,
-                status: (p.status !== 'archived' && p.status !== 'inactive' ? 'active' : 'inactive') as 'active' | 'break' | 'issue',
+                // Quien ya no trabaja aquí viene con su estado: el pase de lista decide (useAttendance)
+                status: isStaff({ status: p.status as Picker['status'] }) ? 'active' : p.status as Picker['status'],
                 safety_verified: p.safety_verified,
                 qcStatus: [1, 1, 1],
                 harness_id: p.harness_number || undefined,

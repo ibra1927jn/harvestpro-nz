@@ -56,6 +56,30 @@ describe('processTransport', () => {
         });
     });
 
+    describe('already as asked (second click, or the first answer was lost)', () => {
+        const serverHas = async (row: Record<string, unknown>) => {
+            const { optimisticLockRepository } = await import('@/repositories/optimistic-lock.repository');
+            vi.spyOn(optimisticLockRepository, 'conditionalUpdate').mockResolvedValue({ data: null, error: { code: 'PGRST116' } } as never);
+            vi.spyOn(optimisticLockRepository, 'getById').mockResolvedValue({ id: 'r', updated_at: '2026-03-04T10:00:01Z', ...row } as never);
+            return vi.spyOn((await import('../conflict.service')).conflictService, 'detect');
+        };
+
+        it('completing or assigning again is done, and no conflict is recorded', async () => {
+            let detect = await serverHas({ status: 'completed' });
+            await processTransport({ action: 'complete', requestId: 'again-1' }, '2026-03-04T10:00:00Z');
+            expect(detect).not.toHaveBeenCalled();
+            detect = await serverHas({ status: 'assigned', assigned_vehicle: 'v-1' });
+            await processTransport({ action: 'assign', requestId: 'again-2', vehicleId: 'v-1', assignedBy: 'm' }, '2026-03-04T10:00:00Z');
+            expect(detect).not.toHaveBeenCalled();
+        });
+
+        it('another vehicle, or cancelled meanwhile, is still a conflict', async () => {
+            const detect = await serverHas({ status: 'assigned', assigned_vehicle: 'v-2' });
+            await expect(processTransport({ action: 'assign', requestId: 'again-3', vehicleId: 'v-1', assignedBy: 'm' }, '2026-03-04T10:00:00Z')).rejects.toThrow(/conflict/);
+            expect(detect).toHaveBeenCalledTimes(1);
+        });
+    });
+
     describe('assign action', () => {
         it('uses optimistic lock when expectedUpdatedAt present', async () => {
             const lockSpy = vi.spyOn(

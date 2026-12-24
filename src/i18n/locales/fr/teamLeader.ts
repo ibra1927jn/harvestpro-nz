@@ -13,6 +13,8 @@ const teamLeader: TranslationDict = {
     'tl.attendance.present': 'Présents',
     'tl.attendance.absent': 'Absents',
     'tl.attendance.in_at': 'Arrivée : {time}',
+    'tl.attendance.out_at': 'Départ : {time}',
+    'tl.attendance.early_check_out': '{name} a pointé il y a {n} min. Pointer le départ maintenant ?',
     'tl.attendance.break_missing': 'Pause repas non enregistrée',
     'tl.attendance.break_missing_hint': 'Plus de 4 h de poste. Touchez « Pause » quand ils s’arrêtent (ou notez-la dans Feuille d’heures) avant de clôturer la journée.',
     'tl.attendance.not_checked_in': 'Arrivée non pointée',

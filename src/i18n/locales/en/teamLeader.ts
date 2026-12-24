@@ -13,6 +13,8 @@ const teamLeader: TranslationDict = {
     'tl.attendance.present': 'Present',
     'tl.attendance.absent': 'Absent',
     'tl.attendance.in_at': 'In: {time}',
+    'tl.attendance.out_at': 'Out: {time}',
+    'tl.attendance.early_check_out': '{name} checked in {n} min ago. Check out now?',
     'tl.attendance.break_missing': 'Meal break not recorded',
     'tl.attendance.break_missing_hint': 'Over 4 h on shift. Tap Break when they stop (or record it in Timesheet) before closing the day.',
     'tl.attendance.not_checked_in': 'Not checked in',

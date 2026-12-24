@@ -47,6 +47,16 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
 
+    // Completar o cancelar no se pide dos veces: guardado en la cola, la tarjeta sigue igual
+    // hasta que el servidor contesta (entonces cambia su updated_at)
+    const [asked, setAsked] = useState<ReadonlySet<string>>(new Set());
+    const askKey = (action: 'complete' | 'cancel', req: TransportRequest) => [action, req.id, req.updated_at].join('|');
+    const once = async (key: string, run: () => Promise<boolean>) => {
+        if (asked.has(key)) return;
+        setAsked(prev => new Set([...prev, key]));
+        if (!(await run())) setAsked(prev => new Set([...prev].filter(k => k !== key)));
+    };
+
     const filterOpts = useMemo(() => ({
         priorities: [...new Set(requests.map(r => r.priority))].sort(),
         statuses: [...new Set(requests.map(r => r.status))].sort(),
@@ -69,15 +79,16 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
     const availableTractors = vehiclesForTransport(tractors, vehicleType);
 
     /** «Hecho» solo cuando el cambio quedó guardado en el dispositivo (la cola lo sube) */
-    const save = async (action: Promise<string>, ok: string, type: 'success' | 'error' = 'success') => {
+    const save = async (action: Promise<string>, ok: string, type: 'success' | 'error' = 'success'): Promise<boolean> => {
         try {
             await action;
         } catch (e) {
             showToast(t('logi.bins.save_failed', { error: e instanceof Error ? e.message : String(e) }), 'error');
-            return;
+            return false;
         }
         showToast(ok, type);
         onRefresh?.();
+        return true;
     };
 
     const handleAssign = (requestId: string, updatedAt?: string) => {
@@ -88,15 +99,14 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
         setSelectedVehicle('');
     };
 
-    const handleComplete = (requestId: string, updatedAt?: string) => {
-        void save(completeTransportRequest(requestId, updatedAt), t('logi.toast.completed'));
+    const handleComplete = (req: TransportRequest) => {
+        void once(askKey('complete', req), () => save(completeTransportRequest(req.id, req.updated_at), t('logi.toast.completed')));
     };
 
-    const handleCancel = (requestId: string, updatedAt?: string) => {
+    const handleCancel = (req: TransportRequest) => {
         // Cancelar no se deshace: se pregunta antes (auditoría 2026-10-23, E)
-        const req = requests.find(r => r.id === requestId);
-        if (!window.confirm(t('logi.req.confirm_cancel', { zone: req?.zone ?? '', bins: req?.bins_count ?? 0 }))) return;
-        void save(cancelTransportRequest(requestId, updatedAt), t('logi.toast.cancelled'), 'error');
+        if (!window.confirm(t('logi.req.confirm_cancel', { zone: req.zone ?? '', bins: req.bins_count ?? 0 }))) return;
+        void once(askKey('cancel', req), () => save(cancelTransportRequest(req.id, req.updated_at), t('logi.toast.cancelled'), 'error'));
     };
 
     return (
@@ -236,8 +246,9 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
                                                 {t('logi.assign_vehicle')}
                                             </button>
                                             <button
-                                                onClick={() => handleCancel(req.id, req.updated_at)}
-                                                className="py-2 px-4 rounded-xl bg-red-50 text-red-700 text-sm font-bold border border-red-100 shadow-sm hover:bg-red-100 hover:text-red-800 transition-all"
+                                                onClick={() => handleCancel(req)}
+                                                disabled={asked.has(askKey('cancel', req))}
+                                                className="disabled:opacity-40 py-2 px-4 rounded-xl bg-red-50 text-red-700 text-sm font-bold border border-red-100 shadow-sm hover:bg-red-100 hover:text-red-800 transition-all"
                                                                                                 aria-label={t('logi.cancel_request')}
                                                                                                 title={t('logi.cancel_request')}
                                             >
@@ -251,15 +262,17 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
                             {(req.status === 'assigned' || req.status === 'in_progress') && (
                                 <div className="flex gap-2">
                                     <button
-                                        onClick={() => handleComplete(req.id, req.updated_at)}
-                                        className="flex-1 py-2 rounded-xl bg-emerald-500 text-white text-sm font-bold shadow-md shadow-emerald-500/20 hover:bg-emerald-600 hover:shadow-emerald-500/40 transition-all flex items-center justify-center gap-1.5"
+                                        onClick={() => handleComplete(req)}
+                                        disabled={asked.has(askKey('complete', req))}
+                                        className="disabled:opacity-40 flex-1 py-2 rounded-xl bg-emerald-500 text-white text-sm font-bold shadow-md shadow-emerald-500/20 hover:bg-emerald-600 hover:shadow-emerald-500/40 transition-all flex items-center justify-center gap-1.5"
                                     >
                                         <span aria-hidden="true" className="material-symbols-outlined text-[16px]">check_circle</span>
                                         {t('logi.mark_completed')}
                                     </button>
                                     <button
-                                        onClick={() => handleCancel(req.id, req.updated_at)}
-                                        className="py-2 px-4 rounded-xl bg-red-50 text-red-700 text-sm font-bold border border-red-100 shadow-sm hover:bg-red-100 hover:text-red-800 transition-all"
+                                        onClick={() => handleCancel(req)}
+                                        disabled={asked.has(askKey('cancel', req))}
+                                        className="disabled:opacity-40 py-2 px-4 rounded-xl bg-red-50 text-red-700 text-sm font-bold border border-red-100 shadow-sm hover:bg-red-100 hover:text-red-800 transition-all"
                                                                                 aria-label={t('logi.cancel_request')}
                                                                                 title={t('logi.cancel_request')}
                                     >

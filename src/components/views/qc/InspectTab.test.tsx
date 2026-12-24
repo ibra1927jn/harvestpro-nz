@@ -351,7 +351,8 @@ describe('InspectTab', () => {
       await act(async () => {
         vi.advanceTimersByTime(400);
       });
-      expect(setSelectedPicker).not.toHaveBeenCalled();
+      // No pasa a nadie. La persona deja de estar elegida: así un segundo toque no la nota otra vez
+      expect(setSelectedPicker.mock.calls).toEqual([[null]]);
     });
 
     it('tapping the selected picker cancels the pending auto-advance', async () => {

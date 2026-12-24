@@ -17,6 +17,7 @@ export interface QcInspectionLike {
     id: string;
     picker_id: string;
     grade: QcGrade | string;
+    inspected_at?: string;
     created_at: string;
     criteria?: unknown;
     informed?: boolean | null;
@@ -103,13 +104,16 @@ export function scopeInspections<T extends QcInspectionLike>(params: {
     return inspections.filter(i => mine.has(i.picker_id));
 }
 
+/** Cuándo se hizo la inspección (sin cobertura puede llegar al día siguiente) */
+export const madeAt = (i: { inspected_at?: string; created_at?: string }): string => i.inspected_at ?? i.created_at ?? '';
+
 /** Une dos listas por id (la primera manda) y ordena de la más nueva a la más vieja */
 export function mergeInspections<T extends QcInspectionLike>(a: ReadonlyArray<T>, b: ReadonlyArray<T>): T[] {
     const byId = new Map<string, T>();
     for (const i of [...a, ...b]) {
         if (i && typeof i.id === 'string' && !byId.has(i.id)) byId.set(i.id, i);
     }
-    return [...byId.values()].sort((x, y) => (y.created_at ?? '').localeCompare(x.created_at ?? ''));
+    return [...byId.values()].sort((x, y) => madeAt(y).localeCompare(madeAt(x)));
 }
 
 /** Avisos (ya filtrados por quien mira), más nuevos primero */
@@ -122,14 +126,14 @@ export function buildQcAlerts(params: {
     const names = new Map(params.crew.map(p => [p.id, p.name ?? '']));
     return scopeInspections(params)
         .filter(isQcAlert)
-        .sort((x, y) => (y.created_at ?? '').localeCompare(x.created_at ?? ''))
+        .sort((x, y) => madeAt(y).localeCompare(madeAt(x)))
         .map(i => ({
             id: i.id,
             pickerId: i.picker_id,
             pickerName: names.get(i.picker_id) || '—',
             grade: asGrade(i.grade),
             badCriteria: badCriteriaOf(i),
-            createdAt: i.created_at,
+            createdAt: madeAt(i),
         }));
 }
 

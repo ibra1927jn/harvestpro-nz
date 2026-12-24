@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 const mockGetRowDensity = vi.fn();
 /** Mismo objeto siempre, como en el store de verdad */
@@ -117,6 +117,21 @@ describe('HeatMapView', () => {
         await waitFor(() => expect(screen.getByText('50b')).toBeTruthy());
         expect(screen.getByText('20b')).toBeTruthy();
         expect(screen.getByText('0b')).toBeTruthy();
+    });
+
+    it('a slow answer of the period chosen before does not replace the current one', async () => {
+        const row = (n: number) => ({ density_by_row: [{ ...mockDensities[0], total_buckets: n }] });
+        let month: (v: unknown) => void = () => undefined;
+        mockGetRowDensity.mockImplementation((_o: string, from: string) => (from === '2026-03-10' ? Promise.resolve(row(11))
+            : from === '2026-02-09' ? new Promise(r => { month = r; }) : Promise.resolve(row(77))));
+        render(<HeatMapView />);
+        await screen.findByText('11b');
+        fireEvent.click(screen.getByText('30 days'));
+        fireEvent.click(screen.getByText('7 days'));
+        await screen.findByText('77b');
+        await act(async () => { month(row(300)); });
+        expect(screen.getByText('77b')).toBeInTheDocument();
+        expect(screen.queryByText('300b')).toBeNull();
     });
 
     it('renders legend items', () => {

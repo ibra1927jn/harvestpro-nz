@@ -13,10 +13,14 @@ vi.mock('@/services/qc.service', () => ({
     },
 }));
 
+const copy = vi.hoisted(() => ({ at: null as number | null }));
+vi.mock('@/services/savedCopy', async importOriginal => ({ ...(await importOriginal<typeof import('@/services/savedCopy')>()), savedCopyAt: () => copy.at }));
+
 import TrendsTab from './TrendsTab';
 
 describe('TrendsTab', () => {
     beforeEach(() => {
+        copy.at = null;
         getGradeDistribution.mockResolvedValue({ A: 0, B: 0, C: 0, reject: 0, total: 0 });
         getInspections.mockResolvedValue([]);
         // 14 oct 08:30 en NZ (NZDT) = 13 oct 19:30 UTC: el día UTC todavía es "ayer"
@@ -33,5 +37,15 @@ describe('TrendsTab', () => {
         expect(days[0]).toBe('2026-10-08');
         expect(getInspections).toHaveBeenCalledWith('o1', '2026-10-14');
         expect((await screen.findAllByText('Wed 14')).length).toBeGreaterThan(0);
+        expect(screen.queryByTestId('saved-copy')).toBeNull();
+    });
+
+    it('any day answered with the copy the phone keeps: says they are the last ones loaded', async () => {
+        getGradeDistribution.mockImplementation(async (_o: string, day: string) => {
+            copy.at = day === '2026-10-10' ? 1 : null;
+            return { A: 1, B: 0, C: 0, reject: 0, total: 1 };
+        });
+        render(<TrendsTab orchardId="o1" />);
+        expect(await screen.findByTestId('saved-copy')).toBeInTheDocument();
     });
 });

@@ -7,6 +7,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 
 const repo = vi.hoisted(() => ({ range: vi.fn() }));
+const copy = vi.hoisted(() => ({ at: null as number | null }));
+vi.mock('@/services/savedCopy', async importOriginal => ({ ...(await importOriginal<typeof import('@/services/savedCopy')>()), savedCopyAt: () => copy.at }));
 const chat = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock('@/repositories/qc.repository', () => ({ qcRepository: { getByOrchardAndDateRange: repo.range } }));
 vi.mock('@/services/supabase', () => ({
@@ -25,6 +27,7 @@ const NO_BROADCASTS: never[] = [];
 const reject = { id: 'q1', picker_id: 'p1', grade: 'reject', criteria: null, created_at: new Date().toISOString() };
 
 beforeEach(() => {
+    copy.at = null;
     __resetQcTodayCache();
     localStorage.clear();
     refreshMessages.mockClear();
@@ -53,6 +56,32 @@ describe('quality of my team today', () => {
         await act(async () => { render(<TeamQualityTodayCard />); });
         expect(screen.getByText(/No quality checks/)).toBeInTheDocument();
         expect(screen.queryByTestId('could-not-load')).toBeNull();
+    });
+});
+
+describe('answered with the copy the phone keeps (no signal)', () => {
+    beforeEach(() => { copy.at = Date.now() - 3_600_000; });
+
+    it('the card says it is the last ones loaded, and trying again asks the server', async () => {
+        repo.range.mockResolvedValue([reject]);
+        render(<TeamQualityTodayCard />);
+        expect(await screen.findByText('Aroha Walker')).toBeInTheDocument();
+        expect(screen.getByTestId('saved-copy')).toBeInTheDocument();
+        copy.at = null;
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Retry/ })); });
+        expect(repo.range).toHaveBeenCalledTimes(2);
+        expect(screen.queryByTestId('saved-copy')).toBeNull();
+    });
+
+    it('the bell says so too, and does not say "all set" when empty', async () => {
+        repo.range.mockResolvedValue([reject]);
+        const { unmount } = render(<NotificationPanel onClose={vi.fn()} />);
+        expect(await screen.findByTestId('saved-copy')).toBeInTheDocument();
+        unmount();
+        __resetQcTodayCache();
+        repo.range.mockResolvedValue([]);
+        await act(async () => { render(<NotificationPanel onClose={vi.fn()} />); });
+        expect(screen.queryByText(/Welcome/)).toBeNull();
     });
 });
 
