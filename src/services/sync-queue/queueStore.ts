@@ -118,6 +118,14 @@ export async function readDeadLetters(limit: number, userId?: string): Promise<D
 }
 
 /**
+ * Un choque de versiones que guardó la versión anterior de la app llega sin updated_at:
+ * se le pone la hora en que se hizo, que nunca coincide con la del registro, para que el
+ * servidor lo vuelva a rechazar en vez de pisar el cambio más nuevo.
+ */
+const lostVersion = (i: DeadLetterItem): { updated_at?: string } =>
+  !i.updated_at && i.errorCode?.startsWith('Optimistic lock conflict') ? { updated_at: new Date(i.timestamp).toISOString() } : {};
+
+/**
  * Devuelve a la cola lo rechazado (sin `ids`, todo), solo lo de esta persona y tal
  * como estaba: su hora, su autor y su updated_at (sin él pisaría un cambio más nuevo).
  * Con un fichaje van también el alta y los demás fichajes de esa persona, en orden.
@@ -128,9 +136,10 @@ export async function requeueDeadLetters(userId: string | undefined, ids?: strin
     const groupOf = (i: DeadLetterItem) => orderGroupOf(i as QueuedSyncItem);
     const groups = new Set(own.filter(i => ids?.includes(i.id)).map(groupOf));
     const chosen = ids ? own.filter(i => ids.includes(i.id) || (groupOf(i) && groups.has(groupOf(i)))) : own;
-    await db.sync_queue.bulkPut(chosen.map(({ failureReason: _r, errorCode: _c, movedAt: _m, ...item }) => ({
-      ...(item as QueuedSyncItem), retryCount: 0,
-    })));
+    await db.sync_queue.bulkPut(chosen.map(dead => {
+      const { failureReason: _r, errorCode: _c, movedAt: _m, ...item } = dead;
+      return { ...(item as QueuedSyncItem), ...lostVersion(dead), retryCount: 0 };
+    }));
     await db.dead_letter_queue.bulkDelete(chosen.map(i => i.id));
     return chosen.length;
   });
