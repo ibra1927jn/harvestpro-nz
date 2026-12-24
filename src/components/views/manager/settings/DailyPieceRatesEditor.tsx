@@ -2,7 +2,8 @@
  * Precio por cubeta de HOY (decisión del dueño 2026-10-23): el precio vive por
  * huerto, variedad y día. Guardar escribe la fila de hoy (día NZ) en
  * piece_rates; los días anteriores conservan su precio y, si mañana nadie lo
- * cambia, sigue valiendo el de hoy.
+ * cambia, sigue valiendo el de hoy. Vale para todo el día: si ya se han recogido
+ * cubetas, también cambian, y se pregunta antes.
  *
  * - Precio general del huerto (las variedades sin precio propio cobran este).
  * - Un precio por cada variedad de las filas del huerto (block_rows).
@@ -19,6 +20,7 @@ import { pieceRateOn, type DailyPieceRate } from '@/services/harvestMetrics/pay'
 import { addDaysYMD, todayNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
 import { formatNZD } from '@/utils/nzFormat';
+import { todayPieceRate } from '@/hooks/useTodayPieceRate';
 import { MAX_PIECE_RATE, parseMoney } from '@/utils/money';
 import { useTranslation } from '@/i18n';
 import { isPayWeekClosing } from '@/utils/payWeekClosing';
@@ -143,6 +145,21 @@ export const DailyPieceRatesEditor: React.FC<{
 
     const nameOf = (line: RateLine) => line.variety ?? t('pieceRates.general');
 
+    /**
+     * El precio es de todo el día: cambia también lo que ya se recogió hoy. Antes de tocar
+     * nada se dice cuántas cubetas son (contadas en el servidor) y de cuánto a cuánto.
+     */
+    const confirmPicked = async (orchard: string, line: RateLine, to: number): Promise<boolean> => {
+        // El del store llega en vivo: otra persona pudo cambiarlo con esta pantalla abierta
+        const now = todayPieceRate(useHarvestStore.getState().settings, orchard, line.variety);
+        if (now === to) return true;
+        const picked = await pieceRatesRepository.countPickedToday(orchard, line.variety).catch((e: unknown) => {
+            logger.warn('[PieceRates] could not count the buckets of today', e);
+            return null;
+        });
+        return picked === 0 || window.confirm(t('pieceRates.confirm_picked', { name: nameOf(line), from: formatNZD(now), to: formatNZD(to), n: picked ?? '?' }));
+    };
+
     const save = async (line: RateLine) => {
         if (!orchardId) return;
         const value = parseMoney(drafts[line.key] ?? '');
@@ -152,6 +169,7 @@ export const DailyPieceRatesEditor: React.FC<{
         }
         setSaving(line.key);
         try {
+            if (!await confirmPicked(orchardId, line, value)) return;
             await pieceRatesRepository.setForDay(orchardId, line.variety, value, todayNZST());
             // Compatibilidad: harvest_settings.piece_rate = precio general de hoy
             if (line.variety === null) await settingsRepository.upsert(orchardId, { piece_rate: value });
@@ -173,6 +191,9 @@ export const DailyPieceRatesEditor: React.FC<{
         if (todayNZST() !== today) { await load(); return; }
         setSaving(line.key);
         try {
+            const isToday = (r: DailyPieceRate) => r.effectiveDate === today && r.variety?.trim().toLowerCase() === line.variety?.trim().toLowerCase();
+            const before = pieceRateOn(rates.filter(r => !isToday(r)), orchardId, line.variety, today, fallback);
+            if (!await confirmPicked(orchardId, line, before)) return;
             await pieceRatesRepository.clearForDay(orchardId, line.variety, today);
             setMessage({ text: t('pieceRates.cleared', { name: nameOf(line) }), ok: true });
             await load();

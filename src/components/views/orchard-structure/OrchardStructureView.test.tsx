@@ -52,6 +52,7 @@ const repo = vi.hoisted(() => ({
         return hit.length;
     }),
     updateRow: vi.fn(async (id: string, patch: RowPatch) => { Object.assign(db.rows.find(r => r.id === id) ?? {}, patch); }),
+    bucketsKeepingVariety: vi.fn(async (): Promise<{ variety: string | null; buckets: number }[]> => []),
     archiveRow: vi.fn(async (id: string) => { db.rows = db.rows.filter(r => r.id !== id); }),
 }));
 vi.mock('@/repositories/orchard-structure.repository', () => ({
@@ -146,6 +147,55 @@ describe('OrchardStructureView', () => {
         fireEvent.change(screen.getByLabelText('Variety of row 1'), { target: { value: 'Rainier' } });
         fireEvent.click(screen.getByLabelText('Save row 1'));
         await waitFor(() => expect(repo.updateRow).toHaveBeenLastCalledWith('r1', { variety: 'Rainier' }));
+    });
+
+    describe('rows where buckets were already picked with the old variety', () => {
+        const open = async () => {
+            db.seasons = [{ id: 's1', orchard_id: 'o1', name: '2026', start_date: '2026-11-01', end_date: null, status: 'active' }];
+            db.blocks = [{ id: 'b1', orchard_id: 'o1', season_id: 's1', name: 'A', total_rows: 2, start_row: 1, color_code: null, deleted_at: null }];
+            db.rows = [1, 2].map(n => ({ id: `r${n}`, block_id: 'b1', row_number: n, variety: 'Lapins', target_buckets: 100 }));
+            render(<OrchardStructureView orchardId="o1" />);
+            fireEvent.click(await screen.findByTestId('ostruct-open-A'));
+        };
+        const saveRow1 = async (variety: string) => {
+            const line = screen.getByTestId('ostruct-row-1');
+            fireEvent.change(within(line).getByLabelText(/Variety of row 1/), { target: { value: variety } });
+            fireEvent.click(within(line).getByRole('button', { name: /Save row 1/ }));
+        };
+
+        it('one row: says how many keep it, next to the row', async () => {
+            repo.bucketsKeepingVariety.mockResolvedValueOnce([{ variety: 'Lapins', buckets: 42 }, { variety: null, buckets: 3 }]);
+            await open();
+            await saveRow1('Sweetheart');
+            const note = await screen.findByText(/already picked here keep their old variety and price/);
+            expect(note).toHaveTextContent('(42 Lapins, 3 no variety)');
+            expect(repo.bucketsKeepingVariety).toHaveBeenCalledWith('b1', 1, 1, 'Sweetheart');
+            expect(note.closest('tr')?.previousElementSibling).toBe(screen.getByTestId('ostruct-row-1'));
+        });
+
+        it('a range of rows: together with how many rows changed', async () => {
+            repo.bucketsKeepingVariety.mockResolvedValueOnce([{ variety: 'Lapins', buckets: 90 }]);
+            await open();
+            fireEvent.change(screen.getByTestId('ostruct-rows-from'), { target: { value: '1' } });
+            fireEvent.change(screen.getByTestId('ostruct-rows-to'), { target: { value: '2' } });
+            fireEvent.change(screen.getByTestId('ostruct-rows-variety'), { target: { value: 'Sweetheart' } });
+            fireEvent.click(screen.getByTestId('ostruct-rows-submit'));
+            const notice = await screen.findByText(/2 rows updated/);
+            expect(notice).toHaveTextContent('Buckets already picked here keep their old variety and price (90 Lapins)');
+            expect(repo.bucketsKeepingVariety).toHaveBeenCalledWith('b1', 1, 2, 'Sweetheart');
+        });
+
+        it('nothing picked there: nothing to say; not counted: says it without a number', async () => {
+            await open();
+            await saveRow1('Kordia');
+            await waitFor(() => expect(repo.bucketsKeepingVariety).toHaveBeenCalledTimes(1));
+            await waitFor(() => expect(within(screen.getByTestId('ostruct-row-1')).queryByRole('button', { name: /Save row 1/ })).toBeNull());
+            expect(screen.queryByText(/already picked here/)).toBeNull();
+            repo.bucketsKeepingVariety.mockRejectedValueOnce(new Error('down'));
+            await saveRow1('Sweetheart');
+            expect((await screen.findByText(/already picked here keep their old variety and price/)).textContent).not.toMatch(/\(/);
+            expect(screen.queryByRole('alert')).toBeNull();
+        });
     });
 
     it('a season sends only what changed, and closing it does not send the end date of an old screen', async () => {

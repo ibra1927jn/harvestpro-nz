@@ -142,6 +142,13 @@ export const pieceRatesRepository = {
         assertChanged(removed);
     },
 
+    /** Cubetas ya recogidas hoy que cambian de precio con el de hoy (null = el general): las cuenta el servidor */
+    async countPickedToday(orchardId: string, variety: string | null): Promise<number> {
+        const { data, error } = await supabase.rpc('buckets_priced_today', { p_orchard_id: orchardId, p_variety: variety });
+        if (error) throw new Error(error.message);
+        return Number(data);
+    },
+
     /**
      * Variedades distintas de las filas del huerto (block_rows) de su temporada
      * ACTIVA: las de temporadas cerradas ya no se cosechan y no llevan precio hoy.

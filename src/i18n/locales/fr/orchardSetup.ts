@@ -62,6 +62,7 @@ const orchardSetup: TranslationDict = {
     'ostruct.mode_range_hint': 'Fixe la variété et/ou l’objectif des rangs de la plage (par exemple rangs 1 à 15 Royal Gala). Les champs vides ne changent pas.',
     'ostruct.rows_added': '{n} rangs ajoutés',
     'ostruct.rows_updated': '{n} rangs modifiés',
+    'ostruct.kept_variety': 'Les seaux déjà cueillis ici gardent leur ancienne variété et leur ancien prix',
     'ostruct.row': 'Rang',
     'ostruct.actions': 'Opérations',
     'ostruct.variety_of_row': 'Variété du rang {n}',

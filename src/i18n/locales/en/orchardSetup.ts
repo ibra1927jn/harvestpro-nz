@@ -62,6 +62,7 @@ const orchardSetup: TranslationDict = {
     'ostruct.mode_range_hint': 'Sets variety and/or target for the rows of the range (for example rows 1 to 15 Royal Gala). Empty fields are left as they are.',
     'ostruct.rows_added': '{n} rows added',
     'ostruct.rows_updated': '{n} rows updated',
+    'ostruct.kept_variety': 'Buckets already picked here keep their old variety and price',
     'ostruct.row': 'Row',
     'ostruct.actions': 'Actions',
     'ostruct.variety_of_row': 'Variety of row {n}',

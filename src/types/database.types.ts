@@ -1729,6 +1729,11 @@ export type Database = {
           change_by: string | null
         }[]
       }
+      buckets_keeping_variety: {
+        Args: { p_block_id: string; p_from: number; p_to: number; p_variety: string | null }
+        Returns: { variety: string | null; buckets: number }[]
+      }
+      buckets_priced_today: { Args: { p_orchard_id: string; p_variety: string | null }; Returns: number }
       buckets_taken_out_today: { Args: { p_orchard_id: string }; Returns: string[] }
       check_invitation: {
         Args: { p_token: string }

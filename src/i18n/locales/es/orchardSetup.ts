@@ -62,6 +62,7 @@ const orchardSetup: TranslationDict = {
     'ostruct.mode_range_hint': 'Pone variedad y/o objetivo a las filas del rango (por ejemplo filas 1 a 15 Royal Gala). Lo que dejes vacío no cambia.',
     'ostruct.rows_added': '{n} filas añadidas',
     'ostruct.rows_updated': '{n} filas cambiadas',
+    'ostruct.kept_variety': 'Las cubetas ya recogidas aquí conservan su variedad y su precio de antes',
     'ostruct.row': 'Fila',
     'ostruct.actions': 'Acciones',
     'ostruct.variety_of_row': 'Variedad de la fila {n}',
