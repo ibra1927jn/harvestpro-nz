@@ -10,20 +10,22 @@
 import '@/i18n/office';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from '@/i18n';
 import { onboardingService, type OnboardingData } from '@/services/onboarding.service';
 
 // ── Step config ────────────────────────────────────────────────────────────
 
 const STEPS = [
-  { label: 'Organisation', icon: '🌿' },
-  { label: 'Admin Account', icon: '👤' },
-  { label: 'Terms', icon: '📋' },
-  { label: 'Done', icon: '✅' },
+  { label: 'signup.step.org', icon: '🌿' },
+  { label: 'signup.step.admin', icon: '👤' },
+  { label: 'login.terms', icon: '📋' },
+  { label: 'common.done', icon: '✅' },
 ];
 
 // ── Main component ─────────────────────────────────────────────────────────
 
 export function OnboardingPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -47,19 +49,19 @@ export function OnboardingPage() {
     let validationError: string | null = null;
     if (step === 0) validationError = onboardingService.validateOrgStep({ orchardName: data.orchardName, totalRows: data.totalRows });
     if (step === 1) validationError = onboardingService.validateAdminStep({ adminName: data.adminName, adminEmail: data.adminEmail, adminPassword: data.adminPassword });
-    if (validationError) { setError(validationError); return; }
+    if (validationError) { setError(t(validationError)); return; }
     setStep(s => s + 1);
   };
 
   const handleSubmit = async () => {
     const termsError = onboardingService.validateTermsStep({ acceptedTerms: data.acceptedTerms, acceptedPrivacy: data.acceptedPrivacy });
-    if (termsError) { setError(termsError); return; }
+    if (termsError) { setError(t(termsError)); return; }
     setLoading(true);
     setError(null);
     const result = await onboardingService.provisionOrchard(data);
     if (!result.success) {
       setLoading(false);
-      setError(result.error ?? 'Signup failed. Please try again.');
+      setError(t(result.errorKey ?? 'signup.err.failed'));
       return;
     }
     await onboardingService.loginAfterSignup(data.adminEmail, data.adminPassword);
@@ -76,7 +78,7 @@ export function OnboardingPage() {
       </div>
 
       {/* Step indicator */}
-      <nav className="flex items-center gap-2 mb-8" aria-label="Signup steps">
+      <nav className="flex items-center gap-2 mb-8" aria-label={t('signup.steps')}>
         {STEPS.map((s, i) => (
           <div key={s.label} className="flex items-center gap-2">
             <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
@@ -85,7 +87,7 @@ export function OnboardingPage() {
                           'bg-gray-100 text-gray-400'
             }`}>
               <span>{s.icon}</span>
-              <span className="hidden sm:inline">{s.label}</span>
+              <span className="hidden sm:inline">{t(s.label)}</span>
             </div>
             {i < STEPS.length - 1 && (
               <div className={`w-6 h-0.5 ${i < step ? 'bg-emerald-400' : 'bg-gray-200'}`} />
@@ -118,7 +120,7 @@ export function OnboardingPage() {
                 onClick={() => { setError(null); setStep(s => s - 1); }}
                 disabled={loading}
               >
-                ← Back
+                ← {t('common.back')}
               </button>
             )}
             {step < 2 && (
@@ -126,7 +128,7 @@ export function OnboardingPage() {
                 className="flex-1 px-4 py-2.5 bg-emerald-600 text-white rounded-xl font-semibold hover:bg-emerald-700 active:scale-[0.98] transition-all shadow-sm"
                 onClick={nextStep}
               >
-                Continue →
+                {t('signup.continue')} →
               </button>
             )}
             {step === 2 && (
@@ -139,9 +141,9 @@ export function OnboardingPage() {
                 {loading ? (
                   <span className="flex items-center justify-center gap-2">
                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    Creating account…
+                    {t('signup.creating')}
                   </span>
-                ) : 'Create Account 🌿'}
+                ) : `${t('auth.create_account')} 🌿`}
               </button>
             )}
           </div>
@@ -151,12 +153,12 @@ export function OnboardingPage() {
       {/* Login link */}
       {step < 3 && (
         <p className="mt-6 text-sm text-gray-500">
-          Already have an account?{' '}
+          {t('signup.have_account')}{' '}
           <button
             className="text-emerald-600 font-medium hover:underline"
             onClick={() => navigate('/login')}
           >
-            Log in
+            {t('auth.sign_in')}
           </button>
         </p>
       )}
@@ -167,42 +169,43 @@ export function OnboardingPage() {
 // ── Step 1: Organisation ───────────────────────────────────────────────────
 
 function OrgStep({ data, onChange }: { data: OnboardingData; onChange: (f: Partial<OnboardingData>) => void }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Tell us about your orchard</h1>
-        <p className="text-sm text-gray-500 mt-1">We'll set up your account with sensible defaults you can customise later.</p>
+        <h1 className="text-2xl font-bold text-gray-900">{t('signup.org.title')}</h1>
+        <p className="text-sm text-gray-500 mt-1">{t('signup.org.hint')}</p>
       </div>
 
       <div className="space-y-4">
         <label className="block">
-          <span className="text-sm font-medium text-gray-700">Orchard / Business Name *</span>
+          <span className="text-sm font-medium text-gray-700">{t('signup.org.name')} *</span>
           <input
             id="orchard-name-input"
             type="text"
             className="mt-1 w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-shadow"
             value={data.orchardName}
             onChange={e => onChange({ orchardName: e.target.value })}
-            placeholder="e.g. Sunny Hill Orchards"
+            placeholder={t('signup.example', { text: 'Sunny Hill Orchards' })}
             maxLength={100}
             autoFocus
           />
         </label>
 
         <label className="block">
-          <span className="text-sm font-medium text-gray-700">Address <span className="text-gray-400 font-normal">(optional)</span></span>
+          <span className="text-sm font-medium text-gray-700">{t('signup.org.address')} <span className="text-gray-400 font-normal">{t('qc.optional')}</span></span>
           <input
             id="orchard-address-input"
             type="text"
             className="mt-1 w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-shadow"
             value={data.orchardAddress ?? ''}
             onChange={e => onChange({ orchardAddress: e.target.value })}
-            placeholder="e.g. 123 Orchard Rd, Hawke's Bay"
+            placeholder={t('signup.example', { text: '123 Orchard Rd, Hawke\'s Bay' })}
           />
         </label>
 
         <label className="block">
-          <span className="text-sm font-medium text-gray-700">Number of Rows</span>
+          <span className="text-sm font-medium text-gray-700">{t('signup.org.rows')}</span>
           <input
             id="total-rows-input"
             type="number"
@@ -212,7 +215,7 @@ function OrgStep({ data, onChange }: { data: OnboardingData; onChange: (f: Parti
             min={1}
             max={500}
           />
-          <p className="mt-1 text-xs text-gray-400">Can be changed later in Settings</p>
+          <p className="mt-1 text-xs text-gray-400">{t('signup.org.rows_hint')}</p>
         </label>
       </div>
     </div>
@@ -222,31 +225,32 @@ function OrgStep({ data, onChange }: { data: OnboardingData; onChange: (f: Parti
 // ── Step 2: Admin account ──────────────────────────────────────────────────
 
 function AdminStep({ data, onChange }: { data: OnboardingData; onChange: (f: Partial<OnboardingData>) => void }) {
+  const { t } = useTranslation();
   const [showPassword, setShowPassword] = useState(false);
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Create your admin account</h1>
-        <p className="text-sm text-gray-500 mt-1">This will be the primary account with full access to your orchard.</p>
+        <h1 className="text-2xl font-bold text-gray-900">{t('signup.admin.title')}</h1>
+        <p className="text-sm text-gray-500 mt-1">{t('signup.admin.hint')}</p>
       </div>
 
       <div className="space-y-4">
         <label className="block">
-          <span className="text-sm font-medium text-gray-700">Your Name *</span>
+          <span className="text-sm font-medium text-gray-700">{t('signup.admin.name')} *</span>
           <input
             id="admin-name-input"
             type="text"
             className="mt-1 w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-shadow"
             value={data.adminName}
             onChange={e => onChange({ adminName: e.target.value })}
-            placeholder="e.g. James Wilson"
+            placeholder={t('signup.example', { text: 'James Wilson' })}
             autoFocus
           />
         </label>
 
         <label className="block">
-          <span className="text-sm font-medium text-gray-700">Email Address *</span>
+          <span className="text-sm font-medium text-gray-700">{t('auth.email')} *</span>
           <input
             id="admin-email-input"
             type="email"
@@ -258,7 +262,7 @@ function AdminStep({ data, onChange }: { data: OnboardingData; onChange: (f: Par
         </label>
 
         <label className="block">
-          <span className="text-sm font-medium text-gray-700">Password *</span>
+          <span className="text-sm font-medium text-gray-700">{t('auth.password')} *</span>
           <div className="relative mt-1">
             <input
               id="admin-password-input"
@@ -266,13 +270,13 @@ function AdminStep({ data, onChange }: { data: OnboardingData; onChange: (f: Par
               className="w-full px-3 py-2.5 pr-10 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-shadow"
               value={data.adminPassword}
               onChange={e => onChange({ adminPassword: e.target.value })}
-              placeholder="Min. 8 chars, 1 uppercase, 1 number"
+              placeholder={t('signup.admin.password_hint')}
             />
             <button
               type="button"
               className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
               onClick={() => setShowPassword(s => !s)}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-label={t(showPassword ? 'login.hide_password' : 'login.show_password')}
             >
               {showPassword ? '🙈' : '👁️'}
             </button>
@@ -286,11 +290,12 @@ function AdminStep({ data, onChange }: { data: OnboardingData; onChange: (f: Par
 // ── Step 3: Terms ──────────────────────────────────────────────────────────
 
 function TermsStep({ data, onChange }: { data: OnboardingData; onChange: (f: Partial<OnboardingData>) => void }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Terms & Privacy</h1>
-        <p className="text-sm text-gray-500 mt-1">Please read and accept before creating your account.</p>
+        <h1 className="text-2xl font-bold text-gray-900">{t('signup.terms.title')}</h1>
+        <p className="text-sm text-gray-500 mt-1">{t('signup.terms.hint')}</p>
       </div>
 
       <div className="space-y-3">
@@ -303,10 +308,10 @@ function TermsStep({ data, onChange }: { data: OnboardingData; onChange: (f: Par
             onChange={e => onChange({ acceptedTerms: e.target.checked })}
           />
           <span className="text-sm text-gray-700">
-            I accept the{' '}
+            {t('signup.terms.accept_terms')}{' '}
             <a href="/docs/legal/terms" target="_blank" rel="noopener noreferrer"
               className="text-emerald-600 font-medium hover:underline">
-              Terms of Service
+              {t('signup.terms.terms')}
             </a>{' '}(v1.0)
           </span>
         </label>
@@ -320,19 +325,19 @@ function TermsStep({ data, onChange }: { data: OnboardingData; onChange: (f: Par
             onChange={e => onChange({ acceptedPrivacy: e.target.checked })}
           />
           <span className="text-sm text-gray-700">
-            I accept the{' '}
+            {t('signup.terms.accept_privacy')}{' '}
             <a href="/docs/legal/privacy" target="_blank" rel="noopener noreferrer"
               className="text-emerald-600 font-medium hover:underline">
-              Privacy Policy
+              {t('signup.terms.privacy')}
             </a>{' '}
-            (v1.0) — including how HarvestPro NZ processes worker data under the NZ Privacy Act 2020
+            {t('signup.terms.privacy_detail')}
           </span>
         </label>
       </div>
 
       <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-100 text-sm text-emerald-800 flex gap-2">
         <span className="shrink-0">🔒</span>
-        <span>Your data is stored securely. Worker information is used only to provide the service and comply with NZ employment law. We never sell your data.</span>
+        <span>{t('signup.terms.note')}</span>
       </div>
     </div>
   );
@@ -341,22 +346,22 @@ function TermsStep({ data, onChange }: { data: OnboardingData; onChange: (f: Par
 // ── Step 4: Success ────────────────────────────────────────────────────────
 
 function SuccessStep({ orchardName, onEnter }: { orchardName: string; onEnter: () => void }) {
+  const { t } = useTranslation();
   return (
     <div className="text-center space-y-6 py-4">
       <div className="text-6xl">🎉</div>
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Welcome to HarvestPro NZ!</h1>
+        <h1 className="text-2xl font-bold text-gray-900">{t('signup.done.title')}</h1>
         <p className="text-sm text-gray-500 mt-2">
-          <strong className="text-gray-800">{orchardName}</strong> is ready to go. Your default wage rates
-          and settings have been configured — you can update them in Settings.
+          <strong className="text-gray-800">{orchardName}</strong> {t('signup.done.ready')} {t('signup.done.rates')}
         </p>
       </div>
 
       <div className="text-left space-y-2">
-        {['Orchard account created', 'Default wage rates set (NZ minimums)', 'Admin access granted', 'Offline sync ready'].map(item => (
+        {['signup.done.orchard', 'signup.done.minimum', 'signup.done.admin'].map(item => (
           <div key={item} className="flex items-center gap-2 text-sm text-gray-700">
             <span className="text-emerald-500">✅</span>
-            <span>{item}</span>
+            <span>{t(item)}</span>
           </div>
         ))}
       </div>
@@ -366,7 +371,7 @@ function SuccessStep({ orchardName, onEnter }: { orchardName: string; onEnter: (
         className="w-full px-4 py-3 bg-emerald-600 text-white rounded-xl font-semibold text-base hover:bg-emerald-700 active:scale-[0.98] transition-all shadow-sm"
         onClick={onEnter}
       >
-        Enter Dashboard →
+        {t('signup.done.enter')} →
       </button>
     </div>
   );

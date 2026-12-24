@@ -1,9 +1,7 @@
 {
-  "src/components/AuditLogViewer.tsx": 36,
-  "src/components/manager/OnboardingWizard.tsx": 12,
   "src/components/modals/import-csv/ImportSteps.tsx": 27,
-  "src/components/modals/ImportCSVModal.tsx": 10,
+  "src/components/modals/ImportCSVModal.tsx": 7,
   "src/components/views/manager/MPIExportView.tsx": 14,
-  "src/components/views/manager/weekly-report/ExportModal.tsx": 20,
-  "src/pages/OnboardingPage.tsx": 41
+  "src/components/views/manager/weekly-report/ExportModal.tsx": 1,
+  "src/pages/OnboardingPage.tsx": 3
 }

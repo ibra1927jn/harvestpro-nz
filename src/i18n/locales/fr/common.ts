@@ -14,6 +14,7 @@ const common: TranslationDict = {
     'common.save': 'Enregistrer',
     'common.close': 'Fermer',
     'common.skip_to_content': 'Aller au contenu',
+    'common.done': 'Terminé',
     'common.search': 'Rechercher',
     'common.today': 'Aujourd’hui',
     'common.yesterday': 'Hier',

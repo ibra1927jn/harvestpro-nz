@@ -39,12 +39,12 @@ describe('onboardingService', () => {
 
     it('rejects empty orchard name', () => {
       const err = onboardingService.validateOrgStep({ orchardName: '', totalRows: 50 });
-      expect(err).toContain('required');
+      expect(err).toBe('signup.err.orchard_required');
     });
 
     it('rejects orchard name of 1 character', () => {
       const err = onboardingService.validateOrgStep({ orchardName: 'A', totalRows: 50 });
-      expect(err).toContain('at least 2 characters');
+      expect(err).toBe('signup.err.orchard_short');
     });
 
     it('rejects orchard name > 100 characters', () => {
@@ -52,12 +52,12 @@ describe('onboardingService', () => {
         orchardName: 'A'.repeat(101),
         totalRows: 50,
       });
-      expect(err).toContain('under 100 characters');
+      expect(err).toBe('signup.err.orchard_long');
     });
 
     it('rejects 0 rows', () => {
       const err = onboardingService.validateOrgStep({ orchardName: 'Test Orchard', totalRows: 0 });
-      expect(err).toContain('between 1 and 500');
+      expect(err).toBe('signup.err.rows');
     });
 
     it('rejects 501 rows', () => {
@@ -65,7 +65,7 @@ describe('onboardingService', () => {
         orchardName: 'Test Orchard',
         totalRows: 501,
       });
-      expect(err).toContain('between 1 and 500');
+      expect(err).toBe('signup.err.rows');
     });
 
     it('accepts boundary value of 1 row', () => {
@@ -91,32 +91,32 @@ describe('onboardingService', () => {
 
     it('rejects empty admin name', () => {
       const err = onboardingService.validateAdminStep({ ...valid, adminName: '' });
-      expect(err).toContain('name is required');
+      expect(err).toBe('signup.err.name_required');
     });
 
     it('rejects email without @', () => {
       const err = onboardingService.validateAdminStep({ ...valid, adminEmail: 'notanemail' });
-      expect(err).toContain('Valid email');
+      expect(err).toBe('signup.err.email');
     });
 
     it('rejects email without dot', () => {
       const err = onboardingService.validateAdminStep({ ...valid, adminEmail: 'user@domain' });
-      expect(err).toContain('Valid email');
+      expect(err).toBe('signup.err.email');
     });
 
     it('rejects password < 8 characters', () => {
       const err = onboardingService.validateAdminStep({ ...valid, adminPassword: 'Abc12' });
-      expect(err).toContain('at least 8 characters');
+      expect(err).toBe('signup.err.password_short');
     });
 
     it('rejects password without uppercase', () => {
       const err = onboardingService.validateAdminStep({ ...valid, adminPassword: 'secure123' });
-      expect(err).toContain('uppercase');
+      expect(err).toBe('signup.err.password_upper');
     });
 
     it('rejects password without number', () => {
       const err = onboardingService.validateAdminStep({ ...valid, adminPassword: 'SecurePass' });
-      expect(err).toContain('one number');
+      expect(err).toBe('signup.err.password_number');
     });
   });
 
@@ -133,7 +133,7 @@ describe('onboardingService', () => {
         acceptedTerms: false,
         acceptedPrivacy: true,
       });
-      expect(err).toContain('Terms of Service');
+      expect(err).toBe('signup.err.terms');
     });
 
     it('rejects when privacy not accepted', () => {
@@ -141,7 +141,7 @@ describe('onboardingService', () => {
         acceptedTerms: true,
         acceptedPrivacy: false,
       });
-      expect(err).toContain('Privacy Policy');
+      expect(err).toBe('signup.err.privacy');
     });
   });
 
@@ -169,22 +169,22 @@ describe('onboardingService', () => {
       expect(result.orchardId).toBe('orch-123');
     });
 
-    it('returns error when Edge Function fails', async () => {
+    it('returns the key of the sentence when the Edge Function fails, not its raw text', async () => {
       mockInvoke.mockResolvedValueOnce({
         data: null,
-        error: { message: 'Email already registered' } as Error,
+        error: { message: 'Edge Function returned a non-2xx status code' } as Error,
       });
 
       const result = await onboardingService.provisionOrchard(data);
       expect(result.success).toBe(false);
-      expect(result.error).toContain('Email already registered');
+      expect(result.errorKey).toBe('signup.err.failed');
     });
 
     it('returns fallback error when Edge Function returns null data', async () => {
       mockInvoke.mockResolvedValueOnce({ data: null, error: null });
       const result = await onboardingService.provisionOrchard(data);
       expect(result.success).toBe(false);
-      expect(result.error).toContain('No response');
+      expect(result.errorKey).toBe('signup.err.no_answer');
     });
 
     it('trims and lowercases email before sending', async () => {
