@@ -76,4 +76,28 @@ describe('useWeeklyReport — load', () => {
         await act(async () => { late({ picker_breakdown: [person('x1'), person('x2')] }); });
         expect(result.current.pickers.map(p => p.picker_id)).toEqual(['p1']);
     });
+
+    it('moved to another orchard whose week cannot be read: nothing of the previous one stays', async () => {
+        const { result, rerender } = renderHook(() => useWeeklyReport());
+        await waitFor(() => expect(result.current.totalEarnings).toBe(260));
+        store.orchard = { id: 'o2', name: 'Orchard 2' };
+        calculateThisWeek.mockRejectedValue(new Error('500'));
+        rerender();
+        await waitFor(() => expect(result.current.payFailed).toBe(true));
+        expect(result.current).toMatchObject({ pickers: [], teamRankings: [], totalEarnings: 0 });
+        // El detalle del día salía con el coste por cubeta del otro huerto
+        expect(result.current.binsTrend[0].meta?.costPerBin).toBeUndefined();
+        expect(result.current.binsTrend[0].meta?.topUpCost).toBeUndefined();
+    });
+
+    it('nor its charts (they go into the exported report)', async () => {
+        const { result, rerender } = renderHook(() => useWeeklyReport());
+        await waitFor(() => expect(result.current.binsTrend).toHaveLength(1));
+        store.orchard = { id: 'o2', name: 'Orchard 2' };
+        getDailyTrendsV2.mockRejectedValue(new Error('500'));
+        rerender();
+        await waitFor(() => expect(result.current.trendsFailed).toBe(true));
+        expect(result.current.binsTrend).toEqual([]);
+        expect(result.current.workforceTrend).toEqual([]);
+    });
 });

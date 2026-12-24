@@ -225,6 +225,10 @@ export function useWeeklyReport(): WeeklyReportData {
             setPayFailed(false);
             setTrendsFailed(false);
             setSelectedDayMeta(null);
+            // Si una de las dos lecturas falla, que no quede lo del huerto anterior
+            setPickers([]);
+            setBinsTrend([]);
+            setWorkforceTrend([]);
             const payrollPromise = payrollService.calculateThisWeek(orchardId)
                 .then(result => { if (!cancelled) setPickers(result.picker_breakdown); })
                 .catch(async (e) => {
