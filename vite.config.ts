@@ -7,6 +7,7 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { checkIconSubset } from './scripts/icons/check-icons.mjs';
 import { routePreloadPlugin } from './scripts/route-preload.mjs';
 import { compactLocalesPlugin } from './scripts/i18n/compact-locales.mjs';
+import { cspPlugin } from './scripts/csp.mjs';
 
 /** Falla el build si el código usa un icono que no está en la fuente subconjunto. */
 function iconSubsetGuard(): Plugin {
@@ -147,6 +148,8 @@ export default defineConfig(() => {
         gzipSize: true,
         brotliSize: true,
       }),
+      // El último: calcula la huella de los scripts que incrustan los demás
+      cspPlugin(),
     ],
     build: {
       // manifest.json: lo usa scripts/perf-budget.mjs para calcular el JS inicial por ruta
