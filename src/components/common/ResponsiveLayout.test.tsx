@@ -46,6 +46,17 @@ beforeEach(() => {
   h.isDesktop = false;
 });
 
+describe('ResponsiveLayout → tabs', () => {
+  it('mobile: a tab opens at its top, not at the depth where the last one was left', () => {
+    const onTabChange = vi.fn();
+    renderLayout({ onTabChange });
+    document.documentElement.scrollTop = 900;
+    fireEvent.click(screen.getByRole('button', { name: 'Scan' }));
+    expect(onTabChange).toHaveBeenCalledWith('scan');
+    expect(document.documentElement.scrollTop).toBe(0);
+  });
+});
+
 describe('ResponsiveLayout → My account', () => {
   it('mobile: the header avatar opens My account when the page passes no onProfileClick', async () => {
     renderLayout();

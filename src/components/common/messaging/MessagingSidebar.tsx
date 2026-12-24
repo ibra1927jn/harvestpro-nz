@@ -56,9 +56,9 @@ const MessagingSidebar: React.FC<Props> = ({
         <aside className={`${isSidebarOpen ? 'w-full md:w-96' : 'hidden md:flex md:w-0'} flex flex-col border-r border-slate-200/80 bg-white transition-all duration-300 z-40`}>
             {/* Header */}
             <div className="p-4 pb-3">
-                <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                        <div className="size-9 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <div className="size-9 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
                             <span aria-hidden="true" className="material-symbols-outlined text-white text-lg">forum</span>
                         </div>
                         <div>
@@ -69,7 +69,7 @@ const MessagingSidebar: React.FC<Props> = ({
                             )}
                         </div>
                     </div>
-                    <button aria-label={t('chat.new_chat')} onClick={onNewChat} className="size-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition active:scale-95">
+                    <button aria-label={t('chat.new_chat')} onClick={onNewChat} className="size-9 shrink-0 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition active:scale-95">
                         <span aria-hidden="true" className="material-symbols-outlined text-lg">edit_square</span>
                     </button>
                 </div>

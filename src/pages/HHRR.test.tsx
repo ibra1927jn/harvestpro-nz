@@ -134,6 +134,13 @@ describe('HHRR Page', () => {
         expect(screen.queryByTestId('hr-incomplete')).toBeNull();
     });
 
+    it('on a phone the totals are only on the first tab: the others open on what was tapped', async () => {
+        render(<HHRR />);
+        expect(await screen.findByTestId('hr-totals')).toHaveClass('grid');
+        fireEvent.click(screen.getAllByText('Contracts')[0]);
+        expect(screen.getByTestId('hr-totals')).toHaveClass('hidden', 'md:grid');
+    });
+
     it('shows employees tab as default', async () => {
         render(<HHRR />);
         const employeesTab = await screen.findByTestId('employees-tab');

@@ -311,16 +311,16 @@ export default function InspectTab({
                                         aria-pressed={isSelected}
                                         className="flex-1 min-w-0 flex items-center gap-4 px-4 py-3 min-h-[56px] rounded-2xl text-left"
                                     >
-                                        <div className={`size-10 rounded-xl flex items-center justify-center text-xs font-black uppercase ${present ? 'bg-slate-100 text-slate-500' : 'bg-slate-50 text-slate-300'}`}>
+                                        <div className={`size-10 rounded-xl flex items-center justify-center text-xs font-black uppercase ${present ? 'bg-slate-100 text-slate-600' : 'bg-slate-50 text-slate-500'}`}>
                                             {picker.name.split(' ').map(n => n[0]).join('').substring(0, 2)}
                                         </div>
                                         <div className="flex-1 min-w-0">
-                                            <p className={`text-sm font-extrabold truncate mb-0.5 ${present ? 'text-slate-800' : 'text-slate-400'}`}>
+                                            <p className={`text-sm font-extrabold truncate mb-0.5 ${present ? 'text-slate-800' : 'text-slate-600'}`}>
                                                 {picker.name}
-                                                <span className="ml-2 text-[10px] font-bold text-slate-400 tracking-widest">{t('qc.id_n', { id: picker.picker_id })}</span>
+                                                <span className="ml-2 text-[10px] font-bold text-slate-600 tracking-widest">{t('qc.id_n', { id: picker.picker_id })}</span>
                                             </p>
                                             <div className="flex items-center gap-2 flex-wrap">
-                                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-white px-2 py-0.5 rounded-md border border-slate-100">
+                                                <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest bg-white px-2 py-0.5 rounded-md border border-slate-100">
                                                     {t('runner.row_n', { n: picker.current_row })}
                                                 </span>
                                                 <span className="text-[10px] font-bold text-primary uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded-md border border-primary/10">
@@ -333,7 +333,7 @@ export default function InspectTab({
                                                     </span>
                                                 )}
                                                 {!present && !isUnread(presence) && (
-                                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 px-2 py-0.5 rounded-md border border-slate-100">
+                                                    <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest bg-slate-50 px-2 py-0.5 rounded-md border border-slate-100">
                                                         {t('qc.not_checked_in')}
                                                     </span>
                                                 )}

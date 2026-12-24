@@ -41,6 +41,7 @@ const PAYROLL_NAV: NavItem[] = [
 const Payroll: React.FC = () => {
     const { t } = useTranslation();
     const [activeTab, setActiveTab] = useState('dashboard');
+    const onFirstTab = activeTab === 'dashboard';
     const pay = usePayroll();
 
     // Sin la semana leída: ni 0 $, ni «no hay datos», ni «sin cerrar»
@@ -89,7 +90,9 @@ const Payroll: React.FC = () => {
                 </p>
             )}
 
-            <WeekendHolidayNotice start={pay.week.start} end={pay.week.end} />
+            <div className={onFirstTab ? '' : 'hidden md:block'}>
+                <WeekendHolidayNotice start={pay.week.start} end={pay.week.end} />
+            </div>
 
             {pay.status === 'stale' && <SavedCopyNotice onRetry={pay.reload} className="mb-4" />}
 
@@ -112,7 +115,8 @@ const Payroll: React.FC = () => {
                 <div role="alert" className="bg-red-50 border border-red-200 rounded-2xl px-5 py-3 mb-4 text-sm font-bold text-red-700">{pay.error}</div>
             )}
 
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
+            {/* En el móvil los totales van solo en la primera pestaña: en las demás tapaban lo que se abre */}
+            <div className={`${onFirstTab ? 'grid' : 'hidden md:grid'} grid-cols-2 lg:grid-cols-5 gap-3 mb-6`}>
                 <SummaryCard icon="inventory_2" iconColor="text-indigo-500" label={t('pay.total_buckets')} value={figure(formatNZNumber(pay.summary.total_buckets))} />
                 <SummaryCard icon="schedule" iconColor="text-sky-500" label={t('pay.total_hours')} value={figure(`${formatNZNumber(pay.summary.total_hours, 1)}h`)} />
                 <SummaryCard icon="payments" iconColor="text-emerald-500" label={t('pay.piece_rate')} value={figure(formatNZD(pay.summary.total_piece_rate_earnings, 0))} />
@@ -123,7 +127,7 @@ const Payroll: React.FC = () => {
             {(pay.summary.total_alternative_holidays_owed ?? 0) > 0 && (
                 <div
                     data-testid="payroll-alt-days-banner"
-                    className="bg-violet-50/80 backdrop-blur-md border border-violet-200/60 rounded-2xl px-5 py-3 flex items-center gap-3 mb-5"
+                    className={`${onFirstTab ? 'flex' : 'hidden md:flex'} bg-violet-50/80 backdrop-blur-md border border-violet-200/60 rounded-2xl px-5 py-3 items-center gap-3 mb-5`}
                 >
                     <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-violet-600">event_available</span>
                     <p className="text-sm font-bold text-violet-900">
@@ -137,7 +141,7 @@ const Payroll: React.FC = () => {
             )}
 
             {pay.compliance.workers_below_minimum > 0 && (
-                <div className="bg-amber-50/80 backdrop-blur-md border border-amber-200/60 rounded-2xl px-5 py-4 flex items-center gap-4 mb-5 shadow-[0_4px_20px_rgb(245,158,11,0.06)] relative overflow-hidden">
+                <div className={`${onFirstTab ? 'flex' : 'hidden md:flex'} bg-amber-50/80 backdrop-blur-md border border-amber-200/60 rounded-2xl px-5 py-4 items-center gap-4 mb-5 shadow-[0_4px_20px_rgb(245,158,11,0.06)] relative overflow-hidden`}>
                     <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-200/50 to-transparent"></div>
                     <div className="size-10 rounded-xl bg-amber-100/80 flex items-center justify-center shrink-0 shadow-inner border border-amber-200/50">
                         <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-amber-600">shield</span>

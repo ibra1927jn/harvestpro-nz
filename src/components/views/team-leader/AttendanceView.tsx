@@ -149,7 +149,7 @@ const AttendanceView = () => {
                         className={`p-4 rounded-xl border flex flex-wrap gap-3 items-center justify-between transition-all ${item.isPresent
                             ? 'bg-white border-green-200 shadow-sm'
                             : leave ? 'bg-amber-50 border-amber-200'
-                            : 'bg-slate-100 border-transparent opacity-80'
+                            : 'bg-slate-100 border-slate-200'
                             }`}
                     >
                         <button
@@ -158,12 +158,12 @@ const AttendanceView = () => {
                             aria-label={t('tl.picker.open_profile', { name: item.name })}
                             className="flex items-center gap-4 min-w-0 text-left rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                         >
-                            <div className={`size-12 shrink-0 rounded-full flex items-center justify-center text-sm font-bold border ${item.isPresent ? 'bg-green-100 text-green-700 border-green-200' : 'bg-slate-200 text-slate-500 border-slate-300'
+                            <div className={`size-12 shrink-0 rounded-full flex items-center justify-center text-sm font-bold border ${item.isPresent ? 'bg-green-100 text-green-700 border-green-200' : 'bg-slate-200 text-slate-600 border-slate-300'
                                 }`}>
                                 {item.avatar || (item.name ? item.name.substring(0, 2).toUpperCase() : '??')}
                             </div>
                             <span className="block">
-                                <span className={`block font-bold text-base ${item.isPresent ? 'text-slate-900' : 'text-slate-500'}`}>
+                                <span className={`block font-bold text-base ${item.isPresent ? 'text-slate-900' : 'text-slate-700'}`}>
                                     {item.name}
                                 </span>
                                 {leave && (
@@ -171,7 +171,7 @@ const AttendanceView = () => {
                                         {t('comms.on_leave')}
                                     </span>
                                 )}
-                                <span className="block text-xs font-semibold text-slate-400">
+                                <span className="block text-xs font-semibold text-slate-600">
                                     {item.attendanceRecord?.check_in
                                         ? t('tl.attendance.in_at', { time: formatNZTime(item.attendanceRecord.check_in) })
                                         : !unknown && t('tl.attendance.not_checked_in')
@@ -240,7 +240,7 @@ const AttendanceView = () => {
                                 <button
                                     aria-label={t('tl.attendance.check_in_name', { name: item.name })}
                                     onClick={() => handleCheckIn(item)}
-                                    className="bg-green-600 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-lg shadow-green-200 hover:bg-green-700 transition-all flex items-center gap-1"
+                                    className="bg-green-700 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-lg shadow-green-200 dark:shadow-none hover:bg-green-800 transition-all flex items-center gap-1"
                                 >
                                     <span aria-hidden="true" className="material-symbols-outlined text-lg">login</span>
                                     {t('tl.attendance.check_in')}

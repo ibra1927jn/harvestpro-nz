@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 // ── Mocks ────────────────────────────────────────────
 vi.mock('@/context/AuthContext', () => ({
@@ -125,6 +125,17 @@ describe('Payroll Page', () => {
     it('shows payroll dashboard as default', () => {
         render(<Payroll />);
         expect(screen.getByTestId('payroll-dashboard')).toBeTruthy();
+    });
+
+    it('on a phone the totals and notices are only on the first tab: the others open on what was tapped', () => {
+        render(<Payroll />);
+        const cards = screen.getByTestId('summary-Total Payroll').parentElement!;
+        const shield = screen.getByText(/Wage Shield Active/).closest('.rounded-2xl')!;
+        expect(cards).toHaveClass('grid');
+        expect(shield).toHaveClass('flex');
+        fireEvent.click(screen.getAllByText('Timesheets')[0]);
+        expect(cards).toHaveClass('hidden', 'md:grid');
+        expect(shield).toHaveClass('hidden', 'md:flex');
     });
 
     it('payroll: company view, no orchard notice', () => {

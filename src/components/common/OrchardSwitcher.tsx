@@ -41,16 +41,17 @@ export default function OrchardSwitcher() {
   if (!canSwitchOwnOrchard(currentRole ?? appUser?.role)) return null;
 
   return (
-    <div ref={dropdownRef} className="relative">
+    <div ref={dropdownRef} className="relative flex-1 basis-16 min-w-0">
       <button
         onClick={() => { setIsOpen(!isOpen); setFailed(false); }}
-        className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors border border-border-light"
+        title={orchardName ?? undefined}
+        className="w-full flex items-center justify-between gap-1.5 px-2 sm:px-3 py-1.5 text-sm font-medium bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors border border-border-light"
         aria-label={t('orchards.switch')}
         aria-expanded={isOpen ? 'true' : 'false'}
         aria-haspopup="listbox"
       >
-        <span aria-hidden="true" className="material-symbols-outlined text-base text-primary">park</span>
-        <span className="max-w-[140px] truncate text-text-main">
+        <span aria-hidden="true" className="material-symbols-outlined hidden sm:block text-base text-primary">park</span>
+        <span className="min-w-0 sm:max-w-[140px] truncate text-text-main">
           {orchardName || t('orchards.select')}
         </span>
         <span aria-hidden="true" className="material-symbols-outlined text-base text-text-muted">

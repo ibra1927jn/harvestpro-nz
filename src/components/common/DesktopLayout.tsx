@@ -209,28 +209,28 @@ const DesktopLayout: React.FC<DesktopLayoutProps> = ({
                         </span>
                     </button>
 
-                    {/* Breadcrumb */}
-                    <div className="flex items-center gap-2">
+                    {/* Breadcrumb: en móvil solo la sección, para que quepan los botones */}
+                    <div className="flex flex-1 lg:flex-initial items-center gap-2 min-w-0">
                         <span aria-hidden="true" className={`material-symbols-outlined text-[20px] ${accent.text}`}>{titleIcon}</span>
-                        <h2 className="text-base font-semibold text-slate-800">{title}</h2>
-                        <span className="text-slate-300">•</span>
-                        <span className="text-sm text-slate-500 capitalize">
+                        <h2 className="hidden sm:block text-base font-semibold text-slate-800 truncate">{title}</h2>
+                        <span className="hidden sm:inline text-slate-300">•</span>
+                        <span className="text-sm text-slate-600 capitalize truncate">
                             {navItems.find(n => n.id === activeTab)?.label || activeTab}
                         </span>
                     </div>
 
                     {/* Right actions */}
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                         <ThemeToggle />
                         <div className="relative">
                             <button
                                 onClick={() => setShowNotifications(!showNotifications)}
-                                className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-50 relative"
+                                className="p-2 rounded-lg text-slate-600 hover:text-slate-800 hover:bg-slate-50 relative"
                                 aria-label={unreadCount > 0 ? t('shell.notifications_unread', { n: unreadCount }) : t('settings.notifications')}
                             >
                                 <span aria-hidden="true" className="material-symbols-outlined text-[20px]">notifications</span>
                                 {unreadCount > 0 && (
-                                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center px-0.5">
+                                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] bg-red-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center px-0.5">
                                         {unreadCount > 99 ? '99+' : unreadCount}
                                     </span>
                                 )}
@@ -258,7 +258,7 @@ const DesktopLayout: React.FC<DesktopLayoutProps> = ({
                         </button>
                         <button
                             onClick={handleSignOut}
-                            className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50"
+                            className="p-2 rounded-lg text-slate-600 hover:text-red-500 hover:bg-red-50"
                             title={t('common.sign_out')}
                             aria-label={t('common.sign_out')}
                         >

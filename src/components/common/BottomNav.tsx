@@ -52,7 +52,7 @@ const BottomNav: React.FC<BottomNavProps> = ({ tabs: rawTabs, activeTab, onTabCh
                                 focus-visible:ring-violet-500 focus-visible:ring-offset-1
                                 ${isActive
                                     ? 'text-violet-600'
-                                    : 'text-slate-400 hover:text-slate-600'
+                                    : 'text-slate-600 hover:text-slate-800'
                                 }
                             `}
                         >
