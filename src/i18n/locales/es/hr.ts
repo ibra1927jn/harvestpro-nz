@@ -74,6 +74,7 @@ const hr: TranslationDict = {
     'hr.contracts.create': 'Crear contrato',
     'hr.contracts.renew': 'Renovar',
     'hr.contracts.confirm': 'Confirmar',
+    'hr.contracts.terminate_q': '{name}: el contrato termina hoy. ¿Seguro?',
     'hr.contracts.terminate': 'Finalizar',
     'hr.contracts.hourly_rate': 'Tarifa por hora ($)',
     'hr.contracts.start': 'Inicio',

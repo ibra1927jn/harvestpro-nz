@@ -115,7 +115,7 @@ const payroll: TranslationDict = {
     'pay.close.in_progress': 'Semana en curso: se podrá cerrar cuando termine (el lunes).',
     'pay.close.ready': 'Semana terminada y sin cerrar. Al cerrarla se guarda lo que se paga y se bloquean las planillas y cubetas de la semana.',
     'pay.close.close': 'Cerrar semana de pago',
-    'pay.close.yes': 'Sí, cerrarla',
+    'pay.close.yes': 'Sí, cerrar la semana hasta el {date}',
     'pay.close.pending': 'Aún no se puede cerrar: estos turnos no tienen salida. Corrígelos primero en las planillas.',
     'pay.close.unreviewed': 'Aún no se puede cerrar: ninguna hora se paga sin revisar. Aprueba estos turnos en las planillas (antes corrige los rechazados y los de más de 14 h).',
     'pay.err.calc': 'No se pudo calcular la nómina de esta semana.',

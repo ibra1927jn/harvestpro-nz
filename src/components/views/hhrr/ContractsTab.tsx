@@ -12,6 +12,8 @@ import { PAY_RULES } from '@/services/harvestMetrics';
 import { HR_DOCUMENT_MAX_BYTES } from '@/repositories/hr-documents.repository';
 import { CONTRACT_TYPES, EMPLOYEE_STATUSES, domainOptions } from '@/services/hhrr/hrLogic';
 import FilterBar from '@/components/ui/FilterBar';
+import Toast from '@/components/ui/Toast';
+import { useToast } from '@/hooks/useToast';
 import InlineEdit from '@/components/ui/InlineEdit';
 import { formatNZDate } from '@/utils/nzFormat';
 import { statusLabel } from '@/i18n/statusLabel';
@@ -25,12 +27,6 @@ interface ContractsTabProps {
 }
 
 type ToastType = 'success' | 'error' | 'warning';
-
-const TOAST_STYLES: Record<ToastType, string> = {
-    success: 'bg-emerald-600/90 border-emerald-500/50 text-white',
-    error: 'bg-red-600/90 border-red-500/50 text-white',
-    warning: 'bg-amber-500/95 border-amber-400/50 text-white',
-};
 
 /** Fecha de hoy + un año (calendario NZ), para la renovación por defecto */
 function oneYearFromTodayNZ(): string {
@@ -50,7 +46,7 @@ export function pdfFileProblem(t: TFunction, file: File): string | null {
 const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefresh }) => {
     const { t } = useTranslation();
     const [confirmId, setConfirmId] = useState<string | null>(null);
-    const [toast, setToast] = useState<{ message: string; type: ToastType } | null>(null);
+    const { toast, showToast: show, hideToast } = useToast();
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
     const [creatingFor, setCreatingFor] = useState<string | null>(null);
@@ -74,8 +70,7 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
     }), [employees, searchQuery, activeFilters]);
 
     const showToast = (message: string, type: ToastType = 'success') => {
-        setToast({ message, type });
-        setTimeout(() => setToast(null), type === 'warning' ? 6000 : 3000);
+        show(message, type);
     };
 
     const reason = (e: unknown) => (e instanceof Error ? e.message : t('hr.contracts.not_saved'));
@@ -202,15 +197,7 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
     return (
         <div className="space-y-4 relative">
             {/* Toast */}
-            {toast && (
-                <div role="status" className={`fixed top-4 right-4 z-[100] px-5 py-3.5 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] text-sm font-extrabold tracking-tight flex items-center gap-3 backdrop-blur-md border ${TOAST_STYLES[toast.type]}`}>
-                    <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
-                        {/* Icono según el tipo (un error salía con el de aviso) */}
-                        {toast.type === 'success' ? 'check_circle' : toast.type === 'error' ? 'error' : 'warning'}
-                    </span>
-                    {toast.message}
-                </div>
-            )}
+            {toast && <Toast message={toast.message} type={toast.type} durationMs={toast.type === 'warning' ? 6000 : 3000} onClose={hideToast} />}
 
             {/* Warning Banner */}
             {!!summary.pendingContracts && (
@@ -358,31 +345,34 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
 
                         {/* Action Buttons */}
                         {emp.contract_id && renewingFor !== emp.id && (
+                        <>
+                        {/* Al confirmar, Cancelar ocupa el sitio exacto de «Finalizar»: un doble toque no termina el contrato */}
                         <div className="flex gap-3 relative z-10">
-                            <button
-                                onClick={() => setRenewingFor(emp.id)}
-                                disabled={busy === emp.id}
-                                className="flex-1 py-3 rounded-2xl bg-emerald-50/50 text-emerald-700 text-[11px] uppercase tracking-widest font-bold hover:bg-emerald-100 transition-colors flex items-center justify-center gap-1.5 border border-emerald-100/50"
-                            >
-                                <span aria-hidden="true" className="material-symbols-outlined text-[16px]">autorenew</span>
-                                {t('hr.contracts.renew')}
-                            </button>
                             {confirmId === emp.id ? (
-                                <div className="flex-1 flex gap-2">
-                                    <button
-                                        onClick={() => handleTerminate(emp)}
-                                        disabled={busy === emp.id}
-                                        className="flex-1 py-3 rounded-2xl bg-red-500 text-white text-[11px] uppercase tracking-widest font-bold hover:bg-red-600 transition-colors shadow-sm"
-                                    >
-                                        {t('hr.contracts.confirm')}
-                                    </button>
-                                    <button
-                                        onClick={() => setConfirmId(null)}
-                                        className="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-600 text-[11px] uppercase tracking-widest font-bold hover:bg-slate-200 transition-colors"
-                                    >
-                                        {t('common.cancel')}
-                                    </button>
-                                </div>
+                                <button
+                                    onClick={() => handleTerminate(emp)}
+                                    disabled={busy === emp.id}
+                                    className="flex-1 py-3 rounded-2xl bg-red-600 text-white text-[11px] uppercase tracking-widest font-bold hover:bg-red-700 transition-colors shadow-sm"
+                                >
+                                    {t('hr.contracts.confirm')}
+                                </button>
+                            ) : (
+                                <button
+                                    onClick={() => setRenewingFor(emp.id)}
+                                    disabled={busy === emp.id}
+                                    className="flex-1 py-3 rounded-2xl bg-emerald-50/50 text-emerald-700 text-[11px] uppercase tracking-widest font-bold hover:bg-emerald-100 transition-colors flex items-center justify-center gap-1.5 border border-emerald-100/50"
+                                >
+                                    <span aria-hidden="true" className="material-symbols-outlined text-[16px]">autorenew</span>
+                                    {t('hr.contracts.renew')}
+                                </button>
+                            )}
+                            {confirmId === emp.id ? (
+                                <button
+                                    onClick={() => setConfirmId(null)}
+                                    className="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-700 text-[11px] uppercase tracking-widest font-bold hover:bg-slate-200 transition-colors border border-slate-200"
+                                >
+                                    {t('common.cancel')}
+                                </button>
                             ) : (
                                 <button
                                     onClick={() => setConfirmId(emp.id)}
@@ -393,6 +383,12 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
                                 </button>
                             )}
                         </div>
+                        {confirmId === emp.id && (
+                            <p role="alert" className="relative z-10 mt-2 text-sm font-bold text-red-700">
+                                {t('hr.contracts.terminate_q', { name: emp.full_name })}
+                            </p>
+                        )}
+                        </>
                         )}
                     </div>
                 ))}

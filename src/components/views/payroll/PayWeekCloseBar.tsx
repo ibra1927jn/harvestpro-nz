@@ -22,7 +22,7 @@ export interface PayWeekCloseBarProps {
 }
 
 export const PayWeekCloseBar: React.FC<PayWeekCloseBarProps> = ({
-    closedInfo, canManageWeek, weekFinished, closing, closeResult, onClose, onReopen,
+    weekEnd, closedInfo, canManageWeek, weekFinished, closing, closeResult, onClose, onReopen,
 }) => {
     const [confirming, setConfirming] = useState(false);
     const [reopening, setReopening] = useState(false);
@@ -91,12 +91,13 @@ export const PayWeekCloseBar: React.FC<PayWeekCloseBarProps> = ({
                     </button>
                 )}
                 {canManageWeek && confirming && (
-                    <div className="flex items-center gap-2">
-                        <button type="button" disabled={closing} onClick={() => { setConfirming(false); onClose(); }} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-orange-600 text-white disabled:opacity-40">
-                            {closing ? '…' : t('pay.close.yes')}
-                        </button>
-                        <button type="button" onClick={() => setConfirming(false)} className="text-xs font-bold px-3 py-1.5 rounded-lg text-slate-600">
+                    // Cancelar queda justo donde estaba «Cerrar»: un doble toque no cierra la semana
+                    <div className="flex flex-col items-stretch gap-3">
+                        <button type="button" onClick={() => setConfirming(false)} className="text-xs font-bold px-3 py-1.5 rounded-lg border border-orange-300 bg-white text-slate-700">
                             {t('common.cancel')}
+                        </button>
+                        <button type="button" disabled={closing} onClick={() => { setConfirming(false); onClose(); }} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-orange-600 text-white disabled:opacity-40">
+                            {closing ? '…' : t('pay.close.yes', { date: formatNZDate(weekEnd, 'weekdayShort') })}
                         </button>
                     </div>
                 )}

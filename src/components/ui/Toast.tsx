@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { announce } from '@/services/announcer';
 import { useTranslation } from '@/i18n';
 
@@ -9,9 +10,10 @@ interface ToastProps {
     type?: 'success' | 'error' | 'info' | 'warning';
     onClose: () => void;
     className?: string;
+    durationMs?: number;
 }
 
-const Toast: React.FC<ToastProps> = ({ message, announcement, type = 'info', onClose, className = '' }) => {
+const Toast: React.FC<ToastProps> = ({ message, announcement, type = 'info', onClose, className = '', durationMs = 3000 }) => {
     const { t } = useTranslation();
     // El toast se monta ya con el texto: se anuncia por las regiones persistentes
     useEffect(() => {
@@ -21,10 +23,11 @@ const Toast: React.FC<ToastProps> = ({ message, announcement, type = 'info', onC
     useEffect(() => {
         const timer = setTimeout(() => {
             onClose();
-        }, 3000); // Auto-dismiss after 3s
+        }, durationMs);
 
         return () => clearTimeout(timer);
-    }, [onClose]);
+        // El mensaje cuenta: uno nuevo no hereda el tiempo que le quedaba al anterior
+    }, [onClose, durationMs, message]);
 
     const bgColors = {
         success: 'bg-green-600',
@@ -40,7 +43,8 @@ const Toast: React.FC<ToastProps> = ({ message, announcement, type = 'info', onC
         warning: 'warning'
     };
 
-    return (
+    // En document.body: dentro de una pestaña quedaba miles de píxeles por encima de la pantalla
+    return createPortal(
         <div className={`fixed top-4 left-1/2 transform -translate-x-1/2 z-[300] animate-bounce-in ${className}`}>
             <div className={`${bgColors[type]} text-white px-6 py-3 rounded-full shadow-lg flex items-center gap-3 min-w-[300px]`}>
                 <span aria-hidden="true" className="material-symbols-outlined">{icons[type]}</span>
@@ -49,7 +53,8 @@ const Toast: React.FC<ToastProps> = ({ message, announcement, type = 'info', onC
                     <span aria-hidden="true" className="material-symbols-outlined text-sm">close</span>
                 </button>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 
