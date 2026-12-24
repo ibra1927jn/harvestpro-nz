@@ -94,10 +94,10 @@ export async function claimDevice(userId: string): Promise<void> {
  */
 export async function releaseDevice(): Promise<void> {
   if (deviceSessions().length > 0) return;
+  await clearPersonalCopies();
   // Sin sesión la fila del servidor no se puede borrar: se corta en el navegador, y el
   // servidor la quita cuando el siguiente aviso no llega
   await attempt('the push notices', async () => {
     if (localStorage.getItem(PUSH_ENDPOINT_KEY)) await (await import('./push.service')).pushService.disable();
   });
-  await clearPersonalCopies();
 }

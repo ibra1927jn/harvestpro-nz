@@ -155,8 +155,9 @@ async function disable(): Promise<void> {
     try {
         const subscription = await currentSubscription();
         const endpoint = subscription?.endpoint ?? rememberedEndpoint();
+        // Primero el navegador: el servidor puede no contestar (sin señal, sin sesión)
+        await subscription?.unsubscribe().catch((e: unknown) => logger.warn('[PushService] The browser kept the subscription:', e));
         if (endpoint) await pushRepository.delete(endpoint);
-        await subscription?.unsubscribe();
     } catch (err) {
         logger.warn('[PushService] Unsubscribe failed:', err);
     } finally {
