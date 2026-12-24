@@ -9,6 +9,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 vi.mock('../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../hooks/useMFA', () => ({ useMFA: vi.fn() }));
 vi.mock('../services/notification.service', () => ({ notificationService: { resume: vi.fn() } }));
+vi.mock('../services/sync.service', () => ({ syncService: { processQueue: vi.fn().mockResolvedValue(undefined) } }));
 vi.mock('./MFASetup', () => ({
   MFASetup: ({ onComplete }: { onComplete: () => void }) => (
     <div data-testid="mfa-setup-modal">
@@ -30,6 +31,7 @@ import { useMFA } from '../hooks/useMFA';
 import { supabase } from '../services/supabase';
 import { MFAGuard } from './MFAGuard';
 import { notificationService } from '../services/notification.service';
+import { syncService } from '../services/sync.service';
 
 const mockUseAuth = useAuth as ReturnType<typeof vi.fn>;
 const mockUseMFA = useMFA as ReturnType<typeof vi.fn>;
@@ -116,9 +118,11 @@ describe('MFAGuard', () => {
     const aal = setAal('aal1', 'aal2');
     setup('manager');
     vi.mocked(notificationService.resume).mockClear();
+    vi.mocked(syncService.processQueue).mockClear();
     renderGuard();
     await screen.findByTestId('mfa-verify');
     expect(notificationService.resume).not.toHaveBeenCalled();
+    expect(syncService.processQueue).not.toHaveBeenCalled();
     aal.mockResolvedValue({
       data: { currentLevel: 'aal2', nextLevel: 'aal2', currentAuthenticationMethods: [] },
       error: null,
@@ -126,6 +130,8 @@ describe('MFAGuard', () => {
     fireEvent.click(screen.getByText('Code ok'));
     await screen.findByTestId('protected-content');
     expect(notificationService.resume).toHaveBeenCalledTimes(1);
+    // Y sale lo que la cola guardaba esperando el código
+    await waitFor(() => expect(syncService.processQueue).toHaveBeenCalledTimes(1));
   });
 
   it('going back from the code screen signs out', async () => {

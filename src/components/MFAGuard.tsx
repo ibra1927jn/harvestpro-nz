@@ -81,9 +81,13 @@ export function MFAGuard({ children }: MFAGuardProps) {
 
   // Recién verificado: ahora el servidor ya deja registrar este dispositivo para
   // los avisos (el intento de AuthContext al entrar llegó antes que el código)
+  // y acepta lo que esperaba en la cola
   const onVerified = () => {
     void evaluate();
     void notificationService.resume();
+    void import('../services/sync.service')
+      .then(m => m.syncService.processQueue())
+      .catch(error => logger.warn('[MFAGuard] Queue not resumed after 2FA:', error));
   };
 
   if (!required) return <>{children}</>;

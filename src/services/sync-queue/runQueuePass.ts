@@ -14,7 +14,7 @@ import { maxRetriesFor } from './categorizeError';
 import type { SyncErrorCategory } from './categorizeError';
 import { isSyncRejected } from './rejectedError';
 import { orderGroupOf } from './orderGroup';
-import { isHeldForOwner, sessionUserId } from './queueOwner';
+import { isHeldForOwner, isMissing2FA, isWaitingFor2FA, sessionUserId } from './queueOwner';
 
 /** Lo que la pasada usa del servicio (por `this`, para que se pueda espiar/sustituir) */
 export interface QueuePassDeps {
@@ -78,6 +78,9 @@ async function handleFailure(
   error: unknown,
   state: PassState
 ): Promise<FailureOutcome> {
+  // Falta el código 2FA: no es culpa del elemento, espera sin gastar reintentos
+  if (isMissing2FA(error)) return 'stop';
+
   // Rechazo definitivo del servidor: a la cola de fallidos con su motivo, ya
   if (isSyncRejected(error)) {
     logger.warn(`[SyncService] Item ${item.id} rejected by the server: ${error.message}`);
@@ -120,7 +123,7 @@ export async function runQueuePass(deps: QueuePassDeps): Promise<void> {
   // Lo que dejó otra persona en este móvil espera a que vuelva a entrar
   const userId = pending.some(i => i.owner_id) ? await sessionUserId() : undefined;
   const queue = pending.filter(i => !isHeldForOwner(i, userId));
-  if (queue.length === 0) return;
+  if (queue.length === 0 || (await isWaitingFor2FA())) return;
   // Zod (~45 KB gzip) solo se carga cuando hay algo que sincronizar, no en el arranque
   const schemas = await import('../sync.schemas');
 

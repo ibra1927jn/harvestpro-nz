@@ -4,6 +4,7 @@
  * fichajes a nombre de otro, o rechazados por no ser de su equipo.
  */
 import { supabase } from '../supabase';
+import { mfaRequiredFor } from '@/config/mfa';
 import type { QueuedSyncItem } from '../db';
 
 /** Quien está usando la app (del store: también sin red). Import diferido: el store importa la cola */
@@ -34,4 +35,26 @@ export async function sessionUserId(): Promise<string | null | undefined> {
 /** ¿Es de otra persona? Espera en el móvil hasta que vuelva a entrar */
 export function isHeldForOwner(item: Pick<QueuedSyncItem, 'owner_id'>, userId: string | null | undefined): boolean {
   return userId !== undefined && !!item.owner_id && item.owner_id !== userId;
+}
+
+/**
+ * Un rol con 2FA obligatorio que solo ha puesto la contraseña: el servidor le
+ * rechaza todo con 403 y la cola lo daba por perdido. Se espera al código
+ * (MFAGuard relanza la cola al verificarlo). Lo dice el token local, sin red.
+ */
+export async function isWaitingFor2FA(): Promise<boolean> {
+  try {
+    const { useHarvestStore } = await import('@/stores/useHarvestStore');
+    if (!mfaRequiredFor(useHarvestStore.getState().currentUser?.role)) return false;
+    const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    return data?.currentLevel === 'aal1';
+  } catch {
+    return false;
+  }
+}
+
+/** El mismo caso dicho por el servidor (requireRole), si aquí aún no se sabía el rol */
+export function isMissing2FA(error: unknown): boolean {
+  const message = (error as { message?: unknown } | null)?.message;
+  return typeof message === 'string' && message.startsWith('Two-factor authentication required');
 }
