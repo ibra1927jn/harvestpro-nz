@@ -46,7 +46,12 @@ describe('Export + Payroll Pipeline — Integration', () => {
 
         const csv = exportService.generateCSV(data);
         expect(csv).toContain(`Grand Total,,,,,,,${calcTotal.toFixed(2)}`);
-        expect(csv.split('\n').filter(l => l.startsWith('EMP-')).length).toBe(10);
+        // Una línea por persona y, desde que el desglose trae sus días, una por persona y día
+        const [people, daily] = csv.split('DAILY DETAIL').map(part => part.split('\n').filter(l => l.startsWith('EMP-')));
+        expect(people).toHaveLength(10);
+        expect(daily).toHaveLength(10 * 5);
+        const dailyTotal = daily.reduce((s, l) => s + Math.round(parseFloat(l.split(',')[12]) * 100), 0) / 100;
+        expect(dailyTotal).toBe(calcTotal);
     });
 
     it('el complemento es por día también en la exportación', () => {
