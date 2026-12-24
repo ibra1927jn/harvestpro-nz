@@ -51,6 +51,25 @@ describe('EmployeesTab → person file', () => {
         expect(listByPersonLeave).toHaveBeenCalledWith('p1');
     });
 
+    it('documents and leave that cannot be read can be asked for again', async () => {
+        listByPersonDocs.mockRejectedValueOnce(new Error('500'));
+        render(<EmployeesTab employees={[emp]} alerts={[]} />);
+        fireEvent.click(screen.getByTestId('employee-row-p1'));
+        expect(await screen.findByRole('alert')).toHaveTextContent('Could not load documents and leave.');
+        fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+        expect(await screen.findByText(/Documents \(1\)/)).toBeTruthy();
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('company documents not read: does not say "nothing missing", "no signed copy" or "no visa"', async () => {
+        render(<EmployeesTab employees={[{ ...emp, status: 'active', missing_items: undefined, documents_unread: true }]} alerts={[]} />);
+        expect(screen.queryByText(/No visa/i)).toBeNull();
+        fireEvent.click(screen.getByTestId('employee-row-p1'));
+        const drawer = await screen.findByTestId('employee-drawer');
+        expect(drawer).not.toHaveTextContent('Onboarding complete');
+        expect(drawer).toHaveTextContent('Signed copy—');
+    });
+
     it('tapping the row opens it too', async () => {
         render(<EmployeesTab employees={[emp]} alerts={[]} />);
         fireEvent.click(screen.getByTestId('employee-row-p1'));

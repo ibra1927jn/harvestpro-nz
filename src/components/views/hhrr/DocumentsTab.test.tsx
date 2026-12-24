@@ -115,6 +115,9 @@ describe('DocumentsTab', () => {
         await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/rls denied/));
         // No haber podido leer no es «no hay documentos»
         expect(screen.queryByTestId('hr-docs-empty')).toBeNull();
+        vi.spyOn(hrDocumentsRepository, 'listAll').mockResolvedValue([]);
+        fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+        await waitFor(() => expect(screen.getByTestId('hr-docs-empty')).toBeInTheDocument());
     });
 
     it('a document that could not be deleted stays in the list, with a message to try again', async () => {

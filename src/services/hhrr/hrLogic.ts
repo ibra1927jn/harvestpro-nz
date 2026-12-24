@@ -156,8 +156,8 @@ export function employeeStatusOf(
 
 /** Datos de contexto que la ficha no saca de la persona ni del contrato */
 export interface EmployeeContext {
-  /** Documentos de toda la empresa (visados, copias firmadas, certificados…) */
-  documents?: PersonDoc[];
+  /** Documentos de toda la empresa (visados, copias firmadas, certificados…); null = no se han podido leer */
+  documents?: PersonDoc[] | null;
   /** Personas con una ausencia aprobada que cubre hoy (leave_requests) */
   onLeaveToday?: ReadonlySet<string>;
 }
@@ -176,7 +176,10 @@ export function buildEmployee(
   const documents = ctx.documents ?? [];
   const signed = signedCopyOf(contract, documents);
   const visa_status = visaStatusOf(visa, todayNZ);
-  const missing = missingOnboardingItems({ id: person.id, visa_status }, documents, contract, todayNZ);
+  const unread = ctx.documents === null;
+  // Sin documentos leídos solo se sabe si falta el contrato
+  const missing = missingOnboardingItems({ id: person.id, visa_status }, documents, contract, todayNZ)
+    .filter(item => !unread || item === 'contract');
   return {
     id: person.id,
     full_name: person.full_name,
@@ -192,7 +195,8 @@ export function buildEmployee(
     contract_id: contract?.id,
     contract_updated_at: contract?.updated_at ?? undefined,
     contract_document: signed ? { id: signed.id, storage_path: signed.storage_path } : undefined,
-    missing_items: missing,
+    missing_items: unread && missing.length === 0 ? undefined : missing,
+    ...(unread ? { documents_unread: true } : {}),
     source: person.source,
     hire_date: person.created_at || nowISO,
     orchard_id: person.orchard_id,

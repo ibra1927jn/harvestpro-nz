@@ -24,7 +24,7 @@ const PayrollTab: React.FC<PayrollTabProps> = ({ payroll, summary }) => {
             </div>
             <div className="grid grid-cols-3 gap-4 text-center">
                 <div>
-                    <p className="text-2xl font-black text-text-primary">{formatNZD(summary.payrollThisWeek / 1000, 1)}k</p>
+                    <p className="text-2xl font-black text-text-primary">{summary.payrollThisWeek === null ? '—' : `${formatNZD(summary.payrollThisWeek / 1000, 1)}k`}</p>
                     <p className="text-[10px] text-text-secondary uppercase font-bold">{t('hr.pay.total')}</p>
                 </div>
                 <div>

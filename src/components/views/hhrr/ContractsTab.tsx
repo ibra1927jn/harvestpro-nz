@@ -213,7 +213,7 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
             )}
 
             {/* Warning Banner */}
-            {summary.pendingContracts > 0 && (
+            {!!summary.pendingContracts && (
                 <div className="bg-gradient-to-r from-amber-50/80 to-orange-50/80 backdrop-blur-md border border-amber-200/60 shadow-[0_4px_20px_rgb(245,158,11,0.05)] rounded-3xl p-5 flex items-center gap-4">
                     <div className="size-10 rounded-xl bg-amber-100 flex items-center justify-center">
                         <span aria-hidden="true" className="material-symbols-outlined text-[24px] text-amber-600">info</span>
@@ -286,7 +286,7 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
                         </div>
 
                         {/* Copia firmada del acuerdo (la ley exige tenerla) */}
-                        {emp.contract_id && (
+                        {emp.contract_id && !emp.documents_unread && (
                             emp.contract_document ? (
                                 <div className="relative z-10 mb-4 flex items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/50 px-3 py-2 text-xs font-bold text-emerald-700">
                                     <span className="flex items-center gap-1.5">

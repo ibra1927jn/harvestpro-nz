@@ -21,6 +21,8 @@ export interface Employee {
   /** Copia firmada del contrato vigente (hr_documents employment_agreement con contract_id) */
   contract_document?: { id: string; storage_path: string };
   /** Lo que falta para el alta completa (semáforo); contrato / copia firmada ponen status = pending */
+  /** No se han podido leer los documentos: ni visado, ni copia firmada, ni qué falta se saben */
+  documents_unread?: boolean;
   missing_items?: ('contract' | 'signed_copy' | 'visa' | 'tax_declaration' | 'health_safety_cert')[];
   /** staff = plantilla (pickers, TL, runners); office = cuenta de oficina */
   source?: 'staff' | 'office';
@@ -58,9 +60,10 @@ export interface ComplianceAlert {
   resolved: boolean;
 }
 
+/** null = esa cifra no se ha podido leer (no es 0) */
 export interface HRSummary {
-  activeWorkers: number;
-  pendingContracts: number;
-  payrollThisWeek: number;
-  complianceAlerts: number;
+  activeWorkers: number | null;
+  pendingContracts: number | null;
+  payrollThisWeek: number | null;
+  complianceAlerts: number | null;
 }

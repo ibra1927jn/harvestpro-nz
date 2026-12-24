@@ -16,6 +16,7 @@ import { statusLabel } from '@/i18n/statusLabel';
 import { useTranslation } from '@/i18n';
 import { formatNZD, formatNZDate } from '@/utils/nzFormat';
 import { logger } from '@/utils/logger';
+import { CouldNotLoad } from '@/components/common/LoadState';
 
 interface EmployeeDrawerProps {
     employee: Employee | null;
@@ -28,6 +29,7 @@ const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, onClose }) =>
     const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
     const [loading, setLoading] = useState(false);
     const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         if (!employee) return;
@@ -39,7 +41,7 @@ const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, onClose }) =>
             .catch(e => { logger.warn('[HR] Could not load the person file:', e); if (!cancelled) setFailed(true); })
             .finally(() => { if (!cancelled) setLoading(false); });
         return () => { cancelled = true; };
-    }, [employee]);
+    }, [employee, attempt]);
 
     if (!employee) return null;
     const hasContract = !!employee.contract_id;
@@ -64,7 +66,7 @@ const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, onClose }) =>
                             <dt className="text-text-secondary">{t('hr.file.rate')}</dt>
                             <dd>{formatNZD(employee.hourly_rate)}/h</dd>
                             <dt className="text-text-secondary">{t('hr.file.signed_copy')}</dt>
-                            <dd>{employee.contract_document ? t('hr.file.yes') : t('hr.file.no')}</dd>
+                            <dd>{employee.documents_unread ? '—' : employee.contract_document ? t('hr.file.yes') : t('hr.file.no')}</dd>
                         </dl>
                     ) : (
                         <p className="text-sm text-amber-700">{t('hr.missing.contract')}</p>
@@ -79,13 +81,13 @@ const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, onClose }) =>
                                 <li key={item} className="px-2 py-0.5 rounded-md text-xs font-bold border bg-amber-50 text-amber-700 border-amber-200">{t(`hr.missing.${item}`)}</li>
                             ))}
                         </ul>
-                    ) : (
+                    ) : employee.documents_unread ? <p className="text-sm text-text-muted">—</p> : (
                         <p className="text-sm text-emerald-700">{t('hr.missing.none')}</p>
                     )}
                 </section>
 
                 {loading && <p className="text-sm text-text-muted">{t('hr.file.loading')}</p>}
-                {failed && <p role="alert" className="text-sm text-red-700">{t('hr.file.load_failed')}</p>}
+                {failed && !loading && <CouldNotLoad title={t('hr.file.load_failed')} onRetry={() => setAttempt(n => n + 1)} />}
 
                 {!loading && !failed && (
                     <>

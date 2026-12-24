@@ -27,7 +27,6 @@ import {
   documentExpiryAlerts,
   expiredContractAlerts,
   pendingContractIds,
-  type PersonDoc,
   type WeekPayRow,
 } from './hhrr/hrLogic';
 
@@ -38,63 +37,52 @@ export type { Employee, PayrollEntry, ComplianceAlert, HRSummary } from './hhrr/
 
 /** Cálculo de nómina de la semana ya hecho (null = falló): para no repetirlo */
 type PayrollResult = Awaited<ReturnType<typeof payrollService.calculatePayroll>>;
-type Precomputed = { alerts?: ComplianceAlert[]; employees?: Employee[]; payrollResult?: PayrollResult | null };
+type Alerts = { alerts: ComplianceAlert[]; complete: boolean };
+type Precomputed = { alerts?: Alerts; employees?: Employee[]; payrollResult?: PayrollResult | null };
 
-/** Documentos de toda la empresa (ligeros); si falla, la ficha sale sin ellos */
-async function loadPersonDocuments(): Promise<PersonDoc[]> {
+/** Lo leído, o null si no se ha podido: la pantalla no lo confunde con «ninguno» */
+async function orNull<T>(what: string, read: () => Promise<T>): Promise<T | null> {
   try {
-    return await hrDocumentsRepository.listPersonDocuments();
+    return await read();
   } catch (error) {
-    logger.warn('[HHRR] Could not load HR documents:', error);
-    return [];
+    logger.warn(`[HHRR] Could not load ${what}:`, error);
+    return null;
   }
 }
 
-/** Quién tiene hoy una ausencia aprobada (→ on_leave); si falla, nadie */
-async function loadOnLeaveToday(todayNZ: string): Promise<Set<string>> {
-  try {
-    return onLeaveOn(await leaveService.listInRange(todayNZ, todayNZ), todayNZ);
-  } catch (error) {
-    logger.warn('[HHRR] Could not load leave requests:', error);
-    return new Set();
-  }
-}
-
+/** Resumen de la cabecera; cada cifra que no se puede leer sale null (no 0) */
 export async function fetchHRSummary(orchardId?: string, pre: Precomputed = {}): Promise<HRSummary> {
-  try {
-    const activeWorkers = await userRepository2.getActiveCount(orchardId);
+  const [activeWorkers, pendingContracts, alerts, payrollThisWeek] = await Promise.all([
+    orNull('active workers', () => userRepository2.getActiveCount(orchardId)),
     // Pendientes: borradores, caducando y activos sin copia firmada del acuerdo
-    const [openContracts, documents] = await Promise.all([
-      contractRepository2.listOpen(orchardId),
-      loadPersonDocuments(),
-    ]);
-    const pending = pendingContractIds(openContracts, documents);
-    const alerts = pre.alerts ?? (await fetchComplianceAlerts(orchardId));
+    orNull('pending contracts', async () => {
+      const [openContracts, documents] = await Promise.all([
+        contractRepository2.listOpen(orchardId),
+        hrDocumentsRepository.listPersonDocuments(),
+      ]);
+      return pendingContractIds(openContracts, documents).length;
+    }),
+    pre.alerts ?? readAlerts(orchardId),
+    orNull('the payroll of the week', () => payOfTheWeek(orchardId, pre)),
+  ]);
+  return { activeWorkers, pendingContracts, payrollThisWeek, complianceAlerts: alerts.complete ? alerts.alerts.length : null };
+}
 
-    // Mismo total que la pantalla de Nómina (empresa, todos los huertos);
-    // si el servidor no responde, se calcula aquí con el mismo cálculo.
-    let payrollThisWeek: number;
-    try {
-      const week = payWeekOf(todayNZST());
-      const result = pre.payrollResult !== undefined
-        ? pre.payrollResult
-        : await payrollService.calculatePayroll(undefined, week.start, week.end);
-      if (!result) throw new Error('payroll not available');
-      payrollThisWeek = result.summary.total_earnings;
-    } catch {
-      const week = await loadPayWeek(orchardId);
-      payrollThisWeek = Math.round(week.pay.reduce((sum, p) => sum + p.total, 0) * 100) / 100;
-    }
-
-    return {
-      activeWorkers,
-      pendingContracts: pending.length,
-      payrollThisWeek,
-      complianceAlerts: alerts.length,
-    };
-  } catch (error) {
-    logger.error('[HHRR] Error fetching HR summary:', error);
-    return { activeWorkers: 0, pendingContracts: 0, payrollThisWeek: 0, complianceAlerts: 0 };
+/**
+ * Mismo total que la pantalla de Nómina (empresa, todos los huertos); si el
+ * servidor no responde, se calcula aquí con el mismo cálculo.
+ */
+async function payOfTheWeek(orchardId: string | undefined, pre: Precomputed): Promise<number> {
+  try {
+    const week = payWeekOf(todayNZST());
+    const result = pre.payrollResult !== undefined
+      ? pre.payrollResult
+      : await payrollService.calculatePayroll(undefined, week.start, week.end);
+    if (!result) throw new Error('payroll not available');
+    return result.summary.total_earnings;
+  } catch {
+    const week = await loadPayWeek(orchardId);
+    return Math.round(week.pay.reduce((sum, p) => sum + p.total, 0) * 100) / 100;
   }
 }
 
@@ -103,24 +91,29 @@ export async function fetchHRSummary(orchardId?: string, pre: Precomputed = {}):
  * Nómina: pickers, team leaders, runners) más el personal de oficina con cuenta.
  * Antes salían solo las cuentas de la app y no aparecía ningún picker.
  * orchardId se ignora: la gente rota entre huertos de la misma empresa.
+ * Lanza sin plantilla o sin contratos (todos saldrían «sin contrato»); sin
+ * documentos o ausencias la ficha sale igual, y `complete` lo dice.
  */
-async function loadEmployees(): Promise<Employee[]> {
+async function loadEmployees(): Promise<{ employees: Employee[]; complete: boolean }> {
   const staff = await userRepository2.getStaff();
   const today = todayNZST();
   const [contracts, documents, onLeaveToday] = await Promise.all([
     contractRepository2.getByEmployeeIds(staff.map(s => s.id)),
-    loadPersonDocuments(),
-    loadOnLeaveToday(today),
+    orNull('HR documents', () => hrDocumentsRepository.listPersonDocuments()),
+    orNull('leave requests', async () => onLeaveOn(await leaveService.listInRange(today, today), today)),
   ]);
-  const visas = documents.filter(d => d.document_type === 'work_visa');
+  const visas = (documents ?? []).filter(d => d.document_type === 'work_visa');
   const nowISO = new Date().toISOString();
-  return staff.map(person => buildEmployee(person, contracts, visas, today, nowISO, { documents, onLeaveToday }));
+  return {
+    employees: staff.map(person => buildEmployee(person, contracts, visas, today, nowISO, { documents, onLeaveToday: onLeaveToday ?? undefined })),
+    complete: documents !== null && onLeaveToday !== null,
+  };
 }
 
 /** Lo mismo, pero sin plantilla en vez de un error */
 export async function fetchEmployees(_orchardId?: string): Promise<Employee[]> {
   try {
-    return await loadEmployees();
+    return (await loadEmployees()).employees;
   } catch (error) {
     logger.error('[HHRR] Error fetching employees:', error);
     return [];
@@ -217,7 +210,11 @@ async function loadPayWeek(orchardId?: string, minWageFor?: (personId: string, d
     // Medianoche NZ del lunes; una fecha sola compara con 00:00 UTC (13:00 NZDT)
     storeSyncRepository.getBucketCounts(orchardId, nzMidnight(week.start)),
     // Precio de cada día de la semana (piece_rates)
-    pieceRatesRepository.loadForPay(week.start, week.end).catch(() => ({ rates: [], orchardFallbacks: {} as Record<string, number>, companyMinWage: 0 })),
+    pieceRatesRepository.loadForPay(week.start, week.end).catch((error: unknown) => {
+      // Empresa entera sin precios: no se inventa un importe con el precio de reserva
+      if (!orchardId) throw error;
+      return { rates: [], orchardFallbacks: {} as Record<string, number>, companyMinWage: 0 };
+    }),
   ]);
 
   let pieceRate = 6.5;
@@ -270,10 +267,11 @@ async function loadPayWeek(orchardId?: string, minWageFor?: (personId: string, d
  * Nómina (calculate-payroll, empresa entera: todos los huertos, trayectos,
  * precio por variedad). Si el servidor no responde, el mismo cálculo aquí.
  * Salen las personas en plantilla y cualquiera que haya cobrado esa semana.
+ * null = no se ha podido leer (no es «nadie ha cobrado»).
  */
-export async function fetchPayroll(orchardId?: string, pre: Precomputed = {}): Promise<PayrollEntry[]> {
+export async function fetchPayroll(orchardId?: string, pre: Precomputed = {}): Promise<PayrollEntry[] | null> {
   try {
-    const employees = pre.employees ?? (await fetchEmployees(orchardId));
+    const employees = pre.employees ?? (await loadEmployees()).employees;
     const week = payWeekOf(todayNZST());
 
     let rows: WeekPayRow[];
@@ -303,12 +301,18 @@ export async function fetchPayroll(orchardId?: string, pre: Precomputed = {}): P
     return buildPayrollEntries(employees, rows, minWage, week);
   } catch (error) {
     logger.error('[HHRR] Error generating payroll:', error);
-    return [];
+    return null;
   }
 }
 
 export async function fetchComplianceAlerts(orchardId?: string): Promise<ComplianceAlert[]> {
+  return (await readAlerts(orchardId)).alerts;
+}
+
+/** Alertas que se han podido leer; `complete` false = puede haber más */
+async function readAlerts(orchardId?: string): Promise<Alerts> {
   const alerts: ComplianceAlert[] = [];
+  let complete = true;
 
   try {
     // Días de NZ (antes fecha UTC: por la mañana "hoy" era ayer)
@@ -328,6 +332,7 @@ export async function fetchComplianceAlerts(orchardId?: string): Promise<Complia
     }
   } catch (error) {
     logger.error('[HHRR] Error fetching compliance alerts:', error);
+    complete = false;
   }
 
   // Documentos (visados, certificados…) caducados o que caducan en 30 días
@@ -340,9 +345,10 @@ export async function fetchComplianceAlerts(orchardId?: string): Promise<Complia
     }
   } catch (error) {
     logger.warn('[HHRR] Could not check document expiries:', error);
+    complete = false;
   }
 
-  return alerts;
+  return { alerts, complete };
 }
 
 /**
@@ -354,20 +360,25 @@ export async function fetchComplianceAlerts(orchardId?: string): Promise<Complia
 export async function loadHRDashboard(): Promise<{
   summary: HRSummary;
   employees: Employee[];
-  payroll: PayrollEntry[];
+  /** null = no se ha podido leer */
+  payroll: PayrollEntry[] | null;
   alerts: ComplianceAlert[];
+  /** Algo no se ha podido leer: su cifra sale null, o la ficha sin documentos */
+  incomplete: boolean;
 }> {
   const week = payWeekOf(todayNZST());
-  const [employees, alerts, payrollResult] = await Promise.all([
+  const [staff, alerts, payrollResult] = await Promise.all([
     // Si no se puede leer la plantilla, falla: «0 personas, ningún visado por
     // caducar» sin red es falso, y la pantalla lo dice y ofrece reintentar
     loadEmployees(),
-    fetchComplianceAlerts(),
+    readAlerts(),
     payrollService.calculatePayroll(undefined, week.start, week.end).catch(() => null),
   ]);
+  const { employees } = staff;
   const [summary, payroll] = await Promise.all([
     fetchHRSummary(undefined, { alerts, payrollResult }),
     fetchPayroll(undefined, { employees, payrollResult }),
   ]);
-  return { summary, employees, payroll, alerts };
+  const incomplete = !staff.complete || !alerts.complete || payroll === null || Object.values(summary).includes(null);
+  return { summary, employees, payroll, alerts: alerts.alerts, incomplete };
 }

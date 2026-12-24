@@ -70,6 +70,16 @@ describe('contractRepository2', () => {
         });
     });
 
+    // Antes un fallo volvía como «ninguno»: sin alertas y todos «sin contrato»
+    it.each([
+        ['getExpiringSoon', () => contractRepository2.getExpiringSoon(undefined, '2026-03-04', '2026-03-18')],
+        ['getExpiredButActive', () => contractRepository2.getExpiredButActive()],
+        ['getByEmployeeIds', () => contractRepository2.getByEmployeeIds(['e1'])],
+    ])('%s throws when it cannot read', async (_name, read) => {
+        fromSpy.mockReturnValue(mockChain({ data: null, error: { message: '500' } }) as never);
+        await expect(read()).rejects.toMatchObject({ message: '500' });
+    });
+
     describe('getExpiringSoon', () => {
         it('returns expiring contracts', async () => {
             const contracts = [{ id: 'c1', end_date: '2026-03-10' }];

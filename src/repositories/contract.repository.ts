@@ -54,7 +54,8 @@ export const contractRepository2 = {
             .gte('end_date', today)
             .in('status', ['active', 'expiring']);
         if (orchardId) query = query.eq('orchard_id', orchardId);
-        const { data } = await query;
+        const { data, error } = await query;
+        if (error) throw error;
         return data || [];
     },
 
@@ -67,31 +68,28 @@ export const contractRepository2 = {
             .lt('end_date', today)
             .eq('status', 'active');
         if (orchardId) query = query.eq('orchard_id', orchardId);
-        const { data } = await query;
+        const { data, error } = await query;
+        if (error) throw error;
         return data || [];
     },
 
-    /** Get contracts by employee IDs (for enrichment) */
+    /** Contratos vigentes de estas personas. Lanza si no se pueden leer: vacío es «sin contrato» */
     async getByEmployeeIds(employeeIds: string[]) {
         if (employeeIds.length === 0) return [];
         // Por trozos: con toda la plantilla en la URL el servidor daba 414 y
         // todos salían sin contrato
-        try {
-            const rows = await fetchInChunks(employeeIds, (ids, from, to) =>
-                supabase
-                    .from('contracts')
-                    .select('id, employee_id, type, status, start_date, end_date, hourly_rate, updated_at')
-                    .in('employee_id', ids)
-                    .in('status', ['active', 'expiring'])
-                    .is('deleted_at', null)
-                    .order('start_date', { ascending: false })
-                    .order('id')
-                    .range(from, to),
-            );
-            return rows.sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
-        } catch {
-            return [];
-        }
+        const rows = await fetchInChunks(employeeIds, (ids, from, to) =>
+            supabase
+                .from('contracts')
+                .select('id, employee_id, type, status, start_date, end_date, hourly_rate, updated_at')
+                .in('employee_id', ids)
+                .in('status', ['active', 'expiring'])
+                .is('deleted_at', null)
+                .order('start_date', { ascending: false })
+                .order('id')
+                .range(from, to),
+        );
+        return rows.sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
     },
 
     /** Nuevo contrato (RRHH). Lanza el error para que la pantalla lo diga. */

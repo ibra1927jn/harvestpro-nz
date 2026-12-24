@@ -25,6 +25,7 @@ import { formatNZD } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
 import Toast from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
+import { CouldNotLoad } from '@/components/common/LoadState';
 
 // Lazy-loaded views (code-split for performance)
 const EmployeesTab = React.lazy(() => import('@/components/views/hhrr/EmployeesTab'));
@@ -45,7 +46,7 @@ const HHRR: React.FC = () => {
     // Alta de picker: confirmación al guardar
     const { toast, showToast, hideToast } = useToast();
     const [activeTab, setActiveTab] = useState('employees');
-    const { summary, employees, payroll, alerts, isLoading, loadFailed, hasData, reload } = useHHRR();
+    const { summary, employees, payroll, alerts, isLoading, incomplete, loadFailed, hasData, reload } = useHHRR();
     const addPicker = useHarvestStore(s => s.addPicker);
     const [showAddPicker, setShowAddPicker] = useState(false);
 
@@ -64,7 +65,7 @@ const HHRR: React.FC = () => {
     const { unreadCount } = useMessaging();
     const navItems = withChatBadge(HR_NAV_ITEMS.map(item => ({
         ...item,
-        badge: item.id === 'employees' ? summary.complianceAlerts : undefined,
+        badge: item.id === 'employees' ? summary.complianceAlerts ?? undefined : undefined,
     })), unreadCount);
 
     if (isLoading) {
@@ -87,7 +88,7 @@ const HHRR: React.FC = () => {
         switch (activeTab) {
             case 'employees': return <ComponentErrorBoundary componentName="Employees"><EmployeesTab employees={employees} alerts={alerts} onUpdateEmployee={updateEmployee} onAddPicker={() => setShowAddPicker(true)} showInvitations /></ComponentErrorBoundary>;
             case 'contracts': return <ComponentErrorBoundary componentName="Contracts"><ContractsTab employees={employees} summary={summary} onRefresh={reload} /></ComponentErrorBoundary>;
-            case 'payroll': return <ComponentErrorBoundary componentName="Payroll"><PayrollTab payroll={payroll} summary={summary} /></ComponentErrorBoundary>;
+            case 'payroll': return <ComponentErrorBoundary componentName="Payroll">{payroll ? <PayrollTab payroll={payroll} summary={summary} /> : <CouldNotLoad onRetry={reload} />}</ComponentErrorBoundary>;
             case 'documents': return <ComponentErrorBoundary componentName="Documents"><DocumentsTab /></ComponentErrorBoundary>;
             case 'calendar': return <ComponentErrorBoundary componentName="Calendar"><CalendarTab employees={employees} onChanged={reload} /></ComponentErrorBoundary>;
             case CHAT_TAB_ID: return <ChatTabView />;
@@ -114,12 +115,20 @@ const HHRR: React.FC = () => {
                 </div>
             )}
 
+            {/* Solo una parte: lo que falta sale «—», no 0 */}
+            {incomplete && !loadFailed && activeTab !== CHAT_TAB_ID && activeTab !== 'documents' && (
+                <div role="status" data-testid="hr-incomplete" className="mb-6 flex items-center justify-between gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-1 text-amber-800 text-sm">
+                    <span>{t('hr.load_partial')}</span>
+                    <button type="button" onClick={() => void reload()} className="min-h-11 px-3 font-bold underline">{t('common.retry')}</button>
+                </div>
+            )}
+
             {/* Summary Cards (no en el chat ni sin datos) */}
             {activeTab !== CHAT_TAB_ID && (hasData || !loadFailed) && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-                <SummaryCard icon="group" iconColor="text-emerald-500" label={t('hr.active_workers')} value={summary.activeWorkers} />
-                <SummaryCard icon="description" iconColor="text-amber-500" label={t('hr.pending_contracts')} value={summary.pendingContracts} />
-                <SummaryCard icon="payments" iconColor="text-indigo-500" label={t('hr.payroll_week')} value={`${formatNZD(summary.payrollThisWeek / 1000, 1)}k`} />
-                <SummaryCard icon="warning" iconColor="text-red-500" label={t('hr.compliance_alerts')} value={summary.complianceAlerts} />
+                <SummaryCard icon="group" iconColor="text-emerald-500" label={t('hr.active_workers')} value={summary.activeWorkers ?? '—'} />
+                <SummaryCard icon="description" iconColor="text-amber-500" label={t('hr.pending_contracts')} value={summary.pendingContracts ?? '—'} />
+                <SummaryCard icon="payments" iconColor="text-indigo-500" label={t('hr.payroll_week')} value={summary.payrollThisWeek === null ? '—' : `${formatNZD(summary.payrollThisWeek / 1000, 1)}k`} />
+                <SummaryCard icon="warning" iconColor="text-red-500" label={t('hr.compliance_alerts')} value={summary.complianceAlerts ?? '—'} />
             </div>}
 
             {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}

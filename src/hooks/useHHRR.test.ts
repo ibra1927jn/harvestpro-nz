@@ -54,6 +54,19 @@ describe('useHHRR', () => {
         expect(result.current.hasData).toBe(true);
     });
 
+    it('a reload that only reads a part keeps the last figure read of the rest', async () => {
+        const { result } = renderHook(() => useHHRR());
+        await waitFor(() => expect(result.current.hasData).toBe(true));
+        vi.mocked(loadHRDashboard).mockResolvedValueOnce({
+            summary: { activeWorkers: 11, pendingContracts: null, payrollThisWeek: null, complianceAlerts: null },
+            employees: [], payroll: null, alerts: [], incomplete: true,
+        });
+        await act(() => result.current.reload());
+        expect(result.current.summary).toEqual({ activeWorkers: 11, pendingContracts: 2, payrollThisWeek: 5000, complianceAlerts: 1 });
+        expect(result.current.payroll).toEqual({ total: 5000 });
+        expect(result.current.incomplete).toBe(true);
+    });
+
     it('provides summary with correct shape', async () => {
         const { result } = renderHook(() => useHHRR());
         await waitFor(() => expect(result.current.isLoading).toBe(false));

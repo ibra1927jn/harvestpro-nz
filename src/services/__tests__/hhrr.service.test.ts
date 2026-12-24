@@ -98,6 +98,24 @@ const MOCK_BUCKET_RECORDS = [
   { picker_id: 'u-002', scanned_at: '2026-02-13T12:00:00Z' },
 ];
 
+/**
+ * Consulta de mentira que admite cualquier filtro y responde las filas de su tabla.
+ * (Las de antes no encajaban con las consultas de verdad: fallaban, el servicio
+ * lo callaba con 0 y [], y la prueba pasaba sin comprobar nada.)
+ */
+function mockTables(tables: Record<string, unknown[]>) {
+  (supabase.from as Mock).mockImplementation((table: string) => {
+    const rows = tables[table] ?? [];
+    const chain: Record<string, unknown> = {
+      then: (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) =>
+        Promise.resolve({ data: rows, error: null, count: rows.length }).then(ok, ko),
+    };
+    for (const m of ['select', 'eq', 'in', 'is', 'gte', 'lte', 'lt', 'not', 'or', 'order', 'limit', 'range']) chain[m] = () => chain;
+    for (const m of ['single', 'maybeSingle']) chain[m] = () => Promise.resolve({ data: rows[0] ?? null, error: null });
+    return chain;
+  });
+}
+
 // =============================================
 // TESTS
 // =============================================
@@ -113,56 +131,16 @@ describe('HHRR Service', () => {
   // =============================================
   describe('fetchHRSummary', () => {
     it('should return summary with active worker counts', async () => {
-      let callCount = 0;
-      (supabase.from as Mock).mockImplementation(() => {
-        callCount++;
-        if (callCount === 1) {
-          return {
-            select: vi.fn().mockReturnValue({
-              eq: vi.fn().mockReturnValue({
-                eq: vi.fn().mockResolvedValue({
-                  data: MOCK_USERS.filter(u => u.is_active),
-                  error: null,
-                }),
-              }),
-            }),
-          };
-        } else if (callCount === 2) {
-          return {
-            select: vi.fn().mockReturnValue({
-              eq: vi.fn().mockReturnValue({
-                in: vi.fn().mockResolvedValue({
-                  data: MOCK_CONTRACTS.filter(c => c.status === 'expiring'),
-                  error: null,
-                }),
-              }),
-            }),
-          };
-        } else {
-          return {
-            select: vi.fn().mockReturnValue({
-              eq: vi.fn().mockReturnValue({
-                gte: vi.fn().mockReturnValue({
-                  lte: vi.fn().mockResolvedValue({
-                    data: MOCK_ATTENDANCE,
-                    error: null,
-                  }),
-                }),
-              }),
-            }),
-          };
-        }
-      });
+      mockTables({ pickers: MOCK_USERS.map(u => ({ ...u, name: u.full_name })), contracts: MOCK_CONTRACTS, daily_attendance: MOCK_ATTENDANCE, bucket_records: MOCK_BUCKET_RECORDS });
 
       const summary = await fetchHRSummary('o-001');
 
-      expect(summary).toBeDefined();
-      expect(typeof summary.activeWorkers).toBe('number');
-      expect(typeof summary.pendingContracts).toBe('number');
-      expect(typeof summary.payrollThisWeek).toBe('number');
+      expect(summary.activeWorkers).toBe(MOCK_USERS.length);
+      expect(summary.pendingContracts).toBe(2); // uno sin copia firmada y otro caducando
+      expect(summary.payrollThisWeek).toBeGreaterThan(0);
     });
 
-    it('should return zero values on error', async () => {
+    it('what cannot be read is null, not zero', async () => {
       (supabase.from as Mock).mockImplementation(() => ({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
@@ -176,7 +154,7 @@ describe('HHRR Service', () => {
       }));
 
       const summary = await fetchHRSummary('o-001');
-      expect(summary.activeWorkers).toBe(0);
+      expect(summary.activeWorkers).toBeNull();
     });
   });
 
@@ -235,63 +213,12 @@ describe('HHRR Service', () => {
   // =============================================
   describe('fetchPayroll', () => {
     it('should join attendance + bucket_records for payroll', async () => {
-      let callCount = 0;
-      (supabase.from as Mock).mockImplementation(() => {
-        callCount++;
-        if (callCount === 1) {
-          return {
-            select: vi.fn().mockReturnValue({
-              eq: vi.fn().mockReturnValue({
-                eq: vi.fn().mockResolvedValue({
-                  data: MOCK_USERS.filter(u => u.is_active),
-                  error: null,
-                }),
-              }),
-            }),
-          };
-        } else if (callCount === 2) {
-          return {
-            select: vi.fn().mockReturnValue({
-              in: vi.fn().mockReturnValue({
-                gte: vi.fn().mockReturnValue({
-                  lte: vi.fn().mockResolvedValue({
-                    data: MOCK_ATTENDANCE,
-                    error: null,
-                  }),
-                }),
-              }),
-            }),
-          };
-        } else if (callCount === 3) {
-          return {
-            select: vi.fn().mockReturnValue({
-              in: vi.fn().mockReturnValue({
-                gte: vi.fn().mockReturnValue({
-                  lte: vi.fn().mockResolvedValue({
-                    data: MOCK_BUCKET_RECORDS,
-                    error: null,
-                  }),
-                }),
-              }),
-            }),
-          };
-        } else {
-          return {
-            select: vi.fn().mockReturnValue({
-              in: vi.fn().mockReturnValue({
-                eq: vi.fn().mockResolvedValue({
-                  data: MOCK_CONTRACTS,
-                  error: null,
-                }),
-              }),
-            }),
-          };
-        }
-      });
+      mockTables({ pickers: MOCK_USERS.map(u => ({ ...u, name: u.full_name })), contracts: MOCK_CONTRACTS, daily_attendance: MOCK_ATTENDANCE, bucket_records: MOCK_BUCKET_RECORDS });
 
       const payroll = await fetchPayroll('o-001');
-      expect(payroll).toBeDefined();
-      expect(Array.isArray(payroll)).toBe(true);
+      const first = payroll!.find(p => p.employee_id === 'u-001');
+      expect(first).toMatchObject({ buckets_picked: 2 });
+      expect(first!.total_pay).toBeGreaterThan(0);
     });
   });
 

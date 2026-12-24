@@ -214,6 +214,11 @@ describe('ContractsTab', () => {
             expect(defaultProps.onRefresh).toHaveBeenCalled();
         });
 
+        it('company documents not read: does not say the signed copy is missing', () => {
+            render(<ContractsTab {...defaultProps} employees={[{ ...makeEmployee('e2', 'Bob', 'seasonal', '2026-04-30'), documents_unread: true }]} />);
+            expect(screen.queryByTestId('no-signed-copy-e2')).toBeNull();
+        });
+
         it('shows "View PDF" (signed URL) when the contract has its signed copy', async () => {
             mockSignedDocumentUrl.mockResolvedValue('https://signed.example/doc.pdf');
             const open = vi.spyOn(window, 'open').mockImplementation(() => null);

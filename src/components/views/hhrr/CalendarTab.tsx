@@ -11,7 +11,7 @@
  * turno del huerto) se quitó: no hay hora de fin de turno, cada persona ficha
  * su salida (revisión 21-10, punto 5). Queda un recordatorio legal fijo.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { leaveService, type LeaveRequest, type NewLeaveInput } from '@/services/leave.service';
@@ -99,16 +99,21 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
 
     const range = useMemo(() => visibleRange(view, cursor), [view, cursor]);
 
+    // Solo cuenta la última petición: otro mes puede llegar tarde
+    const request = useRef(0);
     const load = useCallback(async () => {
+        const mine = ++request.current;
         setLoading(true);
         try {
-            setLeaves(await leaveService.listInRange(range.from, range.to));
+            const list = await leaveService.listInRange(range.from, range.to);
+            if (mine !== request.current) return;
+            setLeaves(list);
             setError(null);
         } catch (e) {
             logger.warn('[Agenda] load failed:', e);
-            setError(t('hr.agenda.load_failed'));
+            if (mine === request.current) setError(t('hr.agenda.load_failed'));
         } finally {
-            setLoading(false);
+            if (mine === request.current) setLoading(false);
         }
     }, [range.from, range.to, t]);
 
@@ -206,7 +211,10 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
                 </div>
             </div>
 
-            {error && <div role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-800">{error}</div>}
+            {error && <div role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-800">
+                {error}
+                <button type="button" onClick={() => void load()} className="min-h-11 px-3 font-bold underline">{t('common.retry')}</button>
+            </div>}
             {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
 
             {/* Vista mes */}
@@ -276,7 +284,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
                                     )}
                                 </div>
                                 {dayEvents.filter(e => e.kind !== 'holiday').length === 0 ? (
-                                    <p className="text-xs text-slate-400">{t('hr.agenda.nothing_this_day')}</p>
+                                    <p className="text-xs text-slate-400">{error || loading ? '—' : t('hr.agenda.nothing_this_day')}</p>
                                 ) : (
                                     <ul className="space-y-1.5">
                                         {dayEvents.filter(e => e.kind !== 'holiday').map(ev => {
