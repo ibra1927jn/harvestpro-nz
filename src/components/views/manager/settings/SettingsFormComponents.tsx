@@ -5,7 +5,7 @@
  *   ReadonlyField   — display-only labeled value
  *   ToggleRow       — labeled boolean switch
  */
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { parseMoney, formatMoneyInput } from '@/utils/money';
 import { useTranslation } from '@/i18n';
 
@@ -68,11 +68,15 @@ export const FormField: React.FC<FormFieldProps> = ({
         type === 'number' ? show(value as number) : ''
     );
 
+    // El valor que había al empezar a escribir: «1,500» pasa por 1, 1.5… y se queda sin leer
+    const before = useRef(value);
+
     // Sincronizar desde el padre sólo cuando la fuente cambia externamente
     useEffect(() => {
         if (type === 'number') {
             const numericLocal = parseMoney(localText);
             if (numericLocal !== (value as number)) {
+                before.current = value;
                 setLocalText(show(value as number));
             }
         }
@@ -109,10 +113,13 @@ export const FormField: React.FC<FormFieldProps> = ({
                         const parsed = parseMoney(e.target.value);
                         if (parsed !== null) onChange(parsed);
                     }}
+                    onFocus={() => { before.current = value; }}
                     onBlur={() => {
-                        // Al salir, formatear a decimales canónicos. Lo que no es un número
-                        // (o quedó vacío) no cambia nada: vuelve el último valor, no un 0
-                        setLocalText(show(parseMoney(localText) ?? Number(value)));
+                        // Al salir, formatear a decimales canónicos. Lo que no es un número (o
+                        // quedó vacío) no cambia nada: vuelve el valor que había, ni 0 ni medio número
+                        const typed = parseMoney(localText);
+                        if (typed === null && value !== before.current) onChange(before.current);
+                        setLocalText(show(typed ?? Number(before.current)));
                     }}
                     className="w-24 text-right bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-text-main font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all"
                 />

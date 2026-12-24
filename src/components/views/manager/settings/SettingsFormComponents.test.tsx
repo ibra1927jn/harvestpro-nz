@@ -50,6 +50,23 @@ describe('FormField', () => {
         expect(input).toHaveValue('12.5');
     });
 
+    it('typed key by key, a text that ends up ambiguous goes back to the value there was, not to half of it', () => {
+        const Field = () => {
+            const [wage, setWage] = React.useState<string | number>(40);
+            return <><FormField label="Rate" value={wage} onChange={setWage} type="number" step="1" /><output>{wage}</output></>;
+        };
+        render(<Field />);
+        const input = screen.getByLabelText('Rate');
+        for (const typed of ['1,500', '23.955']) {
+            fireEvent.focus(input);
+            for (let n = 1; n <= typed.length; n++) fireEvent.change(input, { target: { value: typed.slice(0, n) } });
+            expect(input).toHaveValue(typed);
+            fireEvent.blur(input);
+            expect(screen.getByRole('status')).toHaveTextContent(/^40$/);
+            expect(input).toHaveValue('40');
+        }
+    });
+
     it('renders label', () => {
         render(<FormField label="Minimum Wage" value={23.5} onChange={vi.fn()} type="number" />);
         expect(screen.getByText('Minimum Wage')).toBeTruthy();
