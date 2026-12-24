@@ -10,6 +10,7 @@ const repo = vi.hoisted(() => ({
     fetchTimesheetAttendance: vi.fn(),
     fetchPickerNames: vi.fn(),
     fetchDayOfPeople: vi.fn(),
+    fetchContractRates: vi.fn(),
 }));
 vi.mock('@/repositories/payroll.repository', () => ({ payrollRepository: repo }));
 const rates = vi.hoisted(() => ({
@@ -34,6 +35,7 @@ beforeEach(() => {
     rates.loadRange.mockReset().mockResolvedValue([]);
     rates.loadForPay.mockReset().mockResolvedValue({ rates: [], orchardFallbacks: {} });
     repo.invokeCalculatePayroll.mockResolvedValue(RESULT);
+    repo.fetchContractRates.mockResolvedValue(new Map());
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -232,7 +234,11 @@ describe('daily timesheet uses the price of THAT day', () => {
         expect(rec).toMatchObject({ piece_earnings: 50, top_up: 33.54, is_below_minimum: true });
     });
 
-    it('without calculate-payroll the top-up falls back to the local calculation', async () => {
+    it.each([
+        ['the legal minimum', null, 0, 45.8], // 4 h × 23.95 = 95.80 − 50 de cubetas
+        ['the rate of the contract', 30, 0, 70], // 4 h × 30 = 120 − 50
+        ['the company minimum when it is higher', 24.5, 26, 54], // 4 h × 26 = 104 − 50
+    ])('without calculate-payroll the top-up falls back to the local calculation, up to %s', async (_name, contractRate, companyMinWage, topUp) => {
         const d = '2026-10-13';
         const shift = { id: 's1', picker_id: 'p1', orchard_id: 'A', check_in: t(d, '07:00'), check_out: t(d, '11:00'), break_start: null, break_minutes: null };
         const buckets = Array.from({ length: 10 }, () => ({ picker_id: 'p1', orchard_id: 'A', variety: null, scanned_at: t(d, '08:00'), quality_grade: 'A' }));
@@ -241,7 +247,10 @@ describe('daily timesheet uses the price of THAT day', () => {
         repo.fetchDayOfPeople.mockResolvedValue({ shifts: [shift], buckets });
         const onlyA = [{ orchardId: 'A', variety: null, effectiveDate: '2026-10-01', pieceRate: 5 }];
         rates.loadRange.mockResolvedValue(onlyA);
-        rates.loadForPay.mockResolvedValue({ rates: onlyA, orchardFallbacks: { A: 5 } });
+        rates.loadForPay.mockResolvedValue({ rates: onlyA, orchardFallbacks: { A: 5 }, companyMinWage });
+        repo.fetchContractRates.mockResolvedValue(contractRate === null ? new Map() : new Map([['p1', [
+            { hourly_rate: contractRate, start_date: '2026-10-01', end_date: null, status: 'active' },
+        ]]]));
         repo.invokeCalculatePayroll.mockRejectedValue(new Error('offline'));
         const from = vi.spyOn(supabase, 'from').mockImplementation(((name: string) => name === 'harvest_settings'
             ? table({ piece_rate: 5, min_wage_rate: 23.95 })
@@ -249,7 +258,20 @@ describe('daily timesheet uses the price of THAT day', () => {
 
         const [rec] = await payrollService.generateDailyTimesheet('A', d);
         from.mockRestore();
-        // 4 h × 23.95 = 95.80 − 50 de cubetas
-        expect(rec).toMatchObject({ piece_earnings: 50, top_up: 45.8 });
+        expect(rec).toMatchObject({ piece_earnings: 50, top_up: topUp });
+    });
+
+    it('without calculate-payroll and contracts that this account cannot read: the legal minimum, not an error', async () => {
+        const d = '2026-10-13';
+        const shift = { id: 's1', picker_id: 'p1', orchard_id: 'A', check_in: t(d, '07:00'), check_out: t(d, '11:00'), break_start: null, break_minutes: null };
+        repo.fetchTimesheetAttendance.mockResolvedValue({ data: [{ ...shift, date: d, verified_by: null, updated_at: 'u' }], error: null });
+        repo.fetchPickerNames.mockResolvedValue({ p1: 'Ana' });
+        repo.fetchDayOfPeople.mockResolvedValue({ shifts: [shift], buckets: [] });
+        repo.fetchContractRates.mockRejectedValue(new Error('permission denied'));
+        repo.invokeCalculatePayroll.mockRejectedValue(new Error('offline'));
+        const from = vi.spyOn(supabase, 'from').mockImplementation(((name: string) => table(name === 'harvest_settings' ? { piece_rate: 5, min_wage_rate: 23.95 } : [])) as never);
+        const [rec] = await payrollService.generateDailyTimesheet('A', d);
+        from.mockRestore();
+        expect(rec).toMatchObject({ hours_worked: 4, top_up: 95.8 });
     });
 });

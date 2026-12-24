@@ -167,6 +167,18 @@ Deno.test({ name: 'calculate-payroll matches hand-computed NZ pay', ...testOpts,
             assertEquals(p?.top_up_required, 91.6)
         })
 
+        await t.step('dates that cannot be: an explained 400, never a payroll of $0', async () => {
+            for (const [start_date, end_date, why] of [
+                [addDays(monday, 6), monday, 'end_date must not be before start_date'],
+                ['2026-02-30', '2026-03-01', 'start_date must be a real date (YYYY-MM-DD)'],
+                ['2026-02-23', '2026-13-01', 'end_date must be a real date (YYYY-MM-DD)'],
+            ]) {
+                const r = await call<{ hint?: string }>('calculate-payroll', { token: payroll.token, body: { start_date, end_date } })
+                assertEquals(r.status, 400, show(r))
+                assertEquals(r.json.hint, why)
+            }
+        })
+
         // Un manager solo lee los precios de SU huerto (20261027050000), pero su
         // parte del día se calcula con el día entero, también lo de otro huerto
         await t.step('manager of B: own share uses orchard A\'s price too; never another orchard', async () => {

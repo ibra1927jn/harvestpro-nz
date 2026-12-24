@@ -13,7 +13,7 @@
 import { logger } from '@/utils/logger';
 import { useToast } from '@/hooks/useToast';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
 import { attendanceService } from '@/services/attendance.service';
 import { payrollService, DailyTimesheetRecord } from '@/services/payroll.service';
@@ -28,10 +28,12 @@ import {
   correctionFormFor,
   endsNextDay,
   isBreakMinutesValid,
+  isBreakOutsideShift,
   isCheckOutBeforeCheckIn,
   isFlagged,
   isMealBreakMissing,
   isOvernightTooLong,
+  isTimeInFuture,
 } from './timesheet-utils';
 import TimesheetRow from './TimesheetRow';
 import TimesheetBatchPanel from './TimesheetBatchPanel';
@@ -39,6 +41,7 @@ import DailyTimesheetSummary from './DailyTimesheetSummary';
 import { formatNZDate } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
 import { useAttendanceLiveRefresh } from '@/hooks/useAttendanceLiveRefresh';
+import { isPayWeekClosing } from '@/utils/payWeekClosing';
 
 interface TimesheetEditorProps {
   orchardId: string;
@@ -58,6 +61,9 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<CorrectionForm>(EMPTY_CORRECTION);
+  // Versión de la hoja con la que se rellenó el formulario: la lista se recarga sola
+  // mientras se edita, y con la versión nueva las horas viejas desharían lo que cambió otro
+  const seenAt = useRef<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   // Selección múltiple y formulario del lote
@@ -142,6 +148,11 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
     setBatchValues(EMPTY_CORRECTION);
   };
 
+  /** Por qué no se guardó la corrección */
+  const saveError = (err: unknown) => isPayWeekClosing(err)
+    ? t('pay.week_closing')
+    : t('tse.error', { error: err instanceof Error ? err.message : t('common.unknown') });
+
   const applyBatch = async () => {
     if (!appUser?.id || selectedRecords.length === 0) return;
     if (!batchValues.reason.trim()) {
@@ -153,6 +164,10 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
       return;
     }
     const items = buildBatchItems(selectedRecords, batchValues);
+    if (items.some(item => isTimeInFuture(item))) {
+      showToast(t('tse.time_in_future'), 'warning');
+      return;
+    }
     setBatchSaving(true);
     try {
       const result = await attendanceService.correctAttendanceBatch(items, batchValues.reason.trim(), appUser.id);
@@ -164,11 +179,12 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
         // Los que fallaron se quedan seleccionados para reintentar o corregir a mano
         const failedIds = new Set(result.results.filter(r => !r.success).map(r => r.attendance_id));
         setSelectedIds(failedIds);
-        showToast(t('tse.batch.partial', { ok: result.succeeded, failed: result.failed }), 'warning');
+        const changed = result.results.some(r => r.error?.includes('TIMESHEET_CHANGED')) ? `. ${t('tse.changed_meanwhile')}` : '';
+        showToast(t('tse.batch.partial', { ok: result.succeeded, failed: result.failed }) + changed, 'warning');
       }
       await loadRecords();
     } catch (err) {
-      showToast(t('tse.error', { error: err instanceof Error ? err.message : t('common.unknown') }), 'error');
+      showToast(saveError(err), 'error');
     } finally {
       setBatchSaving(false);
     }
@@ -179,6 +195,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   // ========================================
 
   const startEdit = (record: AttendanceRow) => {
+    seenAt.current = record.updated_at;
     setEditingId(record.id);
     setEditValues(correctionFormFor(record));
   };
@@ -211,6 +228,14 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
       showToast(t('tse.overnight_too_long'), 'warning');
       return;
     }
+    if (isTimeInFuture(updates)) {
+      showToast(t('tse.time_in_future'), 'warning');
+      return;
+    }
+    if (isBreakOutsideShift(record, updates)) {
+      showToast(t('tse.break_outside_shift'), 'warning');
+      return;
+    }
 
     setSaving(true);
     try {
@@ -218,7 +243,8 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
         record.id,
         updates,
         editValues.reason.trim(),
-        appUser.id
+        appUser.id,
+        seenAt.current
       );
 
       setEditingId(null);
@@ -226,7 +252,13 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
       setTimeout(() => setSuccessMsg(''), 3000);
       await loadRecords();
     } catch (err) {
-      showToast(t('tse.error', { error: err instanceof Error ? err.message : t('common.unknown') }), 'error');
+      if (err instanceof Error && err.message.includes('TIMESHEET_CHANGED')) {
+        showToast(t('tse.changed_meanwhile'), 'warning');
+        cancelEdit();
+        await loadRecords();
+        return;
+      }
+      showToast(saveError(err), 'error');
     } finally {
       setSaving(false);
     }

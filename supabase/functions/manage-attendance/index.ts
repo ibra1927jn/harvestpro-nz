@@ -11,6 +11,7 @@ import {
 } from '../_shared/security.ts'
 import { PAY_RULES, correctionCovers, shiftHours } from '../_shared/pay-rules.ts'
 import { BREAK_MAX_MINUTES, correctedBreak } from '../_shared/meal-break.ts'
+import { assertCorrectionTimes, assertSeenVersion, timesheetChanged } from '../_shared/correction-times.ts'
 import { writeAudit } from '../_shared/audit.ts'
 import {
     type AttendanceCaller,
@@ -19,7 +20,7 @@ import {
     lockedPeriodError,
 } from '../_shared/attendance-access.ts'
 import { dbFailure } from '../_shared/errors.ts'
-import { checkIn, confirmedCheckOut, findShift, insideProvisional, reviewsHours } from '../_shared/attendance-shifts.ts'
+import { checkIn, confirmedCheckOut, findShift, insideProvisional, reviewsHours, shiftNotFound } from '../_shared/attendance-shifts.ts'
 import { DeviceTimeError, resolveDeviceTime, type ResolvedTime } from '../_shared/device-time.ts'
 
 /**
@@ -65,6 +66,8 @@ interface CorrectionItem {
     break_start?: string | null
     /** Duración del descanso (minutos no pagados) */
     break_minutes?: number
+    /** updated_at de la hoja que se vio al corregir */
+    current_updated_at?: string
 }
 
 /**
@@ -103,13 +106,18 @@ async function applyCorrection(
     // y el alcance lo decide assertCanTouchPicker (403), no un «no encontrado».
     const { data: existing, error: fetchExistingErr } = await serviceDb
         .from('daily_attendance')
-        .select('picker_id, orchard_id, check_in, check_out, break_start, break_end, break_minutes, corrected_at')
+        .select('picker_id, orchard_id, date, check_in, check_out, break_start, break_end, break_minutes, corrected_at, updated_at')
         .eq('id', attendance_id)
-        .single()
+        .is('deleted_at', null)
+        .maybeSingle()
 
     if (fetchExistingErr) throw dbFailure('Failed to fetch existing attendance for hours recalculation', fetchExistingErr)
+    if (!existing) throw shiftNotFound()
 
     await assertCanTouchPicker(serviceDb, caller, { pickerId: existing.picker_id, orchardId: existing.orchard_id })
+
+    assertSeenVersion(existing, item, item.current_updated_at)
+    assertCorrectionTimes(existing, { check_in, check_out, break_start })
 
     // Descanso corregido a mano: hora y/o duración (antes la duración se ignoraba)
     const mealBreak = correctedBreak(existing, { break_start, break_minutes })
@@ -137,17 +145,21 @@ async function applyCorrection(
         }).hours
     }
 
-    // Apply correction
+    // Apply correction: solo sobre la fila que se leyó (las horas salen de ella)
     const { data: corrected, error: corrErr } = await supabase
         .from('daily_attendance')
         .update(updatePayload)
         .eq('id', attendance_id)
+        .eq('updated_at', existing.updated_at)
         .select('id')
 
     if (corrErr) throw lockedPeriodError(corrErr.message) ?? dbFailure('Failed to apply correction', corrErr)
     // RLS puede dejar la fila sin tocar sin dar error (p. ej. el propio
     // fichaje): antes se respondía success y se auditaba un cambio que no hubo
     if (!corrected || corrected.length === 0) {
+        const { data: now, error: nowErr } = await serviceDb.from('daily_attendance').select('updated_at').eq('id', attendance_id).maybeSingle()
+        if (nowErr) throw dbFailure('Failed to apply correction', nowErr)
+        if (now?.updated_at !== existing.updated_at) throw timesheetChanged()
         throw new AuthError('Not allowed to correct this timesheet', 403)
     }
 
@@ -410,9 +422,8 @@ serve(async (req) => {
 
         // ── CORRECT ──────────────────────────────────
         if (input.action === 'correct') {
-            const { attendance_id, check_in, check_out, break_start, break_minutes, reason } = input
-            await applyCorrection(supabase, admin, caller, { attendance_id, check_in, check_out, break_start, break_minutes }, reason)
-            return jsonResponse({ success: true, attendance_id }, origin)
+            await applyCorrection(supabase, admin, caller, input, input.reason)
+            return jsonResponse({ success: true, attendance_id: input.attendance_id }, origin)
         }
 
         // ── CORRECT BATCH ────────────────────────────

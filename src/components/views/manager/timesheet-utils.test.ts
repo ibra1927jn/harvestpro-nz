@@ -216,6 +216,15 @@ describe('shift that ends after midnight', () => {
         expect(buildCorrectionUpdates(day, { ...correctionFormFor(day), breakStart: '07:00' }).break_start).toBe('2026-10-12T18:00:00.000Z');
     });
 
+    it('still open: a break after midnight is on the next day; one before a morning check-in is not', () => {
+        const late = { ...night, check_in: '2026-10-13T08:00:00Z', check_out: null, break_start: null }; // 21:00
+        const f = { ...correctionFormFor(late), breakStart: '01:00' };
+        expect(buildCorrectionUpdates(late, f).break_start).toBe('2026-10-13T12:00:00.000Z');
+        expect(buildBatchItems([{ id: 'a', ...late }], { checkIn: '', checkOut: '', breakStart: '01:00' })[0].break_start).toBe('2026-10-13T12:00:00.000Z');
+        const day = { ...late, check_in: '2026-10-12T19:00:00Z' }; // 08:00
+        expect(buildCorrectionUpdates(day, { ...correctionFormFor(day), breakStart: '07:00' }).break_start).toBe('2026-10-12T18:00:00.000Z');
+    });
+
     it('closing a forgotten night shift: check-out typed, none before', () => {
         const open = { ...night, check_out: null };
         expect(buildCorrectionUpdates(open, { ...correctionFormFor(open), checkOut: '00:15' }).check_out).toBe('2026-10-13T11:15:00.000Z');
@@ -256,6 +265,9 @@ describe('shift that ends after midnight', () => {
             { id: 'day', date: '2026-10-13', check_in: '2026-10-12T18:00:00Z', check_out: null },
         ], { checkIn: '', checkOut: '00:30', breakStart: '' });
         expect(items.map(i => i.check_out)).toEqual(['2026-10-13T11:30:00.000Z', '2026-10-13T11:30:00.000Z', '2026-10-12T11:30:00.000Z']);
+        // La versión que se ve en la lista: si otra persona la corrigió después, no se pisa
+        expect(buildBatchItems([{ id: 'v', date: '2026-10-13', updated_at: '2026-10-13T03:00:00.123456+00:00' }], { checkIn: '16:00', checkOut: '', breakStart: '' })[0].current_updated_at)
+            .toBe('2026-10-13T03:00:00.123456+00:00');
         const both = buildBatchItems([{ id: 'x', date: '2026-10-13' }], { checkIn: '16:00', checkOut: '00:30', breakStart: '20:00' });
         expect(both).toEqual([{ attendance_id: 'x', check_in: '2026-10-13T03:00:00.000Z', check_out: '2026-10-13T11:30:00.000Z', break_start: '2026-10-13T07:00:00.000Z' }]);
     });

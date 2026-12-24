@@ -1,5 +1,5 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { fetchAllRows } from '../_shared/fetch-all-rows.ts'
+import { afterScan, fetchAllAfter } from '../_shared/fetch-after.ts'
 import {
     handlePreflight,
     corsHeaders,
@@ -120,16 +120,16 @@ serve(async (req) => {
         // Paginado: un huerto hace ~3.000 cubetas al día y PostgREST corta en
         // 1000 (antes solo se miraban las de la mañana; prueba de carga 2026-10-21)
         type Row = { id: string; picker_id: string; row_number: number | null; scanned_at: string; pickers: { name: string } | { name: string }[] | null }
-        const rows = await fetchAllRows<Row>((from, to) => supabase
+        const rows = await fetchAllAfter<Row>(last => afterScan(supabase
             .from('bucket_records')
             .select('id, picker_id, row_number, scanned_at, pickers(name)')
             .eq('orchard_id', orchard_id)
             .is('deleted_at', null)
             .gte('scanned_at', dayStart.toISOString())
-            .lt('scanned_at', dayEnd.toISOString())
+            .lt('scanned_at', dayEnd.toISOString()), last)
             .order('scanned_at', { ascending: true })
             .order('id')
-            .range(from, to))
+            .limit(1000))
         const events: BucketEvent[] = rows.map(r => ({
             id: r.id,
             picker_id: r.picker_id,

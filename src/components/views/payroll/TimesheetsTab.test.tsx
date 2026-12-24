@@ -116,6 +116,50 @@ describe('TimesheetsTab (Payroll screen)', () => {
     await waitFor(() => expect(screen.getByText('2 Pending')).toBeDefined());
   });
 
+  it('a week that payroll is closing right now: says to try again, one by one and in batch', async () => {
+    const closing = 'Payroll is closing this pay week. Try again in a minute.';
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    invoke.mockResolvedValueOnce({ data: null, error: { message: 'PAY_WEEK_CLOSING: payroll is closing this pay week right now. (503)' } });
+    render(<TimesheetsTab orchardId="o1" />);
+    await screen.findByText('2 Pending');
+    fireEvent.click(within(pendingCard('Aroha')).getByRole('button', { name: /Approve/ }));
+    await screen.findByText(closing);
+
+    invoke.mockResolvedValueOnce({ data: { success: true, approved: 1, results: [
+      { attendance_id: 'att-2', status: 'approved', updated_at: 'y' },
+      { attendance_id: 'att-1', status: 'error', reason: 'PAY_WEEK_CLOSING: payroll is closing this pay week right now.' },
+    ] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: /Approve all/ }));
+    await screen.findByText(`Could not approve 1 timesheets. ${closing}`);
+    expect(screen.getByText('1 Pending')).toBeDefined();
+    confirmSpy.mockRestore();
+  });
+
+  it('hours changed since the list was loaded: says so and shows the new ones, one by one and in batch', async () => {
+    const changed = 'Someone changed this timesheet meanwhile. Check it and try again.';
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const fetchTimesheets = vi.mocked(payrollService.fetchTimesheets);
+    fetchTimesheets.mockClear();
+    invoke.mockResolvedValueOnce({ data: null, error: { message: 'Timesheet has been modified since you loaded it. Please refresh and try again.' } });
+    render(<TimesheetsTab orchardId="o1" />);
+    await screen.findByText('2 Pending');
+    // Sin recargar, volver a pulsar mandaba siempre la misma versión vieja
+    fetchTimesheets.mockResolvedValue([entry({ id: 'att-1', picker_name: 'Aroha', updated_at: 'v2' }), entry({ id: 'att-2', picker_name: 'Mere' })]);
+    fireEvent.click(within(pendingCard('Aroha')).getByRole('button', { name: /Approve/ }));
+    await screen.findByText(changed);
+    await waitFor(() => expect(fetchTimesheets).toHaveBeenCalledTimes(2));
+
+    invoke.mockResolvedValueOnce({ data: { success: true, approved: 1, results: [
+      { attendance_id: 'att-2', status: 'approved', updated_at: 'y' },
+      { attendance_id: 'att-1', status: 'conflict', reason: 'MODIFIED_SINCE_LOADED' },
+    ] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: /Approve all/ }));
+    await screen.findByText(`Could not approve 1 timesheets. ${changed}`);
+    expect((invoke.mock.calls.at(-1)![1] as { items: { current_updated_at: string }[] }).items[0].current_updated_at).toBe('v2');
+    await waitFor(() => expect(fetchTimesheets).toHaveBeenCalledTimes(3));
+    confirmSpy.mockRestore();
+  });
+
   it('an open shift (no check-out) cannot be approved and says why; Approve all skips it and says so', async () => {
     vi.spyOn(payrollService, 'fetchTimesheets').mockResolvedValue([
       entry({ id: 'att-1', picker_name: 'Aroha' }),

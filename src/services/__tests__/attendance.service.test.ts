@@ -233,7 +233,7 @@ describe('attendanceService', () => {
 
             const result = await attendanceService.correctAttendanceBatch(
                 [
-                    { attendance_id: 'att-1', check_out: '2026-10-21T03:30:00.000Z', break_start: undefined },
+                    { attendance_id: 'att-1', check_out: '2026-10-21T03:30:00.000Z', break_start: undefined, current_updated_at: '2026-10-21T03:00:00.123456+00:00' },
                     { attendance_id: 'att-2', check_in: '2026-10-20T18:00:00.000Z', break_start: null },
                     { attendance_id: 'att-3', break_minutes: 45 },
                 ],
@@ -244,7 +244,7 @@ describe('attendanceService', () => {
             expect(mockInvoke).toHaveBeenCalledWith('manage-attendance', {
                 action: 'correct_batch',
                 items: [
-                    { attendance_id: 'att-1', check_out: '2026-10-21T03:30:00.000Z' },
+                    { attendance_id: 'att-1', check_out: '2026-10-21T03:30:00.000Z', current_updated_at: '2026-10-21T03:00:00.123456+00:00' },
                     { attendance_id: 'att-2', check_in: '2026-10-20T18:00:00.000Z', break_start: null },
                     { attendance_id: 'att-3', break_minutes: 45 },
                 ],

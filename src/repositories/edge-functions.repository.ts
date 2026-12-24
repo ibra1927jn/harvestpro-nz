@@ -10,7 +10,8 @@ import { gatewayService, GatewayOptions } from '@/services/gateway.service';
 /**
  * Error con el motivo real que devuelve la función (campo hint/error), en vez
  * del genérico "Edge Function returned a non-2xx status code". Los errores de
- * servidor (5xx) conservan su código para que se reintenten.
+ * servidor (5xx) conservan su código para que se reintenten; de su texto solo se
+ * enseña el que ponen nuestras funciones («PAY_WEEK_CLOSING: …»).
  */
 export async function readableError(
     error: { name?: string; message?: string; context?: unknown },
@@ -24,13 +25,14 @@ export async function readableError(
     const fallback = error.message || `Edge Function ${functionName} failed`;
     const ctx = error.context;
     if (!(ctx instanceof Response)) return new Error(fallback);
-    if (ctx.status >= 500 || ctx.status === 429) return new Error(`${fallback} (${ctx.status})`);
+    const transient = ctx.status >= 500 || ctx.status === 429;
     try {
         const json = await ctx.clone().json() as { hint?: string; error?: string };
         const reason = json?.hint || json?.error;
+        if (transient) return new Error(`${/^[A-Z][A-Z_]+: /.test(reason ?? '') ? reason : fallback} (${ctx.status})`);
         if (reason) return Object.assign(new Error(reason), { status: ctx.status });
     } catch { /* cuerpo sin JSON */ }
-    return new Error(fallback);
+    return new Error(transient ? `${fallback} (${ctx.status})` : fallback);
 }
 
 export const edgeFunctionsRepository = {

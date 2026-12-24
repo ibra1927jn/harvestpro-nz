@@ -21,6 +21,7 @@ export interface AttendanceRow {
     break_end?: string | null;
     break_minutes?: number | null;
     deleted_at?: string | null;
+    updated_at?: string;
     status: string;
     date: string;
     correction_reason?: string;
@@ -187,12 +188,16 @@ function checkOutIso(dateYMD: string, hhmm: string, checkIn: string | null | und
     return hoursFrom(checkIn, nextDay) <= PAY_RULES.maxUnreviewedShiftHours ? nextDay : sameDay;
 }
 
-/** Hora del descanso → instante: del día siguiente si solo así cae dentro del turno */
+/**
+ * Hora del descanso → instante: del día siguiente si solo así cae dentro del
+ * turno. Aún abierto, si así queda a 14 h o menos de la entrada (como la salida).
+ */
 function breakStartIso(dateYMD: string, hhmm: string, checkIn: string | null | undefined, checkOut: string | null | undefined): string {
     const sameDay = nzTimeToIso(dateYMD, hhmm);
-    if (!checkIn || !checkOut || hoursFrom(checkIn, sameDay) >= 0) return sameDay;
+    if (!checkIn || hoursFrom(checkIn, sameDay) >= 0) return sameDay;
     const nextDay = nzTimeToIso(addDaysYMD(dateYMD, 1), hhmm);
-    return hoursFrom(nextDay, checkOut) > 0 ? nextDay : sameDay;
+    const inside = checkOut ? hoursFrom(nextDay, checkOut) > 0 : hoursFrom(checkIn, nextDay) <= PAY_RULES.maxUnreviewedShiftHours;
+    return inside ? nextDay : sameDay;
 }
 
 /** Con esta corrección, ¿la salida quedaría antes (o a la vez) que la entrada? */
@@ -203,6 +208,23 @@ export function isCheckOutBeforeCheckIn(
     const checkIn = updates.check_in ?? record.check_in;
     const checkOut = updates.check_out ?? record.check_out;
     return !!checkIn && !!checkOut && hoursFrom(checkIn, checkOut) <= 0;
+}
+
+/** ¿Pone una entrada o salida que aún no ha llegado? La salida real ya no se podría fichar. */
+export function isTimeInFuture(updates: Pick<AttendanceCorrectionItem, 'check_in' | 'check_out'>, now: number = Date.now()): boolean {
+    return [updates.check_in, updates.check_out].some(iso => !!iso && Date.parse(iso) > now + 5 * 60_000);
+}
+
+/** ¿El descanso nuevo cae fuera del turno? Ahí no se descontaría. */
+export function isBreakOutsideShift(
+    record: Pick<AttendanceRow, 'check_in' | 'check_out'>,
+    updates: Pick<AttendanceCorrectionItem, 'check_in' | 'check_out' | 'break_start'>,
+): boolean {
+    if (!updates.break_start) return false;
+    const checkIn = updates.check_in ?? record.check_in;
+    const checkOut = updates.check_out ?? record.check_out;
+    return (!!checkIn && hoursFrom(checkIn, updates.break_start) < 0)
+        || (!!checkOut && hoursFrom(updates.break_start, checkOut) <= 0);
 }
 
 /**
@@ -283,7 +305,7 @@ export function isFlagged(
  * Solo van los campos con valor (vacío = no tocar).
  */
 export function buildBatchItems(
-    records: Array<Pick<AttendanceRow, 'id' | 'date'> & Partial<Pick<AttendanceRow, 'check_in' | 'check_out'>>>,
+    records: Array<Pick<AttendanceRow, 'id' | 'date'> & Partial<Pick<AttendanceRow, 'check_in' | 'check_out' | 'updated_at'>>>,
     form: CorrectionTimes,
 ): AttendanceCorrectionItem[] {
     return records.map(record => {
@@ -296,6 +318,7 @@ export function buildBatchItems(
             ...(newCheckOut ? { check_out: newCheckOut } : {}),
             ...(form.breakStart ? { break_start: breakStartIso(record.date, form.breakStart, checkIn, newCheckOut ?? record.check_out) } : {}),
             ...(form.breakMinutes ? { break_minutes: Number(form.breakMinutes) } : {}),
+            ...(record.updated_at ? { current_updated_at: record.updated_at } : {}),
         };
     });
 }

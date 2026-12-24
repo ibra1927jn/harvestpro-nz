@@ -12,7 +12,7 @@ import { supabase } from '@/services/supabase';
 import { todayNZST, nzMidnight, nzEndOfDay } from '@/utils/nzst';
 import { PayrollResultSchema, validateResponse } from '@/schemas/api.schemas';
 import { analytics } from '@/config/analytics';
-import { payForRange, correctionCovers, payWeekOf, pieceRateOn, nzDateOf, isNZPublicHoliday, PAY_RULES, type PayDay } from '@/services/harvestMetrics/pay';
+import { payForRange, contractRateOn, correctionCovers, payWeekOf, pieceRateOn, nzDateOf, isNZPublicHoliday, PAY_RULES, type ContractRate, type PayDay } from '@/services/harvestMetrics/pay';
 import type { DailyTimesheetRecord, PayrollResult, TimesheetEntry } from './payroll/payroll.types';
 import {
   assignBucketsToSegments,
@@ -36,16 +36,22 @@ export type { PickerBreakdown, PayrollResult, TimesheetEntry, DailyTimesheetReco
  * con el cálculo único. Las hojas de horas de un huerto muestran SU parte:
  * horas del día repartidas por tramo (tiempo + mitad de trayectos, un solo
  * descanso), igual que Nómina y el coste por huerto. Los tramos sin cerrar no
- * cuentan hasta que se cierren.
+ * cuentan hasta que se cierren. El mínimo es el de calculate-payroll: el más
+ * alto de la empresa o la tarifa del contrato de cada persona, si es mayor.
  */
 async function computeDayOfPeople(pickerIds: string[], date: string, minWage: number = PAY_RULES.minWageFloor) {
   // Limites del dia NZ con el desfase de cada extremo (el dia del cambio de hora difieren)
-  const { shifts, buckets } = await payrollRepository.fetchDayOfPeople(
-    pickerIds, date, nzMidnight(date), nzEndOfDay(date),
-  );
-  // Precio de ESE día de cada variedad y huerto (piece_rates)
-  const { rates, orchardFallbacks } = await pieceRatesRepository.loadForPay(date, date)
-    .catch(() => ({ rates: [], orchardFallbacks: {} as Record<string, number> }));
+  const [{ shifts, buckets }, { rates, orchardFallbacks, companyMinWage }, contracts] = await Promise.all([
+    payrollRepository.fetchDayOfPeople(pickerIds, date, nzMidnight(date), nzEndOfDay(date)),
+    // Precio de ESE día de cada variedad y huerto (piece_rates)
+    pieceRatesRepository.loadForPay(date, date)
+      .catch(() => ({ rates: [], orchardFallbacks: {} as Record<string, number>, companyMinWage: 0 })),
+    payrollRepository.fetchContractRates(pickerIds).catch(e => {
+      logger.warn('[Payroll] contracts not readable: the daily sheet uses the minimum wage', e);
+      return new Map<string, ContractRate[]>();
+    }),
+  ]);
+  const floor = Math.max(minWage, companyMinWage || 0, PAY_RULES.minWageFloor);
   const holiday = isNZPublicHoliday(date);
   const byPicker = new Map<string, { day: PayDay | undefined; segHours: Map<string, number> }>();
   for (const id of pickerIds) {
@@ -58,7 +64,7 @@ async function computeDayOfPeople(pickerIds: string[], date: string, minWage: nu
         pieceRate: pieceRateOn(rates, b.orchard_id, b.variety, nzDateOf(b.scanned_at), orchardFallbacks[b.orchard_id ?? ''] ?? 6.5),
       })),
       pieceRate: 6.5,
-      minWage: Math.max(minWage, PAY_RULES.minWageFloor),
+      minWage: Math.max(floor, contractRateOn(contracts.get(id) ?? [], date)),
       isPublicHoliday: () => holiday,
     });
     const day = range?.dayDetails.find(d => d.date === date);

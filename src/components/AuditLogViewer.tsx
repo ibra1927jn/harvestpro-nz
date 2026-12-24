@@ -23,6 +23,9 @@ const ACTION_COLORS: Record<AuditAction, string> = {
 };
 const inputClass = 'w-full px-3 py-2 border border-border-medium rounded-md';
 
+/** Con un máximo de cuatro cifras el navegador no deja escribir más en el año */
+const LAST_DAY = '9999-12-31';
+
 /** "2026-12-18 14:34:05", hora de NZ con segundos */
 const nzStamp = (iso: string) => toNZST(new Date(iso)).slice(0, 19).replace('T', ' ');
 
@@ -51,6 +54,8 @@ export function AuditLogViewer() {
     const { logs, hasMore, loadMore, isLoadingMore, isLoading, error, refetch } = useAuditLogs(filters);
     const tableLabel = (name: string) => (TABLES.includes(name) ? t(`audit.table.${name}`) : name);
     const change = (next: Partial<AuditFilters>) => { setExportNote(null); setFilters(f => ({ ...f, ...next })); };
+    // Un año de seis cifras (202612-12-18) no es un día que se pueda pedir
+    const changeDay = (key: 'fromDay' | 'toDay', day: string) => { if (day.length <= LAST_DAY.length) change({ [key]: day || undefined }); };
 
     const handleExport = async () => {
         setExportNote(null);
@@ -102,12 +107,12 @@ export function AuditLogViewer() {
 
                 <label className="block text-sm font-medium">
                     <span className="block mb-1">{t('audit.from')}</span>
-                    <input type="date" value={filters.fromDay ?? ''} max={filters.toDay} onChange={e => change({ fromDay: e.target.value || undefined })} className={inputClass} />
+                    <input type="date" value={filters.fromDay ?? ''} max={filters.toDay ?? LAST_DAY} onChange={e => changeDay('fromDay', e.target.value)} className={inputClass} />
                 </label>
 
                 <label className="block text-sm font-medium">
                     <span className="block mb-1">{t('audit.to')}</span>
-                    <input type="date" value={filters.toDay ?? ''} min={filters.fromDay} onChange={e => change({ toDay: e.target.value || undefined })} className={inputClass} />
+                    <input type="date" value={filters.toDay ?? ''} min={filters.fromDay} max={LAST_DAY} onChange={e => changeDay('toDay', e.target.value)} className={inputClass} />
                 </label>
 
                 {/* Actions */}

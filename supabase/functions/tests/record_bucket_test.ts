@@ -66,6 +66,19 @@ Deno.test({ name: 'record-bucket', ...testOpts, fn: async t => {
             assertEquals(rot!.orchard_id, orchard)
         })
 
+        await t.step('batch: a badge the database cannot even look up is rejected, not retried for ever; the reason is one sentence', async () => {
+            const scans = [
+                { id: crypto.randomUUID(), picker_id: 'A\u00001', orchard_id: orchard, scanned_at: at(6) },
+                { id: crypto.randomUUID(), picker_id: picker.id, orchard_id: orchard, scanned_at: at(7), row_number: -2 },
+                { id: crypto.randomUUID(), picker_id: crypto.randomUUID(), orchard_id: orchard, scanned_at: at(8) },
+            ]
+            const r = await call('record-bucket', { token: runner.token, body: { scans } })
+            const res = r.json.results as Result[]
+            assertEquals(res.map(x => x.status), ['rejected', 'rejected', 'rejected'], show(r))
+            assertStringIncludes(res[1].reason ?? '', 'row_number: ')
+            for (const x of res) assert(!/violates|_fkey|"code"/.test(x.reason ?? ''), x.reason)
+        })
+
         await t.step('batch: a scan into another orchard is a permanent rejection, not retry', async () => {
             const id = crypto.randomUUID()
             const r = await call('record-bucket', {
@@ -130,6 +143,10 @@ Deno.test({ name: 'record-bucket', ...testOpts, fn: async t => {
 
             const unknown = await call('record-bucket', { token: runner.token, body: { picker_id: 'NOPE-' + crypto.randomUUID(), orchard_id: orchard } })
             assertEquals(unknown.status, 400, show(unknown))
+
+            // Una calidad que no existe no es «A»: se contaba buena y se pagaba (en el lote ya se rechazaba)
+            const grade = await call('record-bucket', { token: runner.token, body: { picker_id: picker.id, orchard_id: orchard, quality_grade: 'Rejected' } })
+            assertEquals(grade.status, 400, show(grade))
 
             const foreign = await call('record-bucket', { token: runner.token, body: { picker_id: picker.id, orchard_id: seedOrchard, scanned_at: at(21) } })
             assertEquals(foreign.status, 400, show(foreign))

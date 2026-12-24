@@ -7,6 +7,7 @@
 import { payForRange, pieceRateOn, nzDateOf, isNZPublicHoliday, minWageFloorOn, PAY_RULES, correctionCovers, contractRateOn, PAY_CONTRACT_STATUSES, type ContractRate, type PayDay, type PickerRangePay } from './pay-rules.ts'
 import { loadDailyPieceRates } from './piece-rates.ts'
 import { fetchAllRows } from './fetch-all-rows.ts'
+import { afterScan, fetchAllAfter } from './fetch-after.ts'
 import { fetchInChunks } from './fetch-in-chunks.ts'
 import { orchardDayView } from './payroll-orchard.ts'
 import { dbFailure } from './errors.ts'
@@ -212,38 +213,37 @@ export async function computePayroll(
     // 2. Cubetas y tramos del rango (límites en hora NZ), de TODOS los huertos
     //    (también si se pide uno). La gente rota y puede pasar de un huerto a
     //    otro el mismo día: el complemento al mínimo se calcula con el día entero.
-    //    Por páginas: PostgREST corta en 1000 filas y una semana tiene más.
-    const events = await fetchAllRows((from, to) => {
+    //    Por páginas: PostgREST corta en 1000 filas y una semana tiene más. Cada
+    //    página sigue por la última fila: mientras se lee, siguen llegando escaneos.
+    type Att = { id: string; picker_id: string; orchard_id: string | null; date: string; check_in: string | null; check_out: string | null; break_start: string | null; break_minutes: number | null; corrected_at: string | null }
+    type Ev = { id: string; picker_id: string; orchard_id: string | null; variety: string | null; scanned_at: string; quality_grade: string | null }
+    const events = await fetchAllAfter<Ev>(last => {
         const q = recordsClient
             .from('bucket_records')
-            .select('picker_id, orchard_id, variety, scanned_at, quality_grade')
+            .select('id, picker_id, orchard_id, variety, scanned_at, quality_grade')
             .is('deleted_at', null)
             .gte('scanned_at', toNZBoundary(start_date, '00:00:00'))
             // Hasta el final del día siguiente al rango (turno que cruza la medianoche)
             .lt('scanned_at', toNZBoundary(addDays(end_date, 2), '00:00:00'))
-        // Orden por (scanned_at, id): el índice de scanned_at ya da el orden y cada
-        // página no reordena la semana entera (con order('id') cada página
-        // ordenaba ~70.000 filas en disco: 150 ms × 70 páginas; ahora ~45 ms)
-        return q.order('scanned_at').order('id').range(from, to)
+        // Orden por (scanned_at, id): lo da el índice de scanned_at
+        return afterScan(q, last).order('scanned_at').order('id').limit(1000)
     })
-    const attendance = await fetchAllRows((from, to) => {
+    const attendance = await fetchAllAfter<Att>(last => {
         const q = recordsClient
             .from('daily_attendance')
-            .select('picker_id, orchard_id, date, check_in, check_out, break_start, break_minutes, corrected_at')
+            .select('id, picker_id, orchard_id, date, check_in, check_out, break_start, break_minutes, corrected_at')
             .is('deleted_at', null)
             // Un día más por cada lado: las cubetas de después de medianoche son
             // del turno que las cubre (que puede ser del día anterior o del siguiente)
             .gte('date', addDays(start_date, -1))
             .lte('date', addDays(end_date, 1))
-        return q.order('id').range(from, to)
+        return (last ? q.gt('id', last.id) : q).order('id').limit(1000)
     })
 
     // 3. Cálculo único (mismo código que la app, _shared/pay-rules.ts):
     //    - horas del día = suma de tramos − un descanso de 30 min NO pagado
     //    - complemento al mínimo POR DÍA (un día bueno no tapa uno malo)
     //    - festivos (Holidays Act 2003 s.50): mínimo × 1.5 ese día
-    type Att = { picker_id: string; orchard_id: string | null; date: string; check_in: string | null; check_out: string | null; break_start: string | null; break_minutes: number | null; corrected_at: string | null }
-    type Ev = { picker_id: string; orchard_id: string | null; variety: string | null; scanned_at: string; quality_grade: string | null }
     // Huerto pedido: solo las personas que trabajaron en él en el rango (con
     // todos sus tramos y cubetas, de cualquier huerto)
     const inRange = (d: string) => d >= start_date && d <= end_date
@@ -251,11 +251,11 @@ export async function computePayroll(
     const endMs = Date.parse(toNZBoundary(addDays(end_date, 1), '00:00:00'))
     const atOrchard = orchard_id
         ? new Set<string>([
-            ...((attendance ?? []) as Att[]).filter(a => a.orchard_id === orchard_id && inRange(a.date.slice(0, 10))).map(a => a.picker_id),
-            ...((events ?? []) as Ev[]).filter(e => e.orchard_id === orchard_id && Date.parse(e.scanned_at) >= startMs && Date.parse(e.scanned_at) < endMs).map(e => e.picker_id),
+            ...attendance.filter(a => a.orchard_id === orchard_id && inRange(a.date.slice(0, 10))).map(a => a.picker_id),
+            ...events.filter(e => e.orchard_id === orchard_id && Date.parse(e.scanned_at) >= startMs && Date.parse(e.scanned_at) < endMs).map(e => e.picker_id),
         ])
         : null
-    const attRows = ((attendance ?? []) as Att[]).filter(a => !atOrchard || atOrchard.has(a.picker_id)).map(a => ({
+    const attRows = attendance.filter(a => !atOrchard || atOrchard.has(a.picker_id)).map(a => ({
         pickerId: a.picker_id,
         orchardId: a.orchard_id,
         date: a.date.slice(0, 10),
@@ -266,7 +266,7 @@ export async function computePayroll(
         // Hoja corregida: un tramo de más de 14 h se paga entero (si no, el tope)
         corrected: correctionCovers(a.corrected_at, a.check_out),
     }))
-    const bucketRows = ((events ?? []) as Ev[]).filter(e => !atOrchard || atOrchard.has(e.picker_id)).map(e => ({
+    const bucketRows = events.filter(e => !atOrchard || atOrchard.has(e.picker_id)).map(e => ({
         pickerId: e.picker_id,
         orchardId: e.orchard_id,
         variety: e.variety,

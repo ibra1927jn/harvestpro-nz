@@ -4,6 +4,7 @@
  * - una entrada rechazada en B (día cerrado) no cierra el turno de A;
  * - la entrada sin red ANTERIOR al turno abierto se guarda sin tocarlo, y su
  *   salida, que llega después, encuentra su propio tramo;
+ * - y si el turno siguiente ya está cerrado, tampoco se queda abierta;
  * - no se ficha a quien RRHH dio de baja antes de esa hora (409), pero sí lo
  *   que trabajó antes de la baja y llega tarde;
  * - anotar solo el descanso no da por revisado un turno de más de 14 h.
@@ -130,6 +131,44 @@ Deno.test({ name: 'manage-attendance: rotation between orchards and late phones'
             const [first, second] = await shifts(w.pickerId)
             same(first.check_out, w.checkIn)
             same(second.check_out, outAt)
+        })
+
+        await t.step('late check-in before a shift that is already closed: it does not stay open', async () => {
+            const closed = async (orchard: string, from: number, to: number) => {
+                const w = await openAt(orchard, from)
+                must(await service.from('daily_attendance').update({ check_out: ago(to) }).eq('id', w.shiftId), 'close')
+                return w
+            }
+            const late = (w: { pickerId: string }, id: string, m: number) => send(tB.token, {
+                action: 'check_in', picker_id: w.pickerId, orchard_id: B, client_id: id, at: ago(m), ...phone(),
+            })
+            const w = await closed(A, 10, 6)
+            const id = crypto.randomUUID()
+            const r = await late(w, id, 16)
+            assertEquals([r.status, r.json.id], [200, id], show(r))
+            let [first, second] = await shifts(w.pickerId)
+            same(first.check_out, w.checkIn)
+            assertEquals([first.check_out_provisional, second.id], [true, w.shiftId])
+            // Si vuelve a entrar ahora se abre su turno, no se queda en el de primera hora
+            const back = await send(tB.token, { action: 'check_in', picker_id: w.pickerId, orchard_id: B })
+            assertEquals([back.status, back.json.already_checked_in], [200, false], show(back))
+            // Su salida real, cuando llega, manda
+            const outAt = ago(12)
+            const out = await send(tB.token, { action: 'check_out', attendance_id: id, picker_id: w.pickerId, at: outAt, ...phone() })
+            assertEquals([out.status, out.json.id, out.json.already_checked_out], [200, id, false], show(out))
+            ;[first, second] = await shifts(w.pickerId)
+            same(first.check_out, outAt)
+            assertEquals([first.check_out_provisional, first.notes], [false, null])
+
+            // Dos móviles en el mismo huerto: el que llega tarde la tuvo más rato. Su
+            // salida, posterior a los otros tramos, no se pierde
+            const two = await closed(B, 10, 6)
+            const longId = crypto.randomUUID()
+            await late(two, longId, 16)
+            const leftAt = ago(2)
+            const left = await send(tB.token, { action: 'check_out', attendance_id: longId, picker_id: two.pickerId, at: leftAt, ...phone() })
+            assertEquals([left.status, left.json.id, left.json.already_checked_out], [200, longId, false], show(left))
+            same((await shifts(two.pickerId))[0].check_out, leftAt)
         })
 
         await t.step('a corrected check-out is final: the late one does not move it', async () => {

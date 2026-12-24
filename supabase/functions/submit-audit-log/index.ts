@@ -9,6 +9,22 @@ import {
 } from '../_shared/security.ts'
 import { dbFailure } from '../_shared/errors.ts'
 
+/** Lo que se guarda como mucho de los detalles de un evento (caracteres) */
+const MAX_DETAILS = 20_000
+
+/** Texto que la BD admite: sin el carácter nulo ni medio emoji cortado, y con tope */
+const clean = (text: string, max = 200): string =>
+    new TextDecoder().decode(new TextEncoder().encode(text.slice(0, max))).replaceAll('\u0000', '')
+
+/** Detalles que la BD admite. Uno malo tiraba el lote entero, y el móvil lo reenvía siempre. */
+function cleanDetails(details: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+    if (!details) return undefined
+    // En JSON, el nulo y el medio emoji salen como \uXXXX (también en los nombres de los campos)
+    const text = JSON.stringify(details).replace(/\\\\|\\u(?:0000|d[89a-f]..)/g, m =>
+        m === '\\\\' ? m : m === '\\u0000' ? '' : '\ufffd')
+    return text.length > MAX_DETAILS ? { truncated: true, text: clean(text, MAX_DETAILS) } : JSON.parse(text)
+}
+
 /**
  * submit-audit-log — Server-side audit log ingestion
  *
@@ -49,18 +65,18 @@ serve(async (req) => {
         const enrichedEntries = entries.map(entry => ({
             // action: CHECK INSERT/UPDATE/DELETE/CUSTOM → el evento va en new_values.event
             action: ['INSERT', 'UPDATE', 'DELETE'].includes(entry.action) ? entry.action : 'CUSTOM',
-            table_name: entry.entity_type || entry.event_type || 'app',
+            table_name: clean(entry.entity_type || entry.event_type || 'app'),
             record_id: entry.entity_id && UUID_RE.test(entry.entity_id) ? entry.entity_id : null,
             // Siempre quien envía: la BD rechaza entradas en nombre de otro
             user_id: user.id,
             user_email: user.email,
             new_values: {
-                event: entry.action,
-                event_type: entry.event_type,
+                event: clean(entry.action),
+                event_type: clean(entry.event_type),
                 severity: entry.severity,
                 orchard_id: entry.orchard_id,
-                entity_id: entry.entity_id,
-                details: entry.details,
+                entity_id: entry.entity_id && clean(entry.entity_id),
+                details: cleanDetails(entry.details),
             },
             ip_address: clientIp,
             // Use server timestamp, ignore client timestamp to prevent forgery

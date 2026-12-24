@@ -67,6 +67,16 @@ describe('ManagerSetupWizard', () => {
         expect(onComplete).not.toHaveBeenCalled();
     });
 
+    it('payroll is closing the week: asks to try again, without the database text', async () => {
+        setForDay.mockRejectedValue(new Error('PAY_WEEK_CLOSING: payroll is closing the pay week of 2026-02-10 right now.'));
+        render(<ManagerSetupWizard onComplete={vi.fn()} onCancel={vi.fn()} />);
+        fireEvent.change(screen.getByLabelText(/Today's price per bucket/), { target: { value: '7' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save and start' }));
+        const alert = await screen.findByRole('alert');
+        expect(alert).toHaveTextContent('Payroll is closing this pay week. Try again in a minute.');
+        expect(alert).not.toHaveTextContent('PAY_WEEK_CLOSING');
+    });
+
     it('without blocks links to the orchard setup screen', () => {
         act(() => useHarvestStore.setState({ orchardBlocks: [] }));
         const onOpenStructure = vi.fn();

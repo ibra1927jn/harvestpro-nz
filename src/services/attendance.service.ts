@@ -64,6 +64,8 @@ export interface AttendanceCorrectionItem {
   break_start?: string | null;
   /** Duración del descanso anotado (0–120 min) */
   break_minutes?: number;
+  /** En un lote: updated_at de la hoja que se vio (si cambió después, no se pisa) */
+  current_updated_at?: string;
 }
 
 /** Máximo de fichajes por lote (el mismo que la Edge Function) */
@@ -195,7 +197,9 @@ export const attendanceService = {
     attendanceId: string,
     updates: Omit<AttendanceCorrectionItem, 'attendance_id'>,
     reason: string,
-    adminId: string
+    adminId: string,
+    /** updated_at de la hoja que se vio: si otra persona la cambió después, no se pisa */
+    seenAt?: string
   ): Promise<void> {
     try {
       const { error } = await edgeFunctionsRepository.invoke('manage-attendance', {
@@ -207,6 +211,7 @@ export const attendanceService = {
         ...(updates.break_minutes !== undefined ? { break_minutes: updates.break_minutes } : {}),
         reason,
         admin_id: adminId,
+        ...(seenAt ? { current_updated_at: seenAt } : {}),
       });
 
       if (error) throw new Error(error.message);
@@ -243,6 +248,7 @@ export const attendanceService = {
           ...(item.check_out ? { check_out: item.check_out } : {}),
           ...(item.break_start !== undefined ? { break_start: item.break_start } : {}),
           ...(item.break_minutes !== undefined ? { break_minutes: item.break_minutes } : {}),
+          ...(item.current_updated_at ? { current_updated_at: item.current_updated_at } : {}),
         })),
         reason,
         admin_id: adminId,

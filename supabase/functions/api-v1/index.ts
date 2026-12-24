@@ -19,7 +19,7 @@
  */
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { corsHeaders } from '../_shared/security.ts';
-import { pieceRateOn, nzDateOf } from '../_shared/pay-rules.ts';
+import { pieceRateOn, nzDateOf, round2 } from '../_shared/pay-rules.ts';
 import { loadDailyPieceRates } from '../_shared/piece-rates.ts';
 
 // Metodos HTTP permitidos por este endpoint
@@ -162,7 +162,7 @@ async function handleGetPayroll(supabase: SupabaseClient, orchardId: string) {
     if (b.quality_grade === 'reject') continue;
     const acc = pickerCounts.get(b.picker_id) ?? { count: 0, gross: 0 };
     acc.count += 1;
-    acc.gross = Math.round((acc.gross + pieceRateOn(dailyRates, orchardId, b.variety, nzDateOf(b.scanned_at), fallback)) * 100) / 100;
+    acc.gross = round2(acc.gross + pieceRateOn(dailyRates, orchardId, b.variety, nzDateOf(b.scanned_at), fallback));
     pickerCounts.set(b.picker_id, acc);
   }
 
@@ -179,7 +179,7 @@ async function handleGetPayroll(supabase: SupabaseClient, orchardId: string) {
       piece_rate: pieceRate,
       total_pickers: summary.length,
       total_buckets: summary.reduce((sum, s) => sum + s.bucket_count, 0),
-      total_gross: summary.reduce((sum, s) => sum + s.gross_pay, 0),
+      total_gross: round2(summary.reduce((sum, s) => sum + s.gross_pay, 0)),
       pickers: summary,
     },
     status: 200,

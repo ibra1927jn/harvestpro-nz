@@ -1,6 +1,7 @@
 /**
  * Supabase mínimo en memoria para ejecutar el handler real de una Edge
- * Function: select / insert / update con filtros, y auth.getUser.
+ * Function: select / insert / update con filtros, 1000 filas como máximo por
+ * respuesta (como PostgREST), y auth.getUser.
  */
 export type EdgeRow = Record<string, unknown>;
 
@@ -11,6 +12,7 @@ class EdgeQuery implements PromiseLike<Result> {
     private patch: EdgeRow | null = null;
     private inserted: EdgeRow[] | null = null;
     private mode: 'many' | 'one' | 'maybe' = 'many';
+    private window: [number, number] = [0, 1000];
 
     constructor(private readonly rows: EdgeRow[]) {}
 
@@ -20,6 +22,10 @@ class EdgeQuery implements PromiseLike<Result> {
     eq(col: string, v: unknown): this { this.filters.push(r => r[col] === v); return this; }
     is(col: string, v: unknown): this { this.filters.push(r => (r[col] ?? null) === v); return this; }
     in(col: string, v: readonly unknown[]): this { this.filters.push(r => v.includes(r[col])); return this; }
+    gt(col: string, v: string): this { this.filters.push(r => String(r[col] ?? '') > v); return this; }
+    gte(col: string, v: string): this { this.filters.push(r => String(r[col] ?? '') >= v); return this; }
+    lte(col: string, v: string): this { this.filters.push(r => String(r[col] ?? '') <= v); return this; }
+    range(from: number, to: number): this { this.window = [from, to + 1]; return this; }
     update(patch: EdgeRow): this { this.patch = patch; return this; }
     insert(rows: EdgeRow | EdgeRow[]): this { this.inserted = Array.isArray(rows) ? rows : [rows]; return this; }
     single(): this { this.mode = 'one'; return this; }
@@ -33,7 +39,7 @@ class EdgeQuery implements PromiseLike<Result> {
         const found = this.rows.filter(r => this.filters.every(f => f(r)));
         if (this.patch) for (const r of found) Object.assign(r, this.patch);
         // Copias: el handler no debe ver cambios posteriores en lo que ya leyó
-        const data = found.map(r => ({ ...r }));
+        const data = found.slice(...this.window).map(r => ({ ...r }));
         if (this.mode === 'many') return { data, error: null };
         if (this.mode === 'one' && data.length === 0) return { data: null, error: { message: 'no rows' } };
         return { data: data[0] ?? null, error: null };

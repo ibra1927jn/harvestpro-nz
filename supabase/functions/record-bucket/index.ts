@@ -7,7 +7,7 @@ import {
     checkRateLimit,
     BucketRecordSchema,
 } from '../_shared/security.ts'
-import { AuthError, dbErrorKind, dbFailure } from '../_shared/errors.ts'
+import { AuthError, dbErrorKind, dbFailure, refusalText, rejectionHint } from '../_shared/errors.ts'
 import { z } from 'npm:zod@^4.3.6'
 import { checkScanTime, measuredSkew } from '../_shared/scan-time.ts'
 
@@ -121,7 +121,9 @@ async function insertScan(supabase: any, row: Record<string, unknown> & { scanne
         if (lookupError) return { status: 'retry', reason: error.message }
         // Errores de datos o de permisos (42501: RLS, p. ej. otro huerto o persona
         // archivada) → rechazo definitivo; el resto (BD caída…) → reintentar luego.
-        return { status: dbErrorKind(error) === 'refused' ? 'rejected' : 'retry', reason: error.message }
+        return dbErrorKind(error) === 'refused'
+            ? { status: 'rejected', reason: refusalText(error) }
+            : { status: 'retry', reason: error.message }
     }
     return { status: 'rejected', reason: 'TOO_MANY_SCANS_SAME_SECOND' }
 }
@@ -206,7 +208,7 @@ serve(async (req) => {
                     }
                     ready.push({ idx, row, pickerId, time })
                 } catch (e) {
-                    const msg = e instanceof Error ? e.message : String(e)
+                    const msg = rejectionHint(e)
                     // AuthError aquí = la BD no respondió al buscar la tarjeta (dbFailure)
                     const transient = e instanceof AuthError || msg.startsWith('Badge lookup failed')
                     if (!transient) report('rejected', msg, resolvedPicker)

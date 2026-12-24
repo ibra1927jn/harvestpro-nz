@@ -25,6 +25,8 @@ function nzDayBefore(day: string, n: number): string {
     return d.toISOString().slice(0, 10)
 }
 
+const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
+
 type CheckIn = { id: string; already_checked_in: boolean; closed_shift_id?: string | null }
 
 Deno.test({ name: 'manage-attendance and approve-timesheet', ...testOpts, fn: async t => {
@@ -115,11 +117,16 @@ Deno.test({ name: 'manage-attendance and approve-timesheet', ...testOpts, fn: as
         })
 
         await t.step('correct: corrected_by and audit author are the caller; hours recalculated', async () => {
+            // Un día ya terminado: hoy a las 15:30 puede no haber llegado y eso se rechaza
+            const day = addDays(today, -1)
+            must(await service.from('daily_attendance').update({
+                date: day, check_in: nzTime(day, '06:45'), check_out: nzTime(day, '15:00'),
+            }).eq('id', shiftT), 'yesterday')
             const r = await call('manage-attendance', {
                 token: leaderT.token,
                 body: {
                     action: 'correct', attendance_id: shiftT,
-                    check_in: nzTime(today, '07:00'), check_out: nzTime(today, '15:30'),
+                    check_in: nzTime(day, '07:00'), check_out: nzTime(day, '15:30'),
                     reason: 'Forgot to check out on time', admin_id: managerT.id,
                 },
             })
@@ -157,7 +164,7 @@ Deno.test({ name: 'manage-attendance and approve-timesheet', ...testOpts, fn: as
             })
             assertEquals(r.status, 403, show(r))
             const { data } = must(await service.from('daily_attendance').select('check_out').eq('id', shiftT).single(), 'row')
-            assertEquals(new Date(data!.check_out).toISOString(), nzTime(today, '15:30'))
+            assertEquals(new Date(data!.check_out).toISOString(), nzTime(addDays(today, -1), '15:30'))
         })
 
         type BatchResult = {
@@ -257,17 +264,100 @@ Deno.test({ name: 'manage-attendance and approve-timesheet', ...testOpts, fn: as
             assertEquals(fixed!.corrected_by, managerT.id)
         })
 
+        await t.step('correct: times that cannot be true are refused with their reason (422), nothing written', async () => {
+            const day = addDays(today, -1)
+            const p = await makePicker(orchardT)
+            const { data: s } = must(await service.from('daily_attendance').insert({
+                picker_id: p.id, orchard_id: orchardT, date: day, check_in: nzTime(day, '07:00'), check_out: nzTime(day, '15:00'), status: 'present',
+            }).select('id').single(), 'shift')
+            const { data: open } = must(await service.from('daily_attendance').insert({
+                picker_id: p.id, orchard_id: orchardT, date: today, check_in: minutesAgo(60), status: 'present',
+            }).select('id').single(), 'open')
+            const correct = (id: string, change: Record<string, unknown>) => call('manage-attendance', {
+                token: managerT.token, body: { action: 'correct', attendance_id: id, reason: 'fixing the times', ...change },
+            })
+            // Una salida puesta antes de que llegue: quien se fuera antes ya no podría fichar la suya
+            for (const [id, change, code] of [
+                [open!.id, { check_out: minutesAgo(-60) }, 'TIME_IN_FUTURE'],
+                [open!.id, { check_in: minutesAgo(-60) }, 'TIME_IN_FUTURE'],
+                [s!.id, { check_out: nzTime(day, '06:00') }, 'CHECK_OUT_BEFORE_CHECK_IN'],
+                [s!.id, { check_in: nzTime(addDays(day, -5), '07:00') }, 'CHECK_IN_OTHER_DAY'],
+                [s!.id, { break_start: nzTime(day, '23:00') }, 'BREAK_OUTSIDE_SHIFT'],
+                [s!.id, { break_start: nzTime(addDays(day, -1), '12:00') }, 'BREAK_OUTSIDE_SHIFT'],
+            ] as [string, Record<string, unknown>, string][]) {
+                const r = await correct(id, change)
+                assertEquals(r.status, 422, `${code}: ${show(r)}`)
+                assert(r.text.includes(code), show(r))
+            }
+            const batch = await call<BatchResult>('manage-attendance', { token: managerT.token, body: {
+                action: 'correct_batch', reason: 'fixing the times',
+                items: [{ attendance_id: s!.id, check_out: nzTime(day, '06:00') }, { attendance_id: open!.id, check_out: minutesAgo(1) }],
+            } })
+            assertEquals(batch.json.results.map(x => x.success), [false, true], show(batch))
+            assert(String(batch.json.results[0].error).startsWith('CHECK_OUT_BEFORE_CHECK_IN'), show(batch))
+            const { data } = must(await service.from('daily_attendance').select('check_in, check_out, break_start').eq('id', s!.id).single(), 'row')
+            assertEquals([new Date(data!.check_in).toISOString(), new Date(data!.check_out).toISOString(), data!.break_start], [nzTime(day, '07:00'), nzTime(day, '15:00'), null])
+        })
+
+        await t.step('two people correct the same timesheet: the second is told, the first is not undone', async () => {
+            const day = addDays(today, -1)
+            const p = await makePicker(orchardT)
+            const { data: s } = must(await service.from('daily_attendance').insert({
+                picker_id: p.id, orchard_id: orchardT, date: day, check_in: nzTime(day, '07:00'), check_out: nzTime(day, '15:00'), status: 'present',
+            }).select('id, updated_at').single(), 'shift')
+            // La pantalla manda entrada y salida aunque solo se toque una
+            const send = (who: { token: string }, from: string, to: string, seen: string) => call('manage-attendance', { token: who.token, body: {
+                action: 'correct', attendance_id: s!.id, check_in: nzTime(day, from), check_out: nzTime(day, to), reason: 'fixing the times', current_updated_at: seen,
+            } })
+            const times = async () => {
+                const { data } = must(await service.from('daily_attendance').select('check_in, check_out, updated_at').eq('id', s!.id).single(), 'row')
+                return { seen: data!.updated_at as string, times: [data!.check_in, data!.check_out].map(x => new Date(x).toISOString()) }
+            }
+            const admin = { token: await seededToken('admin') }
+            const first = await send(managerT, '06:30', '15:00', s!.updated_at)
+            assertEquals(first.status, 200, show(first))
+            const stale = await send(admin, '07:00', '16:00', s!.updated_at)
+            assertEquals(stale.status, 409, show(stale))
+            assert(stale.text.includes('TIMESHEET_CHANGED'), show(stale))
+            assertEquals((await times()).times, [nzTime(day, '06:30'), nzTime(day, '15:00')])
+            // La misma corrección reenviada (respuesta perdida) no es un conflicto
+            const again = await send(managerT, '06:30', '15:00', s!.updated_at)
+            assertEquals(again.status, 200, show(again))
+            // A la vez y con la misma versión: solo entra una
+            for (let i = 0; i < 5; i++) {
+                const { seen } = await times()
+                const both = await Promise.all([send(managerT, `05:1${i}`, '15:00', seen), send(admin, '07:00', `16:1${i}`, seen)])
+                assertEquals(both.map(r => r.status).sort(), [200, 409], both.map(show).join(' '))
+                const won = both[0].status === 200 ? [nzTime(day, `05:1${i}`), nzTime(day, '15:00')] : [nzTime(day, '07:00'), nzTime(day, `16:1${i}`)]
+                assertEquals((await times()).times, won)
+            }
+            // En lote, igual: la que otra persona cambió se queda como está y las demás se corrigen
+            const other = await makePicker(orchardT)
+            const { data: s2 } = must(await service.from('daily_attendance').insert({
+                picker_id: other.id, orchard_id: orchardT, date: day, check_in: nzTime(day, '07:00'), check_out: nzTime(day, '15:00'), status: 'present',
+            }).select('id, updated_at').single(), 'shift')
+            const before = await times()
+            const batch = await call('manage-attendance', { token: managerT.token, body: {
+                action: 'correct_batch', reason: 'everyone left at two',
+                items: [s!, s2!].map(x => ({ attendance_id: x.id, check_out: nzTime(day, '14:00'), current_updated_at: x.updated_at })),
+            } })
+            const results = (batch.json as { results: { success: boolean; error?: string }[] }).results
+            assertEquals(results.map(r => r.success), [false, true], show(batch))
+            assert(results[0].error?.includes('TIMESHEET_CHANGED'), show(batch))
+            assertEquals(await times(), before)
+        })
+
         await t.step('correct_batch: validation (empty batch, short reason) → 400 without touching anything', async () => {
             const empty = await call('manage-attendance', {
                 token: leaderT.token, body: { action: 'correct_batch', reason: 'Nothing here', items: [] },
             })
             assertEquals(empty.status, 400, show(empty))
             const short = await call('manage-attendance', {
-                token: leaderT.token, body: { action: 'correct_batch', reason: 'x', items: [{ attendance_id: shiftT, check_out: nzTime(today, '20:00') }] },
+                token: leaderT.token, body: { action: 'correct_batch', reason: 'x', items: [{ attendance_id: shiftT, check_out: nzTime(addDays(today, -1), '20:00') }] },
             })
             assertEquals(short.status, 400, show(short))
             const { data } = must(await service.from('daily_attendance').select('check_out').eq('id', shiftT).single(), 'row')
-            assertEquals(new Date(data!.check_out).toISOString(), nzTime(today, '15:30'))
+            assertEquals(new Date(data!.check_out).toISOString(), nzTime(addDays(today, -1), '15:30'))
         })
 
         await t.step('approve-timesheet: approver is the caller, even if the body names someone else', async () => {
@@ -364,23 +454,24 @@ Deno.test({ name: 'manage-attendance and approve-timesheet', ...testOpts, fn: as
             const { count } = await service.from('daily_attendance').select('id', { count: 'exact', head: true }).eq('picker_id', teamed.id)
             assertEquals(count, 0)
 
+            const worked = addDays(today, -1)
             const { data: att } = must(await service.from('daily_attendance').insert({
-                picker_id: teamed.id, orchard_id: orchardT, date: today,
-                check_in: nzTime(today, '07:00'), check_out: nzTime(today, '15:00'), status: 'present',
+                picker_id: teamed.id, orchard_id: orchardT, date: worked,
+                check_in: nzTime(worked, '07:00'), check_out: nzTime(worked, '15:00'), status: 'present',
             }).select('id').single(), 'teamed attendance')
             const corr = await call('manage-attendance', {
                 token: leaderT.token,
-                body: { action: 'correct', attendance_id: att!.id, check_out: nzTime(today, '18:00'), reason: 'Not my team' },
+                body: { action: 'correct', attendance_id: att!.id, check_out: nzTime(worked, '18:00'), reason: 'Not my team' },
             })
             assertEquals(corr.status, 403, show(corr))
             const out = await call('manage-attendance', { token: leaderT.token, body: { action: 'check_out', attendance_id: att!.id } })
             assertEquals(out.status, 403, show(out))
             const { data } = must(await service.from('daily_attendance').select('check_out').eq('id', att!.id).single(), 'teamed')
-            assertEquals(new Date(data!.check_out).toISOString(), nzTime(today, '15:00'))
+            assertEquals(new Date(data!.check_out).toISOString(), nzTime(worked, '15:00'))
             // Su team leader sí
             const own = await call('manage-attendance', {
                 token: leaderT2.token,
-                body: { action: 'correct', attendance_id: att!.id, check_out: nzTime(today, '16:00'), reason: 'Left at four' },
+                body: { action: 'correct', attendance_id: att!.id, check_out: nzTime(worked, '16:00'), reason: 'Left at four' },
             })
             assertEquals(own.status, 200, show(own))
         })
@@ -390,7 +481,7 @@ Deno.test({ name: 'manage-attendance and approve-timesheet', ...testOpts, fn: as
             assertEquals(before!.verified_by, managerT.id)
             const r = await call('manage-attendance', {
                 token: leaderT.token,
-                body: { action: 'correct', attendance_id: shiftT, check_out: nzTime(today, '15:45'), reason: 'Real check-out time' },
+                body: { action: 'correct', attendance_id: shiftT, check_out: nzTime(addDays(today, -1), '15:45'), reason: 'Real check-out time' },
             })
             assertEquals(r.status, 200, show(r))
             const { data } = must(await service.from('daily_attendance').select('verified_by, verified_at').eq('id', shiftT).single(), 'a')
@@ -465,6 +556,26 @@ Deno.test({ name: 'manage-attendance and approve-timesheet', ...testOpts, fn: as
             assertEquals(stale.status, 400, show(stale))
             const unknown = await call('approve-timesheet', { token: managerT.token, body: { attendance_id: crypto.randomUUID() } })
             assertEquals(unknown.status, 400, show(unknown))
+            // Una versión que no es una fecha no se salta la comprobación
+            const broken = await call('approve-timesheet', { token: managerT.token, body: { attendance_id: shiftT, current_updated_at: 'yesterday' } })
+            assertEquals(broken.status, 400, show(broken))
+        })
+
+        await t.step('approve-timesheet: the same batch sent twice (lost answer) is done, a changed timesheet is a conflict', async () => {
+            const people = [await makePicker(orchardT), await makePicker(orchardT)]
+            const { data } = must(await service.from('daily_attendance').insert(people.map(p => ({
+                picker_id: p.id, orchard_id: orchardT, date: '2016-02-11', status: 'present',
+                check_in: '2016-02-10T18:00:00Z', check_out: '2016-02-11T02:00:00Z',
+            }))).select('id, updated_at'), 'shifts')
+            const items = data!.map(r => ({ attendance_id: r.id as string, current_updated_at: r.updated_at as string }))
+            const send = () => call<{ results: { status: string; reason?: string }[] }>('approve-timesheet', { token: managerT.token, body: { items } })
+            must(await service.from('daily_attendance').update({ check_out: '2016-02-11T04:00:00Z' }).eq('id', items[1].attendance_id), 'corrected meanwhile')
+            for (const time of ['first', 'again']) {
+                const r = await send()
+                assertEquals(r.json.results?.map(x => x.status), ['approved', 'conflict'], `${time}: ${show(r)}`)
+            }
+            const { data: rows } = must(await service.from('daily_attendance').select('id, verified_by').in('id', items.map(i => i.attendance_id)), 'rows')
+            assertEquals(items.map(i => rows!.find(r => r.id === i.attendance_id)!.verified_by), [managerT.id, null])
         })
     } finally {
         await cleanupAll()

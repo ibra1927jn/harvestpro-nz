@@ -6,7 +6,7 @@
  */
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { z } from 'npm:zod@^4.3.6';
-import { AuthError, dbFailure, sessionFailure, toStatusError } from './errors.ts';
+import { AuthError, dbFailure, rejectionHint, sessionFailure, toStatusError } from './errors.ts';
 
 export { AuthError };
 
@@ -203,12 +203,11 @@ export function errorResponse(error: unknown, origin: string | null, context: st
   console.error(`[${context}] Error:`, error);
 
   const known = toStatusError(error);
-  const message = (error as { message?: unknown } | null)?.message;
 
   return new Response(
     JSON.stringify(known
       ? { error: known.message }
-      : { error: 'Request failed. Check parameters and try again.', hint: typeof message === 'string' ? message : 'Unknown error' }),
+      : { error: 'Request failed. Check parameters and try again.', hint: rejectionHint(error) }),
     {
       status: known?.status ?? 400,
       headers: {
@@ -237,9 +236,10 @@ export function jsonResponse(data: unknown, origin: string | null, status = 200)
 export const PayrollInputSchema = z.object({
   // Sin orchard_id = nómina de la empresa (todos los huertos, suma por persona)
   orchard_id: z.string().uuid('orchard_id must be a valid UUID').optional(),
-  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'start_date must be YYYY-MM-DD'),
-  end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'end_date must be YYYY-MM-DD'),
-});
+  start_date: z.iso.date('start_date must be a real date (YYYY-MM-DD)'),
+  end_date: z.iso.date('end_date must be a real date (YYYY-MM-DD)'),
+  // Al revés salía una nómina de $0 sin avisar
+}).refine(p => p.end_date >= p.start_date, 'end_date must not be before start_date');
 
 // Anomaly Detection
 export const AnomalyInputSchema = z.object({
@@ -287,6 +287,11 @@ export const AttendanceBreakSchema = z.object({
   ...DeviceClockFields,
 });
 
+// Con tope: va a la auditoría de cada fichaje
+const correctionReason = z.string()
+  .min(5, 'Correction reason must be at least 5 characters')
+  .max(500, 'Correction reason must be at most 500 characters');
+
 export const AttendanceCorrectionSchema = z.object({
   action: z.literal('correct'),
   attendance_id: z.string().uuid('attendance_id must be a valid UUID'),
@@ -298,7 +303,9 @@ export const AttendanceCorrectionSchema = z.object({
   break_start: z.string().datetime({ offset: true }).nullable().optional(),
   // Cuánto duró el descanso (CHECK de la tabla: 0–120)
   break_minutes: z.number().int().min(0).max(120).optional(),
-  reason: z.string().min(5, 'Correction reason must be at least 5 characters'),
+  // Versión de la hoja que se vio (updated_at): si cambió después, no se pisa
+  current_updated_at: z.string().datetime({ offset: true }).optional(),
+  reason: correctionReason,
   // Se ignora: quien corrige es siempre quien llama (antes se guardaba este id)
   admin_id: z.string().optional(),
 });
@@ -311,6 +318,7 @@ export const AttendanceBatchItemSchema = z.object({
   check_out: z.string().datetime({ offset: true }).optional(),
   break_start: z.string().datetime({ offset: true }).nullable().optional(),
   break_minutes: z.number().int().min(0).max(120).optional(),
+  current_updated_at: z.string().datetime({ offset: true }).optional(),
 });
 
 /** Máximo de fichajes por lote (un día de un huerto grande cabe de sobra) */
@@ -321,11 +329,8 @@ export const AttendanceBatchCorrectionSchema = z.object({
   items: z.array(AttendanceBatchItemSchema)
     .min(1, 'At least one item is required')
     .max(ATTENDANCE_BATCH_MAX, `At most ${ATTENDANCE_BATCH_MAX} items per batch`),
-  // Un solo motivo para todo el lote (va a la auditoría de cada fichaje);
-  // mismo mínimo que `correct`, con tope para no inflar N filas de auditoría
-  reason: z.string()
-    .min(5, 'Correction reason must be at least 5 characters')
-    .max(500, 'Correction reason must be at most 500 characters'),
+  // Un solo motivo para todo el lote (va a la auditoría de cada fichaje)
+  reason: correctionReason,
   // Se ignora: quien corrige es siempre quien llama
   admin_id: z.string().optional(),
 });
@@ -343,7 +348,7 @@ export const BucketRecordSchema = z.object({
   picker_id: z.string().min(1, 'picker_id is required'),
   orchard_id: z.string().uuid('orchard_id must be a valid UUID'),
   row_number: z.number().int().positive().optional(),
-  quality_grade: z.string().optional(),
+  quality_grade: z.enum(['A', 'B', 'C', 'reject']).optional(),
   bin_id: z.string().optional(),
   scanned_by: z.string().uuid('scanned_by must be a valid UUID').optional(),
   scanned_at: z.string().optional(),
@@ -399,7 +404,7 @@ export const TimesheetApprovalSchema = z.object({
   // Se ignora: quien aprueba es siempre quien llama. La pantalla de Nómina
   // manda 'current_user' (no es un UUID) y antes toda aprobación daba 400.
   verified_by: z.string().optional(),
-  current_updated_at: z.string().optional(),
+  current_updated_at: z.string().datetime({ offset: true }).optional(),
 }).superRefine((v, ctx) => {
   // Rechazar vuelve la hoja a quien la corrige: sin motivo no sabe qué cambiar (B10)
   if (v.decision === 'reject' && (!v.reason || v.reason.length < 3 || v.reason.length > 200)) {
@@ -412,7 +417,7 @@ export const TimesheetApprovalSchema = z.object({
 export const TimesheetBatchApprovalSchema = z.object({
   items: z.array(z.object({
     attendance_id: z.string().uuid('attendance_id must be a valid UUID'),
-    current_updated_at: z.string().optional(),
+    current_updated_at: z.string().datetime({ offset: true }).optional(),
   })).min(1).max(500),
 });
 
@@ -420,13 +425,14 @@ export const AuditLogEntrySchema = z.object({
   event_type: z.string().min(1),
   severity: z.enum(['info', 'warning', 'error', 'critical']),
   action: z.string().min(1),
-  user_id: z.string().uuid().optional(),
-  user_email: z.string().email().optional(),
-  orchard_id: z.string().uuid().optional(),
-  entity_type: z.string().optional(),
-  entity_id: z.string().optional(),
-  details: z.record(z.string(), z.unknown()).optional(),
-  created_at: z.string().optional(),
+  // Quién y cuándo los pone el servidor; un dato opcional raro se deja fuera: no tira el lote
+  user_id: z.unknown().optional(),
+  user_email: z.unknown().optional(),
+  orchard_id: z.string().uuid().optional().catch(undefined),
+  entity_type: z.string().optional().catch(undefined),
+  entity_id: z.string().optional().catch(undefined),
+  details: z.record(z.string(), z.unknown()).optional().catch(undefined),
+  created_at: z.unknown().optional(),
 });
 
 export const AuditLogBatchSchema = z.object({

@@ -20,7 +20,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { gatewayService } from '@/services/gateway.service';
-import { edgeFunctionsRepository } from './edge-functions.repository';
+import { edgeFunctionsRepository, readableError } from './edge-functions.repository';
 
 describe('edgeFunctionsRepository.invoke', () => {
     beforeEach(() => {
@@ -98,5 +98,24 @@ describe('edgeFunctionsRepository.invoke', () => {
         await edgeFunctionsRepository.invoke('x', {});
         const [fnArg] = spy.mock.calls[0];
         expect(typeof fnArg).toBe('function');
+    });
+});
+
+describe('readableError', () => {
+    const failed = (status: number, body: unknown) => readableError({
+        name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code',
+        context: new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }),
+    }, 'approve-timesheet');
+
+    it('a 503 with its own code keeps the reason and is still retried', async () => {
+        const e = await failed(503, { error: 'PAY_WEEK_CLOSING: payroll is closing this pay week right now.' });
+        expect(e.message).toBe('PAY_WEEK_CLOSING: payroll is closing this pay week right now. (503)');
+        expect(gatewayService.classifyError(e)).toMatchObject({ retryable: true, status: 503 });
+    });
+
+    it('any other 5xx body (gateway page, text without code) is not shown', async () => {
+        for (const body of ['<html>502 Bad Gateway</html>', { error: 'relation does not exist' }, {}]) {
+            expect((await failed(502, body)).message).toBe('Edge Function returned a non-2xx status code (502)');
+        }
     });
 });

@@ -271,6 +271,98 @@ describe('TimesheetEditor', () => {
         expect(mockCorrectAttendance.mock.calls.at(-1)![1]).not.toHaveProperty('break_start');
     });
 
+    it('someone else corrected it meanwhile: says so and shows their version', async () => {
+        const seen = '2026-03-10T03:00:00.123+00:00';
+        mockGetAttendanceByDate.mockResolvedValue([{ ...mockRecords[0], updated_at: seen }]);
+        mockCorrectAttendance.mockRejectedValueOnce(new Error('TIMESHEET_CHANGED: someone changed this timesheet meanwhile. Refresh and try again.'));
+        render(<TimesheetEditor orchardId="o1" />);
+        await waitFor(() => screen.getByText('Alice Smith'));
+        fireEvent.click(screen.getByLabelText("Edit Alice Smith's timesheet"));
+        fireEvent.change(screen.getByPlaceholderText('Reason for correction *'), { target: { value: 'Left earlier' } });
+        fireEvent.change(screen.getByTitle('Check-out time'), { target: { value: '14:00' } });
+        mockGetAttendanceByDate.mockResolvedValue([{ ...mockRecords[0], check_in: '2026-03-10T06:30:00+13:00' }]);
+        fireEvent.click(screen.getByLabelText('Save correction'));
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Someone changed this timesheet meanwhile. Check it and try again.', 'warning'));
+        expect(mockCorrectAttendance.mock.calls.at(-1)![4]).toBe(seen);
+        await waitFor(() => screen.getByText('06:30'));
+        expect(screen.queryByLabelText('Save correction')).toBeNull();
+    });
+
+    it('the list refreshes live while editing: the version sent is the one the form was filled from', async () => {
+        const seen = '2026-03-10T03:00:00.123+00:00';
+        mockGetAttendanceByDate.mockResolvedValue([{ ...mockRecords[0], updated_at: seen }]);
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        try {
+            render(<TimesheetEditor orchardId="o1" />);
+            await waitFor(() => screen.getByText('Alice Smith'));
+            fireEvent.click(screen.getByLabelText("Edit Alice Smith's timesheet"));
+            // Otra persona corrige la entrada y la lista se recarga sola con su versión
+            mockGetAttendanceByDate.mockResolvedValue([{ ...mockRecords[0], check_in: '2026-03-10T06:30:00+13:00', updated_at: '2026-03-10T04:00:00.456+00:00' }]);
+            act(() => { useHarvestStore.setState({ attendanceChangedAt: Date.now() }); });
+            await act(async () => { await vi.advanceTimersByTimeAsync(LIVE_REFRESH_MIN_MS); });
+            await waitFor(() => expect(mockGetAttendanceByDate).toHaveBeenCalledTimes(2));
+
+            fireEvent.change(screen.getByPlaceholderText('Reason for correction *'), { target: { value: 'Left earlier' } });
+            fireEvent.change(screen.getByTitle('Check-out time'), { target: { value: '14:00' } });
+            fireEvent.click(screen.getByLabelText('Save correction'));
+            await waitFor(() => expect(mockCorrectAttendance).toHaveBeenCalled());
+            // El formulario sigue con las 07:00 de antes: con la versión nueva desharía la corrección
+            expect(mockCorrectAttendance.mock.calls[0][4]).toBe(seen);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('a batch that hits a timesheet someone else changed says why that one was not corrected', async () => {
+        mockCorrectAttendanceBatch.mockResolvedValueOnce({
+            success: false, total: 3, succeeded: 2, failed: 1,
+            results: [
+                { index: 0, attendance_id: 'att1', success: false, error: 'TIMESHEET_CHANGED: someone changed this timesheet meanwhile. Refresh and try again.' },
+                { index: 1, attendance_id: 'att2', success: true },
+                { index: 2, attendance_id: 'att3', success: true },
+            ],
+        });
+        render(<TimesheetEditor orchardId="o1" />);
+        await waitFor(() => screen.getByText('Alice Smith'));
+        fireEvent.click(screen.getByLabelText('Select all timesheets'));
+        const panel = screen.getByRole('region', { name: /Correct \d timesheets/ });
+        fireEvent.change(within(panel).getByLabelText('Check-Out'), { target: { value: '14:00' } });
+        fireEvent.change(screen.getByPlaceholderText('Reason for all corrections *'), { target: { value: 'Everyone left at two' } });
+        fireEvent.click(screen.getByRole('button', { name: /^Apply to/ }));
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(
+            '2 corrected, 1 failed (still selected). Someone changed this timesheet meanwhile. Check it and try again.', 'warning'));
+    });
+
+    it('a time that has not arrived yet, or a break outside the shift, is explained and not sent', async () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-10T16:00:00+13:00') });
+        try {
+            mockGetAttendanceByDate.mockResolvedValue(mockRecords);
+            render(<TimesheetEditor orchardId="o1" />);
+            await waitFor(() => screen.getByText('Alice Smith'));
+            fireEvent.click(screen.getByLabelText("Edit Alice Smith's timesheet"));
+            fireEvent.change(screen.getByPlaceholderText('Reason for correction *'), { target: { value: 'Fixing times' } });
+            fireEvent.change(screen.getByTitle('Check-out time'), { target: { value: '18:00' } });
+            fireEvent.click(screen.getByLabelText('Save correction'));
+            expect(mockShowToast).toHaveBeenLastCalledWith('That time has not arrived yet.', 'warning');
+            fireEvent.change(screen.getByTitle('Check-out time'), { target: { value: '15:00' } });
+            fireEvent.change(screen.getByTitle('Break start time'), { target: { value: '15:30' } });
+            fireEvent.click(screen.getByLabelText('Save correction'));
+            expect(mockShowToast).toHaveBeenLastCalledWith('The break must be inside the shift.', 'warning');
+            fireEvent.click(screen.getByLabelText('Cancel edit'));
+
+            fireEvent.click(screen.getByLabelText('Select all timesheets'));
+            const panel = screen.getByRole('region', { name: /Correct \d timesheets/ });
+            fireEvent.change(within(panel).getByLabelText('Check-Out'), { target: { value: '18:00' } });
+            fireEvent.change(screen.getByPlaceholderText('Reason for all corrections *'), { target: { value: 'Everyone left at six' } });
+            fireEvent.click(screen.getByRole('button', { name: /^Apply to/ }));
+            expect(mockShowToast).toHaveBeenLastCalledWith('That time has not arrived yet.', 'warning');
+            expect(mockCorrectAttendance).not.toHaveBeenCalled();
+            expect(mockCorrectAttendanceBatch).not.toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     // money-9
     it('a shift that ends after midnight shows +1 day and can be corrected', async () => {
         mockGetAttendanceByDate.mockResolvedValue([

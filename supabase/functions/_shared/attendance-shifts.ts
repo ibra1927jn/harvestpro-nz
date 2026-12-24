@@ -40,6 +40,9 @@ export function nzDate(iso: string): string {
 
 const ms = (iso: string) => Date.parse(iso)
 
+/** Turno que no existe o está borrado: definitivo, y quien fichó lo ve en sus fallidos */
+export const shiftNotFound = () => new AuthError('SHIFT_NOT_FOUND: this check-in was not found (it may have been deleted).', 404)
+
 /** ¿Cae `at` dentro de un tramo cuya salida puso el servidor? Entonces aún admite descansos y su salida real */
 export function insideProvisional(shift: ShiftRow, at: string): boolean {
     return shift.check_out_provisional && shift.check_out !== null && ms(at) < ms(shift.check_out)
@@ -58,14 +61,14 @@ export function confirmedCheckOut(shift: ShiftRow): Record<string, unknown> {
  * alcance lo comprueba después assertCanTouchPicker (403) y la escritura va
  * con el JWT de quien llama (RLS).
  *
- * El tramo por id. Si terminó de forma provisional porque la persona ya estaba
- * fichada en ESE huerto (dos móviles), lo posterior es del tramo que sigue.
- * Si el id no existe y viene pickerId (la entrada sin red se encontró con un
- * tramo ya abierto y no creó el suyo), el tramo abierto de esa persona ese
- * día, nunca uno que empezó después de `at`.
+ * El tramo por id (borrado = no existe). Si terminó de forma provisional porque
+ * la persona ya estaba fichada en ESE huerto (dos móviles), lo posterior es del
+ * tramo que sigue. Si el id no existe y viene pickerId (la entrada sin red se
+ * encontró con un tramo ya abierto y no creó el suyo), el tramo abierto de esa
+ * persona ese día, nunca uno que empezó después de `at`.
  */
 export async function findShift(db: Db, id: string, pickerId: string | undefined, at: string): Promise<ShiftRow> {
-    const { data, error } = await db.from('daily_attendance').select(SHIFT_COLUMNS).eq('id', id).maybeSingle()
+    const { data, error } = await db.from('daily_attendance').select(SHIFT_COLUMNS).eq('id', id).is('deleted_at', null).maybeSingle()
     if (error) throw dbFailure('Shift lookup failed', error)
     const byId = data as ShiftRow | null
     const goesOn = byId !== null && byId.check_out_provisional && !insideProvisional(byId, at)
@@ -73,16 +76,19 @@ export async function findShift(db: Db, id: string, pickerId: string | undefined
 
     const person = byId?.picker_id ?? pickerId
     if (person) {
-        let query = db.from('daily_attendance').select(SHIFT_COLUMNS)
+        // Como mucho hay uno abierto por persona y día (índice único)
+        const { data, error: openErr } = await db.from('daily_attendance').select(SHIFT_COLUMNS)
             .eq('picker_id', person).eq('date', byId?.date ?? nzDate(at)).is('check_out', null).is('deleted_at', null)
-            .lte('check_in', at)
-        if (byId) query = query.eq('orchard_id', byId.orchard_id)
-        const { data: open, error: openErr } = await query.order('check_in', { ascending: false }).limit(1).maybeSingle()
+            .lte('check_in', at).order('check_in', { ascending: false }).limit(1).maybeSingle()
         if (openErr) throw dbFailure('Shift lookup failed', openErr)
-        if (open) return open as ShiftRow
+        const open = data as ShiftRow | null
+        if (open && (!byId || open.orchard_id === byId.orchard_id)) return open
+        // Entró tarde delante de un turno ya cerrado: nada más va a recoger lo que
+        // hizo después, así que para su móvil sigue abierto (el solape se paga una vez)
+        if (!open && byId?.notes === EARLIER_SHIFT_NOTE) return { ...byId, check_out: null }
     }
     if (byId) return byId
-    throw new AuthError('SHIFT_NOT_FOUND: this check-in was not found (it may have been deleted).', 404)
+    throw shiftNotFound()
 }
 
 export interface PersonRow {
@@ -171,10 +177,11 @@ export async function checkIn(admin: Db, asUser: Db, input: CheckInInput, retry 
 
     // Reintento desde la cola: ese tramo ya se creó
     if (clientId) {
-        const { data: same, error } = await admin.from('daily_attendance').select('id, picker_id').eq('id', clientId).maybeSingle()
+        const { data: same, error } = await admin.from('daily_attendance').select('id, picker_id, deleted_at').eq('id', clientId).maybeSingle()
         if (error) throw dbFailure('Shift lookup failed', error)
         if (same) {
             if (same.picker_id !== pickerId) throw new AuthError('client_id belongs to another person', 409)
+            if (same.deleted_at) throw shiftNotFound()
             return { id: same.id, alreadyCheckedIn: true, closedShiftId: null }
         }
     }
@@ -226,10 +233,10 @@ export async function checkIn(admin: Db, asUser: Db, input: CheckInInput, retry 
         return { id: id as string, alreadyCheckedIn: false, closedShiftId: open.id }
     }
 
-    // El abierto empezó DESPUÉS de esta hora: este fichaje llega tarde. No se toca
-    // el abierto; este tramo entra terminado donde empieza el siguiente, hasta que
-    // llegue su salida (findShift / check_out).
-    const next = open ? shifts.find(s => s.check_in && ms(s.check_in) > ms(at)) : undefined
+    // Hay un tramo (abierto o ya cerrado) que empezó DESPUÉS de esta hora: este
+    // fichaje llega tarde. No se toca aquel; este entra terminado donde empieza el
+    // siguiente, hasta que llegue su salida (findShift / check_out).
+    const next = shifts.find(s => s.check_in && ms(s.check_in) > ms(at))
     const { data: created, error } = await asUser.from('daily_attendance').insert({
         ...(clientId ? { id: clientId } : {}),
         picker_id: pickerId,

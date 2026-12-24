@@ -44,10 +44,25 @@ export function dbErrorKind(error: DbError): DbErrorKind {
   return 'unavailable';
 }
 
+/**
+ * Motivo de un rechazo de la BD para quien lo lee: tal cual si lo escribimos
+ * nosotros (RAISE de un trigger) o si es de permisos (el móvil reconoce el de
+ * RLS, queueOwner.ts). El del motor nombra tablas y reglas: solo va al log.
+ */
+export function refusalText(error: DbError): string {
+  const code = error.code ?? '';
+  const message = error.message ?? '';
+  const ours = !/^(22|23)/.test(code)
+    || (/^(22023|23503|23505|23514)$/.test(code) && !message.includes(' violates '));
+  if (ours) return message || 'unknown error';
+  console.error(`Refused by the database: ${code} ${message}`);
+  return 'some data is invalid or refers to something that no longer exists.';
+}
+
 /** Error de la BD → error con su estado (503 / 401), o el 400 de siempre con `context` delante */
 export function dbFailure(context: string, error: DbError): Error {
   const kind = dbErrorKind(error);
-  if (kind === 'refused') return new Error(`${context}: ${error.message ?? 'unknown error'}`);
+  if (kind === 'refused') return new Error(`${context}: ${refusalText(error)}`);
   // El detalle, solo en el log del servidor
   console.error(`${context}: ${error.code || 'no code'} ${error.message ?? ''}`);
   return kind === 'expired-session'
@@ -70,6 +85,18 @@ export function toStatusError(error: unknown): AuthError | null {
   // TypeError: red caída (fetch) o un fallo nuestro; nunca un rechazo de los datos
   if (error instanceof TypeError) return new AuthError(UNAVAILABLE_MESSAGE, 503);
   return null;
+}
+
+/** Motivo de un rechazo normal (400), en una frase */
+export function rejectionHint(error: unknown): string {
+  if (isDbError(error)) return refusalText(error);
+  const { issues, message } = (error ?? {}) as { issues?: { path: PropertyKey[]; message: string }[]; message?: unknown };
+  // Zod: su `message` es la lista entera en JSON; basta el primer fallo y su campo
+  if (Array.isArray(issues) && issues.length > 0) {
+    const field = issues[0].path.map(String).join('.');
+    return field && !issues[0].message.includes(String(issues[0].path.at(-1))) ? `${field}: ${issues[0].message}` : issues[0].message;
+  }
+  return typeof message === 'string' ? message : 'Unknown error';
 }
 
 /** getUser() falló: ¿token malo (401) o servidor de cuentas caído / saturado (503)? */
