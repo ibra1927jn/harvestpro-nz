@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 
 vi.mock('@/utils/csvParser', () => ({
     parseCSV: vi.fn().mockReturnValue({ rows: [], errors: [], warnings: [] }),
@@ -15,10 +15,6 @@ vi.mock('@/services/picker.service', () => ({
     pickerService: {
         bulkImport: vi.fn().mockResolvedValue({ imported: 0, errors: [] }),
     },
-}));
-
-vi.mock('@/hooks/useToast', () => ({
-    useToast: () => ({ showToast: vi.fn() }),
 }));
 
 vi.mock('@/components/ui/ModalOverlay', () => ({
@@ -51,6 +47,13 @@ describe('ImportCSVModal Integration', () => {
         render(React.createElement(ImportCSVModal, defaultProps));
         screen.getByTestId('close-modal').click();
         expect(defaultProps.onClose).toHaveBeenCalled();
+    });
+
+    it('says on the screen that the file is not a CSV', () => {
+        const { container } = render(React.createElement(ImportCSVModal, defaultProps));
+        const input = container.ownerDocument.querySelector('input[type=file]') as HTMLInputElement;
+        fireEvent.change(input, { target: { files: [new File(['x'], 'people.xlsx')] } });
+        expect(screen.getByText('Please select a CSV file (.csv)')).toBeDefined();
     });
 
     it('does not render when not open', () => {

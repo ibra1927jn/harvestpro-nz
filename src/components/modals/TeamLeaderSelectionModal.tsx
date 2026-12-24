@@ -3,6 +3,7 @@ import { userService } from '../../services/user.service';
 import { logger } from '@/utils/logger';
 import { useToast } from '@/hooks/useToast';
 import ModalOverlay from '@/components/ui/ModalOverlay';
+import Toast from '@/components/ui/Toast';
 import {
     batchAssignToast,
     countRole,
@@ -22,7 +23,8 @@ interface TeamLeaderSelectionModalProps {
     isOpen?: boolean;
     onClose: () => void;
     orchardId?: string;
-    onAdd: (userId: string) => void;
+    /** Cierra y relee los equipos; `message` = lo que se ha hecho */
+    onAdd: (message: string) => void;
     onRemoveUser?: (userId: string) => Promise<void>;
     selectedLeaderIds?: string[];
     onSave?: (ids: string[]) => void;
@@ -46,7 +48,9 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
     const [confirmUnlinkId, setConfirmUnlinkId] = useState<string | null>(null);
-    const { showToast } = useToast();
+    const { toast, showToast, hideToast } = useToast();
+    /** Se ha vinculado a alguien: al cerrar hay que releer los equipos */
+    const [linkedSome, setLinkedSome] = useState(false);
     const searchRef = useRef<HTMLInputElement>(null);
 
     // Focus search input after mount (delayed to override ModalOverlay's dialog focus)
@@ -105,7 +109,7 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
         if (!orchardId || selectedIds.size === 0) return;
         setAssigning(true);
         let successCount = 0;
-        let failCount = 0;
+        const failed = new Set<string>();
 
         for (const userId of selectedIds) {
             try {
@@ -113,17 +117,24 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
                 successCount++;
             } catch (error) {
                 logger.error(`Error assigning staff ${userId}:`, error);
-                failCount++;
+                failed.add(userId);
             }
         }
 
-        const toast = batchAssignToast(successCount, failCount);
-        showToast(toast.message, toast.type);
-
         setAssigning(false);
-        onAdd(''); // trigger refresh
-        onClose();
+        const result = batchAssignToast(successCount, failed.size);
+        if (failed.size === 0) {
+            onAdd(result.message);
+            return;
+        }
+        // Alguien no se ha vinculado: sigue abierto, con esas personas marcadas para reintentar
+        if (successCount > 0) setLinkedSome(true);
+        setStaff(prev => prev.map(s => (selectedIds.has(s.id) && !failed.has(s.id) ? { ...s, orchard_id: orchardId } : s)));
+        setSelectedIds(failed);
+        showToast(result.message, result.type);
     };
+
+    const close = () => (linkedSome ? onAdd('') : onClose());
 
     const handleUnlink = async (e: React.MouseEvent, userId: string) => {
         e.stopPropagation();
@@ -159,7 +170,8 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
     };
 
     return (
-        <ModalOverlay onClose={onClose}>
+        <ModalOverlay onClose={close}>
+            {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
             <div className="max-h-[85vh] flex flex-col">
                 {/* Header */}
                 <div className="flex items-center justify-between p-6 border-b border-border-light">
@@ -169,7 +181,7 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
                             {t('staff.subtitle')}
                         </p>
                     </div>
-                    <button aria-label={t('common.close')} onClick={onClose} className="text-text-muted hover:text-text-main transition-colors">
+                    <button aria-label={t('common.close')} onClick={close} className="text-text-muted hover:text-text-main transition-colors">
                         <span aria-hidden="true" className="material-symbols-outlined">close</span>
                     </button>
                 </div>

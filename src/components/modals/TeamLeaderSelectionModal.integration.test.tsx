@@ -8,21 +8,18 @@ import { render, screen, act, waitFor } from '@testing-library/react';
 
 const getLeaders = vi.fn();
 const getRunners = vi.fn();
+const assign = vi.fn();
 vi.mock('../../services/user.service', () => ({
     userService: {
         getAvailableTeamLeaders: (...a: unknown[]) => getLeaders(...a),
         getAvailableRunners: (...a: unknown[]) => getRunners(...a),
-        assignUserToOrchard: vi.fn().mockResolvedValue(undefined),
+        assignUserToOrchard: (...a: unknown[]) => assign(...a),
         unassignUserFromOrchard: vi.fn().mockResolvedValue(undefined),
     },
 }));
 
 vi.mock('@/utils/logger', () => ({
     logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
-}));
-
-vi.mock('@/hooks/useToast', () => ({
-    useToast: () => ({ showToast: vi.fn() }),
 }));
 
 vi.mock('@/components/ui/ModalOverlay', () => ({
@@ -65,6 +62,37 @@ describe('TeamLeaderSelectionModal Integration', () => {
         expect(await screen.findByRole('alert')).toBeDefined();
         await act(async () => { screen.getByText('Retry').click(); });
         expect(await screen.findByText('Alice Staff')).toBeDefined();
+    });
+
+    // Se cerraba siempre, y el aviso no se dibujaba nunca: quien fallaba se perdía
+    it('someone could not be linked: stays open, says it and keeps them selected', async () => {
+        getRunners.mockResolvedValue([{ id: 's2', full_name: 'Bob Staff', role: 'runner', is_active: true }]);
+        assign.mockImplementation((id: string) => (id === 's2' ? Promise.reject(new Error('down')) : Promise.resolve()));
+        render(React.createElement(TeamLeaderSelectionModal, defaultProps));
+        await screen.findByText('Alice Staff');
+        await act(async () => { screen.getByText('Select All').click(); });
+        await act(async () => { screen.getByText('Link (2)').click(); });
+        expect(screen.getByText('Linked 1 staff. 1 failed.')).toBeDefined();
+        expect(defaultProps.onClose).not.toHaveBeenCalled();
+        expect(defaultProps.onAdd).not.toHaveBeenCalled();
+
+        // El botón de vincular repite solo con quien falló
+        assign.mockReset().mockResolvedValue(undefined);
+        await act(async () => { screen.getByText('Link (1)').click(); });
+        expect(assign).toHaveBeenCalledTimes(1);
+        expect(assign).toHaveBeenCalledWith('s2', 'o1');
+        expect(defaultProps.onAdd).toHaveBeenCalledWith('Successfully linked 1 staff member.');
+    });
+
+    it('closing after linking only some refreshes the teams', async () => {
+        getRunners.mockResolvedValue([{ id: 's2', full_name: 'Bob Staff', role: 'runner', is_active: true }]);
+        assign.mockImplementation((id: string) => (id === 's2' ? Promise.reject(new Error('down')) : Promise.resolve()));
+        render(React.createElement(TeamLeaderSelectionModal, defaultProps));
+        await screen.findByText('Alice Staff');
+        await act(async () => { screen.getByText('Select All').click(); });
+        await act(async () => { screen.getByText('Link (2)').click(); });
+        await act(async () => { screen.getByTestId('close-modal').click(); });
+        expect(defaultProps.onAdd).toHaveBeenCalledWith('');
     });
 
     it('renders modal overlay', async () => {

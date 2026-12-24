@@ -211,8 +211,9 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                     onClose={() => setIsAddTeamLeaderModalOpen(false)}
                     orchardId={orchardId}
                     onRemoveUser={onRemoveUser}
-                    onAdd={async () => {
+                    onAdd={async message => {
                         setIsAddTeamLeaderModalOpen(false);
+                        if (message) showToast(message, 'success');
                         // Refresh the crew list after assignment
                         await onRefresh?.();
                     }}

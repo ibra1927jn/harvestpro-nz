@@ -11,6 +11,9 @@ import { parseCSV, generateCSVTemplate, type ParseResult } from '@/utils/csvPars
 import { pickerService } from '@/services/picker.service';
 import { useToast } from '@/hooks/useToast';
 import ModalOverlay from '@/components/ui/ModalOverlay';
+import Toast from '@/components/ui/Toast';
+import { useTranslation } from '@/i18n';
+import { logger } from '@/utils/logger';
 import { failedImport, isCsvFileName, stepSubtitle, type ImportResult, type ImportStep } from './import-csv/importCsvLogic';
 import { DoneStep, ImportingStep, PreviewStep, UploadStep } from './import-csv/ImportSteps';
 
@@ -36,7 +39,8 @@ export default function ImportCSVModal({
     const [importResult, setImportResult] = useState<ImportResult | null>(null);
     const [dragActive, setDragActive] = useState(false);
     const [fileName, setFileName] = useState('');
-    const { showToast } = useToast();
+    const { toast, showToast, hideToast } = useToast();
+    const { t } = useTranslation();
 
     const reset = useCallback(() => {
         setStep('upload');
@@ -57,7 +61,7 @@ export default function ImportCSVModal({
 
     const processFile = useCallback(async (file: File) => {
         if (!isCsvFileName(file.name)) {
-            showToast('Please select a CSV file (.csv)', 'warning');
+            showToast(t('import.only_csv'), 'warning');
             return;
         }
 
@@ -68,9 +72,10 @@ export default function ImportCSVModal({
             setParseResult(result);
             setStep('preview');
         } catch (err) {
-            showToast(`Error parsing CSV: ${err instanceof Error ? err.message : 'Unknown error'}`, 'error');
+            logger.warn('[ImportCSV] Could not read the file:', err);
+            showToast(t('import.unreadable'), 'error');
         }
-    }, [existingPickers, showToast]);
+    }, [existingPickers, showToast, t]);
 
     const handleDrop = useCallback((e: React.DragEvent) => {
         e.preventDefault();
@@ -125,6 +130,7 @@ export default function ImportCSVModal({
 
     return (
         <ModalOverlay onClose={handleClose} maxWidth="max-w-2xl">
+            {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
             {/* Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-border-light">
                 <div className="flex items-center gap-3">
