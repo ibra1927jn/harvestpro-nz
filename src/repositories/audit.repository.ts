@@ -63,9 +63,10 @@ export const auditRepository = {
         if (filters.tableName) query = query.eq('table_name', filters.tableName);
         if (filters.action) query = query.eq('action', filters.action);
         if (page.after) {
-            // created_at vuelve tal cual llegó: pasarla por Date pierde los microsegundos
+            // created_at vuelve tal cual llegó: pasarla por Date pierde los microsegundos.
+            // El lte sobra para el resultado, pero hace que el índice empiece ahí
             const { created_at, id } = page.after;
-            query = query.or(`created_at.lt."${created_at}",and(created_at.eq."${created_at}",id.lt.${id})`);
+            query = query.lte('created_at', created_at).or(`created_at.lt."${created_at}",and(created_at.eq."${created_at}",id.lt.${id})`);
         }
         const { data, error } = await query;
         if (error) throw error;
