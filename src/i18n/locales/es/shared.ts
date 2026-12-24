@@ -91,7 +91,6 @@ const shared: TranslationDict = {
     'notif.unread_other': '{n} mensajes sin leer',
     'notif.tap_to_view': 'Toca para ver las conversaciones',
     'notif.view_all': 'Ver todos los mensajes',
-    'header.unsynced_confirm': 'Tienes {n} registro(s) sin sincronizar.\n\nSi cierras sesión ahora, podrías perder estos datos.\n\nConéctate a internet y espera a que se sincronicen antes de cerrar sesión.\n\n¿Quieres cerrar sesión de todas formas?',
     'header.open_profile': 'Abrir ajustes del perfil',
     'header.signing_out': 'Cerrando sesión...',
     'auth.unsynced_signout': 'ALERTA CRÍTICA: Tienes {n} registros sin sincronizar.\n\nSi cierras sesión ahora, estos datos se perderán permanentemente (incluyendo información de nómina).\n\nConecta a internet y espera a que todo se sincronice antes de cerrar sesión.\n\n¿Estás SEGURO de que quieres cerrar sesión y PERDER estos datos?',

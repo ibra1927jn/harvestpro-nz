@@ -83,3 +83,55 @@ test('runner records buckets online and offline; each syncs exactly once', async
   const appErrors = errs.errors.filter(e => !/ERR_INTERNET_DISCONNECTED|Failed to fetch/i.test(e));
   expect(appErrors, appErrors.join('\n')).toEqual([]);
 });
+
+/** Pantalla bloqueada y desbloqueada: lo que ve la app (visibilitychange) */
+async function lockAndUnlock(page: Page) {
+  for (const hidden of [true, false]) {
+    await page.evaluate(h => {
+      Object.defineProperty(document, 'hidden', { value: h, configurable: true });
+      Object.defineProperty(document, 'visibilityState', { value: h ? 'hidden' : 'visible', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    await page.waitForTimeout(3_000);
+  }
+}
+
+test('without signal, buckets can still be recorded after locking and unlocking the phone', async ({ page, context }) => {
+  await loginAs(page, 'runner');
+  await scanBucketManually(page, picker.code);
+  await waitForCount(picker.id, 1);
+
+  await context.setOffline(true);
+  await lockAndUnlock(page);
+  await scanBucketManually(page, picker.code);
+
+  await context.setOffline(false);
+  await waitForCount(picker.id, 2);
+});
+
+test('signing out from My account with unsent buckets asks first and does not lose them', async ({ page, context }) => {
+  const account = page.getByRole('dialog', { name: 'My account' });
+  await loginAs(page, 'runner');
+  // Con red una vez: en la primera visita esa pantalla aún no está guardada en el móvil
+  await page.getByRole('button', { name: 'Open my account' }).click();
+  await expect(account.getByRole('button', { name: /Sign Out/i })).toBeVisible();
+  await account.getByRole('button', { name: /close/i }).first().click();
+  await expect(account).toBeHidden();
+
+  await context.setOffline(true);
+  await scanBucketManually(page, picker.code);
+
+  const questions: string[] = [];
+  page.on('dialog', dialog => {
+    questions.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await page.getByRole('button', { name: 'Open my account' }).click();
+  await account.getByRole('button', { name: /Sign Out/i }).click();
+  await expect.poll(() => questions.length).toBe(1);
+  expect(questions[0]).toContain('You have 1 records that are not synced');
+  await expect(page).toHaveURL(/\/runner/);
+
+  await context.setOffline(false);
+  await waitForCount(picker.id, 1);
+});

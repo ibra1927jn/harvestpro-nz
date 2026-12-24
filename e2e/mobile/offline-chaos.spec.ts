@@ -253,17 +253,17 @@ test.describe('offline chaos', () => {
 
     await context.setOffline(true);
     await row.getByRole('button', { name: /Check In/i }).click();
-    // Sin red: tras los reintentos, aviso de error y la persona NO aparece como presente
-    const t0 = Date.now();
-    await expect(row.getByRole('button', { name: /Check In/i })).toBeVisible({ timeout: 20_000 });
-    test.info().annotations.push({ type: 'offline-check-in-spinner-ms', description: String(Date.now() - t0) });
-    await expect(page.getByText(/No signal — check-in not saved/).and(page.locator(':not([aria-live])'))).toBeVisible({ timeout: 5_000 });
+    // Sin red: queda guardado en el móvil, marcado como pendiente de enviar
+    await expect(row.getByText('Waiting for signal')).toBeVisible({ timeout: 20_000 });
+    await expect(row.getByRole('button', { name: /Check Out/i })).toBeVisible();
     await snap(page, test.info(), 'chaos-lead-checkin-offline');
     expect(attendance()).toBe(0);
 
+    // Vuelve la red: se envía solo, una vez
     await context.setOffline(false);
-    await row.getByRole('button', { name: /Check In/i }).click();
-    await expect(row.getByRole('button', { name: /Check Out/i })).toBeVisible({ timeout: 30_000 });
+    await expect.poll(attendance, { timeout: 60_000, intervals: [1_000] }).toBe(1);
+    await expect(row.getByText('Waiting for signal')).toBeHidden({ timeout: 30_000 });
+    await expect(row.getByRole('button', { name: /Check Out/i })).toBeVisible();
     expect(attendance()).toBe(1);
   });
 });

@@ -91,7 +91,6 @@ const shared: TranslationDict = {
     'notif.unread_other': '{n} unread messages',
     'notif.tap_to_view': 'Tap to view conversations',
     'notif.view_all': 'View All Messages',
-    'header.unsynced_confirm': 'You have {n} record(s) not synced.\n\nIf you sign out now you could lose this data.\n\nConnect to the internet and wait for them to sync before signing out.\n\nSign out anyway?',
     'header.open_profile': 'Open profile settings',
     'header.signing_out': 'Signing out...',
     'auth.unsynced_signout': 'CRITICAL ALERT: You have {n} records that are not synced.\n\nIf you sign out now this data will be lost permanently (including payroll information).\n\nConnect to the internet and wait for everything to sync before signing out.\n\nAre you SURE you want to sign out and LOSE this data?',

@@ -91,7 +91,6 @@ const shared: TranslationDict = {
     'notif.unread_other': '{n} messages non lus',
     'notif.tap_to_view': 'Touchez pour voir les conversations',
     'notif.view_all': 'Voir tous les messages',
-    'header.unsynced_confirm': 'Vous avez {n} enregistrement(s) non synchronisé(s).\n\nSi vous vous déconnectez maintenant, vous pourriez perdre ces données.\n\nConnectez-vous à Internet et attendez la synchronisation avant de vous déconnecter.\n\nSe déconnecter quand même ?',
     'header.open_profile': 'Ouvrir les paramètres du profil',
     'header.signing_out': 'Déconnexion…',
     'auth.unsynced_signout': 'ALERTE CRITIQUE : vous avez {n} enregistrements non synchronisés.\n\nSi vous vous déconnectez maintenant, ces données seront définitivement perdues (y compris les informations de paie).\n\nConnectez-vous à Internet et attendez que tout soit synchronisé avant de vous déconnecter.\n\nVoulez-vous VRAIMENT vous déconnecter et PERDRE ces données ?',
