@@ -28,7 +28,7 @@ $$;
 
 -- Dispositivos suscritos (sin suscripción no se encola nada)
 INSERT INTO public.push_subscriptions (user_id, endpoint, keys_p256dh, keys_auth)
-SELECT w.id, 'https://push.example.test/sectest/' || w.key, 'k', 'a'
+SELECT w.id, 'https://fcm.googleapis.com/fcm/send/sectest/' || w.key, 'k', 'a'
 FROM sec_test.who w
 WHERE w.key IN ('A.team_leader', 'A.manager', 'A.logistics', 'A.qc_inspector', 'A.payroll_admin', 'A.hr_admin');
 
@@ -42,25 +42,45 @@ SELECT sec_test.deny('A.admin', 'cannot enqueue pushes directly',
 SELECT sec_test.deny('A.admin', 'cannot claim the outbox', $$SELECT * FROM public.claim_push_outbox(10)$$);
 SELECT sec_test.deny('A.admin', 'cannot run the outbox tick', $$SELECT public.push_outbox_tick()$$);
 SELECT sec_test.deny('anon', 'cannot register a push subscription',
-    $$SELECT public.register_push_subscription('https://push.example.test/anon', repeat('k', 40), repeat('a', 16))$$);
+    $$SELECT public.register_push_subscription('https://fcm.googleapis.com/fcm/send/anon', repeat('k', 40), repeat('a', 16))$$);
 
 -- ── Suscripciones ────────────────────────────────────────────────────────────
 SELECT sec_test.allow('A.runner2', 'registers its own device',
-    $$SELECT public.register_push_subscription('https://push.example.test/sectest/new', repeat('k', 40), repeat('a', 16), 'ua', ARRAY['transport'])$$);
+    $$SELECT public.register_push_subscription('https://fcm.googleapis.com/fcm/send/sectest/new', repeat('k', 40), repeat('a', 16), 'ua', ARRAY['transport'])$$);
 SELECT sec_test.deny('A.runner2', 'rejects a non-https endpoint',
-    $$SELECT public.register_push_subscription('http://push.example.test/x', repeat('k', 40), repeat('a', 16))$$, ARRAY['22023']);
+    $$SELECT public.register_push_subscription('http://fcm.googleapis.com/fcm/send/x', repeat('k', 40), repeat('a', 16))$$, ARRAY['22023']);
 SELECT sec_test.deny('A.runner2', 'rejects unknown muted types',
-    $$SELECT public.register_push_subscription('https://push.example.test/sectest/bad', repeat('k', 40), repeat('a', 16), 'ua', ARRAY['everything'])$$,
+    $$SELECT public.register_push_subscription('https://fcm.googleapis.com/fcm/send/sectest/bad', repeat('k', 40), repeat('a', 16), 'ua', ARRAY['everything'])$$,
     ARRAY['23514']);
 SELECT sec_test.deny('A.runner2', 'cannot change another person''s subscription',
     $$UPDATE push_subscriptions SET muted_types = '{}' WHERE user_id = {A.manager}$$);
 
+-- Solo servidores push conocidos, también por INSERT directo (20261224020000):
+-- el servidor manda un POST a esa dirección
+SELECT sec_test.allow('A.runner2', 'registers a device of ' || e,
+    format($$INSERT INTO push_subscriptions (user_id, endpoint, keys_p256dh, keys_auth) VALUES (auth.uid(), %L, 'k', 'a')$$, e))
+FROM unnest(ARRAY['https://fcm.googleapis.com/fcm/send/abc:APA91', 'https://fcm.googleapis.com/wp/abc',
+                  'https://updates.push.services.mozilla.com/wpush/v2/gAAA', 'https://web.push.apple.com/QGub',
+                  'https://wns2-par02p.notify.windows.com/w/?token=BQYA']) AS e;
+SELECT sec_test.deny('A.runner2', 'cannot insert the address ' || e,
+    format($$INSERT INTO push_subscriptions (user_id, endpoint, keys_p256dh, keys_auth) VALUES (auth.uid(), %L, 'k', 'a')$$, e), ARRAY['22023'])
+FROM unnest(ARRAY['http://kong:8000/', 'http://fcm.googleapis.com/x', 'https://attacker.example.test/hook', 'https://169.254.169.254/latest/meta-data',
+                  'https://fcm.googleapis.com.evil.test/x', 'https://fcm.googleapis.com@evil.test/x', 'https://evil.test/https://fcm.googleapis.com/x',
+                  'https://fcm.googleapis.com:8443/x', 'https://notify.windows.com.evil.test/', 'https://evilpush.apple.com/x', '']) AS e;
+SELECT sec_test.deny('A.runner2', 'cannot register an unknown push server',
+    $$SELECT public.register_push_subscription('https://attacker.example.test/hook', repeat('k', 40), repeat('a', 16))$$, ARRAY['22023']);
+SELECT sec_test.deny('A.runner', 'cannot repoint an existing subscription',
+    $$UPDATE push_subscriptions SET endpoint = 'http://kong:8000/' WHERE id = {A.push}$$, ARRAY['22023']);
+SELECT sec_test.allow('A.runner', 'an old subscription with another server can still be muted or removed',
+    $$UPDATE push_subscriptions SET muted_types = ARRAY['transport'] WHERE id = {A.push}$$);
+
 -- El móvil del runner pasa a otra cuenta: la del runner deja de recibir en él
+UPDATE public.push_subscriptions SET endpoint = 'https://fcm.googleapis.com/fcm/send/A' WHERE id = sec_test.id_of('A.push');
 SELECT sec_test.exec_as('A.runner2',
-    $$SELECT public.register_push_subscription('https://push.example.test/A', repeat('k', 40), repeat('a', 16))$$);
+    $$SELECT public.register_push_subscription('https://fcm.googleapis.com/fcm/send/A', repeat('k', 40), repeat('a', 16))$$);
 SELECT sec_test.record(
     (SELECT array_agg(w.key) FROM public.push_subscriptions s JOIN sec_test.who w ON w.id = s.user_id
-     WHERE s.endpoint = 'https://push.example.test/A') = ARRAY['A.runner2'],
+     WHERE s.endpoint = 'https://fcm.googleapis.com/fcm/send/A') = ARRAY['A.runner2'],
     'register: a device registered by another account leaves the previous one', 'previous account still subscribed');
 
 -- ── Eventos ──────────────────────────────────────────────────────────────────

@@ -154,7 +154,7 @@ INSERT INTO sec_test.m_tables VALUES
 ('privacy_consent_log', 'id = {A.consent}', 'id = {B.consent}',
  $$INSERT INTO public.privacy_consent_log (user_id, consent_type) VALUES (auth.uid(), 'privacy_policy')$$),
 ('push_subscriptions', 'id = {A.push}', 'id = {B.push}',
- $$INSERT INTO public.push_subscriptions (user_id, endpoint, keys_p256dh, keys_auth) VALUES (auth.uid(), 'https://push.example.test/new', 'k', 'a')$$),
+ $$INSERT INTO public.push_subscriptions (user_id, endpoint, keys_p256dh, keys_auth) VALUES (auth.uid(), 'https://fcm.googleapis.com/fcm/send/new', 'k', 'a')$$),
 ('qc_inspections', 'id = {A.qc}', 'id = {B.qc}',
  $$INSERT INTO public.qc_inspections (orchard_id, picker_id, inspector_id, grade) VALUES ({A}, {A.picker}, auth.uid(), 'B')$$),
 ('rejected_scans', 'id = {A.rejected}', 'id = {B.rejected}',

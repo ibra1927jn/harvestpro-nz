@@ -70,7 +70,7 @@ SELECT sec_test.sees('A.runner', 'reads own push subscription', $$SELECT 1 FROM 
 SELECT sec_test.sees(w, 'cannot read someone else''s push subscription', $$SELECT 1 FROM push_subscriptions WHERE id = {A.push}$$, 0)
 FROM unnest(ARRAY['anon', 'A.runner2', 'A.manager', 'A.admin']) AS w;
 SELECT sec_test.deny('A.runner2', 'cannot subscribe someone else',
-    $$INSERT INTO push_subscriptions (user_id, endpoint, keys_p256dh, keys_auth) VALUES ({A.runner}, 'https://evil.example', 'k', 'a')$$);
+    $$INSERT INTO push_subscriptions (user_id, endpoint, keys_p256dh, keys_auth) VALUES ({A.runner}, 'https://fcm.googleapis.com/fcm/send/other', 'k', 'a')$$);
 
 SELECT sec_test.finish();
 ROLLBACK;
