@@ -98,6 +98,8 @@ def main():
         for seed in SEEDS:
             shutil.copyfile(ROOT / 'supabase/seeds' / seed, validation / 'seeds' / seed)
         shutil.copytree(ROOT / 'supabase/tests/security', validation / 'supabase/tests/security')
+        # Las pruebas de reparación de datos ejecutan la propia migración con ir
+        shutil.copytree(ROOT / 'supabase/migrations', validation / 'supabase/migrations')
         (validation / 'scripts/test-db-security.sh').write_text(
             (ROOT / 'scripts/test-db-security.sh').read_text(encoding='utf-8'), encoding='utf-8', newline='\n')
         started = False

@@ -112,5 +112,31 @@ SELECT sec_test.record(sec_test.person_state(sec_test.id_of('A.runner')) = 'true
 SELECT sec_test.record(sec_test.person_state(sec_test.id_of('A.archived_picker')) = 'no account|f|0|archived+date',
     'server: checking an archived person in does not bring them back', sec_test.person_state(sec_test.id_of('A.archived_picker')));
 
+-- ── El día de la actualización ──────────────────────────────────────────────
+-- 20261224011000 cierra la cuenta de quien ya estaba de baja, y eso lo pasaba de
+-- 'inactive' a 'archived' (que rechaza sus cubetas atrasadas): 20261224062000 lo repone.
+DO $$ BEGIN
+    PERFORM sec_test.make_user('A.old_leaver', 'runner', 'A', true);
+    PERFORM sec_test.make_user('A.archived_by_hr', 'runner', 'A', true);
+    PERFORM sec_test.make_user('A.old_leaver_deleted', 'runner', 'A', true);
+    -- Como estaban antes: de baja o quitada, con la cuenta abierta
+    SET LOCAL session_replication_role = replica;
+    UPDATE public.pickers SET status = 'inactive', archived_at = now()
+    WHERE id IN (sec_test.id_of('A.old_leaver'), sec_test.id_of('A.old_leaver_deleted'));
+    UPDATE public.pickers SET deleted_at = now() WHERE id = sec_test.id_of('A.old_leaver_deleted');
+    SET LOCAL session_replication_role = origin;
+    -- Lo mismo que hace 20261224011000
+    UPDATE public.users u SET is_active = false FROM public.pickers p
+    WHERE p.id = u.id AND p.status = 'inactive' AND u.is_active AND u.role <> 'admin';
+    UPDATE public.pickers SET status = 'archived' WHERE id = sec_test.id_of('A.archived_by_hr');
+END $$;
+\ir ../../migrations/20261224062000_upgrade_keeps_hr_termination.sql
+SELECT sec_test.record(sec_test.person_state(sec_test.id_of('A.old_leaver')) = 'false|t|0|inactive+date',
+    'server: the upgrade locks the account of someone who had left and keeps what HR recorded', sec_test.person_state(sec_test.id_of('A.old_leaver')));
+SELECT sec_test.record(sec_test.person_state(sec_test.id_of('A.archived_by_hr')) = 'false|t|0|archived+date',
+    'server: the upgrade does not change someone who was archived', sec_test.person_state(sec_test.id_of('A.archived_by_hr')));
+SELECT sec_test.record(sec_test.person_state(sec_test.id_of('A.old_leaver_deleted')) = 'false|t|0|archived+date',
+    'server: the upgrade does not bring back someone removed from the list', sec_test.person_state(sec_test.id_of('A.old_leaver_deleted')));
+
 SELECT sec_test.finish();
 ROLLBACK;
