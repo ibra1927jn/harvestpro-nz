@@ -11,6 +11,7 @@
  */
 
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
+import { dateInNZST } from '@/utils/nzst';
 import { AnomalyResponseSchema, validateResponse } from '@/schemas/api.schemas';
 import { anomalyDismissalsRepository, type AnomalyDismissalRow } from '@/repositories/anomaly-dismissals.repository';
 
@@ -53,12 +54,18 @@ const DEFAULT_CONFIG: DetectionConfig = {
     shiftEndHour: 19,
 };
 
+/** Reglas que se recalculan con cada escaneo: su hora es la del último, no la de un suceso */
+const RECALCULATED: ReadonlySet<AnomalyType> = new Set(['impossible_velocity', 'peer_outlier']);
+
 /**
  * Clave estable de una anomalía: detect-anomalies genera ids nuevos en cada
  * llamada, así que el descarte se guarda por tipo + recolector + hora del evento.
+ * Las que se recalculan, por día NZ y gravedad: con la hora, lo descartado volvía a
+ * salir con la siguiente cubeta de esa persona. Si empeora, vuelve a salir.
  */
-export function anomalyKey(a: Pick<Anomaly, 'type' | 'pickerId' | 'timestamp'>): string {
-    return `${a.type}|${a.pickerId}|${a.timestamp}`;
+export function anomalyKey(a: Pick<Anomaly, 'type' | 'pickerId' | 'timestamp' | 'severity'>): string {
+    const when = RECALCULATED.has(a.type) ? `${dateInNZST(a.timestamp)}|${a.severity}` : a.timestamp;
+    return `${a.type}|${a.pickerId}|${when}`;
 }
 
 export const fraudDetectionService = {

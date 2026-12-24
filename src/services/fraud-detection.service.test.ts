@@ -76,7 +76,16 @@ describe('fraudDetectionService dismissals (anomaly_dismissals)', () => {
 
     it('the key survives new ids from detect-anomalies', () => {
         expect(anomalyKey(anomaly)).toBe(anomalyKey({ ...anomaly, id: 'anm-9-9' } as typeof anomaly));
-        expect(anomalyKey(anomaly)).toBe('peer_outlier|11111111-1111-4111-8111-111111111111|2026-10-23T01:00:00Z');
+        expect(anomalyKey({ ...anomaly, type: 'off_hours' })).toBe('off_hours|11111111-1111-4111-8111-111111111111|2026-10-23T01:00:00Z');
+    });
+
+    it.each(['peer_outlier', 'impossible_velocity'] as const)('%s: the next bucket of that person does not bring back what was dismissed today', type => {
+        const dismissed = { ...anomaly, type };
+        // La hora es la del último escaneo: cambia con cada cubeta
+        expect(anomalyKey({ ...dismissed, timestamp: '2026-10-23T01:20:00Z' })).toBe(anomalyKey(dismissed));
+        // Pero si empeora, o es otro día (NZ), hay que volver a mirarlo
+        expect(anomalyKey({ ...dismissed, severity: 'high' })).not.toBe(anomalyKey(dismissed));
+        expect(anomalyKey({ ...dismissed, timestamp: '2026-10-23T12:00:00Z' })).not.toBe(anomalyKey(dismissed));
     });
 
     it('dismissing saves the anomaly with its reason', async () => {
