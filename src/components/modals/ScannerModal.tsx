@@ -16,7 +16,7 @@ interface ScannerModalProps {
   /** Cierra (botón, X, Atrás, Escape). Las cubetas leídas ya están en el móvil */
   onClose: () => void;
   /** Qué hacer con un código: lo decide quien guarda (useRunnerData) */
-  onScan: (code: string) => ScanVerdict;
+  onScan: (code: string, typed?: boolean) => ScanVerdict;
   scanType: 'BIN' | 'BUCKET';
   /** Pegatinas del lote en curso, la última primero */
   batch?: BatchRow[];
@@ -115,7 +115,7 @@ const ScannerModal: React.FC<ScannerModalProps> = ({ onClose, onScan, scanType, 
   // 🔧 Intelligent rate limiting — same code = 3s block, different code = 500ms debounce.
   // false = no se ha apuntado: vibra como rechazo
   const { handleScan: rateLimitedScan, flush } = useScanRateLimit((code: string) => {
-    const verdict = onScan(code);
+    const verdict = onScan(code, showManual); // con el teclado abierto no hay cámara
     setRefused(verdict.state === 'refused' ? verdict : null);
     if (verdict.state === 'refused') return false;
     if (verdict.state === 'repeat') {

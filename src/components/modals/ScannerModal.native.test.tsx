@@ -60,7 +60,7 @@ describe('ScannerModal in the Android app', () => {
       .mockResolvedValueOnce({ status: 'scanned', code: 'P1' })
       .mockResolvedValue({ status: 'cancelled' });
     const onScan = show();
-    await waitFor(() => expect(onScan).toHaveBeenCalledWith('P1'));
+    await waitFor(() => expect(onScan).toHaveBeenCalledWith('P1', false));
     expect(await screen.findByRole('alert')).toHaveTextContent('Cancelled');
   });
 });

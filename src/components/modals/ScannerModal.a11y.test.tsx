@@ -65,7 +65,7 @@ describe('ScannerModal accessibility', () => {
     });
     off();
     // Tal como se ha escrito: antes el campo lo pasaba a mayúsculas y podía ser otra persona
-    expect(onScan).toHaveBeenCalledWith('bkt-1');
+    expect(onScan).toHaveBeenCalledWith('bkt-1', true);
     expect(heard).toContain('bkt-1 added. 1 bucket in batch.');
     // El icono de ligadura no forma parte del nombre del botón
     expect(screen.getByRole('button', { name: 'Complete Batch (1)' })).toBeInTheDocument();

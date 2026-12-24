@@ -69,6 +69,8 @@ const runner: TranslationDict = {
     'runner.scanner.repeat': 'Déjà dans ce lot',
     'runner.scanner.add_one': '+1 seau',
     'runner.scanner.unknown': 'Personne sur ce téléphone n’a cet ID. Gardé pour vérification',
+    'runner.scanner.typed_unknown': 'Personne sur ce téléphone n’a l’ID {code}. Vérifiez-le',
+    'runner.scanner.keep': 'Garder pour vérification',
     'runner.scanner.not_ours': 'Ce n’est pas une de nos étiquettes',
     'runner.scanner.is_person': '{code} est l’étiquette de {name}, pas un bin',
     'runner.scanner.is_bin': '{code} est un bin, pas un cueilleur',

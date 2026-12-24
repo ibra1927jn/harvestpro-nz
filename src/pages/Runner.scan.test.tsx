@@ -220,6 +220,56 @@ describe('codes typed by hand', () => {
   });
 });
 
+describe('a typed ID nobody on this phone has', () => {
+  it('is asked about before it is kept: a slip of the finger is not a bucket the manager has to chase', async () => {
+    await open('Scan Sticker');
+    await type('P10101');
+    expect(screen.getByRole('alert')).toHaveTextContent('Nobody on this phone has ID P10101');
+    expect(await db.bucket_queue.count()).toBe(0);
+    await type('P101001');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(await queued(1)).toEqual(['P101001']);
+  });
+
+  it('can still be kept with one tap (somebody taken on today)', async () => {
+    await open('Scan Sticker');
+    await type('P109990');
+    fireEvent.click(screen.getByRole('button', { name: 'Keep for review' }));
+    expect(await queued(1)).toEqual(['P109990']);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('is kept without asking while the crew has not been read: nobody has any ID yet', async () => {
+    useHarvestStore.setState({ crew: [] });
+    await open('Scan Sticker');
+    await type('P101001');
+    expect(await queued(1)).toEqual(['P101001']);
+  });
+});
+
+describe('the manager closes the day with the scanner open', () => {
+  const closeDay = () => act(async () => { useHarvestStore.getState().setDayClosed(true); });
+
+  it('+1 bucket does not save a bucket the server will refuse', async () => {
+    await open('Scan Sticker');
+    await read('P101001');
+    await read('P101001');
+    await closeDay();
+    fireEvent.click(screen.getByRole('button', { name: '+1 bucket: Aroha Ngata' }));
+    expect(await screen.findByText(/this bucket was not recorded/)).toBeInTheDocument();
+    expect(useHarvestStore.getState().buckets).toHaveLength(1);
+  });
+
+  it('nor does the +1 bucket of Scan Bin', async () => {
+    await closeDay();
+    await open('Scan Bin');
+    await read('P101002');
+    fireEvent.click(screen.getByRole('button', { name: '+1 bucket' }));
+    expect(await screen.findByText(/this bucket was not recorded/)).toBeInTheDocument();
+    expect(useHarvestStore.getState().buckets).toHaveLength(0);
+  });
+});
+
 describe('Scan Bin', () => {
   const bin = (code: string) => ({ id: `id-${code}`, bin_code: code, status: 'empty', fillPercentage: 0, type: 'Standard' }) as unknown as Bin;
   const newBins = async () => (await db.sync_queue.toArray()).filter(i => i.type === 'BIN' && i.payload.action === 'register');

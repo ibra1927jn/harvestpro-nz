@@ -59,8 +59,8 @@ export interface UseRunnerDataResult {
   ) => void;
   handleScanClick: (type?: 'BIN' | 'BUCKET') => void;
   handleRequestRefill: () => Promise<void>;
-  /** Un código leído: la cubeta se guarda ya; el bin queda activo */
-  handleScan: (code: string) => ScanVerdict;
+  /** Un código leído (o escrito a mano: `typed`): la cubeta se guarda ya; el bin queda activo */
+  handleScan: (code: string, typed?: boolean) => ScanVerdict;
   /** Otra cubeta de alguien que ya está en el lote */
   addOne: (code: string) => void;
   /** Cierra el escáner (botón, X, Atrás o Escape) y dice qué se ha guardado */
@@ -247,10 +247,16 @@ export function useRunnerData(): UseRunnerDataResult {
   }, [addBuckets, orchard?.id, rowOf, selectedBinId, paintBatch]);
 
   const addOne = useCallback((code: string) => {
+    // El manager puede cerrar el día con el escáner abierto
+    if (isDayClosed({ dayClosed, dayClosedOn })) {
+      feedbackService.triggerError();
+      setToast({ message: t('close.scan_blocked'), type: 'error' });
+      return;
+    }
     const [picker] = matchCode(crew, code, personCodes);
     feedbackService.vibrate(200);
     saveBucket(code, picker);
-  }, [crew, saveBucket]);
+  }, [crew, saveBucket, dayClosed, dayClosedOn, t]);
 
   /**
    * "Saving…" al momento y "Saved" solo cuando las cubetas ya están en el
@@ -348,7 +354,7 @@ export function useRunnerData(): UseRunnerDataResult {
     return { state: 'done' };
   }, [rawInventory, crew, orchard?.id, setBinStatus, setGlobalState, askWhich, addOne, closeScanner, t]);
 
-  const handleScan = useCallback((scanned: string): ScanVerdict => {
+  const handleScan = useCallback((scanned: string, typed = false): ScanVerdict => {
     const code = scanned.trim();
     if (scanType === 'BIN') return scanBin(code);
 
@@ -371,12 +377,21 @@ export function useRunnerData(): UseRunnerDataResult {
       if (matchCode(rawInventory ?? [], code, b => [b.bin_code]).length > 0) {
         return { state: 'refused', message: t('runner.scanner.is_bin', { code }) };
       }
+      // Escrito a mano suele ser una errata, y una cubeta rechazada no se puede quitar: se pregunta
+      // (sin la cuadrilla leída no se sabe: se guarda)
+      if (typed && crew.length > 0) {
+        return {
+          state: 'refused',
+          message: t('runner.scanner.typed_unknown', { code }),
+          action: { label: t('runner.scanner.keep'), run: () => addOne(code) },
+        };
+      }
       logger.warn('[Runner] Sticker of nobody on this phone: kept for review');
     }
     saveBucket(id, picker);
     const n = [...session.current.rows.values()].reduce((sum, r) => sum + r.count, 0);
     return { state: 'added', code: id, known: !!picker, n };
-  }, [scanType, scanBin, dayClosed, dayClosedOn, crew, rawInventory, askWhich, saveBucket, paintBatch, t]);
+  }, [scanType, scanBin, dayClosed, dayClosedOn, crew, rawInventory, askWhich, saveBucket, addOne, paintBatch, t]);
 
   // Calculate real inventory data from context
   // Llenado del bin activo: al llegar a la capacidad pasa a lleno y se suelta

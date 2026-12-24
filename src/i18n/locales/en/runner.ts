@@ -69,6 +69,8 @@ const runner: TranslationDict = {
     'runner.scanner.repeat': 'Already in this batch',
     'runner.scanner.add_one': '+1 bucket',
     'runner.scanner.unknown': 'Nobody on this phone has this ID. Kept for review',
+    'runner.scanner.typed_unknown': 'Nobody on this phone has ID {code}. Check it',
+    'runner.scanner.keep': 'Keep for review',
     'runner.scanner.not_ours': 'Not one of our stickers',
     'runner.scanner.is_person': '{code} is the sticker of {name}, not a bin',
     'runner.scanner.is_bin': '{code} is a bin, not a picker',

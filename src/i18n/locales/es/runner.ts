@@ -69,6 +69,8 @@ const runner: TranslationDict = {
     'runner.scanner.repeat': 'Ya está en este lote',
     'runner.scanner.add_one': '+1 cubeta',
     'runner.scanner.unknown': 'En este móvil nadie tiene este ID. Guardada para revisar',
+    'runner.scanner.typed_unknown': 'En este móvil nadie tiene el ID {code}. Compruébalo',
+    'runner.scanner.keep': 'Guardar para revisar',
     'runner.scanner.not_ours': 'No es una de nuestras pegatinas',
     'runner.scanner.is_person': '{code} es la pegatina de {name}, no un bin',
     'runner.scanner.is_bin': '{code} es un bin, no un recolector',
