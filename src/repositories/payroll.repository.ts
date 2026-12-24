@@ -8,6 +8,7 @@
 import { supabase } from '@/services/supabase';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { fetchInChunks } from '@/utils/fetchInChunks';
+import { PAY_CONTRACT_STATUSES, type ContractRate } from '@/services/harvestMetrics/pay';
 
 export interface PayWeekActionResult {
     week: { start: string; end: string };
@@ -112,6 +113,26 @@ export const payrollRepository = {
             shifts: (shifts || []) as { id: string; picker_id: string; orchard_id: string | null; check_in: string | null; check_out: string | null; break_start: string | null; break_minutes: number | null; corrected_at: string | null }[],
             buckets: (buckets || []) as { picker_id: string; orchard_id: string | null; variety: string | null; scanned_at: string; quality_grade: string | null }[],
         };
+    },
+
+    /**
+     * Contratos que cuentan para el pago de cada persona (contractRateOn dice
+     * cuál vale cada día). Quien no lee contratos (RLS) recibe la lista vacía.
+     */
+    async fetchContractRates(pickerIds: string[]): Promise<Map<string, ContractRate[]>> {
+        const rows = await fetchInChunks<ContractRate & { employee_id: string }>(pickerIds, (ids, from, to) =>
+            supabase
+                .from('contracts')
+                .select('employee_id, hourly_rate, start_date, end_date, status, updated_at')
+                .in('employee_id', ids)
+                .is('deleted_at', null)
+                .in('status', [...PAY_CONTRACT_STATUSES])
+                .order('id')
+                .range(from, to),
+        );
+        const byPerson = new Map<string, ContractRate[]>();
+        for (const row of rows) byPerson.set(row.employee_id, [...(byPerson.get(row.employee_id) ?? []), row]);
+        return byPerson;
     },
 
     /** Fetch picker names by IDs */
