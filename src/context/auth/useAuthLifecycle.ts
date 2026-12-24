@@ -13,7 +13,10 @@ import { messageOutbox } from '@/services/message-outbox.service';
 import { releaseDevice } from '@/services/deviceOwner';
 import type { LoadUserResult } from '@/hooks/useAuthSession';
 import { notePasswordRecovery } from '@/services/passwordRecovery';
-import { isTokenExpired, readStoredSession, tokenClaims } from '@/services/storedSession';
+import { TAB_ID_KEY } from '@/services/authStorageKey';
+import {
+  deviceSessions, isTokenExpired, readStoredSession, SIGNING_OUT_KEY, tokenClaims, whoIsSigningOut,
+} from '@/services/storedSession';
 import type { AuthState } from '../auth.types';
 import { decideAuthChange } from './authLogic';
 
@@ -22,8 +25,12 @@ interface AuthLifecycleDeps {
   isAuthenticatedRef: MutableRefObject<boolean>;
   /** Ref a true mientras la persona está cerrando sesión (signOut también emite SIGNED_OUT) */
   isSigningOutRef: MutableRefObject<boolean>;
+  /** Ref a la persona que está dentro */
+  userIdRef: MutableRefObject<string | undefined>;
   loadUserData: (userId: string, options?: { fromDevice?: boolean }) => Promise<LoadUserResult>;
   signOut: () => Promise<boolean>;
+  /** Acaba un cierre de sesión que se quedó a medias; true si era de esta pestaña */
+  finishSignOut: (userId: string) => Promise<boolean>;
   updateAuthState: (updates: Partial<AuthState>) => void;
   /** Apunta con qué sesión del servidor se está (no hace nada si es la misma) */
   noteSession: (sessionId: string) => void;
@@ -37,7 +44,16 @@ interface AuthLifecycleDeps {
  * se intenta renovar: SIGNED_OUT llega con la sesión ya quitada del navegador.
  */
 async function handleSessionLost(deps: AuthLifecycleDeps): Promise<void> {
-  const pendingCount = await countUnsentWork();
+  const userId = deps.userIdRef.current;
+  // Sigue dentro en otra pestaña (p. ej. cambió allí la contraseña, que cierra las demás
+  // sesiones): esta continúa con esa, sin borrar nada ni pedir la contraseña
+  const sameElsewhere = deviceSessions().find(s => s.user.id === userId);
+  if (sameElsewhere) {
+    sessionStorage.setItem(TAB_ID_KEY, sameElsewhere.tabId);
+    window.location.reload();
+    return;
+  }
+  const pendingCount = await countUnsentWork(userId);
   if (pendingCount === 0) {
     await deps.signOut();
     return;
@@ -56,6 +72,8 @@ const RENEW_WAIT_MS = 3000;
  * que hay en el móvil (hasta 7 días); nada se envía hasta renovar el token.
  */
 async function openStoredSession(deps: AuthLifecycleDeps): Promise<void> {
+  const leaving = whoIsSigningOut();
+  if (leaving && (await deps.finishSignOut(leaving))) return;
   const stored = readStoredSession();
   const fromServer = supabase.auth
     .getSession()
@@ -89,8 +107,35 @@ async function openStoredSession(deps: AuthLifecycleDeps): Promise<void> {
   if (userData && !readStoredSession()) await handleSessionLost(deps);
 }
 
+/** Lo que tarda como mucho un cierre de sesión en otra pestaña; después se recarga igual */
+const SIGN_OUT_ELSEWHERE_MS = 20_000;
+
+/**
+ * Esta persona cierra sesión en otra pestaña: esta espera a que acabe (la otra es la que
+ * pregunta por lo pendiente y borra) y se recarga, que la deja en la pantalla de entrar.
+ */
+function followSignOutElsewhere(deps: AuthLifecycleDeps): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const onStorage = ({ key, newValue }: StorageEvent) => {
+    if (key !== SIGNING_OUT_KEY && key !== null) return;
+    if (newValue && newValue === deps.userIdRef.current) {
+      deps.isSigningOutRef.current = true;
+      timer = setTimeout(() => window.location.reload(), SIGN_OUT_ELSEWHERE_MS);
+    } else if (!newValue && timer) {
+      clearTimeout(timer);
+      window.location.reload();
+    }
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    clearTimeout(timer);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
 export function useAuthLifecycle(deps: AuthLifecycleDeps): void {
   useEffect(() => {
+    const stopFollowing = followSignOutElsewhere(deps);
     // 1. Sesión guardada al arrancar
     void openStoredSession(deps);
 
@@ -102,6 +147,13 @@ export function useAuthLifecycle(deps: AuthLifecycleDeps): void {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
+      // Otra persona entró en una pestaña que comparte la clave de sesión con esta (pestaña
+      // duplicada): seguir aquí mostraba a una y firmaba con el token de la otra
+      const here = deps.userIdRef.current;
+      if (session?.user && here && session.user.id !== here && deps.isAuthenticatedRef.current) {
+        window.location.reload();
+        return;
+      }
       const action = decideAuthChange(
         event,
         !!session?.user,
@@ -146,7 +198,10 @@ export function useAuthLifecycle(deps: AuthLifecycleDeps): void {
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      stopFollowing();
+      subscription.unsubscribe();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Solo al montar: la suscripción no debe re-suscribirse con cada cambio de estado
 }

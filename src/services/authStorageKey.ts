@@ -27,17 +27,22 @@ function sessionExpiry(local: KV, key: string): number {
   }
 }
 
+/** ¿Es la clave de una sesión? (no las auxiliares de supabase-js: "-code-verifier", "-user") */
+export function isSessionKey(key: string): boolean {
+  const tabId = key.startsWith(AUTH_KEY_PREFIX) ? key.slice(AUTH_KEY_PREFIX.length) : '';
+  return tabId.startsWith('tab_') && !tabId.includes('-');
+}
+
+export const newTabId = () => `tab_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+
 /** Busca la sesión persistida más reciente y devuelve su tabId. */
 function latestPersistedTabId(local: KV): string | null {
   let best: { tabId: string; exp: number } | null = null;
   for (let i = 0; i < local.length; i++) {
     const key = local.key(i);
-    if (!key || !key.startsWith(AUTH_KEY_PREFIX)) continue;
-    const tabId = key.slice(AUTH_KEY_PREFIX.length);
-    // Ignora claves auxiliares de supabase-js (p. ej. "-code-verifier", "-user")
-    if (!tabId.startsWith('tab_') || tabId.includes('-')) continue;
+    if (!key || !isSessionKey(key)) continue;
     const exp = sessionExpiry(local, key);
-    if (exp > 0 && (!best || exp > best.exp)) best = { tabId, exp };
+    if (exp > 0 && (!best || exp > best.exp)) best = { tabId: key.slice(AUTH_KEY_PREFIX.length), exp };
   }
   return best?.tabId ?? null;
 }
@@ -47,8 +52,7 @@ export function resolveAuthTabId(session: KV | null, local: KV | null): string {
   const existing = session?.getItem(TAB_ID_KEY);
   if (existing) return existing;
   const adopted = local ? latestPersistedTabId(local) : null;
-  const tabId =
-    adopted ?? `tab_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+  const tabId = adopted ?? newTabId();
   session?.setItem(TAB_ID_KEY, tabId);
   return tabId;
 }

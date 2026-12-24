@@ -35,6 +35,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
       {state.needsReAuth && email && (
         <ReAuthModal
           email={email}
+          userId={state.user?.id}
           onUseOtherAccount={onUseOtherAccount}
           onReAuthenticated={() => {
             onReAuthenticated();

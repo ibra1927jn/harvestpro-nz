@@ -6,7 +6,7 @@
  * cogido) y, si no puede, contesta que no hay sesión aunque siga guardada.
  */
 import type { User } from '@supabase/supabase-js';
-import { AUTH_KEY_PREFIX, TAB_ID_KEY } from './authStorageKey';
+import { AUTH_KEY_PREFIX, TAB_ID_KEY, isSessionKey } from './authStorageKey';
 
 export interface TokenClaims {
   /** Cambia con cada entrada con contraseña; se mantiene al renovar y con el código 2FA */
@@ -35,20 +35,57 @@ export function tokenClaims(accessToken: string | null | undefined): TokenClaims
   }
 }
 
-export function readStoredSession(): StoredSession | null {
+function parseSession(raw: string | null): StoredSession | null {
   try {
-    const tabId = sessionStorage.getItem(TAB_ID_KEY);
-    const raw = tabId ? localStorage.getItem(`${AUTH_KEY_PREFIX}${tabId}`) : null;
-    if (!raw) return null;
-    const s = JSON.parse(raw) as {
+    const s = JSON.parse(raw ?? 'null') as {
       access_token?: string;
       refresh_token?: string;
       expires_at?: number;
       user?: User;
-    };
+    } | null;
     // Sin refresh token no hay manera de renovarla: no es una sesión que esperar
-    if (!s.refresh_token || !s.user?.id) return null;
+    if (!s?.refresh_token || !s.user?.id) return null;
     return { user: s.user, accessToken: s.access_token ?? '', expiresAt: s.expires_at ?? 0, claims: tokenClaims(s.access_token) };
+  } catch {
+    return null;
+  }
+}
+
+export function readStoredSession(): StoredSession | null {
+  try {
+    const tabId = sessionStorage.getItem(TAB_ID_KEY);
+    return tabId ? parseSession(localStorage.getItem(`${AUTH_KEY_PREFIX}${tabId}`)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Todas las sesiones guardadas en este dispositivo: cada pestaña puede tener la suya */
+export function deviceSessions(): (StoredSession & { tabId: string })[] {
+  try {
+    return Object.keys(localStorage).filter(isSessionKey).flatMap(key => {
+      const session = parseSession(localStorage.getItem(key));
+      return session ? [{ ...session, tabId: key.slice(AUTH_KEY_PREFIX.length) }] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** Quita del dispositivo la sesión de una pestaña y lo que supabase-js guarda junto a ella */
+export function dropSession(tabId: string): void {
+  for (const suffix of ['', '-code-verifier', '-user']) localStorage.removeItem(`${AUTH_KEY_PREFIX}${tabId}${suffix}`);
+}
+
+/**
+ * Quién está cerrando sesión en este dispositivo ahora mismo. Lo ven las demás pestañas
+ * (evento `storage`) y sigue ahí si el móvil cierra la app a medias: al abrirla, se acaba.
+ */
+export const SIGNING_OUT_KEY = 'harvestpro_signing_out';
+
+export function whoIsSigningOut(): string | null {
+  try {
+    return localStorage.getItem(SIGNING_OUT_KEY);
   } catch {
     return null;
   }
