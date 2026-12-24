@@ -14,6 +14,7 @@ import type { QCInspection } from '@/services/qc.service';
 import {
     buildQcAlerts,
     countUnseen,
+    madeAt,
     mergeInspections,
     receivesQcAlerts,
     scopeInspections,
@@ -155,7 +156,7 @@ export function useQcAlerts(): UseQcAlertsResult {
         if (!enabled) return [];
         // Las que llegan en vivo pueden ser de ayer si la app quedó abierta a medianoche
         const liveToday = (live as unknown as QcInspectionLike[]).filter(
-            i => typeof i?.created_at === 'string' && new Date(i.created_at).toLocaleDateString('en-CA', { timeZone: 'Pacific/Auckland' }) === day,
+            i => !!i && !!madeAt(i) && new Date(madeAt(i)).toLocaleDateString('en-CA', { timeZone: 'Pacific/Auckland' }) === day,
         ) as unknown as QCInspection[];
         const all = mergeInspections<QCInspection>(liveToday, fetched);
         return scopeInspections({ inspections: all, crew, role, userId });

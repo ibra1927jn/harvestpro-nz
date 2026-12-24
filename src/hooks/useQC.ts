@@ -49,7 +49,7 @@ export interface UseQCResult {
 
 export function useQC(): UseQCResult {
   const { t } = useTranslation();
-  const { crew, orchard } = useHarvestStore();
+  const { crew, orchard, clockSkew } = useHarvestStore();
   const { appUser } = useAuth();
   const orchardId = orchard?.id;
 
@@ -111,6 +111,8 @@ export function useQC(): UseQCResult {
       setGradeError(null);
       setPhotoWarning(null);
 
+      // La hora de la nota, no la de cuando acabe de subir la foto (corregida, como la de las cubetas)
+      const at = new Date(Date.now() + (clockSkew || 0)).toISOString();
       // id del móvil: la foto se llama igual y la cola puede reintentar sin duplicar
       const inspectionId = crypto.randomUUID();
       let photoUrl: string | undefined;
@@ -145,6 +147,7 @@ export function useQC(): UseQCResult {
         grade,
         notes: notes.trim() || undefined,
         photoUrl,
+        at,
         ...details,
         // La fila es la del picker en ese momento, salvo que la pantalla diga otra
         rowNumber: details?.rowNumber ?? (selectedPicker.current_row > 0 ? selectedPicker.current_row : null),
@@ -168,7 +171,7 @@ export function useQC(): UseQCResult {
       setIsSubmitting(false);
       return !!result;
     },
-    [selectedPicker, orchardId, appUser?.id, notes, t]
+    [selectedPicker, orchardId, appUser?.id, notes, clockSkew, t]
   );
 
   return {

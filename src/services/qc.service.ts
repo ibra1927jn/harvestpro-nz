@@ -23,6 +23,8 @@ export interface QCInspection {
     grade: QcGrade;
     notes?: string | null;
     photo_url?: string | null;
+    /** Cuándo se hizo (hora del móvil). created_at es cuándo llegó al servidor */
+    inspected_at?: string;
     created_at: string;
     /** Criterios marcados; null/undefined en inspecciones solo con nota */
     criteria?: QcCriteria | null;
@@ -70,6 +72,8 @@ export const qcService = {
         grade: QcGrade;
         notes?: string;
         photoUrl?: string;
+        /** Cuándo se hizo (ISO). Sin ella, ahora */
+        at?: string;
     } & InspectionDetails): Promise<QCInspection | null> {
         const candidate: QCInspectionPayload = {
             ...(params.id ? { id: params.id } : {}),
@@ -85,6 +89,8 @@ export const qcService = {
             informed: params.informed ?? null,
             comfortable: params.comfortable ?? null,
             wellbeing_notes: params.wellbeingNotes?.trim() || null,
+            // Sin cobertura llega horas después: sin esto contaba en el día en que llegaba
+            inspected_at: params.at ?? new Date().toISOString(),
         };
 
         const checked = safeParse(QcInspectionInsertSchema, candidate);

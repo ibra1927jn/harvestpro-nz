@@ -39,6 +39,7 @@ export async function processQCInspection(payload: QCInspectionPayload): Promise
     informed: payload.informed ?? null,
     comfortable: payload.comfortable ?? null,
     wellbeing_notes: payload.wellbeing_notes || null,
+    inspected_at: payload.inspected_at,
   });
 
   // Ya guardada en un intento anterior cuya respuesta no llegó (mismo id)

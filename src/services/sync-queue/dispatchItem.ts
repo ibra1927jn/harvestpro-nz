@@ -49,8 +49,9 @@ const HANDLERS: Partial<Record<QueuedSyncItem['type'], Handler>> = {
   TRANSPORT: (item, s) => processTransport(s.TransportPayloadSchema.parse(item.payload), item.updated_at),
   TIMESHEET: (item, s) => processTimesheet(s.TimesheetPayloadSchema.parse(item.payload), item.updated_at),
   PICKER: (item, s) => processPicker(s.PickerPayloadSchema.parse(item.payload) as PickerPayload),
+  // Sin inspected_at (la guardó una versión anterior) vale la hora en que se guardó
   QC_INSPECTION: (item, s) =>
-    processQCInspection(s.QCInspectionPayloadSchema.parse(item.payload) as QCInspectionPayload),
+    processQCInspection({ inspected_at: toNZST(new Date(item.timestamp)), ...s.QCInspectionPayloadSchema.parse(item.payload) } as QCInspectionPayload),
   UNLINK: (item, s) => processUnlink(s.UnlinkPayloadSchema.parse(item.payload)),
   // Sin `at` (lo guardó una versión anterior) vale la hora en que se hizo: si no, pisaba lo más nuevo
   BIN: (item, s) => processBin({ at: toNZST(new Date(item.timestamp)), ...s.BinPayloadSchema.parse(item.payload) }),

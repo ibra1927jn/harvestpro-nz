@@ -100,13 +100,13 @@ export const pickerHistoryRepository = {
         // grade, y desde 2026-10 criterios, puntuación y fila). quality_inspections
         // (la tabla antigua) siempre volvía vacía y ya no se consulta (auditoría
         // 2026-10-23, punto 7; la tabla no se borra).
-        const qc = await supabase.from('qc_inspections').select('grade, created_at, criteria, score, row_number')
-            .eq('picker_id', pickerId).gte('created_at', sinceIso);
+        const qc = await supabase.from('qc_inspections').select('grade, inspected_at, criteria, score, row_number')
+            .eq('picker_id', pickerId).gte('inspected_at', sinceIso);
         if (qc.error) throw qc.error;
-        return ((qc.data || []) as Array<{ grade: string; created_at: string | null; criteria?: unknown; score?: number | null; row_number?: number | null }>)
+        return ((qc.data || []) as Array<{ grade: string; inspected_at: string | null; criteria?: unknown; score?: number | null; row_number?: number | null }>)
             .map(i => ({
                 quality_grade: i.grade,
-                created_at: i.created_at,
+                created_at: i.inspected_at, // cuándo se hizo, no cuándo llegó
                 criteria: i.criteria ?? null,
                 score: i.score ?? null,
                 row_number: i.row_number ?? null,

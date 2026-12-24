@@ -124,6 +124,8 @@ export const QcInspectionInsertSchema = z.object({
     informed: z.boolean().nullable().optional(),
     comfortable: z.boolean().nullable().optional(),
     wellbeing_notes: z.string().max(500).nullable().optional(),
+    /** Cuándo se hizo, con la hora del móvil */
+    inspected_at: z.string().optional(),
 });
 
 export type ValidatedQcInspectionInsert = z.infer<typeof QcInspectionInsertSchema>;
