@@ -17,6 +17,8 @@ import SaveInBrowser from '@/components/common/SaveInBrowser';
 /** Tablas con registro automático (trigger log_audit_trail) */
 const TABLES = ['daily_attendance', 'pickers', 'piece_rates', 'harvest_settings', 'day_closures', 'users', 'orchards'];
 const ACTIONS: AuditAction[] = ['INSERT', 'UPDATE', 'DELETE', 'CUSTOM'];
+/** Más las que escribe el servidor al cerrar o reabrir una semana */
+const SHOWN_TABLES = [...TABLES, 'pay_weeks'];
 const ACTION_COLORS: Record<AuditAction, string> = {
     INSERT: 'bg-green-100 text-green-800',
     UPDATE: 'bg-blue-100 text-blue-800',
@@ -48,7 +50,10 @@ export function AuditLogViewer() {
     const [exportNote, setExportNote] = useState<{ text: string; isError: boolean } | null>(null);
 
     const { logs, hasMore, loadMore, isLoadingMore, isLoading, error, refetch } = useAuditLogs(filters);
-    const tableLabel = (name: string) => (TABLES.includes(name) ? t(`audit.table.${name}`) : name);
+    const tableLabel = (name: string) => {
+        const table = name === 'picker' ? 'pickers' : name; // así lo apunta la app al dar de baja
+        return SHOWN_TABLES.includes(table) ? t(`audit.table.${table}`) : name;
+    };
     const change = (next: Partial<AuditFilters>) => { setExportNote(null); setFilters(f => ({ ...f, ...next })); };
     // Un año de seis cifras (202612-12-18) no es un día que se pueda pedir
     const changeDay = (key: 'fromDay' | 'toDay', day: string) => { if (day.length <= LAST_DAY.length) change({ [key]: day || undefined }); };
@@ -85,7 +90,7 @@ export function AuditLogViewer() {
                     <span className="block mb-1">{t('audit.table')}</span>
                     <select value={filters.tableName ?? ''} onChange={e => change({ tableName: e.target.value || undefined })} className={inputClass}>
                         <option value="">{t('audit.all_tables')}</option>
-                        {TABLES.map(name => <option key={name} value={name}>{tableLabel(name)}</option>)}
+                        {SHOWN_TABLES.map(name => <option key={name} value={name}>{tableLabel(name)}</option>)}
                     </select>
                 </label>
 

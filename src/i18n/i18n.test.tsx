@@ -1,6 +1,7 @@
 /**
  * Tests for i18n/index.ts — internationalization provider and helpers
  */
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -44,8 +45,10 @@ describe('I18nProvider', () => {
     expect(screen.getByTestId('child')).toBeDefined();
   });
 
-  it('keeps <html lang> in sync with the selected locale', async () => {
+  it('keeps <html lang> and the skip link of index.html in sync with the selected locale', async () => {
     document.documentElement.lang = 'en';
+    const link = /<a href="#main-content"[^>]*>[^<]*<\/a>/.exec(readFileSync('index.html', 'utf8'))?.[0] ?? '';
+    document.body.insertAdjacentHTML('afterbegin', link);
     function Switcher() {
       const { setLocale } = useI18n();
       return React.createElement('button', { onClick: () => setLocale('es') }, 'es');
@@ -53,6 +56,8 @@ describe('I18nProvider', () => {
     render(React.createElement(I18nProvider, null, React.createElement(Switcher)));
     fireEvent.click(screen.getByRole('button', { name: 'es' }));
     await waitFor(() => expect(document.documentElement.lang).toBe('es'));
+    expect(screen.getByRole('link')).toHaveTextContent('Saltar al contenido');
+    screen.getByRole('link').remove();
     localStorage.removeItem('harvestpro_locale');
   });
 });

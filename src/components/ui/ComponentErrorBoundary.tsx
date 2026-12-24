@@ -49,7 +49,8 @@ class ComponentErrorBoundary extends Component<Props, State> {
 
     public render() {
         if (this.state.hasError) {
-            const name = this.props.componentName || t('errorBoundary.this_section');
+            // Nombre interno, en inglés: va en el aviso de error, no en pantalla
+            const name = this.props.componentName || 'Component';
             return (
                 <div className="bg-white rounded-2xl shadow-sm border border-red-100 overflow-hidden">
                     <div className="p-6 flex flex-col items-center text-center">
@@ -60,7 +61,7 @@ class ComponentErrorBoundary extends Component<Props, State> {
 
                         {/* Title */}
                         <h4 className="text-sm font-bold text-text-main mb-1">
-                            {t('errorBoundary.failed', { name })}
+                            {t('errorBoundary.failed')}
                         </h4>
                         <p className="text-xs text-text-muted mb-4 max-w-[250px]">
                             {t(isMissingChunk(this.state.error) ? 'errorBoundary.download' : 'errorBoundary.desc')}

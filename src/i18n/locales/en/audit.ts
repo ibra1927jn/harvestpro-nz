@@ -35,6 +35,7 @@ const audit: TranslationDict = {
     'audit.action.CUSTOM': 'Custom',
     'audit.table.daily_attendance': 'Attendance',
     'audit.table.pickers': 'Pickers',
+    'audit.table.pay_weeks': 'Pay weeks',
     'audit.table.piece_rates': 'Piece rates',
     'audit.table.harvest_settings': 'Settings',
     'audit.table.day_closures': 'Day closures',

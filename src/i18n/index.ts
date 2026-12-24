@@ -146,10 +146,14 @@ const I18nContext = createContext<I18nContextValue>({
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [locale, setLocaleState] = useState<Locale>(getCurrentLocale);
 
-    // <html lang> sigue al idioma elegido: los lectores de pantalla eligen la voz por él
+    // <html lang> sigue al idioma elegido: los lectores de pantalla eligen la voz por él.
+    // El enlace para saltar al contenido está en index.html, fuera de React
     useEffect(() => {
         currentLocale = locale;
-        if (typeof document !== 'undefined') document.documentElement.lang = locale;
+        if (typeof document === 'undefined') return;
+        document.documentElement.lang = locale;
+        const skip = document.querySelector('a[href="#main-content"]');
+        if (skip) skip.textContent = translate('common.skip_to_content', undefined, locale);
     }, [locale]);
 
     // Chunk del idioma guardado que llegó después del primer render (red lenta)
