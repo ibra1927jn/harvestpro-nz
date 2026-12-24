@@ -33,6 +33,15 @@ describe('collectUsedIcons', () => {
     expect(names).not.toContain('rocket_launch');
     expect(names).not.toContain('not_an_icon_name');
   });
+
+  it('un mensaje de error o del registro no es un icono', () => {
+    mkdirSync(join(dir, 'm'));
+    writeFileSync(
+      join(dir, 'm', 'a.ts'),
+      "throw new Error('cannot save files'); logger.warn('[Sync] retry', { icon: 'home' }); throw new HttpError(404, 'person');"
+    );
+    expect(collectUsedIcons(join(dir, 'm')).names).toEqual([]);
+  });
 });
 
 describe('fuente de iconos commiteada', () => {

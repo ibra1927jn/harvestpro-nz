@@ -45,12 +45,19 @@ function* sourceFiles(dir) {
   }
 }
 
+/** `new …Error(…)` y `logger.…(…)`: texto para el registro, no un icono en pantalla */
+const isMessage = node =>
+  (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text.endsWith('Error')) ||
+  (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
+    ts.isIdentifier(node.expression.expression) && node.expression.expression.text === 'logger');
+
 function literalTexts(file) {
   const code = readFileSync(file, 'utf8');
   const kind = file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, false, kind);
   const out = [];
   const visit = node => {
+    if (isMessage(node)) return;
     if (
       ts.isStringLiteral(node) ||
       ts.isNoSubstitutionTemplateLiteral(node) ||
