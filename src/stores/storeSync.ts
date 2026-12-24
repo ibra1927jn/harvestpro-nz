@@ -582,20 +582,21 @@ export async function dropTakenOut(get: StoreGetter, set: StoreSetter, orchardId
 }
 
 /**
- * El team leader pasó a alguien a otra fila: eso solo cambia pickers.current_row, que no llega
- * en vivo, y el runner seguía apuntando sus cubetas en la de antes. Se pide lo cambiado en los
- * últimos minutos (al volver la señal o desbloquear, el delta trae el resto).
+ * El team leader pasó a alguien a otra fila, o RRHH corrigió su nombre o su ID: pickers no llega
+ * en vivo, y el runner seguía con lo de antes. Se pide lo cambiado en los últimos minutos (al
+ * volver la señal o desbloquear, el delta trae el resto).
  */
-async function refreshCurrentRows(get: StoreGetter, set: StoreSetter, orchardId: string): Promise<void> {
+async function refreshChangedPeople(get: StoreGetter, set: StoreSetter, orchardId: string): Promise<void> {
   if (get().currentUser?.role !== 'runner') return;
   try {
     const since = new Date(Date.now() - phoneAheadBy() - 3 * PRESENCE_REFRESH_MS).toISOString();
-    const rows = new Map((await storeSyncRepository.getRowsChangedSince(since)).map(r => [r.id, r.current_row ?? 0]));
-    const moved = (p: Picker) => rows.has(p.id) && rows.get(p.id) !== p.current_row;
-    if (get().orchard?.id !== orchardId || !get().crew.some(moved)) return;
-    set(s => ({ crew: s.crew.map(p => (moved(p) ? { ...p, current_row: rows.get(p.id) as number } : p)) }));
+    const now = new Map((await storeSyncRepository.getPeopleChangedSince(since))
+      .map(({ name, picker_id, current_row, id }) => [id, { name, picker_id, current_row: current_row ?? 0 }]));
+    const changed = (p: Picker) => Object.entries(now.get(p.id) ?? {}).some(([key, value]) => p[key as keyof Picker] !== value);
+    if (get().orchard?.id !== orchardId || !get().crew.some(changed)) return;
+    set(s => ({ crew: s.crew.map(p => (changed(p) ? { ...p, ...now.get(p.id) } : p)) }));
   } catch (e) {
-    logger.warn('[Sync] Could not read row changes:', e);
+    logger.warn('[Sync] Could not read who changed:', e);
   }
 }
 
@@ -725,7 +726,7 @@ export function setupRealtimeSubscriptions(
       if (document.hidden || get().orchard?.id !== orchardId) return;
       void refreshPresence(get, set, orchardId);
       void dropTakenOut(get, set, orchardId);
-      void refreshCurrentRows(get, set, orchardId);
+      void refreshChangedPeople(get, set, orchardId);
     }, PRESENCE_REFRESH_MS);
   }
 

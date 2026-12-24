@@ -179,6 +179,8 @@ const hr: TranslationDict = {
     'hr.file.loading': 'Chargement des documents et absences…',
     'hr.file.load_failed': 'Impossible de charger les documents et absences.',
     'hr.file.team_changed': 'Équipe changée. Les seaux et les journées déjà enregistrés restent inchangés.',
+    'hr.file.id_hint': 'Les seaux déjà scannés restent à cette personne, même ceux qui attendent encore sur les téléphones. Le fichier de paie utilise cet ID : si vous le changez, prévenez la paie.',
+    'hr.file.id_free': 'Pour donner cet ID à quelqu’un d’autre, changez-le d’abord ici : par exemple, ajoutez -OLD.',
     'hr.file.documents': 'Documents ({n})',
     'hr.file.no_documents': 'Aucun document envoyé',
     'hr.file.expires': 'Expire le {date}',

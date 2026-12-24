@@ -179,6 +179,8 @@ const hr: TranslationDict = {
     'hr.file.loading': 'Loading documents and leave…',
     'hr.file.load_failed': 'Could not load documents and leave.',
     'hr.file.team_changed': 'Team changed. Buckets and shifts already recorded stay as they were.',
+    'hr.file.id_hint': 'Buckets already scanned stay with this person, also those still waiting on phones. The pay file uses this ID: if you change it, tell payroll.',
+    'hr.file.id_free': 'To give this ID to somebody else, change it here first: for example, add -OLD.',
     'hr.file.documents': 'Documents ({n})',
     'hr.file.no_documents': 'No documents uploaded',
     'hr.file.expires': 'Expires {date}',

@@ -156,6 +156,38 @@ Deno.test({ name: 'record-bucket', ...testOpts, fn: async t => {
             must(await service.from('pay_weeks').delete().eq('week_start', monday), 'pay_weeks.delete')
         })
 
+        await t.step('an ID given to somebody else: each bucket goes to who had it when it was scanned', async () => {
+            const setPerson = async (id: string, changes: Record<string, unknown>) =>
+                must(await service.from('pickers').update(changes).eq('id', id).select('id').single(), 'pickers.update')
+            // RRHH da de baja a uno y libera su ID; mientras no lo tenga nadie, nadie lo cobra
+            const gone = await makePicker(orchard)
+            const freedAt = Date.now()
+            // Con la hora exacta, a veces era el mismo milisegundo que el cambio
+            const before = (ms: number) => new Date(freedAt - ms).toISOString()
+            await setPerson(gone.id, { status: 'inactive', picker_id: `${gone.badge}-OLD` })
+            const scan = (code: string, scannedAt: string) => ({ id: crypto.randomUUID(), picker_id: code, orchard_id: orchard, scanned_at: scannedAt, quality_grade: 'A' })
+            const send = async (scans: ReturnType<typeof scan>[]) => {
+                const r = await call('record-bucket', { token: runner.token, body: { scans } })
+                assertEquals(r.status, 200, show(r))
+                const { data } = must(await service.from('bucket_records').select('id, picker_id').in('id', scans.map(x => x.id)), 'read')
+                return scans.map((x, i) => (data as { id: string; picker_id: string }[]).find(d => d.id === x.id)?.picker_id
+                    ?? (r.json.results as Result[])[i].reason?.split(':')[0])
+            }
+            assertEquals(await send([scan(gone.badge, new Date().toISOString())]), ['UNKNOWN_BADGE'])
+
+            // El ID pasa a otra persona: las cubetas de antes, que esperaban en un móvil, no son suyas
+            const holder = await makePicker(orchard)
+            await setPerson(holder.id, { picker_id: gone.badge })
+            assertEquals(await send([scan(gone.badge, before(1000)), scan(gone.badge, new Date().toISOString())]), [gone.id, holder.id])
+            const single = await call('record-bucket', { token: runner.token, body: { picker_id: gone.badge, orchard_id: orchard, scanned_at: before(2000) } })
+            assertEquals([single.status, single.json.picker_id], [200, gone.id], show(single))
+
+            // Corregido a quien sigue trabajando: el móvil que aún no lo sabe manda el de antes, y es suya
+            const fixed = await makePicker(orchard)
+            await setPerson(fixed.id, { picker_id: `${fixed.badge}-NEW` })
+            assertEquals(await send([scan(fixed.badge, new Date().toISOString()), scan(`${fixed.badge}-NEW`, new Date().toISOString())]), [fixed.id, fixed.id])
+        })
+
         await t.step('single scan: badge resolved; unknown badge and other orchard → 400', async () => {
             const ok = await call('record-bucket', {
                 token: runner.token,

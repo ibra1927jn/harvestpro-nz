@@ -220,7 +220,15 @@ export async function setEmployeeActive(emp: Pick<Employee, 'id' | 'source'>, ac
  * de la fila activa del equipo anterior; cubetas y turnos ya apuntados no cambian.
  */
 export async function setEmployeeTeam(employeeId: string, teamLeaderId: string | null): Promise<void> {
-  await userRepository2.setTeamLeader(employeeId, teamLeaderId);
+  await userRepository2.updatePerson(employeeId, { team_leader_id: teamLeaderId });
+}
+
+/**
+ * Corrige el nombre o el ID de la pegatina. Las cubetas ya escaneadas con el ID que deja,
+ * también las que esperan en un móvil, siguen siendo suyas (picker_released_codes).
+ */
+export async function correctEmployee(employeeId: string, { full_name, code }: Pick<Partial<Employee>, 'full_name' | 'code'>): Promise<void> {
+  await userRepository2.updatePerson(employeeId, { ...(full_name && { name: full_name }), ...(code && { picker_id: code }) });
 }
 
 /**

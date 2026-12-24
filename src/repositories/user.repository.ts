@@ -88,10 +88,10 @@ export const userRepository2 = {
         if (!data) throw new Error('Not allowed to change this person');
     },
 
-    /** Cambia de equipo (null = sin equipo). Sin permiso la RLS no da error: no vuelve la fila */
-    async setTeamLeader(id: string, teamLeaderId: string | null): Promise<void> {
+    /** Cambia datos de alguien de la plantilla. Sin permiso la RLS no da error: no vuelve la fila */
+    async updatePerson(id: string, changes: { team_leader_id?: string | null; name?: string; picker_id?: string }): Promise<void> {
         const { data, error } = await supabase
-            .from('pickers').update({ team_leader_id: teamLeaderId }).eq('id', id).select('id').maybeSingle();
+            .from('pickers').update(changes).eq('id', id).select('id').maybeSingle();
         if (error) throw error;
         if (!data) throw new Error('Not allowed to change this person');
     },

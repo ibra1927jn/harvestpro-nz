@@ -21,7 +21,7 @@ import { useMessaging } from '@/context/MessagingContext';
 import ChatTabView from '@/components/common/messaging/ChatTabView';
 import AddPickerModal from '@/components/modals/AddPickerModal';
 import { useHarvestStore } from '@/stores/useHarvestStore';
-import { setEmployeeActive, setEmployeeTeam, type Employee } from '@/services/hhrr.service';
+import { correctEmployee, setEmployeeActive, setEmployeeTeam, type Employee } from '@/services/hhrr.service';
 import { formatNZD } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
 import { serverErrorText } from '@/i18n/serverErrorText';
@@ -52,15 +52,21 @@ const HHRR: React.FC = () => {
     const addPicker = useHarvestStore(s => s.addPicker);
     const [showAddPicker, setShowAddPicker] = useState(false);
 
-    // Alta/baja o cambio de equipo de una persona: se guarda y se recarga; si falla, se dice
+    // Alta/baja, equipo, nombre o ID de una persona: se guarda y se recarga; si falla, se dice
     const updateEmployee = async (emp: Employee, changes: Partial<Employee>): Promise<string | null> => {
-        if (!changes.status && changes.team_leader_id === undefined) return null;
         try {
             if (changes.status) await setEmployeeActive(emp, changes.status === 'active');
             if (changes.team_leader_id !== undefined) await setEmployeeTeam(emp.id, changes.team_leader_id);
+            if (changes.full_name || changes.code) {
+                await correctEmployee(emp.id, changes);
+                // El alta comprueba los ID en esta lista: el que se deja ya se puede dar a otra persona
+                useHarvestStore.setState(s => ({ crew: s.crew.map(p => (p.id === emp.id ? { ...p, name: changes.full_name ?? p.name, picker_id: changes.code ?? p.picker_id } : p)) }));
+            }
             reload();
             return null;
         } catch (e) {
+            // Otra persona cogió ese ID mientras la ficha estaba abierta
+            if ((e as { code?: string }).code === '23505') return `${changes.code}: ${t('srverr.exists')}`;
             return serverErrorText(t, e);
         }
     };

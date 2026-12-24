@@ -179,6 +179,8 @@ const hr: TranslationDict = {
     'hr.file.loading': 'Cargando documentos y ausencias…',
     'hr.file.load_failed': 'No se pudieron cargar documentos y ausencias.',
     'hr.file.team_changed': 'Equipo cambiado. Las cubetas y los turnos ya apuntados se quedan como estaban.',
+    'hr.file.id_hint': 'Las cubetas ya escaneadas siguen siendo de esta persona, también las que esperan en los móviles. El archivo de nómina usa este ID: si lo cambias, avisa a nómina.',
+    'hr.file.id_free': 'Para dar este ID a otra persona, cámbialo antes aquí: por ejemplo, añade -OLD.',
     'hr.file.documents': 'Documentos ({n})',
     'hr.file.no_documents': 'Sin documentos subidos',
     'hr.file.expires': 'Caduca el {date}',

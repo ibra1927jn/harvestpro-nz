@@ -105,9 +105,9 @@ export const storeSyncRepository = {
         return (data ?? []) as PresenceRow[];
     },
 
-    /** Fila actual de la gente que cambió desde entonces (hora del servidor) */
-    async getRowsChangedSince(sinceIso: string): Promise<{ id: string; current_row: number | null }[]> {
-        const { data, error } = await supabase.from('pickers').select('id, current_row').gte('updated_at', sinceIso);
+    /** Fila, nombre e ID de la gente que cambió desde entonces (hora del servidor) */
+    async getPeopleChangedSince(sinceIso: string): Promise<{ id: string; current_row: number | null; name: string; picker_id: string }[]> {
+        const { data, error } = await supabase.from('pickers').select('id, current_row, name, picker_id').gte('updated_at', sinceIso);
         if (error) throw error;
         return data ?? [];
     },

@@ -14,6 +14,7 @@ import {
   fetchComplianceAlerts,
   loadHRDashboard,
   changeContract,
+  correctEmployee,
   saveNewContract,
 } from '../hhrr.service';
 import { contractRepository2 } from '@/repositories/contract.repository';
@@ -315,6 +316,16 @@ describe('saveNewContract', () => {
     insertOne.mockClear();
     await expect(saveNewContract({ ...contract, start_date: '2026-04-01' })).rejects.toThrow('$23.95');
     expect(insertOne).not.toHaveBeenCalled();
+  });
+});
+
+describe('correctEmployee', () => {
+  it('writes only the name or the sticker ID, whichever was corrected', async () => {
+    const updatePerson = vi.spyOn(userRepository2, 'updatePerson').mockResolvedValue();
+    await correctEmployee('p1', { full_name: 'Ana Tui' });
+    expect(updatePerson).toHaveBeenLastCalledWith('p1', { name: 'Ana Tui' });
+    await correctEmployee('p1', { code: 'P101' });
+    expect(updatePerson).toHaveBeenLastCalledWith('p1', { picker_id: 'P101' });
   });
 });
 

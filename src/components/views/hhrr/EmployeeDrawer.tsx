@@ -12,6 +12,7 @@ import { leaveService, type LeaveRequest } from '@/services/leave.service';
 import { hrDocumentsRepository, type HRDocumentRow } from '@/repositories/hr-documents.repository';
 import { loadOrchardNames } from '@/repositories/pay-rates.repository';
 import { personWithRef } from '@/services/hhrr/hrLogic';
+import { matchCode } from '@/services/scanLookup';
 import { docTypeLabel } from './docTypeLabel';
 import { roleLabel } from '@/i18n/roleLabel';
 import { statusLabel } from '@/i18n/statusLabel';
@@ -20,25 +21,75 @@ import { formatNZD, formatNZDate } from '@/utils/nzFormat';
 import { logger } from '@/utils/logger';
 import { CouldNotLoad } from '@/components/common/LoadState';
 
-type ChangeTeam = (employee: Employee, teamLeaderId: string | null) => Promise<string | null>;
+/** Guarda un cambio de la persona; devuelve un mensaje si no se pudo */
+type ChangePerson = (employee: Employee, changes: Partial<Employee>) => Promise<string | null>;
+type FieldProps = { employee: Employee; employees: Employee[]; onChange: ChangePerson };
+type Outcome = { ok: boolean; text: string } | null;
+
+const FIELD = 'mt-1 block w-full min-h-11 rounded-xl border border-border-light bg-white px-3 text-sm font-medium normal-case text-text-main';
+
+const Result: React.FC<{ outcome: Outcome }> = ({ outcome }) =>
+    outcome && <p role={outcome.ok ? 'status' : 'alert'} className={`mt-1 text-sm ${outcome.ok ? 'text-emerald-700' : 'text-red-700'}`}>{outcome.text}</p>;
 
 interface EmployeeDrawerProps {
     employee: Employee | null;
-    /** Toda la plantilla: de ahí salen los team leaders */
+    /** Toda la plantilla: de ahí salen los team leaders y quién tiene cada ID */
     employees: Employee[];
-    /** Cambiar de equipo; devuelve un mensaje si no se pudo guardar */
-    onChangeTeam?: ChangeTeam;
+    /** Sin esto la ficha solo se lee */
+    onChange?: ChangePerson;
     onClose: () => void;
 }
 
+/** Nombre o ID de la pegatina mal escritos en el alta: así salían en el archivo de nómina */
+const NameAndIdFields: React.FC<FieldProps> = ({ employee, employees, onChange }) => {
+    const { t } = useTranslation();
+    const [name, setName] = useState(employee.full_name);
+    const [code, setCode] = useState(employee.code ?? '');
+    const [busy, setBusy] = useState(false);
+    const [result, setResult] = useState<Outcome>(null);
+    const typed = { full_name: name.trim(), code: code.trim() };
+    // Solo lo que cambia: lo demás pudo corregirlo otra persona mientras
+    const changes: Partial<Employee> = {
+        ...(typed.full_name !== employee.full_name && { full_name: typed.full_name }),
+        ...(typed.code !== (employee.code ?? '') && { code: typed.code }),
+    };
+
+    const save = async () => {
+        const [holder] = changes.code ? matchCode(employees.filter(e => e.id !== employee.id), changes.code, e => [e.code]) : [];
+        if (holder) { setResult({ ok: false, text: t('addPicker.badge_taken', { badge: typed.code, name: holder.full_name }) }); return; }
+        setBusy(true);
+        setResult(null);
+        const problem = await onChange(employee, changes);
+        setResult(problem ? { ok: false, text: problem } : { ok: true, text: t('account.details.saved') });
+        setBusy(false);
+    };
+
+    return (
+        <section className="space-y-3">
+            <label className="block text-xs font-bold uppercase text-text-muted">{t('addPicker.full_name')}
+                <input value={name} onChange={e => setName(e.target.value)} className={FIELD} />
+            </label>
+            <label className="block text-xs font-bold uppercase text-text-muted">{t('tl.team.picker_id')}
+                <input value={code} onChange={e => setCode(e.target.value)} maxLength={100} autoComplete="off" autoCapitalize="off" className={`${FIELD} font-mono`} />
+            </label>
+            <p className="text-xs text-text-secondary">
+                {employee.status === 'terminated' && `${t('hr.file.id_free')} `}{t('hr.file.id_hint')}
+            </p>
+            <button type="button" onClick={() => void save()} disabled={busy || !typed.full_name || !typed.code || Object.keys(changes).length === 0}
+                className="min-h-11 w-full rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white disabled:opacity-40">{t('common.save')}</button>
+            <Result outcome={result} />
+        </section>
+    );
+};
+
 /** Equipo de un picker: el team leader no puede pasarlo a otro y remite a RRHH */
-const TeamField: React.FC<{ employee: Employee; employees: Employee[]; onChangeTeam: ChangeTeam }> = ({ employee, employees, onChangeTeam }) => {
+const TeamField: React.FC<FieldProps> = ({ employee, employees, onChange }) => {
     const { t } = useTranslation();
     const current = employee.team_leader_id ?? '';
     // Mientras se guarda y se vuelve a leer la lista, lo elegido
     const [chosen, setChosen] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+    const [result, setResult] = useState<Outcome>(null);
     useEffect(() => { setChosen(null); }, [current]);
 
     // Los de su huerto que siguen trabajando, y el que tiene aunque ya no esté
@@ -50,7 +101,7 @@ const TeamField: React.FC<{ employee: Employee; employees: Employee[]; onChangeT
         setChosen(value);
         setBusy(true);
         setResult(null);
-        const problem = await onChangeTeam(employee, value || null);
+        const problem = await onChange(employee, { team_leader_id: value || null });
         if (problem) setChosen(null);
         setResult(problem ? { ok: false, text: problem } : { ok: true, text: t('hr.file.team_changed') });
         setBusy(false);
@@ -63,18 +114,18 @@ const TeamField: React.FC<{ employee: Employee; employees: Employee[]; onChangeT
                     value={chosen ?? current}
                     disabled={busy}
                     onChange={e => void save(e.target.value)}
-                    className="mt-1 block w-full min-h-11 rounded-xl border border-border-light bg-white px-3 text-sm font-medium normal-case text-text-main"
+                    className={FIELD}
                 >
                     <option value="">{t('addPicker.no_team')}</option>
                     {leaders.map(l => <option key={l.id} value={l.id}>{personWithRef(l)}</option>)}
                 </select>
             </label>
-            {result && <p role={result.ok ? 'status' : 'alert'} className={`mt-1 text-sm ${result.ok ? 'text-emerald-700' : 'text-red-700'}`}>{result.text}</p>}
+            <Result outcome={result} />
         </section>
     );
 };
 
-const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, employees, onChangeTeam, onClose }) => {
+const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, employees, onChange, onClose }) => {
     const { t, locale } = useTranslation();
     const [docs, setDocs] = useState<HRDocumentRow[]>([]);
     const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
@@ -111,8 +162,9 @@ const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, employees, on
                     {[roleLabel(t, employee.role), employee.orchard_id && orchards[employee.orchard_id], employee.email].filter(Boolean).join(' · ')}
                 </p>
 
-                {onChangeTeam && employee.source !== 'office' && employee.role === 'picker' && employee.status !== 'terminated' && (
-                    <TeamField key={employee.id} employee={employee} employees={employees} onChangeTeam={onChangeTeam} />
+                {onChange && employee.source !== 'office' && <NameAndIdFields key={employee.id} employee={employee} employees={employees} onChange={onChange} />}
+                {onChange && employee.source !== 'office' && employee.role === 'picker' && employee.status !== 'terminated' && (
+                    <TeamField key={`team ${employee.id}`} employee={employee} employees={employees} onChange={onChange} />
                 )}
 
                 <section>
