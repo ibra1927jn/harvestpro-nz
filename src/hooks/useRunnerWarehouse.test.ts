@@ -9,11 +9,6 @@ vi.mock('@/context/AuthContext', () => ({
     useAuth: () => ({ appUser: { id: 'me', orchard_id: 'o1', full_name: 'Rata Runner' } }),
 }));
 
-const sendBroadcast = vi.hoisted(() => vi.fn());
-vi.mock('@/context/MessagingContext', () => ({
-    useMessaging: () => ({ sendBroadcast }),
-}));
-
 // Realtime: guarda el manejador para disparar cambios a mano
 const rt = vi.hoisted(() => {
     const state: { handler: ((p: { new: unknown; old: unknown }) => void) | null; filter: string | null; removed: number } = { handler: null, filter: null, removed: 0 };
@@ -67,7 +62,6 @@ describe('useRunnerWarehouse', () => {
         ]);
         svc.createTransportRequest.mockResolvedValue('queue-1');
         svc.cancelTransportRequest.mockResolvedValue('queue-2');
-        sendBroadcast.mockResolvedValue(true);
     });
 
     it('«mis solicitudes» son solo las que pedí yo', async () => {
@@ -100,11 +94,9 @@ describe('useRunnerWarehouse', () => {
             id: created!.id, orchard_id: 'o1', requested_by: 'me', requester_name: 'Rata Runner', zone: WAREHOUSE_ZONE, bins_count: 7, priority: 'high',
         }));
         expect(result.current.myRequests[0]).toMatchObject({ id: created!.id, status: 'pending', bins_count: 7 });
-        expect(sendBroadcast).toHaveBeenCalledWith('Pickup needed', expect.stringContaining('7 full bin(s)'), 'high', expect.arrayContaining(['logistics', 'manager']));
     });
 
-    it('sin bins llenos pide al menos 1; si el aviso al chat falla la solicitud sigue creada', async () => {
-        sendBroadcast.mockRejectedValue(new Error('offline'));
+    it('sin bins llenos pide al menos 1', async () => {
         const { result } = renderHook(() => useRunnerWarehouse());
         await waitFor(() => expect(result.current.loading).toBe(false));
         await act(async () => { await result.current.requestPickup(0); });

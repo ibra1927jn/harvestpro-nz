@@ -16,7 +16,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/services/supabase';
 import { useAuth } from '@/context/AuthContext';
-import { useMessaging } from '@/context/MessagingContext';
 import {
     fetchBinInventory,
     fetchTransportRequests,
@@ -25,7 +24,6 @@ import {
     type BinInventory,
     type TransportRequest,
 } from '@/services/logistics-dept.service';
-import { Role } from '@/types/app.types';
 import { safeUUID } from '@/utils/uuid';
 import { logger } from '@/utils/logger';
 
@@ -63,7 +61,6 @@ export function groupBinsByZone(bins: ReadonlyArray<BinInventory>): ZoneBins[] {
 
 export function useRunnerWarehouse() {
     const { appUser } = useAuth();
-    const { sendBroadcast } = useMessaging();
     const orchardId = appUser?.orchard_id ?? undefined;
     const userId = appUser?.id;
     const userName = appUser?.full_name;
@@ -127,7 +124,8 @@ export function useRunnerWarehouse() {
     /**
      * Pide que recojan los bins llenos del almacén: solicitud de transporte real
      * (cola offline, igual que «pedir bins vacíos» en Logística) que aparece al
-     * momento en «mis solicitudes»; aviso a Logística y manager si hay red.
+     * momento en «mis solicitudes». Al subirla, el servidor avisa a Logística (o
+     * al manager si no hay nadie de Logística).
      */
     const requestPickup = useCallback(async (fullBins: number): Promise<TransportRequest> => {
         if (!orchardId || !userId) throw new Error('No orchard or user for the pickup request');
@@ -154,12 +152,8 @@ export function useRunnerWarehouse() {
         });
         // Optimista: ya está en la cola; el sondeo la reconcilia con el servidor
         setRequests(prev => [request, ...prev.filter(r => r.id !== request.id)]);
-        sendBroadcast('Pickup needed', `${request.requester_name} needs ${request.bins_count} full bin(s) picked up at the warehouse`, 'high', [
-            Role.LOGISTICS,
-            Role.MANAGER,
-        ]).catch(() => undefined);
         return request;
-    }, [orchardId, userId, userName, sendBroadcast]);
+    }, [orchardId, userId, userName]);
 
     const cancelMine = useCallback(async (request: TransportRequest) => {
         if (request.requested_by !== userId || request.status !== 'pending') return;

@@ -38,8 +38,7 @@ test('a pickup goes from the runner to the manager and back without reloading', 
 
     // El manager asigna; el runner lo ve
     await card.getByRole('button', { name: 'Assign Vehicle' }).click();
-    const select = card.getByLabel('Select vehicle', { exact: false });
-    await select.selectOption(vehicleId);
+    await manager.getByLabel('Select vehicle').selectOption(vehicleId);
     await manager.getByRole('button', { name: 'Confirm' }).click();
     const assigned = manager.locator('div.group', { hasText: `Assigned to ${vehicle}` });
     await expect(assigned).toBeVisible({ timeout: LIVE_MS });
