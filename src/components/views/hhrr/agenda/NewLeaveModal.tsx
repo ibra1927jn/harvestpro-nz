@@ -9,6 +9,7 @@ import type { Employee } from '@/services/hhrr/hhrr.types';
 import type { LeaveType, NewLeaveInput } from '@/services/leave.service';
 import { roleLabel } from '@/i18n/roleLabel';
 import { useTranslation } from '@/i18n';
+import { matchesSearch } from '@/utils/searchText';
 
 export interface NewLeaveModalProps {
     employees: Employee[];
@@ -37,13 +38,10 @@ const NewLeaveModal: React.FC<NewLeaveModalProps> = ({ employees, defaultDate, c
 
     // Solo plantilla (pickers, team leaders, runners) en alta: leave_requests
     // apunta a pickers(id); las cuentas solo de oficina no tienen fila ahí
-    const candidates = useMemo(() => {
-        const q = query.trim().toLowerCase();
-        return employees
-            .filter(e => e.source !== 'office' && e.status !== 'terminated')
-            .filter(e => !q || e.full_name.toLowerCase().includes(q))
-            .slice(0, 8);
-    }, [employees, query]);
+    const candidates = useMemo(() => employees
+        .filter(e => e.source !== 'office' && e.status !== 'terminated')
+        .filter(e => matchesSearch(query, e.full_name))
+        .slice(0, 8), [employees, query]);
     const person = employees.find(e => e.id === personId);
 
     const submit = () => {

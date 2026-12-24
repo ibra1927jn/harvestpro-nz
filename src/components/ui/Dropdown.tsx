@@ -6,6 +6,7 @@
  */
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from '@/i18n';
+import { matchesSearch } from '@/utils/searchText';
 
 export interface DropdownOption {
     value: string;
@@ -51,7 +52,7 @@ const Dropdown: React.FC<DropdownProps> = ({
     const selected = options.find(o => o.value === value);
 
     const filtered = searchable && search
-        ? options.filter(o => o.label.toLowerCase().includes(search.toLowerCase()))
+        ? options.filter(o => matchesSearch(search, o.label))
         : options;
 
     // Close on outside click

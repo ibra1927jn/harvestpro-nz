@@ -10,6 +10,7 @@ import { formatNZDate } from '@/utils/nzFormat';
 import { roleLabel } from '@/i18n/roleLabel';
 import { statusLabel } from '@/i18n/statusLabel';
 import { useTranslation } from '@/i18n';
+import { matchesSearch } from '@/utils/searchText';
 
 interface SeasonalPlanningTabProps {
     employees: Employee[];
@@ -34,10 +35,8 @@ const SeasonalPlanningTab: React.FC<SeasonalPlanningTabProps> = ({ employees }) 
     // En plantilla: activos, de permiso y con el alta a medias (fuera solo las bajas)
     const activeEmployees = useMemo(() => employees.filter(e => {
         const matchActive = e.status !== 'terminated';
-        const matchSearch = !searchQuery ||
-            e.full_name.toLowerCase().includes(searchQuery.toLowerCase());
         const matchType = !activeFilters.contract_type || e.contract_type === activeFilters.contract_type;
-        return matchActive && matchSearch && matchType;
+        return matchActive && matchesSearch(searchQuery, e.full_name) && matchType;
     }), [employees, searchQuery, activeFilters]);
 
     // Contract expiry forecasts

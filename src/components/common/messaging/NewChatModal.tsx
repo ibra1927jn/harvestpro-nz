@@ -8,6 +8,7 @@ import { getAvatarColor, getRoleBadge } from './messagingHelpers';
 import { useTranslation } from '@/i18n';
 import { roleLabel } from '@/i18n/roleLabel';
 import { CouldNotLoad } from '../LoadState';
+import { matchesSearch } from '@/utils/searchText';
 
 interface Props {
     availableUsers: Array<{ id: string; name: string; role: string }>;
@@ -44,7 +45,7 @@ const NewChatModal: React.FC<Props> = ({
     };
 
     const filteredUsers = availableUsers.filter(u =>
-        u.id !== currentUserId && u.name.toLowerCase().includes(search.toLowerCase())
+        u.id !== currentUserId && matchesSearch(search, u.name)
     );
 
     return createPortal(

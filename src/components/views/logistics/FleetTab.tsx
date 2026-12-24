@@ -16,6 +16,7 @@ import { useTranslation } from '@/i18n';
 import { serverErrorText } from '@/i18n/serverErrorText';
 import { statusLabel } from '@/i18n/statusLabel';
 import { formatNZTime } from '@/utils/nzFormat';
+import { matchesSearch } from '@/utils/searchText';
 
 const STATUS_STYLES: Record<string, { bg: string; text: string; dot: string }> = {
     active: { bg: 'bg-emerald-50', text: 'text-emerald-700', dot: 'bg-emerald-500' },
@@ -90,13 +91,9 @@ const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVeh
     );
 
     const filtered = useMemo(() => tractors.filter(tr => {
-        const matchesSearch = !searchQuery ||
-            tr.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            tr.driver_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            tr.zone.toLowerCase().includes(searchQuery.toLowerCase());
         const matchesStatus = !activeFilters.status || tr.status === activeFilters.status;
         const matchesType = !activeFilters.type || tr.type === activeFilters.type;
-        return matchesSearch && matchesStatus && matchesType;
+        return matchesSearch(searchQuery, tr.name, tr.driver_name, tr.zone) && matchesStatus && matchesType;
     }), [tractors, searchQuery, activeFilters]);
 
     return (

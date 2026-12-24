@@ -8,6 +8,7 @@ import type { Broadcast } from '../../../types';
 import { getAvatarColor, formatTime } from './messagingHelpers';
 import { useTranslation } from '@/i18n';
 import { CouldNotLoad, SavedCopyNotice } from '../LoadState';
+import { matchesSearch } from '@/utils/searchText';
 
 interface Props {
     activeTab: 'alerts' | 'chats';
@@ -40,17 +41,8 @@ const MessagingSidebar: React.FC<Props> = ({
     onSelectChat, onNewChat, onNewBroadcast, isSidebarOpen, loadFailed, onRetry,
 }) => {
     const { t } = useTranslation();
-    const filteredChats = useMemo(() => {
-        if (!searchQuery.trim()) return chatGroups;
-        const q = searchQuery.toLowerCase();
-        return chatGroups.filter(c => c.name.toLowerCase().includes(q));
-    }, [chatGroups, searchQuery]);
-
-    const filteredBroadcasts = useMemo(() => {
-        if (!searchQuery.trim()) return broadcasts;
-        const q = searchQuery.toLowerCase();
-        return broadcasts.filter(b => b.title.toLowerCase().includes(q) || b.content.toLowerCase().includes(q));
-    }, [broadcasts, searchQuery]);
+    const filteredChats = useMemo(() => chatGroups.filter(c => matchesSearch(searchQuery, c.name)), [chatGroups, searchQuery]);
+    const filteredBroadcasts = useMemo(() => broadcasts.filter(b => matchesSearch(searchQuery, b.title, b.content)), [broadcasts, searchQuery]);
 
     return (
         <aside className={`${isSidebarOpen ? 'w-full md:w-96' : 'hidden md:flex md:w-0'} flex flex-col border-r border-slate-200/80 bg-white transition-all duration-300 z-40`}>

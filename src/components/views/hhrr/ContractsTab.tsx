@@ -19,6 +19,7 @@ import { formatNZDate } from '@/utils/nzFormat';
 import { statusLabel } from '@/i18n/statusLabel';
 import type { TFunction } from '@/i18n';
 import { useTranslation } from '@/i18n';
+import { matchesSearch } from '@/utils/searchText';
 
 interface ContractsTabProps {
     employees: Employee[];
@@ -62,11 +63,9 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
     }), [employees]);
 
     const filteredEmployees = useMemo(() => employees.filter(emp => {
-        const matchesSearch = !searchQuery ||
-            emp.full_name.toLowerCase().includes(searchQuery.toLowerCase());
         const matchesType = !activeFilters.contract_type || emp.contract_type === activeFilters.contract_type;
         const matchesStatus = !activeFilters.status || emp.status === activeFilters.status;
-        return matchesSearch && matchesType && matchesStatus;
+        return matchesSearch(searchQuery, emp.full_name) && matchesType && matchesStatus;
     }), [employees, searchQuery, activeFilters]);
 
     const showToast = (message: string, type: ToastType = 'success') => {

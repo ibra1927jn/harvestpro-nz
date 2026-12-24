@@ -16,6 +16,7 @@ import type { Locale, TFunction } from '@/i18n';
 import { useTranslation } from '@/i18n';
 import InvitationsPanel from '@/components/common/invitations/InvitationsPanel';
 import EmployeeDrawer from './EmployeeDrawer';
+import { matchesSearch } from '@/utils/searchText';
 
 const ROLE_BADGES: Record<string, string> = {
     team_leader: 'bg-indigo-50 text-indigo-700',
@@ -79,13 +80,10 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
     }), [employees, t]);
 
     const filtered = employees.filter(emp => {
-        const matchesSearch = !searchQuery ||
-            emp.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            emp.role.toLowerCase().includes(searchQuery.toLowerCase());
         const matchesRole = !activeFilters.role || emp.role === activeFilters.role;
         const matchesStatus = !activeFilters.status || emp.status === activeFilters.status;
         const matchesVisa = !activeFilters.visa_status || emp.visa_status === activeFilters.visa_status;
-        return matchesSearch && matchesRole && matchesStatus && matchesVisa;
+        return matchesSearch(searchQuery, emp.full_name, emp.role, roleLabel(t, emp.role)) && matchesRole && matchesStatus && matchesVisa;
     });
 
     return (

@@ -17,6 +17,7 @@ import { useTranslation } from '@/i18n';
 import { serverErrorText } from '@/i18n/serverErrorText';
 import { statusLabel } from '@/i18n/statusLabel';
 import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
+import { matchesSearch } from '@/utils/searchText';
 
 const PRIORITY_BADGES: Record<string, string> = {
     urgent: 'bg-red-100 text-red-700',
@@ -56,12 +57,9 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
     }), [requests]);
 
     const filteredRequests = useMemo(() => requests.filter(req => {
-        const matchesSearch = !searchQuery ||
-            req.zone.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            String(req.bins_count).includes(searchQuery);
         const matchesPriority = !activeFilters.priority || req.priority === activeFilters.priority;
         const matchesStatus = !activeFilters.status || req.status === activeFilters.status;
-        return matchesSearch && matchesPriority && matchesStatus;
+        return matchesSearch(searchQuery, req.zone, String(req.bins_count)) && matchesPriority && matchesStatus;
     }), [requests, searchQuery, activeFilters]);
 
     const showToast = (message: string, type: 'success' | 'error' = 'success') => {

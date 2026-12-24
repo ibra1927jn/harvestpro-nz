@@ -19,6 +19,7 @@ import { formatNZTime } from '@/utils/nzFormat';
 import { useQcPhotoUrl } from '@/hooks/useQcPhotoUrl';
 import { gradeLabel, gradeLetter, type QCGrade } from './gradeLabel';
 import { markedCriteria, normalizeCriteria } from '@/services/qcCriteria';
+import { matchesSearch } from '@/utils/searchText';
 
 const GRADE_PILL_COLORS: Record<string, string> = {
     A: 'bg-green-100 text-green-700',
@@ -89,10 +90,8 @@ export default function HistoryTab({ inspections, crew, canViewWellbeing = false
 
     const filtered = useMemo(() => inspections.filter(insp => {
         const picker = crew.find(p => p.id === insp.picker_id);
-        const matchesSearch = !searchQuery ||
-            (picker?.name || '').toLowerCase().includes(searchQuery.toLowerCase());
         const matchesGrade = !activeFilters.grade || insp.grade === activeFilters.grade;
-        return matchesSearch && matchesGrade;
+        return matchesSearch(searchQuery, picker?.name) && matchesGrade;
     }), [inspections, crew, searchQuery, activeFilters]);
 
     return (

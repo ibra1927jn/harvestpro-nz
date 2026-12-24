@@ -19,6 +19,7 @@ import { formatBytes, formatDuration } from '@/services/chat-attachments.service
 import { logger } from '@/utils/logger';
 import type { ChatGroup, DBMessage } from '@/context/messaging.types';
 import { useAttachmentUrl } from './ChatAttachmentView';
+import { matchesSearch } from '@/utils/searchText';
 
 interface Props {
     chat: ChatGroup;
@@ -82,7 +83,7 @@ const ChatInfoPanel: React.FC<Props> = ({
     const canManage = !!chat.isGroup && (chat.createdBy === appUserId || canManageAny);
     const shared = useMemo(() => messages.filter(m => m.attachment_path).slice().reverse(), [messages]);
     const candidates = useMemo(
-        () => availableUsers.filter(u => !chat.members.includes(u.id) && u.name.toLowerCase().includes(addSearch.toLowerCase())),
+        () => availableUsers.filter(u => !chat.members.includes(u.id) && matchesSearch(addSearch, u.name)),
         [availableUsers, chat.members, addSearch]
     );
 

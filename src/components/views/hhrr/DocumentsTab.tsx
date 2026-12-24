@@ -26,6 +26,7 @@ import { useAuth } from '@/context/AuthContext';
 import FilterBar from '@/components/ui/FilterBar';
 import { docTypeLabel } from './docTypeLabel';
 import { useTranslation } from '@/i18n';
+import { matchesSearch } from '@/utils/searchText';
 
 function daysUntil(iso: string | null): number | null {
     if (!iso) return null;
@@ -42,9 +43,6 @@ function formatBytes(bytes: number | null): string {
 
 /** Documentos que se pintan de una vez (con 300 personas hay más de 1000) */
 const PAGE_SIZE = 50;
-
-/** Para buscar sin tildes ni macrones: «Pérez» = «perez», «Māhina» = «mahina» */
-const searchable = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 const DocumentsTab: React.FC = () => {
     const { t } = useTranslation();
@@ -65,14 +63,7 @@ const DocumentsTab: React.FC = () => {
     );
     const [search, setSearch] = useState('');
     const [shown, setShown] = useState(PAGE_SIZE);
-    const matching = useMemo(() => {
-        const words = searchable(search).split(/\s+/).filter(Boolean);
-        if (words.length === 0) return docs;
-        return docs.filter(d => {
-            const text = searchable(`${nameOf(d)} ${d.title}`);
-            return words.every(w => text.includes(w));
-        });
-    }, [docs, search, nameOf]);
+    const matching = useMemo(() => docs.filter(d => matchesSearch(search, nameOf(d), d.title)), [docs, search, nameOf]);
 
     const reload = useCallback(async () => {
         if (!orchardId) return;
