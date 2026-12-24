@@ -79,7 +79,7 @@ async function scanBatch(page: Page, codes: string[]): Promise<void> {
   const done = page.getByRole('button', { name: new RegExp(`Complete Batch \\(${codes.length}\\)`) });
   await expect(done).toBeVisible();
   await done.click();
-  await expect(notice(page, new RegExp(`Saved ${codes.length} Bucket`, 'i'))).toBeVisible();
+  await expect(notice(page, new RegExp(`${codes.length} buckets? saved on this phone`))).toBeVisible();
 }
 
 /** Corta y devuelve la red: dispara el evento online (el bridge sube al momento) */

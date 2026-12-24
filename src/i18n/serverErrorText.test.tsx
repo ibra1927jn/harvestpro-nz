@@ -88,7 +88,7 @@ describe('server errors in the language of the person', () => {
 
     it('the list of failed changes also knows the roll call errors', () => {
         expect(syncFailureReason(fr, 'Picker belongs to another team')).toBe(fr('sync.reason.other_team'));
-        expect(syncFailureReason(fr, 'something new')).toBe('something new');
+        expect(syncFailureReason(fr, 'something new')).toBe(fr('sync.reason.unknown'));
     });
 
     it('roll call in French: check in, check out and break', async () => {

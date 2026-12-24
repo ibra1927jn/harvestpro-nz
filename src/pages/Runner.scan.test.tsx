@@ -143,7 +143,7 @@ describe('a batch of stickers', () => {
     await act(async () => { vi.advanceTimersByTime(100); cam.read?.({ data: 'P101002' }); });
     fireEvent.click(screen.getByRole('button', { name: 'Close scanner' }));
     expect(await queued(2)).toEqual(['P101001', 'P101002']);
-    expect(await screen.findByText(/Saved 2 Bucket/)).toBeInTheDocument();
+    expect(await screen.findByText(/2 buckets saved on this phone/)).toBeInTheDocument();
   });
 
   it.each([
@@ -156,7 +156,7 @@ describe('a batch of stickers', () => {
     await act(async () => { close(); });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await queued(3)).toEqual(['P101001', 'P101002', 'a12']);
-    expect(await screen.findByText(/Saved 3 Bucket/)).toBeInTheDocument();
+    expect(await screen.findByText(/3 buckets saved on this phone/)).toBeInTheDocument();
   });
 
   it('each bucket is on the phone, with its own time, as soon as it is read (the app may be killed)', async () => {

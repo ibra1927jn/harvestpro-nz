@@ -77,7 +77,7 @@ describe('SyncStatusMonitor', () => {
         const { unmount } = render(<SyncStatusMonitor />);
         expect(await screen.findByText(/1 change could not be sent — kept on this device/)).toBeInTheDocument();
         act(() => { screen.getByRole('button').click(); });
-        expect(screen.getByText(/Bucket scan — it was recorded for your previous orchard/)).toBeInTheDocument();
+        expect(screen.getByText(/Bucket scan — it is from your previous orchard/)).toBeInTheDocument();
         // Se ven, pero no se vuelven a enviar: el manager de aquel huerto pudo apuntarlas a mano
         expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
         unmount();
@@ -97,8 +97,8 @@ describe('SyncStatusMonitor', () => {
         render(<SyncStatusMonitor />);
         expect(await screen.findByText(/2 changes could not be sent — kept on this device/)).toBeInTheDocument();
         act(() => { screen.getByRole('button').click(); });
-        expect(screen.getByText(/Team unlink — validation: max retries exceeded/)).toBeInTheDocument();
-        expect(screen.getByText(/BREAK_LOG — unknown_type: BREAK_LOG/)).toBeInTheDocument();
+        expect(screen.getByText(/Team unlink — the server did not accept it/)).toBeInTheDocument();
+        expect(screen.getByText(/^Change — the server did not accept it/)).toBeInTheDocument();
     });
 
     it('a roll call queued before the day was closed and sent after says so clearly', async () => {

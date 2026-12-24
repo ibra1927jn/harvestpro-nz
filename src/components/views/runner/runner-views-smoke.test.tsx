@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
+import { I18nProvider, loadLocale, setCurrentLocale } from '@/i18n';
 
 vi.mock('@/stores/useHarvestStore', () => ({
   useHarvestStore: (selector: (s: unknown) => unknown) =>
@@ -87,6 +88,22 @@ describe('runner LogisticsView', () => {
     expect(notice).not.toHaveTextContent('UNKNOWN_BADGE');
     fireEvent.click(screen.getByRole('button', { name: /2 scans not accepted/ }));
     expect(notice).not.toHaveTextContent('LOC-018');
+  });
+
+  it('says why in the language of the runner, without server codes', async () => {
+    await loadLocale('fr');
+    setCurrentLocale('fr');
+    try {
+      render(<I18nProvider><LogisticsView rejectedScans={[
+        { id: 's1', picker_id: 'P1', timestamp: '2026-10-12T10:01:00+13:00', reason: 'SCAN_TIME_IN_FUTURE: scanned_at is 90 min ahead of server time (phone clock wrong?)' },
+        { id: 's2', picker_id: 'P2', timestamp: '2026-10-12T10:02:00+13:00', reason: 'TOO_MANY_SCANS_SAME_SECOND' },
+      ]} /></I18nProvider>);
+      const notice = screen.getByTestId('rejected-scans');
+      expect(notice).toHaveTextContent(/P1 · .*horloge de ce téléphone.*automatique/);
+      expect(notice).not.toHaveTextContent(/[A-Z]{2,}_[A-Z]|server|scanned/);
+    } finally {
+      setCurrentLocale('en');
+    }
   });
 });
 

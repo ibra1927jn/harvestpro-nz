@@ -141,7 +141,7 @@ export function useRunnerData(): UseRunnerDataResult {
                 id: e.id,
                 picker_id: e.picker_id,
                 timestamp: e.timestamp,
-                reason: e.failure_reason || 'Rejected',
+                reason: e.failure_reason ?? '',
               }))
         );
       }

@@ -11,7 +11,7 @@ const KNOWN: [RegExp, string][] = [
     [/PAY_WEEK_CLOSED/, 'sync.reason.pay_week_closed'],
     [/DAY_CLOSED|^INSERT_BLOCKED/, 'sync.reason.day_closed'],
     [/BADGE_TAKEN/, 'sync.reason.badge_taken'],
-    [/UNKNOWN_BADGE/, 'sync.reason.unknown_badge'],
+    [/UNKNOWN_BADGE|Unknown badge ID/, 'sync.reason.unknown_badge'],
     [/^OTHER_ORCHARD$/, 'sync.reason.other_orchard'],
     // attendance-access.ts: RRHH la cambió de equipo antes de que el fichaje saliera del móvil
     [/belongs to another team|attendance of your own team/, 'sync.reason.other_team'],
@@ -23,7 +23,7 @@ const KNOWN: [RegExp, string][] = [
     [/SHIFT_CLOSED/, 'sync.reason.shift_closed'],
     [/TIME_OUT_OF_RANGE/, 'srverr.clock'],
     [/TIME_IN_FUTURE/, 'tse.time_in_future'],
-    [/^Two-factor/, 'mfa.required_title'],
+    [/^Two-factor|Require 2FA/, 'mfa.required_title'],
     [/already exists$/, 'srverr.exists'],
     [/BREAK_(ALREADY_RECORDED|NOT_STARTED|NOT_RECORDED)|SHIFT_CHANGED|_CHANGED:|conflict: record|modified since/i, 'srverr.changed'],
     [/QuotaExceeded/i, 'srverr.phone_full'],

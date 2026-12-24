@@ -37,7 +37,7 @@ async function scanBucketManually(page: Page, code: string, shotName?: string) {
     expect(layout.covered, JSON.stringify(layout.covered)).toEqual([]);
   }
   await done.click();
-  await expect(notice(page, /Saved 1 Bucket/i)).toBeVisible();
+  await expect(notice(page, /1 bucket saved on this phone/)).toBeVisible();
 }
 
 async function waitForCount(pickerId: string, expected: number, timeoutMs = 45_000) {
