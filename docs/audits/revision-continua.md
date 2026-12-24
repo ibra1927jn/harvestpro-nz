@@ -15,9 +15,9 @@ de antes. El repositorio es público: aquí lo que sigue abierto se describe sin
 | Permisos en la base de datos | 1 | Arreglado, salvo lo de «Pendiente» |
 | Funciones del servidor | 1 | Arreglado, salvo lo de «Pendiente» |
 | Cálculo de nómina y horas | 1 | Arreglado, salvo festivos (ver decisiones) |
-| Sesión, 2FA y móviles compartidos | 2 | En curso |
-| Velocidad con una temporada de datos | 2 | En curso |
-| Privacidad y protección de la página | 2 | En curso |
+| Sesión, 2FA y móviles compartidos | 2 | Revisado; arreglos en curso |
+| Velocidad con una temporada de datos | 2 | Revisado; arreglos en curso |
+| Privacidad y protección de la página | 2 | Lo que salía a terceros, arreglado; el resto en curso |
 | Uso real por rol en móvil y escritorio | 2 | Pendiente |
 
 ## Vuelta 1 (24 dic 2026)
@@ -35,7 +35,26 @@ de antes. El repositorio es público: aquí lo que sigue abierto se describe sin
 - **Una baja no cerraba la cuenta.** Dar de baja a alguien en la lista de personal ahora también le
   quita el acceso.
 
+Un segundo revisor probó a romper los arreglos y encontró 13 huecos importantes más, ya cerrados. Entre
+ellos: cualquier encargado podía borrar un turno aprobado y esas horas dejaban de pagarse; un contrato
+terminado antes de tiempo seguía pagando su tarifa; y corregir solo el descanso daba por buena una salida
+olvidada de 24 horas.
+
 El detalle de cada arreglo está en el mensaje de su commit y en su prueba.
+
+## Vuelta 2 (24 dic 2026, en curso)
+
+28 hallazgos en sesión, velocidad y privacidad. Ya arreglado:
+
+- **La sesión salía hacia Sentry y PostHog.** El enlace de «cambiar contraseña» lleva la sesión en la
+  dirección, y las trazas de velocidad la mandaban entera. Comprobado con una captura de red de la
+  versión de producción: 18 apariciones antes, 0 ahora. Tampoco salen ya el email del invitado, los
+  teléfonos ni el nombre de quien lleva un distintivo repetido.
+- **La analítica se encendía sola.** Ahora solo funciona con `VITE_ENABLE_ANALYTICS=true`.
+- **Fichajes perdidos antes del 2FA.** La cola salía a los 5 segundos de abrir la app; si el encargado aún
+  no había puesto el código, el servidor los rechazaba y se daban por fallidos. Ahora esperan.
+- **Festivos en fin de semana.** La semana de pago avisa y dice a quién hay que revisar a mano. La paga no
+  cambia hasta que Ibra decida (punto 1 de abajo).
 
 ## Decisiones tomadas por prudencia (Ibra puede cambiarlas)
 
@@ -48,6 +67,11 @@ El detalle de cada arreglo está en el mensaje de su commit y en su prueba.
 | Trabajar después del fin de contrato | Cobra el mínimo de la empresa esos días | Avisar o no dejar fichar |
 | Persona con historial | Se archiva, no se borra | — |
 | Hora de un escaneo | No se aceptan cubetas con hora futura; se guarda qué cuenta las subió | — |
+| Borrar u ocultar un turno | Solo un administrador; los demás lo corrigen | Que lo borre el manager si no está aprobado |
+| Contrato terminado antes de su fecha | Deja de pagar su tarifa al día siguiente de terminarlo | Pagar el preaviso a la tarifa del contrato |
+| Descanso cerrado con horas de retraso | Resta lo apuntado (máximo 120 min) y se marca para revisar | Restar 30 minutos |
+| Turno de más de 14 horas | Solo cuenta entero si alguien corrige o confirma la salida | — |
+| Estadísticas de uso (PostHog) | Apagadas salvo que se enciendan a propósito | Pedir un sí o no a cada persona |
 | Semana de pago cerrándose | Unos segundos en los que los móviles esperan y reintentan | — |
 
 ## Necesita una decisión de Ibra
@@ -72,6 +96,7 @@ El detalle de cada arreglo está en el mensaje de su commit y en su prueba.
 
 - Aplicar las migraciones **antes** de publicar las funciones, y las funciones antes que la app.
 - `20261224011000` cierra las cuentas de quien ya estaba de baja (`inactive`): contar cuántas son antes.
+- Quien quiera estadísticas de uso tiene que poner `VITE_ENABLE_ANALYTICS=true`: hasta ahora daba igual.
 - `PUSH_TEST_HOST` es solo para pruebas; en producción no se pone.
 
 [weekend]: https://www.employment.govt.nz/leave-and-holidays/public-holidays/when-a-public-holiday-falls-on-a-weekend
