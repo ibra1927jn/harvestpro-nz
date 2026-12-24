@@ -147,6 +147,9 @@ export async function fetchOrchardData(
   } else {
     activeOrchard = await loadActiveOrchard(orchardId ?? state.orchard?.id, state.orchard);
     const settings = activeOrchard ? await storeSyncRepository.getSettings(activeOrchard.id) : null;
+    // A la persona la cambiaron de huerto mientras tanto y el nuevo ya está cargado: este no lo pisa
+    const current = get().orchard;
+    if (current?.id !== state.orchard?.id && current?.id !== activeOrchard?.id) return current;
     set({
       orchard: activeOrchard,
       settings: settings || state.settings,
@@ -159,33 +162,39 @@ export async function fetchOrchardData(
   // hora no es el de ahora), independiente del timezone del dispositivo
   const startOfDayNZ = nzMidnight(today);
   const orchardKey = activeOrchard?.id ?? '';
+  // Una carga lenta del huerto anterior acababa después de la del nuevo: el runner se
+  // quedaba con la cuadrilla de uno y apuntaba las cubetas en el otro
+  const isCurrent = () => (get().orchard?.id ?? '') === orchardKey;
+  const setIfCurrent: StoreSetter = partial => { if (isCurrent()) set(partial); };
 
   try {
-    await loadCrewAndBuckets({ state, set, orchardKey, today, startOfDayNZ, useDelta, lastSync, now });
-    bucketsLoadedKey = `${orchardKey}|${today}`;
+    await loadCrewAndBuckets({ state, set: setIfCurrent, orchardKey, today, startOfDayNZ, useDelta, lastSync, now });
+    if (isCurrent()) bucketsLoadedKey = `${orchardKey}|${today}`;
   } catch (syncError) {
     logger.warn('[Sync] Delta/full sync failed — falling back to simple fetch:', syncError);
-    await loadSimple(set, orchardKey, today, startOfDayNZ);
+    await loadSimple(setIfCurrent, orchardKey, today, startOfDayNZ);
   }
 
   if (activeOrchard?.id) {
     // Día cerrado: se lee siempre (una fila); así el TL y el runner lo saben al abrir
-    await loadDayClosure(set, activeOrchard.id, today);
-    await loadShiftsElsewhere(get, set, activeOrchard.id, today);
+    await loadDayClosure(setIfCurrent, activeOrchard.id, today);
+    await loadShiftsElsewhere(get, setIfCurrent, activeOrchard.id, today);
+    if (!isCurrent()) return get().orchard;
     if (!light) await get().fetchBlocks(activeOrchard.id);
-    await loadRowAssignments(get, set, activeOrchard.id);
+    await loadRowAssignments(get, setIfCurrent, activeOrchard.id);
     // Bins: al desbloquear solo si hace más de BINS_REFRESH_MS (los bins no
     // llegan por realtime y cambian poco; era la consulta que más datos bajaba
     // de cada team leader en la prueba de carga de temporada)
     if (!light || Date.now() - binsLoadedAt > BINS_REFRESH_MS) {
-      await loadBins(set, activeOrchard.id);
+      await loadBins(setIfCurrent, activeOrchard.id);
       binsLoadedAt = Date.now();
     }
   } else if (get().rowAssignments.length > 0) {
     logger.info(`[Store] Using ${get().rowAssignments.length} persisted row assignments`);
   }
 
-  return activeOrchard;
+  // Quien llama abre el tiempo real del huerto que devolvemos: nunca el anterior
+  return isCurrent() ? activeOrchard : get().orchard;
 }
 
 /**

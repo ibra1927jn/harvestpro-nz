@@ -4,7 +4,7 @@
  * la lectura falla, y lo apuntado en el huerto anterior no se pierde ni cambia de huerto.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, act, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, act, cleanup, fireEvent } from '@testing-library/react';
 import {
   closeApp, installBackend, json, setSignal, sleep, storeSession, unlockPhone, type FakeBackend, type FakeUser,
 } from '@/test/authBackend';
@@ -19,11 +19,13 @@ let backend: FakeBackend;
 let auth: AuthContextType;
 let ana: FakeUser;
 
-async function openApp() {
+/** `uploads`: con la subida automática de cubetas al volver la señal (HarvestSyncBridge) */
+async function openApp({ uploads = false } = {}) {
   closeApp();
   storeSession(ana, 'aal1', 3000);
   const { AuthProvider, useAuth } = await import('@/context/AuthContext');
   const { OrchardDataBootstrap } = await import('@/components/common/OrchardDataBootstrap');
+  const { HarvestSyncBridge } = await import('@/components/common/HarvestSyncBridge');
   const { useHarvestStore } = await import('@/stores/useHarvestStore');
   const { uploadPendingBuckets } = await import('@/services/bucket-upload.service');
   const { syncService } = await import('@/services/sync.service');
@@ -32,7 +34,7 @@ async function openApp() {
   await db.open();
   await Promise.all(db.tables.map(t => t.clear()));
   const Capture = () => { auth = useAuth(); return null; };
-  render(<AuthProvider><Capture /><OrchardDataBootstrap /></AuthProvider>);
+  render(<AuthProvider><Capture /><OrchardDataBootstrap />{uploads && <HarvestSyncBridge />}</AuthProvider>);
   await waitFor(() => expect(auth.isAuthenticated).toBe(true), { timeout: 5000 });
   await waitFor(() => expect(useHarvestStore.getState().orchard?.id).toBe(O1), { timeout: 5000 });
   return { store: useHarvestStore, uploadPendingBuckets, syncService, supabase, db };
@@ -148,5 +150,59 @@ describe('somebody is moved while their app is open', () => {
     const { syncFailureReason } = await import('@/components/common/syncTypeLabel');
     const { translate } = await import('@/i18n');
     expect(syncFailureReason(translate, bucket.failure_reason)).toMatch(/previous orchard/i);
+  });
+
+  it('scanned without signal and moved meanwhile: the upload that races with the profile read gives the clear reason', async () => {
+    const app = await openApp({ uploads: true });
+    setSignal(backend, false);
+    window.dispatchEvent(new Event('offline'));
+    await act(async () => {
+      await app.store.getState().addBucket({ picker_id: PICKER, orchard_id: O1, quality_grade: 'A', timestamp: new Date().toISOString() });
+    });
+    ana.orchard_id = O2;
+    await act(async () => { setSignal(backend, true); window.dispatchEvent(new Event('online')); });
+    await waitFor(async () => {
+      expect((await app.db.bucket_queue.toArray())[0]).toMatchObject({ orchard_id: O1, synced: -1, failure_reason: 'OTHER_ORCHARD' });
+    }, { timeout: 5000 });
+  });
+
+  it('moved while the session was lost: signing in again reads it', async () => {
+    const app = await openApp();
+    await app.db.sync_queue.put({ id: 'q1', type: 'BIN', timestamp: Date.now(), retryCount: 0, owner_id: ana.id, payload: { action: 'status', bin_id: PICKER, status: 'full' } });
+    backend.refreshStatus = 400;
+    await act(async () => { await app.supabase.auth.refreshSession(); await sleep(300); });
+    const password = await screen.findByLabelText(/password/i);
+    backend.refreshStatus = null;
+    ana.orchard_id = O2;
+    fireEvent.change(password, { target: { value: 'pw' } });
+    await act(async () => { fireEvent.submit(password.closest('form')!); await sleep(300); });
+    await waitFor(() => expect(auth.orchardId).toBe(O2), { timeout: 5000 });
+    expect(auth.needsReAuth).toBe(false);
+  });
+
+  it('a slow load of the previous orchard does not land on top of the new one', async () => {
+    let slow = false;
+    const normal = backend.handler;
+    backend.handler = req => {
+      if (req.url.pathname !== '/rest/v1/pickers') return normal!(req);
+      const [orchard, name] = req.url.search.includes(O2) ? [O2, 'TEST Two'] : [O1, 'TEST One'];
+      return json([{ id: `p-${name}`, picker_id: name, name, orchard_id: orchard, status: 'active', daily_attendance: [] }]);
+    };
+    const quick = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (slow && String(input).includes('/pickers') && String(input).includes(O1)) await sleep(1500);
+      return quick(input, init);
+    }) as typeof fetch;
+    const app = await openApp();
+    const crew = () => app.store.getState().crew.map(p => p.name);
+    await waitFor(() => expect(crew()).toEqual(['TEST One']), { timeout: 5000 });
+    ana.orchard_id = O2;
+    slow = true;
+    await act(async () => { window.dispatchEvent(new Event('online')); await sleep(300); });
+    await waitFor(() => expect(crew()).toEqual(['TEST Two']), { timeout: 1000 });
+    // Ahora contesta la carga lenta del anterior
+    await act(() => sleep(2000));
+    expect(app.store.getState().orchard?.id).toBe(O2);
+    expect(crew()).toEqual(['TEST Two']);
   });
 });

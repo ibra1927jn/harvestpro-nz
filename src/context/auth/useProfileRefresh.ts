@@ -95,5 +95,12 @@ export function useProfileRefresh(
     };
   }, [refreshProfile]);
 
+  // Volvió a entrar tras perder la sesión: pudo perderla justo porque se la cambiaron
+  const wasLostRef = useRef(false);
+  useEffect(() => {
+    if (wasLostRef.current && !state.needsReAuth) void refreshProfile();
+    wasLostRef.current = state.needsReAuth;
+  }, [state.needsReAuth, refreshProfile]);
+
   return refreshProfile;
 }
