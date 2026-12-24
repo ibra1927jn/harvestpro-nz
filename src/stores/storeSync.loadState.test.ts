@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const server = vi.hoisted(() => ({ down: false, orchardDown: false, bucketsDown: false, asked: [] as string[] }));
+const server = vi.hoisted(() => ({ down: false, orchardDown: false, bucketsDown: false, presenceDown: false, buckets: [] as unknown[], asked: [] as string[] }));
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 vi.mock('@/services/dbCrypto', () => ({ initCrypto: vi.fn() }));
 vi.mock('@/services/offline.service', () => ({ offlineService: { getPendingBuckets: vi.fn().mockResolvedValue([]) } }));
@@ -43,21 +43,27 @@ vi.mock('@/repositories/store-sync.repository', () => {
             getFirstOrchard: vi.fn(async () => null),
             getSettings: vi.fn(async () => null),
             getPickersQuery: () => query([{ id: 'p1', picker_id: 'P1', name: 'Ana', role: 'picker', status: 'active' }], () => server.down),
-            getBucketRecordsQuery: () => query([], () => server.down || server.bucketsDown),
+            getBucketRecordsQuery: () => query(server.buckets, () => server.down || server.bucketsDown),
             getAttendanceChanges: vi.fn(async () => []),
             getOpenShiftsElsewhere: vi.fn(async () => []),
-            getPresenceToday: vi.fn(async () => []),
+            getPresenceToday: vi.fn(async () => { if (server.down || server.presenceDown) throw new Error('down'); return []; }),
         },
     };
 });
 
+import { noteSavedCopies } from '@/services/savedCopy';
 import { useHarvestStore } from './useHarvestStore';
+
+/** El service worker contestó esta tabla con su copia, sin llegar al servidor */
+const servedFromCopy = (table: string, at = Date.now() - 3_600_000) =>
+    noteSavedCopies(async () => new Response('[]', { headers: { 'x-hp-stored-at': String(at) } }))(`https://x.supabase.co/rest/v1/${table}`);
+const servedByServer = (table: string) => noteSavedCopies(async () => new Response('[]'))(`https://x.supabase.co/rest/v1/${table}`);
 
 const store = useHarvestStore.getState;
 const load = () => store().fetchGlobalData('o1');
 
 beforeEach(() => {
-    Object.assign(server, { down: false, orchardDown: false, bucketsDown: false, asked: [] });
+    Object.assign(server, { down: false, orchardDown: false, bucketsDown: false, presenceDown: false, buckets: [], asked: [] });
     useHarvestStore.setState({
         currentUser: { id: 'tl1', name: 'T', role: 'team_leader', orchard_id: 'o1' },
         orchard: null, crew: [], bucketRecords: [], rowAssignments: [], inventory: [], lastSyncAt: null, loadState: {},
@@ -68,14 +74,14 @@ afterEach(() => vi.restoreAllMocks());
 describe('what could be read of the orchard', () => {
     it('everything read: an empty list is really empty', async () => {
         await load();
-        expect(store().loadState).toEqual({ team: 'ok', rows: 'ok', bins: 'ok', blocks: 'ok' });
+        expect(store().loadState).toEqual({ team: 'ok', rows: 'ok', bins: 'ok', blocks: 'ok', presence: 'ok' });
     });
 
     it('nothing read yet: each part says it failed', async () => {
         server.down = true;
         await load();
         expect(store().crew).toEqual([]);
-        expect(store().loadState).toEqual({ team: 'failed', rows: 'failed', bins: 'failed', blocks: 'failed' });
+        expect(store().loadState).toEqual({ team: 'failed', rows: 'failed', bins: 'failed', blocks: 'failed', presence: 'failed' });
     });
 
     it('not even the orchard could be read: same', async () => {
@@ -89,10 +95,33 @@ describe('what could be read of the orchard', () => {
         server.down = true;
         await load();
         expect(store().crew).toHaveLength(1);
-        expect(store().loadState).toEqual({ team: 'stale', rows: 'stale', bins: 'stale', blocks: 'stale' });
+        expect(store().loadState).toEqual({ team: 'stale', rows: 'stale', bins: 'stale', blocks: 'stale', presence: 'failed' });
         server.down = false;
         await load();
         expect(store().loadState.team).toBe('ok');
+    });
+
+    it('answered with the copy of the service worker: it is the last one read, and what came after it is asked for', async () => {
+        const at = Date.now() - 60_000;
+        await servedFromCopy('pickers', at);
+        await servedFromCopy('row_assignments', at);
+        await load();
+        expect(store().loadState).toMatchObject({ team: 'stale', rows: 'stale', bins: 'ok' });
+        // Con la hora de ahora, al volver la señal se perdía lo de ese rato
+        expect(store().lastSyncAt).toBe(new Date(at).toISOString());
+        await servedByServer('pickers');
+        await servedByServer('row_assignments');
+        await load();
+        expect(store().loadState).toMatchObject({ team: 'ok', rows: 'ok' });
+    });
+
+    it('slow network: when the team counts as read, the buckets of each one are already there', async () => {
+        server.buckets = [{ id: 'b1', picker_id: 'p1', orchard_id: 'o1', scanned_at: new Date().toISOString() }];
+        const seen: unknown[] = [];
+        const stop = useHarvestStore.subscribe(s => { if (s.loadState.team === 'ok') seen.push(s.crew[0]?.total_buckets_today); });
+        await load();
+        stop();
+        expect(seen[0]).toBe(1);
     });
 
     it('people read but not the buckets of today: the team figures are not known', async () => {
@@ -100,6 +129,20 @@ describe('what could be read of the orchard', () => {
         await load();
         expect(store().crew).toHaveLength(1);
         expect(store().loadState.team).toBe('failed');
+    });
+
+    it('people read but not who is checked in (runner, QC): that part is not known', async () => {
+        server.presenceDown = true;
+        await load();
+        expect(store().loadState).toMatchObject({ team: 'ok', presence: 'failed' });
+        server.presenceDown = false;
+        await load();
+        expect(store().loadState.presence).toBe('ok');
+        // Leída antes, pero la plantilla se vuelve a bajar entera y viene sin fichajes: no queda copia que enseñar
+        server.presenceDown = true;
+        useHarvestStore.setState({ lastSyncAt: null });
+        await load();
+        expect(store().loadState).toMatchObject({ team: 'ok', presence: 'failed' });
     });
 
     it('another orchard starts from zero, and nothing of this is kept in the browser', async () => {

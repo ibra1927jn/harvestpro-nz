@@ -24,7 +24,7 @@ import type { HarvestStoreState } from './storeTypes';
 import type { Picker } from '@/types';
 
 function makeStore(initial: Partial<HarvestStoreState>) {
-    let state = { recalculateIntelligence: vi.fn(), ...initial } as unknown as HarvestStoreState;
+    let state = { recalculateIntelligence: vi.fn(), loadState: {}, ...initial } as unknown as HarvestStoreState;
     const get: StoreGetter = () => state;
     const set: StoreSetter = partial => {
         const next = typeof partial === 'function' ? partial(state) : partial;

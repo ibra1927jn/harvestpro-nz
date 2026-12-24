@@ -21,6 +21,7 @@ import { reloadWhenLiveAgain } from '@/utils/liveAgain';
 import { pieceRateOn } from '@/services/harvestMetrics/pay';
 import { flushLiveRecalculation, scheduleLiveRecalculation } from './liveRecalculation';
 import { isWithoutOrchard } from '@/config/orchardAccess';
+import { savedCopyAt } from '@/services/savedCopy';
 import { ALL_READ, markLoad } from './loadState';
 import {
   applyAttendanceChanges,
@@ -177,18 +178,24 @@ export async function fetchOrchardData(
   const isCurrent = () => (get().orchard?.id ?? '') === orchardKey;
   const setIfCurrent: StoreSetter = partial => { if (isCurrent()) set(partial); };
 
+  let teamRead = true;
   try {
     await loadCrewAndBuckets({ state, set: setIfCurrent, orchardKey, today, startOfDayNZ, useDelta, lastSync, now });
     if (isCurrent()) {
       const previousDay = loadedDay();
       bucketsLoadedKey = `${orchardKey}|${today}`;
-      markLoad(set, true, 'team');
       // El pase de lista abierto tampoco se relee solo al desbloquear: seguía con los fichajes de ayer
       if (previousDay && previousDay !== today) void queryClient.invalidateQueries({ queryKey: queryKeys.attendance.all });
     }
   } catch (syncError) {
     logger.warn('[Sync] Delta/full sync failed — falling back to simple fetch:', syncError);
-    await loadSimple(setIfCurrent, orchardKey, today, startOfDayNZ);
+    teamRead = await loadSimple(setIfCurrent, orchardKey, today, startOfDayNZ);
+  }
+  if (isCurrent()) {
+    // Antes de darlo por leído, las cubetas de cada uno: con red lenta salían a 0 hasta
+    // que llegaban filas, bins y bloques
+    get().recalculateIntelligence();
+    markLoad(set, teamRead, 'team');
   }
 
   if (activeOrchard?.id) {
@@ -206,7 +213,7 @@ export async function fetchOrchardData(
       binsLoadedAt = Date.now();
     }
   } else {
-    markLoad(set, true, 'rows', 'bins', 'blocks');
+    markLoad(set, true, 'rows', 'bins', 'blocks', 'presence');
     if (get().rowAssignments.length > 0) logger.info(`[Store] Using ${get().rowAssignments.length} persisted row assignments`);
   }
 
@@ -218,8 +225,9 @@ export async function fetchOrchardData(
  * Carga simple cuando la normal falla. Lo que tampoco se pueda leer se queda
  * como estaba: antes, bloquear y desbloquear el móvil sin cobertura vaciaba la
  * cuadrilla y el runner ya no podía apuntar cubetas («not checked in»).
+ * Devuelve si se pudo leer todo.
  */
-async function loadSimple(set: StoreSetter, orchardKey: string, today: string, startOfDayNZ: string): Promise<void> {
+async function loadSimple(set: StoreSetter, orchardKey: string, today: string, startOfDayNZ: string): Promise<boolean> {
   const [pickersRes, bucketsData] = await Promise.all([
     storeSyncRepository.getPickersQuery(orchardKey, today),
     fetchAllRows<BucketRecord>((from, to) =>
@@ -227,11 +235,10 @@ async function loadSimple(set: StoreSetter, orchardKey: string, today: string, s
     ).catch(() => null),
   ]);
   const crew = pickersRes.error || !pickersRes.data ? null : pickersRes.data.map(mapPickerWithAttendance);
-  markLoad(set, !!crew && !!bucketsData, 'team');
   if (!crew && !bucketsData) {
     // Sin red: lastSyncAt tampoco cambia, así el próximo delta trae todo lo de este hueco
     logger.warn('[Sync] Nothing could be read — keeping the data already on this device');
-    return;
+    return false;
   }
   set({
     ...(crew ? { crew } : {}),
@@ -239,6 +246,7 @@ async function loadSimple(set: StoreSetter, orchardKey: string, today: string, s
     lastSyncAt: null,
   });
   logger.info(`[Sync] Fallback load: ${crew?.length ?? 'kept'} pickers, ${bucketsData?.length ?? 'kept'} buckets`);
+  return !!crew && !!bucketsData;
 }
 
 type ActiveOrchard = { id: string; name?: string; total_rows?: number } | null;
@@ -319,6 +327,10 @@ async function loadCrewAndBuckets(p: {
   if (pickersRes.error) throw pickersRes.error;
   if (bucketsRes.error) throw bucketsRes.error;
 
+  // Contestado con la copia del móvil: el próximo delta trae todo desde esa copia, no desde ahora
+  const copyAt = savedCopyAt('pickers', 'bucket_records', ...(useDelta ? ['daily_attendance'] : []));
+  const lastSyncAt = copyAt ? new Date(copyAt).toISOString() : now;
+
   if (useDelta) {
     set({
       crew: applyAttendanceChanges(
@@ -326,14 +338,14 @@ async function loadCrewAndBuckets(p: {
         attendanceChanges
       ),
       bucketRecords: mergeBucketDelta(state.bucketRecords, bucketsRes.data as BucketRecord[]),
-      lastSyncAt: now,
+      lastSyncAt,
     });
     logger.info(
       `[Sync] Delta applied: ${pickersRes.data.length} pickers, ${bucketsRes.data.length} buckets`
     );
   } else {
     const crewWithAttendance = pickersRes.data?.map(mapPickerWithAttendance) || [];
-    set({ crew: crewWithAttendance, bucketRecords: bucketsRes.data || [], lastSyncAt: now });
+    set({ crew: crewWithAttendance, bucketRecords: bucketsRes.data || [], lastSyncAt });
     logger.info(
       `[Sync] Full load: ${crewWithAttendance.length} pickers, ${(bucketsRes.data || []).length} buckets`
     );
@@ -399,11 +411,18 @@ export async function loadShiftsElsewhere(get: StoreGetter, set: StoreSetter, or
       }
     })(),
     (async (): Promise<PresenceRow[] | null> => {
-      if (!withPresence) return null;
+      if (!withPresence) {
+        markLoad(set, true, 'presence');
+        return null;
+      }
       try {
-        return await storeSyncRepository.getPresenceToday(orchardId);
+        const rows = await storeSyncRepository.getPresenceToday(orchardId);
+        markLoad(set, true, 'presence');
+        return rows;
       } catch (e) {
         logger.warn('[Sync] Could not load presence:', e);
+        // Nunca 'stale': la plantilla recién bajada viene sin fichajes, no queda copia de antes
+        set(s => ({ loadState: { ...s.loadState, presence: 'failed' } }));
         return null;
       }
     })(),
@@ -430,9 +449,11 @@ export async function refreshPresence(get: StoreGetter, set: StoreSetter, orchar
     const presence = await storeSyncRepository.getPresenceToday(orchardId);
     if (get().orchard?.id !== orchardId) return;
     set(s => ({ crew: refreshPresenceOf(s.crew, presence) }));
+    markLoad(set, true, 'presence');
     get().recalculateIntelligence();
   } catch (e) {
     logger.warn('[Sync] Could not refresh presence:', e);
+    if (get().orchard?.id === orchardId) markLoad(set, false, 'presence');
   }
 }
 
