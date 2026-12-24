@@ -95,6 +95,39 @@ describe('flushOutbox', () => {
     expect(retries.get('1')).toEqual({ at: new Date(now.getTime() + 4 * 60_000), error: 'Push service returned 503' });
   });
 
+  it('one device that never answers does not delay anybody else, and is tried once per flush', async () => {
+    const { store, sent, retries } = memoryStore(
+      [
+        row('1', 'tl', 'broadcast', { title: 'a' }), row('2', 'tl', 'broadcast', { title: 'b' }), row('3', 'lg', 'broadcast', { title: 'a' }),
+      ],
+      people,
+      [sub('tl', 'https://push/hangs'), sub('lg', 'https://push/good')],
+    );
+    let timeOut = () => {};
+    const hanging = new Promise<void>(ok => { timeOut = ok; });
+    const send = vi.fn(async (s: { endpoint: string }) => {
+      if (s.endpoint === 'https://push/hangs') { await hanging; return { success: false, error: 'The signal timed out' }; }
+      timeOut();   // solo se llega aquí si el otro no bloquea
+      return { success: true, statusCode: 201 };
+    });
+    const flush = flushOutbox(store, vapid, { send });
+    const r = await Promise.race([flush, new Promise(ok => setTimeout(() => ok('stuck'), 500))]);
+    expect(r).toMatchObject({ claimed: 3, delivered: 1, retried: 2 });
+    expect(sent.get('3')).toBeNull();
+    expect([...retries.keys()].sort()).toEqual(['1', '2']);
+    expect(send.mock.calls.filter(([s]) => s.endpoint === 'https://push/hangs')).toHaveLength(1);
+  });
+
+  it('an address that is not a push service is neither contacted again nor deleted', async () => {
+    const { store, sent, retries, deleted } = memoryStore([row('1', 'tl', 'broadcast', { title: 'Rain' })], people, [sub('tl', 'http://kong:8000/')]);
+    const send = vi.fn().mockResolvedValue({ success: false, blocked: true, error: 'not a push service' });
+    const r = await flushOutbox(store, vapid, { send });
+    expect(r).toMatchObject({ delivered: 0, skipped: 1, retried: 0, expired: 0 });
+    expect(sent.get('1')).toBe('no valid device');
+    expect(retries.size).toBe(0);
+    expect(deleted).toEqual([]);
+  });
+
   it('works through several batches and stops when the outbox is empty', async () => {
     const rows = Array.from({ length: 5 }, (_, i) => row(String(i), 'tl', 'broadcast', { title: 't' }));
     const { store } = memoryStore(rows, people, [sub('tl', 'https://push/a')]);

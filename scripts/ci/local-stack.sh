@@ -42,6 +42,8 @@ vapid_keys() {
     console.log("VAPID_PUBLIC_KEY=" + b64u(await subtle.exportKey("raw", k.publicKey)));
     console.log("VAPID_PRIVATE_KEY=" + b64u(await subtle.exportKey("pkcs8", k.privateKey)));
     console.log("VAPID_SUBJECT=mailto:ci@harvestpro.nz");
+    // Sin esto send-push solo llama a servicios push conocidos (no al falso del test)
+    console.log("PUSH_TEST_HOST=host.docker.internal");
   ' >"$FUNCTIONS_ENV"
   log "Wrote test VAPID keys to supabase/functions/.env"
 }

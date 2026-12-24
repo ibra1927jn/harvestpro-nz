@@ -8,10 +8,13 @@
  *     dispositivos o todos silenciados) → enviado (sent_at);
  *   · todos los envíos fallaron por algo pasajero (5xx, red) → reintento con
  *     espera creciente (claim_push_outbox deja de cogerlo a los 5 intentos);
- *   · dispositivo caducado (404/410) → se borra su suscripción.
+ *   · dispositivo caducado (404/410) → se borra su suscripción;
+ *   · dirección que no es de un servicio push → no se llama ni se reintenta.
+ * Las personas van en paralelo (y los dispositivos de cada una también): uno
+ * que no contesta no retrasa a los demás, y en ese flush no se le vuelve a llamar.
  * El almacén va inyectado: Deno (send-push) y Vitest usan el mismo código.
  */
-import { sendWebPush, type PushSubscriptionRow } from './web-push.ts';
+import { type PushResult, sendWebPush, type PushSubscriptionRow } from './web-push.ts';
 import { MUTE_CATEGORY, pushLocale, renderPush, roleHome, type PushType, type PushParams } from './push-messages.ts';
 
 export interface OutboxRow {
@@ -63,6 +66,9 @@ export function retryDelayMs(attempts: number): number {
   return Math.min(30, 2 ** Math.max(0, attempts - 1)) * 60_000;
 }
 
+/** Personas a la vez en un lote */
+const RECIPIENTS_IN_PARALLEL = 20;
+
 export async function flushOutbox(
   store: OutboxStore,
   vapid: VapidKeys,
@@ -73,6 +79,8 @@ export async function flushOutbox(
   const now = options.now ?? (() => new Date());
   const send = options.send ?? sendWebPush;
   const result: FlushResult = { claimed: 0, delivered: 0, skipped: 0, retried: 0, expired: 0 };
+  // Dispositivos que ya no han contestado en este flush → su error
+  const silent = new Map<string, PushResult>();
 
   for (let batch = 0; batch < maxBatches; batch++) {
     const rows = await store.claim(batchSize);
@@ -89,12 +97,12 @@ export async function flushOutbox(
     }
     const expired = new Set<string>();
 
-    for (const row of rows) {
+    const deliver = async (row: OutboxRow): Promise<void> => {
       const person = people.get(row.recipient_id);
       if (!person || person.is_active === false) {
         await store.markSent(row.id, 'recipient inactive');
         result.skipped++;
-        continue;
+        return;
       }
       const category = MUTE_CATEGORY[row.type] ?? null;
       const subs = (subsByUser.get(row.recipient_id) ?? [])
@@ -103,7 +111,7 @@ export async function flushOutbox(
       if (subs.length === 0) {
         await store.markSent(row.id, category && (subsByUser.get(row.recipient_id) ?? []).length > 0 ? 'muted' : 'no subscription');
         result.skipped++;
-        continue;
+        return;
       }
 
       const { title, body } = renderPush(row.type, row.params ?? {}, pushLocale(person.preferred_locale));
@@ -116,28 +124,35 @@ export async function flushOutbox(
         timestamp: now().getTime(),
       };
 
-      let ok = 0;
-      let lastError = '';
-      let transient = 0;
-      for (const sub of subs) {
-        const r = await send(sub, payload, vapid);
-        if (r.success) ok++;
-        else if (r.statusCode === 404 || r.statusCode === 410) expired.add(sub.endpoint);
-        else {
-          transient++;
-          lastError = r.error ?? `status ${r.statusCode ?? '?'}`;
-        }
-      }
+      const results = await Promise.all(subs.map(async sub => {
+        const r = silent.get(sub.endpoint) ?? await send(sub, payload, vapid);
+        if (r.statusCode === 404 || r.statusCode === 410) expired.add(sub.endpoint);
+        else if (!r.success && !r.blocked && r.statusCode === undefined) silent.set(sub.endpoint, r);
+        return r;
+      }));
+      const ok = results.some(r => r.success);
+      const failed = results.filter(r => !r.success && !r.blocked && r.statusCode !== 404 && r.statusCode !== 410).pop();
 
-      if (ok > 0 || transient === 0) {
-        await store.markSent(row.id, ok > 0 ? null : 'all subscriptions expired');
-        if (ok > 0) result.delivered++;
-        else result.skipped++;
-      } else {
-        await store.markRetry(row.id, new Date(now().getTime() + retryDelayMs(row.attempts)), lastError.slice(0, 300));
+      if (ok) {
+        await store.markSent(row.id, null);
+        result.delivered++;
+      } else if (failed) {
+        const error = failed.error ?? `status ${failed.statusCode ?? '?'}`;
+        await store.markRetry(row.id, new Date(now().getTime() + retryDelayMs(row.attempts)), error.slice(0, 300));
         result.retried++;
+      } else {
+        await store.markSent(row.id, results.some(r => r.blocked) ? 'no valid device' : 'all subscriptions expired');
+        result.skipped++;
       }
-    }
+    };
+
+    // Los avisos de una misma persona, en orden
+    const queues = recipientIds.map(id => rows.filter(r => r.recipient_id === id));
+    await Promise.all(Array.from({ length: RECIPIENTS_IN_PARALLEL }, async () => {
+      for (let mine = queues.shift(); mine; mine = queues.shift()) {
+        for (const row of mine) await deliver(row);
+      }
+    }));
 
     if (expired.size > 0) {
       await store.deleteSubscriptions([...expired]);

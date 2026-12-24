@@ -143,6 +143,8 @@ vapid_env() {
     ' >"$f"
   fi
   cat "$f"
+  # Receptor falso de send_push_test.ts: sin esto solo se llama a servicios push conocidos
+  echo "PUSH_TEST_HOST=${PUSH_SINK_HOST:-host.docker.internal}"
 }
 
 start_private() {

@@ -6,9 +6,10 @@
  * - Ningún cliente manda texto libre a otra persona (send_to_user y broadcast ya no existen).
  * - Una suscripción caducada (410) se borra.
  *
- * Necesita que el runtime tenga VAPID_* (el runtime privado de
- * scripts/dev-edge-runtime.sh las pone) y que el contenedor llegue al host:
- * PUSH_SINK_HOST (por defecto host.docker.internal).
+ * Necesita que el runtime tenga VAPID_* y PUSH_TEST_HOST (los pone el runtime
+ * privado de scripts/dev-edge-runtime.sh; sin PUSH_TEST_HOST solo se llama a
+ * servicios push de verdad) y que el contenedor llegue al host: PUSH_SINK_HOST
+ * (por defecto host.docker.internal; el mismo valor que PUSH_TEST_HOST).
  */
 import { assert, assertEquals } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
 import { call, cleanupAll, makeOrchard, makeUser, must, service, show, testOpts, type TempUser } from './_helpers.ts'
@@ -32,7 +33,8 @@ async function subscriptionKeys(): Promise<{ keys_p256dh: string; keys_auth: str
 Deno.test({ name: 'send-push', ...testOpts, fn: async t => {
     // Servicio push falso: cuenta las entregas por ruta; /gone/* responde 410
     const hits = new Map<string, { encoding: string | null; auth: string | null; bytes: number }[]>()
-    const sink = Deno.serve({ port: 0, hostname: '0.0.0.0', onListen: () => {} }, async req => {
+    const closing = new AbortController()
+    const sink = Deno.serve({ port: 0, hostname: '0.0.0.0', signal: closing.signal, onListen: () => {} }, async req => {
         const path = new URL(req.url).pathname
         const body = new Uint8Array(await req.arrayBuffer())
         const list = hits.get(path) ?? []
@@ -70,7 +72,7 @@ Deno.test({ name: 'send-push', ...testOpts, fn: async t => {
 
         await t.step('test push reaches the caller\'s own device', () => {
             assertEquals(probe.status, 200, show(probe))
-            assertEquals(probe.json.sent, 1)
+            assertEquals(probe.json.sent, 1, `not delivered: does the runtime have PUSH_TEST_HOST=${SINK_HOST}? ${show(probe)}`)
             const got = hits.get(runnerPath) ?? []
             assertEquals(got.length, 1)
             assertEquals(got[0].encoding, 'aes128gcm')
@@ -131,6 +133,20 @@ Deno.test({ name: 'send-push', ...testOpts, fn: async t => {
             assertEquals(hits.get(outsiderPath), undefined)
         })
 
+        await t.step('an address that is not a push service is never called, and does not stop the rest', async () => {
+            hits.clear()
+            // Con la clave de servicio (o de antes de la regla de la BD); el sumidero por otro nombre
+            const other = SINK_HOST === '127.0.0.1' ? 'localhost' : '127.0.0.1'
+            must(await service.from('push_subscriptions').insert({
+                user_id: outsider.id, endpoint: `http://${other}:${port}/internal-admin`, ...(await subscriptionKeys()),
+            }), 'internal endpoint')
+            await queue(outsider, 'broadcast', { title: 'x' })
+            const r = await call('send-push', { token: manager.token, body: { action: 'flush' } })
+            assertEquals(r.status, 200, show(r))
+            assertEquals(hits.get('/internal-admin'), undefined)
+            assertEquals((hits.get(outsiderPath) ?? []).length, 1)
+        })
+
         await t.step('an expired subscription (410) is removed', async () => {
             const gonePath = await subscribe(runner, 'gone')
             await queue(runner, 'broadcast', { title: 'x' })
@@ -142,6 +158,8 @@ Deno.test({ name: 'send-push', ...testOpts, fn: async t => {
         })
     } finally {
         await cleanupAll()
-        await sink.shutdown()
+        // abort y no shutdown(): este espera a las conexiones que el runtime deja abiertas
+        closing.abort()
+        await sink.finished
     }
 } })

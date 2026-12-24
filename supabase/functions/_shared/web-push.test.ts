@@ -3,13 +3,15 @@
  * web-push — se comprueba que un navegador suscrito puede descifrar lo que
  * enviamos (RFC 8291) y que el JWT VAPID se verifica con la clave pública.
  */
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import {
   base64urlDecode,
   createVapidJwt,
   deliverToSubscriptions,
   encryptPayload,
   hkdf,
+  isPushEndpoint,
+  sendWebPush,
 } from './web-push.ts';
 
 const enc = new TextEncoder();
@@ -93,7 +95,82 @@ describe('createVapidJwt', () => {
   });
 });
 
+describe('sendWebPush', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  async function realKeys() {
+    const ua = (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])) as CryptoKeyPair;
+    const server = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign'])) as CryptoKeyPair;
+    return {
+      device: {
+        keys_p256dh: b64url(new Uint8Array(await crypto.subtle.exportKey('raw', ua.publicKey))),
+        keys_auth: b64url(crypto.getRandomValues(new Uint8Array(16))),
+      },
+      vapid: { publicKey: 'pub', privateKey: b64url(new Uint8Array(await crypto.subtle.exportKey('pkcs8', server.privateKey))), subject: 'mailto:a@example.test' },
+    };
+  }
+
+  it.each([
+    'https://fcm.googleapis.com/fcm/send/abc',
+    'https://updates.push.services.mozilla.com/wpush/v2/abc',
+    'https://web.push.apple.com/abc',
+    'https://wns2-db5p.notify.windows.com/w/?token=abc',
+  ])('accepts the browsers\' push service %s', endpoint => {
+    expect(isPushEndpoint(endpoint)).toBe(true);
+  });
+
+  it.each([
+    'http://kong:8000/', 'http://169.254.169.254/latest/meta-data', 'https://supabase_auth:9999/', 'https://10.0.0.5/x',
+    'http://fcm.googleapis.com/fcm/send/abc', 'https://fcm.googleapis.com:8443/x', 'https://user:pw@fcm.googleapis.com/x',
+    'https://fcm.googleapis.com.evil.test/x', 'https://evil.test/?fcm.googleapis.com', 'https://evilpush.apple.com/x', 'not a url', '',
+  ])('refuses %s without contacting it', async endpoint => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { device, vapid } = await realKeys();
+    expect(await sendWebPush({ endpoint, ...device }, {}, vapid)).toMatchObject({ success: false, blocked: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('the test sink is only reachable when the server is configured for it', () => {
+    expect(isPushEndpoint('http://sink.local:4000/ok')).toBe(false);
+    expect(isPushEndpoint('http://sink.local:4000/ok', 'sink.local')).toBe(true);
+    expect(isPushEndpoint('http://kong:8000/', 'sink.local')).toBe(false);
+  });
+
+  it('never follows a redirect (it could lead to an internal address)', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { device, vapid } = await realKeys();
+    expect((await sendWebPush({ endpoint: 'https://fcm.googleapis.com/fcm/send/a', ...device }, {}, vapid)).success).toBe(true);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ redirect: 'error' });
+  });
+
+  it('gives up on a push service that never answers', async () => {
+    vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => new Promise((_ok, fail) => {
+      init?.signal?.addEventListener('abort', () => fail(init.signal?.reason));
+    })));
+    const { device, vapid } = await realKeys();
+    const send = sendWebPush({ endpoint: 'https://fcm.googleapis.com/fcm/send/a', ...device }, {}, vapid, { timeoutMs: 30 });
+    const r = await Promise.race([send, new Promise(ok => setTimeout(() => ok('still waiting'), 1000))]);
+    expect(r).toMatchObject({ success: false });
+    expect((r as { statusCode?: number }).statusCode).toBeUndefined();
+  });
+});
+
 describe('deliverToSubscriptions', () => {
+  it('a device that does not answer does not hold the others', async () => {
+    let releaseSlow = () => {};
+    const slow = new Promise<void>(ok => { releaseSlow = ok; });
+    const subs = ['slow', 'good'].map(endpoint => ({ endpoint, keys_p256dh: '', keys_auth: '' }));
+    const send = vi.fn(async (sub: { endpoint: string }) => {
+      if (sub.endpoint === 'slow') { await slow; return { success: false }; }
+      releaseSlow();
+      return { success: true, statusCode: 201 };
+    });
+    const out = deliverToSubscriptions(subs, {}, { publicKey: '', privateKey: '', subject: '' }, send);
+    expect(await Promise.race([out, new Promise(ok => setTimeout(() => ok('stuck'), 500))])).toEqual({ sent: 1, expired: [] });
+  });
+
   it('counts deliveries and collects expired endpoints (404/410)', async () => {
     const results: Record<string, { success: boolean; statusCode?: number }> = {
       a: { success: true, statusCode: 201 },
