@@ -1,4 +1,5 @@
 import { logger } from '@/utils/logger';
+import { mayHavePush, NOTIFICATION_PREFS_KEY as STORAGE_KEY } from './deviceOwner';
 import { todayNZST, nzMidnight } from '@/utils/nzst';
 import { APP_ICON, showSystemNotification } from '@/utils/systemNotification';
 /**
@@ -36,7 +37,6 @@ interface NotificationPrefs {
     types: Record<AlertType, boolean>;
 }
 
-const STORAGE_KEY = 'harvestpro_notification_prefs';
 const CHECK_INTERVAL = 5 * 60 * 1000; // 5 minutes
 
 let checkTimer: ReturnType<typeof setInterval> | null = null;
@@ -256,10 +256,14 @@ async function setEnabled(enabled: boolean): Promise<boolean> {
 
 /**
  * Al entrar con sesión: si los avisos estaban activados, vuelven a arrancar los
- * locales y se renueva la suscripción push si el navegador la cambió.
+ * locales y se renueva la suscripción push si el navegador la cambió. Con los avisos
+ * apagados se quita la que dejara quien usó antes el móvil: seguía recibiendo los suyos.
  */
 async function resume(): Promise<void> {
-    if (!getPrefs().enabled) return;
+    if (!getPrefs().enabled) {
+        if (mayHavePush()) await syncPush(false);
+        return;
+    }
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     startChecking();
     try {

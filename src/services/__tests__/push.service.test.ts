@@ -140,6 +140,15 @@ describe('pushService', () => {
         expect(remove).toHaveBeenCalledWith('https://push.example.com/a');
     });
 
+    it('forgetDevice() also when the phone no longer remembers it had a subscription', async () => {
+        const push = await load();
+        current = makeSub('https://push.example.com/a');
+        const { unsubscribe } = current;
+        await push.forgetDevice();
+        expect(unsubscribe).toHaveBeenCalled();
+        expect(remove).toHaveBeenCalledWith('https://push.example.com/a');
+    });
+
     it('forgetDevice() without signal: the browser drops the subscription, so no notice arrives after signing out', async () => {
         const push = await load();
         current = makeSub('https://push.example.com/a');

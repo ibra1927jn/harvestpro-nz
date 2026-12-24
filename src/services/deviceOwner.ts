@@ -22,6 +22,22 @@ export const ON_LEAVE_KEY = 'harvestpro_on_leave';
 /** Suscripción push de este dispositivo (la guarda push.service.ts) */
 export const PUSH_ENDPOINT_KEY = 'harvestpro_push_endpoint';
 
+/** Interruptor de avisos de este dispositivo (lo guarda notification.service.ts) */
+export const NOTIFICATION_PREFS_KEY = 'harvestpro_notification_prefs';
+
+/**
+ * ¿Puede quedar aquí la suscripción push de alguien? El apunte no basta: se borraba al
+ * salir aunque la suscripción siguiera en el navegador. Sin permiso no hay ninguna.
+ */
+export function mayHavePush(): boolean {
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') return true;
+  try {
+    return localStorage.getItem(PUSH_ENDPOINT_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Import diferido: el store importa la cola, y la cola la sesión */
 const getStore = async () => (await import('@/stores/useHarvestStore')).useHarvestStore;
 
@@ -82,6 +98,8 @@ export async function claimDevice(userId: string): Promise<void> {
   if (owners.some(owner => owner && owner !== userId)) {
     logger.info('[DeviceOwner] A different person signed in — clearing the copies of the previous one');
     await clearPersonalCopies([userId]);
+    // Los avisos los activó la otra persona: quien entra decide los suyos
+    await attempt('the alert settings', () => localStorage.removeItem(NOTIFICATION_PREFS_KEY));
   }
   await attempt('other profiles', () => db.auth_cache.where('id').notEqual(userId).delete());
   await attempt('the owner', () => localStorage.setItem(OWNER_KEY, userId));
@@ -98,6 +116,6 @@ export async function releaseDevice(): Promise<void> {
   // Sin sesión la fila del servidor no se puede borrar: se corta en el navegador, y el
   // servidor la quita cuando el siguiente aviso no llega
   await attempt('the push notices', async () => {
-    if (localStorage.getItem(PUSH_ENDPOINT_KEY)) await (await import('./push.service')).pushService.disable();
+    if (mayHavePush()) await (await import('./push.service')).pushService.disable();
   });
 }

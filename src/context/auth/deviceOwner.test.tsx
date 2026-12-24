@@ -42,6 +42,7 @@ async function leftByHr({ ownerKey = false } = {}) {
     version: 0,
   }));
   localStorage.setItem('harvestpro_on_leave', JSON.stringify({ userId: hr.id, orchardId: 'o1', leaves: [{ pickerId: 'p1' }] }));
+  localStorage.setItem('harvestpro_notification_prefs', JSON.stringify({ enabled: true, types: {} }));
   if (ownerKey) localStorage.setItem('harvestpro_data_owner', hr.id);
   cacheNames = new Set(['supabase-api-cache', 'images', 'workbox-precache-v2']);
 }
@@ -97,7 +98,8 @@ describe('copies of a person on a shared device', () => {
     await expectUnsentWorkKept(app);
   });
 
-  it('the server refused the session with the app closed: the phone stops getting the notices of that account', async () => {
+  // Sin el apunte: la app anterior lo borraba al salir aunque la suscripción siguiera en el navegador
+  it.each([true, false])('the server refused the session with the app closed: the phone stops getting the notices of that account (remembered: %s)', async remembered => {
     await leftByHr();
     const unsubscribe = vi.fn().mockResolvedValue(true);
     const subscription = { endpoint: 'https://push.test/hr', unsubscribe };
@@ -107,7 +109,7 @@ describe('copies of a person on a shared device', () => {
       configurable: true,
       value: { ready: Promise.resolve({ pushManager: { getSubscription: async () => subscription } }), addEventListener: vi.fn() },
     });
-    localStorage.setItem('harvestpro_push_endpoint', subscription.endpoint);
+    if (remembered) localStorage.setItem('harvestpro_push_endpoint', subscription.endpoint);
     storeSession(hr, 'aal1', -600);
     backend.refreshStatus = 400;
     await openApp();
@@ -131,6 +133,8 @@ describe('copies of a person on a shared device', () => {
     await expectUnsentWorkKept(app);
     await waitFor(async () => expect(await app.db.auth_cache.get(runner.id)).toBeDefined());
     expect(localStorage.getItem('harvestpro_data_owner')).toBe(runner.id);
+    // Los avisos los activó la otra persona
+    expect(localStorage.getItem('harvestpro_notification_prefs')).toBeNull();
   });
 
   it('the same person reopens without signal: everything stays', async () => {

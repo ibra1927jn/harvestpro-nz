@@ -14,7 +14,7 @@ import { notificationService } from '@/services/notification.service';
 import { clearSentryUser } from '@/config/sentry';
 import { analytics } from '@/config/analytics';
 import { newTabId, TAB_ID_KEY } from '@/services/authStorageKey';
-import { releaseDevice } from '@/services/deviceOwner';
+import { NOTIFICATION_PREFS_KEY, releaseDevice } from '@/services/deviceOwner';
 import { forgetPerson, isSharedWithOthers } from '@/services/sharedDevice';
 import { deviceSessions, dropSession, readStoredSession, SIGNING_OUT_KEY } from '@/services/storedSession';
 import { clearDeviceTrust } from '@/services/deviceTrust.service';
@@ -41,6 +41,14 @@ export async function confirmSignOutWithPendingData(userId: string | undefined):
   return true;
 }
 
+/** Este móvil deja de recibir los avisos push de quien se va. Sin red no espera más de 3 s */
+async function stopPush(): Promise<void> {
+  await Promise.race([
+    import('@/services/push.service').then(m => m.pushService.forgetDevice()).catch(() => undefined),
+    new Promise(resolve => setTimeout(resolve, 3000)),
+  ]);
+}
+
 /**
  * Sesión perdida en un móvil compartido y sigue otra persona. No es un cierre de
  * sesión: lo que no se subió se queda, y espera a que su dueño vuelva a entrar.
@@ -50,6 +58,8 @@ export async function handOverDevice(userId: string | undefined): Promise<void> 
   notificationService.stopChecking();
   clearSentryUser();
   if (userId) await clearDeviceTrust(userId);
+  await stopPush();
+  localStorage.removeItem(NOTIFICATION_PREFS_KEY);
   await releaseDevice();
   window.location.reload();
 }
@@ -82,12 +92,8 @@ export async function teardownSession(userId: string | undefined): Promise<void>
   edgeFunctionWarmupService.stop();
   // Confianza MFA del dispositivo (web + Android)
   if (userId) await clearDeviceTrust(userId);
-  // Este móvil deja de recibir los avisos push de esta cuenta (con la sesión
-  // aún válida: la fila solo la puede borrar su dueño). Sin red no espera más de 3 s.
-  await Promise.race([
-    import('@/services/push.service').then(m => m.pushService.forgetDevice()).catch(() => undefined),
-    new Promise(resolve => setTimeout(resolve, 3000)),
-  ]);
+  // Con la sesión aún válida: la fila del servidor solo la puede borrar su dueño
+  await stopPush();
   // U6: cerrar canales realtime ANTES de borrar la sesión
   supabase.removeAllChannels();
   // Alcance local a propósito (no 'global'): cada pestaña tiene su propia sesión

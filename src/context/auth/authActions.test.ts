@@ -35,7 +35,9 @@ vi.mock('@/services/push.service', () => ({
   pushService: { forgetDevice: vi.fn().mockResolvedValue(undefined) },
 }));
 
-import { wipeLocalData, teardownSession } from './authActions';
+import { handOverDevice, wipeLocalData, teardownSession } from './authActions';
+import { pushService } from '@/services/push.service';
+import { fakeSession } from '@/test/authBackend';
 
 /** Cache Storage falsa con las cachés que crea el service worker (vite.config.ts). */
 function fakeCaches(names: string[]) {
@@ -104,6 +106,27 @@ describe('wipeLocalData', () => {
     sessionStorage.setItem('k', 'v');
     await expect(wipeLocalData()).resolves.toBeUndefined();
     expect(sessionStorage.length).toBe(0);
+  });
+});
+
+describe('handOverDevice', () => {
+  it('the phone stops getting the notices of who leaves, also with somebody else signed in in another tab', async () => {
+    vi.useFakeTimers();
+    try {
+      const other = { id: 'u2', email: 'lead@test.nz', password: 'x', role: 'team_leader' as const, full_name: 'TEST Lead', orchard_id: 'o1', privacy_consent_at: '' };
+      localStorage.setItem('sb-harvestpro-auth-tab_2_zzz', JSON.stringify(fakeSession(other, 'aal1', 9e9, 's')));
+      localStorage.setItem('harvestpro_notification_prefs', '{"enabled":true}');
+      // Sin señal puede no contestar: no retiene a quien espera el móvil
+      vi.mocked(pushService.forgetDevice).mockReturnValueOnce(new Promise(() => undefined));
+      let done = false;
+      void handOverDevice('u1').then(() => { done = true; });
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(done).toBe(true);
+      expect(pushService.forgetDevice).toHaveBeenCalled();
+      expect(localStorage.getItem('harvestpro_notification_prefs')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
