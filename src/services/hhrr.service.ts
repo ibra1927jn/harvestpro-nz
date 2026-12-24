@@ -17,7 +17,7 @@ import { contractRepository2 } from '@/repositories/contract.repository';
 import { attendanceRepository } from '@/repositories/attendance.repository';
 import { payForRange, payWeekOf, nzDateOf, pieceRateOn, companyMinWageOn, contractRateOn, minWageFloorOn, PAY_RULES, correctionCovers, type MinWageSetting, type PickerRangePay } from '@/services/harvestMetrics/pay';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
-import { hrDocumentsRepository, HR_DOCUMENT_TYPE_LABELS } from '@/repositories/hr-documents.repository';
+import { hrDocumentsRepository } from '@/repositories/hr-documents.repository';
 import { leaveService, onLeaveOn } from '@/services/leave.service';
 import { contractRatesByPerson, getContractRates } from '@/repositories/pay-rates.repository';
 import type { ComplianceAlert, Employee, HRSummary, PayrollEntry } from './hhrr/hhrr.types';
@@ -363,7 +363,7 @@ async function readAlerts(orchardId?: string, loaded?: Staff): Promise<Alerts> {
 
   // Documentos (visados, certificados…) caducados o que caducan en 30 días
   const toRenew = documentsToRenew(staff.documents ?? [], new Map(current.map(e => [e.id, e.contract_id])), in30Days);
-  alerts.push(...documentExpiryAlerts(toRenew, names, today, HR_DOCUMENT_TYPE_LABELS, nowISO));
+  alerts.push(...documentExpiryAlerts(toRenew, names, today, nowISO));
 
   return { alerts, complete };
 }

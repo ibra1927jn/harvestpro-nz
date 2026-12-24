@@ -301,14 +301,13 @@ export function contractExpiryAlerts(
 ): ComplianceAlert[] {
   return contracts.map(c => {
     const days = daysBetweenYMD(todayNZ, c.end_date);
-    const when = days === 0 ? 'ends today' : days === 1 ? 'ends tomorrow' : `expires in ${days} days`;
     return {
       id: `contract-${c.id}`,
       type: 'contract_expiry' as const,
       severity: contractExpirySeverity(days),
       employee_id: c.employee_id,
-      employee_name: names[c.employee_id] || 'Unknown',
-      message: `${c.type} contract ${when} (${c.end_date})`,
+      employee_name: names[c.employee_id] ?? '',
+      about: { kind: 'contract' as const, subtype: c.type, date: c.end_date, days },
       created_at: nowISO,
       resolved: false,
     };
@@ -325,8 +324,8 @@ export function expiredContractAlerts(
     type: 'contract_expiry' as const,
     severity: 'critical' as const,
     employee_id: c.employee_id,
-    employee_name: names[c.employee_id] || 'Unknown',
-    message: 'Contract has expired but is still marked as active',
+    employee_name: names[c.employee_id] ?? '',
+    about: { kind: 'contract_over' as const },
     created_at: nowISO,
     resolved: false,
   }));
@@ -371,7 +370,6 @@ export function documentExpiryAlerts(
   docs: ExpiringDoc[],
   names: Record<string, string>,
   todayNZ: string,
-  labels: Record<string, string>,
   nowISO: string
 ): ComplianceAlert[] {
   const out: ComplianceAlert[] = [];
@@ -379,16 +377,13 @@ export function documentExpiryAlerts(
     if (!d.expires_at) continue;
     const days = daysBetweenYMD(todayNZ, d.expires_at);
     const who = (d.picker_id || d.user_id) as string;
-    const label = labels[d.document_type];
     out.push({
       id: `doc-${d.id}`,
       type: d.document_type === 'work_visa' ? 'visa_expiry' : 'missing_document',
       severity: documentExpirySeverity(days),
       employee_id: who,
-      employee_name: names[who] || 'Unknown',
-      message: days < 0
-        ? `${label} expired ${Math.abs(days)} days ago (${d.expires_at})`
-        : `${label} expires in ${days} days (${d.expires_at})`,
+      employee_name: names[who] ?? '',
+      about: { kind: 'document', subtype: d.document_type, date: d.expires_at, days },
       created_at: nowISO,
       resolved: false,
     });

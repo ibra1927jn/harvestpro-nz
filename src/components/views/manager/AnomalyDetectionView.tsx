@@ -235,7 +235,7 @@ const AnomalyDetectionView: React.FC = () => {
                 )}
 
                 {/* ─── Descartadas (reales) ─── */}
-                {checkedAt && <SmartDismissals dismissed={dismissed} onUndo={handleUndo} />}
+                {checkedAt && <SmartDismissals anomalies={anomalies} dismissed={dismissed} onUndo={handleUndo} />}
             </div>
         </ComponentErrorBoundary>
     );

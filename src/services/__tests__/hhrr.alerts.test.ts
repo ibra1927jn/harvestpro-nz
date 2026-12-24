@@ -10,10 +10,7 @@ const docs = vi.hoisted(() => ({ listPersonDocuments: vi.fn() }));
 const pay = vi.hoisted(() => ({ calculatePayroll: vi.fn() }));
 vi.mock('@/repositories/user.repository', () => ({ userRepository2: users }));
 vi.mock('@/repositories/contract.repository', () => ({ contractRepository2: contracts }));
-vi.mock('@/repositories/hr-documents.repository', () => ({
-    hrDocumentsRepository: docs,
-    HR_DOCUMENT_TYPE_LABELS: { work_visa: 'Work Visa', employment_agreement: 'Employment Agreement', other: 'Other' },
-}));
+vi.mock('@/repositories/hr-documents.repository', () => ({ hrDocumentsRepository: docs }));
 vi.mock('@/services/leave.service', async o => ({ ...(await o<object>()), leaveService: { listInRange: vi.fn().mockResolvedValue([]) } }));
 vi.mock('@/services/payroll.service', () => ({ payrollService: pay }));
 
@@ -37,7 +34,8 @@ function company(staff: object[], cs: ReturnType<typeof contract>[], ds: ReturnT
     docs.listPersonDocuments.mockResolvedValue(ds);
 }
 
-const messages = async () => (await loadHRDashboard()).alerts.map(a => `${a.employee_name}: ${a.message}`);
+/** De qué avisa: la frase la escribe la pantalla (alertText.test) */
+const subjects = async () => (await loadHRDashboard()).alerts.map(a => a.about);
 
 beforeEach(() => {
     // 25-dic-2026, 09:00 en NZ
@@ -78,24 +76,24 @@ describe('HR alerts after a season ends', () => {
     it('an agreement of an earlier contract says nothing; the one of the contract in force does', async () => {
         const old = doc('d1', 'p', 'employment_agreement', '2026-02-28', { contract_id: 'c-old' });
         company([person('p')], [contract('c2', 'p', '2027-08-31')], [old]);
-        expect(await messages()).toEqual([]);
+        expect(await subjects()).toEqual([]);
         // Renovado sin PDF nuevo: la copia guardada ya no lo cubre
         company([person('p')], [contract('c2', 'p', '2027-08-31')], [{ ...old, contract_id: 'c2' }]);
-        expect(await messages()).toEqual([expect.stringContaining('Employment Agreement expired 300 days ago')]);
+        expect(await subjects()).toEqual([{ kind: 'document', subtype: 'employment_agreement', date: '2026-02-28', days: -300 }]);
     });
 
     it('a visa uploaded later without a date counts; an older one without a date does not', async () => {
         const dated = doc('d1', 'p', 'work_visa', '2026-12-30');
         const open = [contract('c', 'p', null)];
         company([person('p')], open, [dated, doc('d2', 'p', 'work_visa', null, { uploaded_at: '2026-06-01T00:00:00Z' })]);
-        expect(await messages()).toEqual([]);
+        expect(await subjects()).toEqual([]);
         company([person('p')], open, [dated, doc('d2', 'p', 'work_visa', null, { uploaded_at: '2024-06-01T00:00:00Z' })]);
-        expect(await messages()).toEqual([expect.stringContaining('Work Visa expires in 5 days')]);
+        expect(await subjects()).toEqual([{ kind: 'document', subtype: 'work_visa', date: '2026-12-30', days: 5 }]);
     });
 
     it('«Other» documents are different papers: one does not silence another', async () => {
         company([person('p')], [contract('c', 'p', null)], [doc('d1', 'p', 'other', '2026-12-20'), doc('d2', 'p', 'other', '2028-01-01')]);
-        expect(await messages()).toEqual([expect.stringContaining('Other expired 5 days ago')]);
+        expect(await subjects()).toEqual([{ kind: 'document', subtype: 'other', date: '2026-12-20', days: -5 }]);
     });
 
     it('two people with the same name: the alert carries the sticker code', async () => {
@@ -106,15 +104,15 @@ describe('HR alerts after a season ends', () => {
 
 describe('days left of a contract', () => {
     it.each([
-        ['2027-01-31T09:00:00+13:00', '2027-01-31', 'ends today', 'critical'],
-        ['2027-01-31T15:00:00+13:00', '2027-01-31', 'ends today', 'critical'],
-        ['2027-01-31T15:00:00+13:00', '2027-02-01', 'ends tomorrow', 'critical'],
-        ['2027-01-31T15:00:00+13:00', '2027-02-07', 'expires in 7 days', 'high'],
-    ])('at %s, ending on %s: %s', async (now, end, text, severity) => {
+        ['2027-01-31T09:00:00+13:00', '2027-01-31', 0, 'critical'],
+        ['2027-01-31T15:00:00+13:00', '2027-01-31', 0, 'critical'],
+        ['2027-01-31T15:00:00+13:00', '2027-02-01', 1, 'critical'],
+        ['2027-01-31T15:00:00+13:00', '2027-02-07', 7, 'high'],
+    ])('at %s, ending on %s: %s', async (now, end, days, severity) => {
         vi.setSystemTime(new Date(now));
         company([person('p')], [contract('c', 'p', end)], []);
         const [alert] = (await loadHRDashboard()).alerts;
-        expect(alert.message).toBe(`seasonal contract ${text} (${end})`);
+        expect(alert.about).toEqual({ kind: 'contract', subtype: 'seasonal', date: end, days });
         expect(alert.severity).toBe(severity);
     });
 });

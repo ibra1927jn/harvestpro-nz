@@ -17,6 +17,7 @@ import { bringIntoView } from '@/utils/bringIntoView';
 import { useTranslation } from '@/i18n';
 import InvitationsPanel from '@/components/common/invitations/InvitationsPanel';
 import EmployeeDrawer from './EmployeeDrawer';
+import { alertText } from './alertText';
 import PersonRef from './PersonRef';
 import { matchesSearch } from '@/utils/searchText';
 
@@ -253,7 +254,7 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
                             </div>
                             <div className="flex-1">
                                 <p className="text-sm font-extrabold text-slate-800 tracking-tight">{alert.employee_name}</p>
-                                <p className="text-xs text-slate-500 font-medium">{alert.message}</p>
+                                <p className="text-xs text-slate-500 font-medium">{alertText(t, locale, alert)}</p>
                             </div>
                         </div>
                     ))}

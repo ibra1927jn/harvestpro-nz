@@ -6,12 +6,12 @@ import { AnomalyType } from '@/services/fraud-detection.service';
 /** Sin post_collection_spike: el servidor no la produce y su filtro estaba siempre a 0 */
 export type FilterType = 'all' | Exclude<AnomalyType, 'post_collection_spike'>;
 
-export const ANOMALY_CONFIG: Record<AnomalyType, { icon: string; color: string; bg: string; label: string }> = {
-    impossible_velocity: { icon: 'speed', color: 'text-rose-500', bg: 'bg-rose-50', label: 'Impossible Rate' },
-    post_collection_spike: { icon: 'electric_bolt', color: 'text-red-500', bg: 'bg-red-50', label: 'Post-Pickup Spike' },
-    peer_outlier: { icon: 'group_off', color: 'text-amber-500', bg: 'bg-amber-50', label: 'Peer Outlier' },
-    off_hours: { icon: 'schedule', color: 'text-blue-500', bg: 'bg-blue-50', label: 'Off Hours' },
-    duplicate_proximity: { icon: 'content_copy', color: 'text-purple-500', bg: 'bg-purple-50', label: 'Duplicate Scan' },
+export const ANOMALY_CONFIG: Record<AnomalyType, { icon: string; color: string; bg: string }> = {
+    impossible_velocity: { icon: 'speed', color: 'text-rose-500', bg: 'bg-rose-50' },
+    post_collection_spike: { icon: 'electric_bolt', color: 'text-red-500', bg: 'bg-red-50' },
+    peer_outlier: { icon: 'group_off', color: 'text-amber-500', bg: 'bg-amber-50' },
+    off_hours: { icon: 'schedule', color: 'text-blue-500', bg: 'bg-blue-50' },
+    duplicate_proximity: { icon: 'content_copy', color: 'text-purple-500', bg: 'bg-purple-50' },
 };
 
 export const SEVERITY_STYLES: Record<string, string> = {
@@ -29,10 +29,11 @@ export const FILTER_LABELS: Record<FilterType, string> = {
     duplicate_proximity: 'fraud.filter_duplicate_proximity',
 };
 
+/** La regla se llama en la tarjeta como en su filtro */
 export const RULE_BADGE: Record<string, { label: string; color: string }> = {
-    elapsed_velocity: { label: '⏱ Elapsed Time', color: 'text-rose-600 bg-rose-50' },
-    peer_comparison: { label: '👥 Peer Check', color: 'text-amber-600 bg-amber-50' },
-    off_hours: { label: '🌙 Off Hours', color: 'text-blue-600 bg-blue-50' },
-    duplicate: { label: '📋 Duplicate', color: 'text-purple-600 bg-purple-50' },
-    grace_period_exempt: { label: '🌅 Grace Period', color: 'text-emerald-600 bg-emerald-50' },
+    elapsed_velocity: { label: 'fraud.filter_impossible_velocity', color: 'text-rose-600 bg-rose-50' },
+    peer_comparison: { label: 'fraud.filter_peer_outlier', color: 'text-amber-600 bg-amber-50' },
+    off_hours: { label: 'fraud.filter_off_hours', color: 'text-blue-600 bg-blue-50' },
+    duplicate: { label: 'fraud.filter_duplicate_proximity', color: 'text-purple-600 bg-purple-50' },
+    grace_period_exempt: { label: 'fraud.rule3_title', color: 'text-emerald-600 bg-emerald-50' },
 };

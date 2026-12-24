@@ -4,6 +4,7 @@
 import React from 'react';
 import type { Anomaly } from '../../../../services/fraud-detection.service';
 import { ANOMALY_CONFIG, SEVERITY_STYLES, RULE_BADGE } from './anomaly.constants';
+import { anomalyText } from './anomalyText';
 import { formatNZTime } from '@/utils/nzFormat';
 import { statusLabel } from '@/i18n/statusLabel';
 import { useTranslation } from '@/i18n';
@@ -49,28 +50,14 @@ const AnomalyCard: React.FC<AnomalyCardProps> = ({ anomaly, index, onViewProfile
                             {t('mgr.risk_level', { level: statusLabel(t, anomaly.severity) })}
                         </span>
                         <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${ruleBadge.color}`}>
-                            {ruleBadge.label}
+                            {t(ruleBadge.label)}
                         </span>
                     </div>
                 </div>
 
                 <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
-                    <p className="text-sm text-slate-700 font-medium">{anomaly.detail}</p>
+                    <p className="text-sm text-slate-700 font-medium">{anomalyText(t, anomaly)}</p>
                 </div>
-
-                {/* Evidence pills */}
-                {anomaly.evidence && (
-                    <div className="flex flex-wrap gap-1.5 mt-3">
-                        {Object.entries(anomaly.evidence)
-                            .filter(([k]) => !['note'].includes(k))
-                            .slice(0, 4)
-                            .map(([key, value]) => (
-                                <span key={key} className="px-2 py-0.5 bg-slate-100 text-slate-500 text-[10px] font-mono rounded">
-                                    {key.replace(/([A-Z])/g, ' $1').toLowerCase()}: {typeof value === 'object' ? '...' : String(value)}
-                                </span>
-                            ))}
-                    </div>
-                )}
             </div>
 
             <div className="mt-4 pt-3 border-t border-slate-100 flex justify-between items-center gap-2 text-xs font-bold text-slate-400 group-hover:text-primary transition-colors">

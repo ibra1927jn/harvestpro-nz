@@ -379,7 +379,7 @@ describe('hhrr.service — E2E deep tests', () => {
       const expired = contractAlerts.find(a => a.id.startsWith('expired-'));
       expect(expired).toBeDefined();
       expect(expired!.severity).toBe('critical');
-      expect(expired!.message).toContain('expired');
+      expect(expired!.about).toEqual({ kind: 'contract_over' });
     });
 
     it('severity is medium for > 14 days', async () => {
