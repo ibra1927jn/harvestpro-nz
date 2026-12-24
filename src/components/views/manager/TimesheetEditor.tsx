@@ -26,6 +26,7 @@ import {
   buildBatchItems,
   buildCorrectionUpdates,
   correctionFormFor,
+  isBreakMinutesValid,
   isFlagged,
   isMealBreakMissing,
 } from './timesheet-utils';
@@ -139,6 +140,10 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
       showToast(t('tse.reason_required'), 'warning');
       return;
     }
+    if (!isBreakMinutesValid(batchValues.breakMinutes)) {
+      showToast(t('tse.break_minutes_invalid'), 'warning');
+      return;
+    }
     const items = buildBatchItems(selectedRecords, batchValues);
     setBatchSaving(true);
     try {
@@ -178,6 +183,11 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   const saveCorrection = async (record: AttendanceRow) => {
     if (!editValues.reason.trim()) {
       showToast(t('tse.reason_required'), 'warning');
+      return;
+    }
+
+    if (!isBreakMinutesValid(editValues.breakMinutes)) {
+      showToast(t('tse.break_minutes_invalid'), 'warning');
       return;
     }
 

@@ -78,7 +78,9 @@ export interface TimesheetEntry {
   rejection_reason?: string | null;
   orchard_id: string;
   updated_at?: string; // For optimistic locking on approval
-  requires_review?: boolean; // Turno abierto de un día pasado o > 14 h
+  requires_review?: boolean; // Turno abierto de un día pasado, > 14 h o descanso sin fin
+  /** Turno cerrado con un descanso que nadie terminó: se descuentan 30 min. Se puede aprobar */
+  break_unfinished?: boolean;
   /**
    * Más de 14 h (abierto o cerrado) sin corregir: no se aprueba hasta corregirlo
    * y solo se pagan 14 h (PAY_RULES.maxUnreviewedShiftHours)

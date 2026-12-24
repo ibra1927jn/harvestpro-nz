@@ -248,6 +248,29 @@ describe('TimesheetEditor', () => {
         expect(screen.getByRole('status').textContent).toContain('Meal break not recorded on 1 shift(s) over 4 h');
     });
 
+    // money-3
+    it('corrects the break length and points out a break without a recorded end', async () => {
+        mockGetAttendanceByDate.mockResolvedValue([
+            { ...mockRecords[0], break_start: '2026-03-10T11:00:00+13:00', break_end: null, break_minutes: 30 },
+        ]);
+        render(<TimesheetEditor orchardId="o1" />);
+        await waitFor(() => screen.getByText('Alice Smith'));
+        expect(screen.getByText('End not recorded')).toBeTruthy();
+        fireEvent.click(screen.getByLabelText("Edit Alice Smith's timesheet"));
+        const minutes = screen.getByTitle('Break length (minutes)') as HTMLInputElement;
+        expect(minutes.value).toBe('30');
+        fireEvent.change(screen.getByPlaceholderText('Reason for correction *'), { target: { value: 'Came back late' } });
+        fireEvent.change(minutes, { target: { value: '500' } });
+        fireEvent.click(screen.getByLabelText('Save correction'));
+        expect(mockShowToast).toHaveBeenCalledWith('The break length must be between 0 and 120 minutes.', 'warning');
+        expect(mockCorrectAttendance).not.toHaveBeenCalled();
+        fireEvent.change(minutes, { target: { value: '45' } });
+        fireEvent.click(screen.getByLabelText('Save correction'));
+        await waitFor(() => expect(mockCorrectAttendance).toHaveBeenCalled());
+        expect(mockCorrectAttendance.mock.calls.at(-1)![1]).toMatchObject({ break_minutes: 45 });
+        expect(mockCorrectAttendance.mock.calls.at(-1)![1]).not.toHaveProperty('break_start');
+    });
+
     it('shows empty state when no records for date', async () => {
         mockGetAttendanceByDate.mockResolvedValue([]);
         render(<TimesheetEditor orchardId="o1" />);
@@ -403,6 +426,18 @@ describe('TimesheetEditor', () => {
             await waitFor(() => expect(screen.getByText('Corrected 2 timesheets')).toBeTruthy());
             expect(screen.queryByRole('region', { name: /Correct/ })).toBeNull();
             expect(mockGetAttendanceByDate).toHaveBeenCalledTimes(2);
+        });
+
+        it('sends the break length for the whole batch', async () => {
+            render(<TimesheetEditor orchardId="o1" />);
+            await waitFor(() => screen.getByText('Alice Smith'));
+            fireEvent.click(selectOf('Alice Smith'));
+            const panel = screen.getByRole('region', { name: 'Correct 1 timesheets' });
+            fireEvent.change(within(panel).getByLabelText('Break length (minutes)'), { target: { value: '30' } });
+            fireEvent.change(screen.getByPlaceholderText('Reason for all corrections *'), { target: { value: 'Standard break' } });
+            fireEvent.click(screen.getByRole('button', { name: 'Apply to 1' }));
+            await waitFor(() => expect(mockCorrectAttendanceBatch).toHaveBeenCalledTimes(1));
+            expect(mockCorrectAttendanceBatch.mock.calls[0][0]).toEqual([{ attendance_id: 'att1', break_minutes: 30 }]);
         });
 
         it('keeps the failed rows selected and warns when part of the batch fails', async () => {

@@ -8,7 +8,7 @@
  * deshabilita y se avisa.
  */
 import { useId } from 'react';
-import type { CorrectionForm } from './timesheet-utils';
+import { BREAK_MAX_MINUTES, type CorrectionForm } from './timesheet-utils';
 import { useTranslation } from '@/i18n';
 
 interface TimesheetBatchPanelProps {
@@ -26,17 +26,17 @@ export default function TimesheetBatchPanel({
 }: TimesheetBatchPanelProps) {
   const { t } = useTranslation();
   const id = useId();
-  const hasChange = !!(form.checkIn || form.checkOut || form.breakStart);
+  const hasChange = !!(form.checkIn || form.checkOut || form.breakStart || form.breakMinutes);
   const canApply = hasChange && !!form.reason.trim() && !saving && isOnline;
 
-  const field = (key: 'checkIn' | 'checkOut' | 'breakStart', label: string) => (
+  const field = (key: 'checkIn' | 'checkOut' | 'breakStart' | 'breakMinutes', label: string) => (
     <div>
       <label htmlFor={`${id}-${key}`} className="block text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1">
         {label}
       </label>
       <input
         id={`${id}-${key}`}
-        type="time"
+        {...(key === 'breakMinutes' ? { type: 'number', min: 0, max: BREAK_MAX_MINUTES, step: 1 } : { type: 'time' })}
         value={form[key]}
         onChange={e => onChangeForm({ [key]: e.target.value })}
         disabled={saving}
@@ -65,10 +65,11 @@ export default function TimesheetBatchPanel({
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
         {field('checkIn', t('tse.check_in'))}
         {field('checkOut', t('tse.check_out'))}
         {field('breakStart', t('tse.break'))}
+        {field('breakMinutes', t('tse.break_minutes'))}
       </div>
 
       <input

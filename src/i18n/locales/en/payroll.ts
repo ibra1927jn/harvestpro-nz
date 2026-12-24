@@ -129,6 +129,7 @@ const payroll: TranslationDict = {
     'pay.hist.delete_failed': 'Not deleted. Try again.',
     'pay.ts.long_shift_no_approve': 'Over 14 h and not corrected: only 14 h are paid. Fix the check-out time in Timesheet before approving it',
     'pay.ts.long_open_shift': 'Open for more than 14 h (forgotten check-out?): only 14 h are paid until it is fixed',
+    'pay.ts.break_unfinished': 'The end of the meal break was not recorded: {n} min are deducted. Fix it in Timesheet if it was longer or shorter',
 };
 
 export default payroll;

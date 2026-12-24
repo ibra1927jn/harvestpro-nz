@@ -4,7 +4,8 @@
  * @module views/manager/timesheet-utils
  */
 import { logger } from '@/utils/logger';
-import { mealBreakMissing, shiftHoursOf } from '@/services/harvestMetrics/pay';
+import { PAY_RULES, mealBreakMissing, shiftHoursOf } from '@/services/harvestMetrics/pay';
+import type { AttendanceCorrectionItem } from '@/services/attendance.service';
 import { todayNZST, nzOffsetOn } from '@/utils/nzst';
 
 /** Attendance record row shape */
@@ -15,6 +16,8 @@ export interface AttendanceRow {
     check_out: string | null;
     /** Hora del descanso de 30 min (no pagado) anotada por el team leader */
     break_start?: string | null;
+    /** Fin del descanso; null con el turno cerrado = nadie lo marcó (se descuentan 30 min) */
+    break_end?: string | null;
     break_minutes?: number | null;
     deleted_at?: string | null;
     status: string;
@@ -113,6 +116,14 @@ export function isMealBreakMissing(
     return mealBreakMissing([{ checkIn: row.check_in, checkOut: row.check_out, breakStart: row.break_start }], now);
 }
 
+/**
+ * Turno cerrado con un descanso que nadie terminó: se descuentan los 30 min
+ * normales y hay que confirmar cuánto duró.
+ */
+export function isBreakUnfinished(row: Pick<AttendanceRow, 'check_out' | 'break_start' | 'break_end'>): boolean {
+    return !!row.check_out && !!row.break_start && row.break_end === null;
+}
+
 /** Flag abnormal hour counts (>12 or <0) */
 export function isAbnormal(hours: number | null): boolean {
     return hours !== null && (hours > 12 || hours < 0);
@@ -123,35 +134,56 @@ export interface CorrectionForm {
     checkIn: string;
     checkOut: string;
     breakStart: string;
+    /** Duración del descanso en minutos */
+    breakMinutes: string;
     reason: string;
 }
 
-export const EMPTY_CORRECTION: CorrectionForm = { checkIn: '', checkOut: '', breakStart: '', reason: '' };
+export const EMPTY_CORRECTION: CorrectionForm = { checkIn: '', checkOut: '', breakStart: '', breakMinutes: '', reason: '' };
+
+/** Minutos del descanso (CHECK de la tabla) */
+export const BREAK_MAX_MINUTES = 120;
+
+/** Vacío (no tocar) o minutos enteros de 0 a 120 */
+export function isBreakMinutesValid(value: string): boolean {
+    return value === '' || (/^\d+$/.test(value) && Number(value) <= BREAK_MAX_MINUTES);
+}
+
+/** Campos de hora y duración del formulario */
+type CorrectionTimes = Pick<CorrectionForm, 'checkIn' | 'checkOut' | 'breakStart'> & Partial<Pick<CorrectionForm, 'breakMinutes'>>;
 
 /** Formulario precargado con las horas actuales de la fila */
-export function correctionFormFor(record: Pick<AttendanceRow, 'check_in' | 'check_out' | 'break_start'>): CorrectionForm {
+export function correctionFormFor(record: Pick<AttendanceRow, 'check_in' | 'check_out' | 'break_start' | 'break_minutes'>): CorrectionForm {
     return {
         checkIn: record.check_in ? formatTimeForInput(record.check_in) : '',
         checkOut: record.check_out ? formatTimeForInput(record.check_out) : '',
         breakStart: record.break_start ? formatTimeForInput(record.break_start) : '',
+        breakMinutes: record.break_start ? String(record.break_minutes ?? PAY_RULES.mealBreakMinutes) : '',
         reason: '',
     };
 }
 
 /**
  * Cambios a guardar: horas NZ de ese día → instante UTC. Entrada y salida se
- * envían si tienen valor; el descanso solo si cambió (vacío = quitarlo).
+ * envían si tienen valor; el descanso solo si cambió (vacío = quitarlo). Su
+ * duración, si cambió o si nadie marcó el fin (guardar la confirma).
  */
 export function buildCorrectionUpdates(
-    record: Pick<AttendanceRow, 'date' | 'break_start'>,
-    form: Pick<CorrectionForm, 'checkIn' | 'checkOut' | 'breakStart'>,
-): { check_in?: string; check_out?: string; break_start?: string | null } {
-    const updates: { check_in?: string; check_out?: string; break_start?: string | null } = {};
+    record: Pick<AttendanceRow, 'date' | 'break_start' | 'break_end' | 'break_minutes'> & Partial<Pick<AttendanceRow, 'check_out'>>,
+    form: CorrectionTimes,
+): Omit<AttendanceCorrectionItem, 'attendance_id'> {
+    const updates: Omit<AttendanceCorrectionItem, 'attendance_id'> = {};
     if (form.checkIn) updates.check_in = nzTimeToIso(record.date, form.checkIn);
     if (form.checkOut) updates.check_out = nzTimeToIso(record.date, form.checkOut);
     const previousBreak = record.break_start ? formatTimeForInput(record.break_start) : '';
     if (form.breakStart !== previousBreak) {
         updates.break_start = form.breakStart ? nzTimeToIso(record.date, form.breakStart) : null;
+    }
+    if (form.breakStart && form.breakMinutes) {
+        const minutes = Number(form.breakMinutes);
+        const previous = record.break_start ? record.break_minutes ?? PAY_RULES.mealBreakMinutes : null;
+        const unfinished = isBreakUnfinished({ ...record, check_out: record.check_out ?? updates.check_out ?? null });
+        if (minutes !== previous || unfinished) updates.break_minutes = minutes;
     }
     return updates;
 }
@@ -168,15 +200,15 @@ export function reviewStatusOf(
 }
 
 /**
- * Fila "con aviso": descanso de comida sin anotar o sin hora de salida.
+ * Fila "con aviso": sin hora de salida, o descanso de comida sin anotar o sin fin.
  * Es lo que selecciona «Seleccionar con aviso» en el editor.
  */
 export function isFlagged(
-    row: Pick<AttendanceRow, 'check_in' | 'check_out' | 'date' | 'break_start'>,
+    row: Pick<AttendanceRow, 'check_in' | 'check_out' | 'date' | 'break_start' | 'break_end'>,
     today: string = todayNZST(),
     now: Date = new Date(),
 ): boolean {
-    return !row.check_out || isMealBreakMissing(row, today, now);
+    return !row.check_out || isMealBreakMissing(row, today, now) || isBreakUnfinished(row);
 }
 
 /**
@@ -185,13 +217,14 @@ export function isFlagged(
  */
 export function buildBatchItems(
     records: Pick<AttendanceRow, 'id' | 'date'>[],
-    form: Pick<CorrectionForm, 'checkIn' | 'checkOut' | 'breakStart'>,
-): Array<{ attendance_id: string; check_in?: string; check_out?: string; break_start?: string }> {
+    form: CorrectionTimes,
+): AttendanceCorrectionItem[] {
     return records.map(record => ({
         attendance_id: record.id,
         ...(form.checkIn ? { check_in: nzTimeToIso(record.date, form.checkIn) } : {}),
         ...(form.checkOut ? { check_out: nzTimeToIso(record.date, form.checkOut) } : {}),
         ...(form.breakStart ? { break_start: nzTimeToIso(record.date, form.breakStart) } : {}),
+        ...(form.breakMinutes ? { break_minutes: Number(form.breakMinutes) } : {}),
     }));
 }
 

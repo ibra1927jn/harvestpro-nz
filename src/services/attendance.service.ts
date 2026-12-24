@@ -57,6 +57,8 @@ export interface AttendanceCorrectionItem {
   check_out?: string;
   /** null = quitar el descanso anotado */
   break_start?: string | null;
+  /** Duración del descanso anotado (0–120 min) */
+  break_minutes?: number;
 }
 
 /** Máximo de fichajes por lote (el mismo que la Edge Function) */
@@ -186,7 +188,7 @@ export const attendanceService = {
    */
   async correctAttendance(
     attendanceId: string,
-    updates: { check_in?: string; check_out?: string; break_start?: string | null },
+    updates: Omit<AttendanceCorrectionItem, 'attendance_id'>,
     reason: string,
     adminId: string
   ): Promise<void> {
@@ -197,6 +199,7 @@ export const attendanceService = {
         check_in: updates.check_in,
         check_out: updates.check_out,
         ...(updates.break_start !== undefined ? { break_start: updates.break_start } : {}),
+        ...(updates.break_minutes !== undefined ? { break_minutes: updates.break_minutes } : {}),
         reason,
         admin_id: adminId,
       });
@@ -234,6 +237,7 @@ export const attendanceService = {
           ...(item.check_in ? { check_in: item.check_in } : {}),
           ...(item.check_out ? { check_out: item.check_out } : {}),
           ...(item.break_start !== undefined ? { break_start: item.break_start } : {}),
+          ...(item.break_minutes !== undefined ? { break_minutes: item.break_minutes } : {}),
         })),
         reason,
         admin_id: adminId,

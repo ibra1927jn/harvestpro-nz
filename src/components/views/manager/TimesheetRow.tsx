@@ -2,7 +2,7 @@
  * TimesheetRow — una fila del editor de hojas de horas (ver o corregir).
  */
 import { todayNZST } from '@/utils/nzst';
-import { AttendanceRow, CorrectionForm, formatTime, calculateHours, isAbnormal, isMealBreakMissing, reviewStatusOf } from './timesheet-utils';
+import { AttendanceRow, BREAK_MAX_MINUTES, CorrectionForm, formatTime, calculateHours, isAbnormal, isBreakUnfinished, isMealBreakMissing, reviewStatusOf } from './timesheet-utils';
 import { statusLabel } from '@/i18n/statusLabel';
 import { useTranslation } from '@/i18n';
 
@@ -114,15 +114,42 @@ export default function TimesheetRow({
       {/* Break (descanso de 30 min no pagado, lo anota el team leader; solo se descuenta si está anotado) */}
       <td className="px-4 py-3">
         {isEditing ? (
-          <input
-            type="time"
-            value={form.breakStart}
-            onChange={e => onChangeForm({ breakStart: e.target.value })}
-            title={t('tse.break_start')}
-            className="px-2 py-1 border border-amber-300 rounded-lg text-sm w-24 focus:ring-2 focus:ring-amber-500 outline-none"
-          />
+          <div className="flex flex-col gap-1">
+            <input
+              type="time"
+              value={form.breakStart}
+              onChange={e => onChangeForm({ breakStart: e.target.value })}
+              title={t('tse.break_start')}
+              className="px-2 py-1 border border-amber-300 rounded-lg text-sm w-24 focus:ring-2 focus:ring-amber-500 outline-none"
+            />
+            <input
+              type="number"
+              min={0}
+              max={BREAK_MAX_MINUTES}
+              step={1}
+              value={form.breakMinutes}
+              onChange={e => onChangeForm({ breakMinutes: e.target.value })}
+              disabled={!form.breakStart}
+              title={t('tse.break_minutes')}
+              aria-label={t('tse.break_minutes')}
+              placeholder="30"
+              className="px-2 py-1 border border-amber-300 rounded-lg text-sm w-24 focus:ring-2 focus:ring-amber-500 outline-none disabled:opacity-50"
+            />
+          </div>
         ) : record.break_start ? (
-          <span className="font-mono">{formatTime(record.break_start)}</span>
+          <>
+            <span className="font-mono">{formatTime(record.break_start)}</span>
+            {record.break_minutes != null && (
+              <span className="ml-1 text-xs text-text-muted">{t('tse.break_length', { n: record.break_minutes })}</span>
+            )}
+            {isBreakUnfinished(record) && (
+              // Nadie marcó el fin: se descuentan los 30 min normales hasta que se confirme
+              <span className="flex items-center gap-1 text-xs font-semibold text-amber-700" title={t('tse.break_unfinished_title')}>
+                <span aria-hidden="true" className="material-symbols-outlined text-sm">warning</span>
+                {t('tse.break_unfinished')}
+              </span>
+            )}
+          </>
         ) : breakMissing ? (
           // Sin anotar en un turno de más de 4 h: no se descuenta nada, hay que anotarlo
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700" title={t('tse.break_missing_title')}>

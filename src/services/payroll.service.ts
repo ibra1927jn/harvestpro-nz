@@ -134,7 +134,7 @@ async function timesheetsOf(
     const entry = buildTimesheetEntry(a, pickerNames[a.picker_id], segHoursOf.get(a.picker_id)?.get(a.id), today);
     if (entry.requires_review) {
       const staleOpen = !!a.check_in && !a.check_out;
-      logger.warn(`[Payroll] Picker ${a.picker_id} timesheet needs review (${staleOpen ? 'no check-out' : entry.long_shift ? 'over 14 h, not corrected' : `${entry.hours_worked}h`})`);
+      logger.warn(`[Payroll] Picker ${a.picker_id} timesheet needs review (${staleOpen ? 'no check-out' : entry.long_shift ? 'over 14 h, not corrected' : entry.break_unfinished ? 'meal break without an end' : `${entry.hours_worked}h`})`);
     }
     return entry;
   });

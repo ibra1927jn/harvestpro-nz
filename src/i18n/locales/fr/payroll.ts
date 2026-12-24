@@ -129,6 +129,7 @@ const payroll: TranslationDict = {
     'pay.hist.delete_failed': 'Non supprimé. Réessayez.',
     'pay.ts.long_shift_no_approve': 'Plus de 14 h sans correction : seules 14 h sont payées. Corrigez l’heure de départ dans la feuille d’heures avant de l’approuver',
     'pay.ts.long_open_shift': 'Ouvert depuis plus de 14 h (départ oublié ?) : seules 14 h sont payées jusqu’à la correction',
+    'pay.ts.break_unfinished': 'La fin de la pause repas n’a pas été enregistrée : {n} min sont déduites. Corrigez-la dans la feuille d’heures si elle a duré plus ou moins',
 };
 
 export default payroll;
