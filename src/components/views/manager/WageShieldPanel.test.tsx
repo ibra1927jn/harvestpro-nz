@@ -6,10 +6,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@/test-utils';
 import WageShieldPanel from './WageShieldPanel';
 import { Picker, Role } from '../../../types';
+import { ORDINARY_WORKDAY, useFixedClock } from '@/test/fixedClock';
 
+const { storeState } = vi.hoisted(() => ({ storeState: { bucketRecords: [] as unknown[] } }));
 vi.mock('../../../stores/useHarvestStore', () => ({
     useHarvestStore: (selector?: (s: Record<string, unknown>) => unknown) => {
-        const state = { bucketRecords: [] };
+        const state = storeState;
         if (selector) return selector(state);
         return state;
     },
@@ -30,6 +32,7 @@ const defaultSettings = { piece_rate: 6.50, min_wage_rate: 23.95 };
 describe('WageShieldPanel', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        storeState.bucketRecords = [];
     });
 
     it('renders Wage Shield heading', () => {
@@ -83,5 +86,42 @@ describe('WageShieldPanel', () => {
             />
         );
         expect(screen.getByText(/Wage Bleeding/i)).toBeTruthy();
+    });
+
+    // Antes todas las cubetas iban al precio general: señalaba a gente que gana de
+    // sobra y escondía a quien de verdad no llegaba al mínimo
+    describe('price per variety', () => {
+        useFixedClock();
+        const nowMs = Date.parse(ORDINARY_WORKDAY);
+        const ana = {
+            ...makePicker('p1', 'Ana'),
+            check_in: new Date(nowMs - 8 * 3_600_000).toISOString(), check_out: new Date(nowMs).toISOString(),
+        } as Picker;
+        const renderWith = (general: number, lapins: number) => {
+            storeState.bucketRecords = Array.from({ length: 28 }, (_, i) => ({
+                id: `b${i}`, picker_id: 'p1', orchard_id: 'o-1', variety: 'Lapins', quality_grade: 'A', scanned_at: new Date(nowMs - 60_000).toISOString(),
+            }));
+            const rate = (variety: string | null, pieceRate: number) => ({ orchardId: 'o-1', variety, effectiveDate: '2026-04-15', pieceRate });
+            render(<WageShieldPanel crew={[ana]} teamLeaders={[]} settings={{
+                piece_rate: general, min_wage_rate: 23.95, piece_rates: [rate(null, general), rate('Lapins', lapins)],
+            }} />);
+        };
+
+        it('nobody is shown below the minimum when the variety pays more (28 × $9 for 8 h)', () => {
+            renderWith(5, 9);
+            expect(screen.getByText('$0.00')).toBeTruthy();
+            expect(screen.queryByText('Ana')).toBeNull();
+        });
+
+        it('shows who really is below when the variety pays less (28 × $5 for 8 h)', () => {
+            renderWith(9, 5);
+            expect(screen.getByText('$51.60')).toBeTruthy();
+            expect(screen.getByText('Ana')).toBeTruthy();
+        });
+
+        it('says that the price in the header is only the general one', () => {
+            renderWith(9, 5);
+            expect(screen.getByText(/General piece rate: \$9\/bucket/)).toBeTruthy();
+        });
     });
 });

@@ -7,6 +7,12 @@ import { render, screen, fireEvent } from '@/test-utils';
 import DashboardView from './DashboardView';
 import { BucketRecord, Picker, Role } from '../../../types';
 
+const { pieceRates, shieldSettings, reportSettings } = vi.hoisted(() => ({
+  pieceRates: [{ orchardId: 'o1', variety: 'Lapins', effectiveDate: '2026-03-05', pieceRate: 9 }],
+  shieldSettings: vi.fn(),
+  reportSettings: vi.fn(),
+}));
+
 // ── Mock external stores & hooks ──
 vi.mock('@/stores/useHarvestStore', () => ({
   useHarvestStore: (selector?: (s: Record<string, unknown>) => unknown) => {
@@ -16,6 +22,7 @@ vi.mock('@/stores/useHarvestStore', () => ({
         min_wage_rate: 23.5,
         target_tons: 40,
         min_buckets_per_hour: 3.6,
+        piece_rates: pieceRates,
       },
       orchard: { name: 'Test Orchard' },
       payroll: { finalTotal: 1500 },
@@ -48,7 +55,7 @@ vi.mock('@/hooks/useAnimatedCounter', () => ({
 vi.mock('@/services/analytics.service', () => ({
   analyticsService: {
     calculateETA: () => ({ eta: '3:30 PM', status: 'on_track' }),
-    generateDailyReport: () => 'csv-content',
+    generateDailyReport: (_crew: unknown, _records: unknown, settings: unknown) => { reportSettings(settings); return 'csv-content'; },
     downloadCSV: vi.fn(),
   },
 }));
@@ -74,7 +81,7 @@ vi.mock('./PerformanceFocus', () => ({
 }));
 
 vi.mock('./WageShieldPanel', () => ({
-  default: () => <div data-testid="wage-shield">WageShieldPanel</div>,
+  default: ({ settings }: { settings: unknown }) => { shieldSettings(settings); return <div data-testid="wage-shield">WageShieldPanel</div>; },
 }));
 
 vi.mock('./TeamLeadersSidebar', () => ({
@@ -246,6 +253,14 @@ describe('DashboardView', () => {
     it('renders TeamLeadersSidebar component', () => {
       render(<DashboardView {...defaultProps} />);
       expect(screen.getByTestId('team-leaders-sidebar')).toBeTruthy();
+    });
+
+    it('gives the price of each variety to the panel and to the exported report', () => {
+      render(<DashboardView {...defaultProps} />);
+      const expected = { piece_rate: 6.5, min_wage_rate: 23.5, piece_rates: pieceRates };
+      expect(shieldSettings).toHaveBeenLastCalledWith(expected);
+      fireEvent.click(screen.getByText('Export'));
+      expect(reportSettings).toHaveBeenCalledWith(expected);
     });
 
     it('renders Export button', () => {

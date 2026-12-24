@@ -119,6 +119,13 @@ const DashboardView: React.FC<DashboardViewProps> = ({
   // 5. Hours elapsed — desde useHarvestMetrics (shift-anchored, no re-calc en cada render)
   const hoursElapsed = metricsHoursElapsed;
 
+  // Precio general, mínimo y precios por variedad de hoy: lo mismo que usa el pago en vivo
+  const paySettings = useMemo(() => ({
+    piece_rate: settings.piece_rate || 6.5,
+    min_wage_rate: settings.min_wage_rate || PAY_RULES.minWageFloor,
+    piece_rates: settings.piece_rates,
+  }), [settings.piece_rate, settings.min_wage_rate, settings.piece_rates]);
+
   // 6. Export Handler
   const handleExport = useCallback(() => {
     const now = new Date();
@@ -133,14 +140,14 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     const csv = analyticsService.generateDailyReport(
       crew,
       bucketRecords,
-      { piece_rate: settings.piece_rate || 6.5, min_wage_rate: settings.min_wage_rate || PAY_RULES.minWageFloor },
+      paySettings,
       teamLeaders,
       metadata
     );
 
     const filename = `harvest_report_${todayNZST()}.csv`;
     analyticsService.downloadCSV(csv, filename);
-  }, [crew, bucketRecords, settings, teamLeaders, orchard?.name]);
+  }, [crew, bucketRecords, paySettings, teamLeaders, orchard?.name]);
 
   // Live clock (updates every minute)
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -292,10 +299,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
           <WageShieldPanel
             crew={crew}
             teamLeaders={teamLeaders}
-            settings={{
-              piece_rate: settings.piece_rate || 6.5,
-              min_wage_rate: settings.min_wage_rate || PAY_RULES.minWageFloor,
-            }}
+            settings={paySettings}
             alerts={alerts}
             onUserSelect={onUserSelect}
           />

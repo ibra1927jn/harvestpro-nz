@@ -40,4 +40,23 @@ describe('analyticsService.generateDailyReport', () => {
         expect(cols[9]).toBe('179.63');      // total
         expect(csv).toContain('$179.63 total earnings');
     });
+
+    it.each([
+        [5, 9, ['252.00', '0.00', '252.00', 'SAFE']],
+        [9, 5, ['140.00', '51.60', '191.60', 'BELOW_MINIMUM']],
+    ])('paga cada cubeta al precio de su variedad (general %d, Lapins %d)', (general, lapins, expected) => {
+        const crew = [{
+            id: 'p1', picker_id: 'EMP001', name: 'Ana', role: 'picker', status: 'active',
+            check_in: new Date(nowMs - 8 * 3_600_000).toISOString(), check_out: new Date(nowMs).toISOString(),
+        }] as unknown as Picker[];
+        const buckets = Array.from({ length: 28 }, (_, i) => ({
+            id: `b${i}`, picker_id: 'p1', orchard_id: 'o1', variety: 'Lapins', scanned_at: new Date(nowMs - 60_000).toISOString(), quality_grade: 'A',
+        })) as unknown as BucketRecord[];
+        const csv = analyticsService.generateDailyReport(crew, buckets, {
+            piece_rate: general, min_wage_rate: 23.95,
+            piece_rates: [{ orchardId: 'o1', variety: 'Lapins', effectiveDate: today, pieceRate: lapins }],
+        }, [], { generated_at: today, last_sync: today, pending_queue_count: 0, orchard_name: 'Test', is_offline_data: false });
+        const cols = csv.split('\n').find(l => l.startsWith('Ana,'))!.split(',');
+        expect([cols[6], cols[8], cols[9], cols[10]]).toEqual(expected);
+    });
 });

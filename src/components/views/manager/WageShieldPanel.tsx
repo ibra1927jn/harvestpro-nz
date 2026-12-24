@@ -10,7 +10,7 @@
  */
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from '@/i18n';
-import { Picker } from '../../../types';
+import { Picker, type HarvestSettings } from '../../../types';
 import { analyticsService } from '../../../services/analytics.service';
 import { ComplianceViolation } from '../../../services/compliance.service';
 import { TrendLineChart, TrendDataPoint } from '../../charts/TrendLineChart';
@@ -20,7 +20,8 @@ import { PAY_RULES, computePerPicker } from '@/services/harvestMetrics';
 interface WageShieldPanelProps {
     crew: Picker[];
     teamLeaders: Picker[];
-    settings: { piece_rate: number; min_wage_rate: number };
+    /** piece_rates: precios de hoy por variedad, tal cual están en el store (array estable) */
+    settings: Pick<HarvestSettings, 'piece_rate' | 'min_wage_rate' | 'piece_rates'>;
     alerts?: ComplianceViolation[];
     onUserSelect?: (user: Picker) => void;
 }
@@ -33,7 +34,7 @@ const WageShieldPanel: React.FC<WageShieldPanelProps> = ({
     onUserSelect: _onUserSelect
 }) => {
     const { t, locale } = useTranslation();
-    const { piece_rate, min_wage_rate } = settings;
+    const { piece_rate, min_wage_rate, piece_rates } = settings;
     const orchardId = useHarvestStore(state => state.orchard?.id);
     const openPickerProfile = useHarvestStore(state => state.openPickerProfile);
     const [bleedTrend, setBleedTrend] = useState<TrendDataPoint[]>([]);
@@ -51,9 +52,11 @@ const WageShieldPanel: React.FC<WageShieldPanelProps> = ({
     // siempre daba "0 perdido, 100% cumple".
     const bucketRecords = useHarvestStore(state => state.bucketRecords);
     const perPicker = useMemo(
-        () => computePerPicker(crew, bucketRecords ?? [], { piece_rate, min_wage_rate, shift_start_time: undefined }),
-        [crew, bucketRecords, piece_rate, min_wage_rate],
+        () => computePerPicker(crew, bucketRecords ?? [], { piece_rate, min_wage_rate, piece_rates, shift_start_time: undefined }),
+        [crew, bucketRecords, piece_rate, min_wage_rate, piece_rates],
     );
+    // Con precios por variedad, el de la cabecera es solo el general
+    const hasVarietyPrices = piece_rates?.some(r => r.variety !== null && r.pieceRate !== piece_rate) ?? false;
     const analysisResults = useMemo(() => {
         const minWage = Math.max(min_wage_rate || 0, PAY_RULES.minWageFloor);
         const crewById = new Map(crew.map(p => [p.id, p]));
@@ -158,7 +161,7 @@ const WageShieldPanel: React.FC<WageShieldPanelProps> = ({
                     <p className="text-sm font-semibold text-rose-500 pb-1">{t('dashboard.wage.lost_today')}</p>
                 </div>
                 <p className="text-[10px] text-slate-400 mt-1">
-                    {t('dashboard.wage.min_wage_rate').replace('{n}', String(min_wage_rate))} • {t('dashboard.wage.piece_rate').replace('{n}', String(piece_rate))}
+                    {t('dashboard.wage.min_wage_rate').replace('{n}', String(min_wage_rate))} • {t(hasVarietyPrices ? 'dashboard.wage.piece_rate_general' : 'dashboard.wage.piece_rate').replace('{n}', String(piece_rate))}
                 </p>
             </div>
 
