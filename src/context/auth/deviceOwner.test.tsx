@@ -136,4 +136,17 @@ describe('copies of a person on a shared device', () => {
     await waitFor(() => expectNothingOfHr(app), { timeout: 5000 });
     await expectUnsentWorkKept(app);
   });
+
+  it('the copies are of another person but mine is here too: I can open without signal', async () => {
+    await leftByHr({ ownerKey: true });
+    const { db } = await import('@/services/db');
+    await db.auth_cache.put({ id: runner.id, profile: { ...runner, is_active: true }, orchard_id: 'o1', cached_at: Date.now() });
+    storeSession(runner, 'aal1', -600);
+    setSignal(backend, false);
+    const app = await openApp();
+    await waitFor(() => expect(auth.isAuthenticated).toBe(true), { timeout: 3000 });
+    expect(auth.appUser?.id).toBe(runner.id);
+    await expectNothingOfHr(app);
+    await expectUnsentWorkKept(app);
+  });
 });

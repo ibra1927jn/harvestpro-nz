@@ -174,4 +174,26 @@ describe('reopening the app with an expired token', () => {
     await waitFor(() => expect(wipe).toHaveBeenCalled(), { timeout: 5000 });
     expect(localStorage.getItem(SESSION_KEY)).toBeNull();
   });
+
+  it('the server refuses the session just while the app opens with what is on the phone: it does not stay half open', async () => {
+    await profileOnPhone(runner);
+    storeSession(runner, 'aal1', -600);
+    // La respuesta llega pasados los 3 s de espera, con el perfil del móvil leyéndose
+    const quick = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).includes('grant_type=refresh_token')) return quick(input, init);
+      await sleep(3150);
+      return json({ code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' }, 400);
+    }) as typeof fetch;
+    closeApp();
+    const { db } = await import('@/services/db');
+    const read = db.auth_cache.get.bind(db.auth_cache) as (id: string) => Promise<unknown>;
+    vi.spyOn(db.auth_cache, 'get').mockImplementation((async (id: string) => { const row = await read(id); await sleep(400); return row; }) as never);
+    const wipe = vi.spyOn(db, 'delete').mockResolvedValue(undefined);
+    const { AuthProvider, useAuth } = await import('@/context/AuthContext');
+    const Capture = () => { auth = useAuth(); return null; };
+    render(<AuthProvider><Capture /></AuthProvider>);
+    await waitFor(() => expect(wipe).toHaveBeenCalled(), { timeout: 8000 });
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+  }, 15_000);
 });

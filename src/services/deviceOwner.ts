@@ -42,12 +42,12 @@ async function attempt(what: string, step: () => unknown): Promise<void> {
 /** Borrado en curso: quien entra espera a que acabe, para que no le borre lo suyo */
 let clearing: Promise<void> = Promise.resolve();
 
-function clearPersonalCopies(): Promise<void> {
-  clearing = clearing.then(clearAll);
+function clearPersonalCopies(keepProfileOf = ''): Promise<void> {
+  clearing = clearing.then(() => clearAll(keepProfileOf));
   return clearing;
 }
 
-async function clearAll(): Promise<void> {
+async function clearAll(keepProfileOf: string): Promise<void> {
   // Primero la memoria: el store se vuelve a guardar entero con cada cambio
   await attempt('the saved store', async () => {
     const store = await getStore();
@@ -56,7 +56,8 @@ async function clearAll(): Promise<void> {
     store.persist.clearStorage();
   });
   await attempt('the API answers', () => (typeof caches === 'undefined' ? undefined : caches.delete(API_CACHE)));
-  await attempt('the profiles', () => db.auth_cache.clear());
+  // El de quien entra se queda: sin señal es lo único con lo que puede abrir la app
+  await attempt('the profiles', () => db.auth_cache.where('id').notEqual(keepProfileOf).delete());
   await attempt('the data copies', () =>
     Promise.all([db.user_cache.clear(), db.settings_cache.clear(), db.runners_cache.clear()])
   );
@@ -73,7 +74,7 @@ export async function claimDevice(userId: string): Promise<void> {
   });
   if (owners.some(owner => owner && owner !== userId)) {
     logger.info('[DeviceOwner] A different person signed in — clearing the copies of the previous one');
-    await clearPersonalCopies();
+    await clearPersonalCopies(userId);
   }
   await attempt('other profiles', () => db.auth_cache.where('id').notEqual(userId).delete());
   await attempt('the owner', () => localStorage.setItem(OWNER_KEY, userId));

@@ -11,6 +11,7 @@ import { countUnsentWork } from '@/services/pendingWork.service';
 import { syncService } from '@/services/sync.service';
 import { messageOutbox } from '@/services/message-outbox.service';
 import { releaseDevice } from '@/services/deviceOwner';
+import type { LoadUserResult } from '@/hooks/useAuthSession';
 import { notePasswordRecovery } from '@/services/passwordRecovery';
 import { isTokenExpired, readStoredSession, tokenClaims } from '@/services/storedSession';
 import type { AuthState } from '../auth.types';
@@ -21,7 +22,7 @@ interface AuthLifecycleDeps {
   isAuthenticatedRef: MutableRefObject<boolean>;
   /** Ref a true mientras la persona está cerrando sesión (signOut también emite SIGNED_OUT) */
   isSigningOutRef: MutableRefObject<boolean>;
-  loadUserData: (userId: string, options?: { fromDevice?: boolean }) => Promise<unknown>;
+  loadUserData: (userId: string, options?: { fromDevice?: boolean }) => Promise<LoadUserResult>;
   signOut: () => Promise<boolean>;
   updateAuthState: (updates: Partial<AuthState>) => void;
   /** Apunta con qué sesión del servidor se está (no hace nada si es la misma) */
@@ -83,7 +84,9 @@ async function openStoredSession(deps: AuthLifecycleDeps): Promise<void> {
   logger.warn('[Auth] No signal to renew the session — opening with what is on this device');
   if (kept.claims.session_id) deps.noteSession(kept.claims.session_id);
   deps.updateAuthState({ user: kept.user });
-  await deps.loadUserData(kept.user.id, { fromDevice: true });
+  const { userData } = await deps.loadUserData(kept.user.id, { fromDevice: true });
+  // El servidor la rechazó mientras se abría: SIGNED_OUT llegó antes de estar dentro
+  if (userData && !readStoredSession()) await handleSessionLost(deps);
 }
 
 export function useAuthLifecycle(deps: AuthLifecycleDeps): void {

@@ -65,6 +65,17 @@ describe('holdWithoutToken', () => {
     await renewal;
     expect(base).toHaveBeenCalledOnce();
   });
+
+  it.each([429, 500])('renewing answered %i: it is a wait, supabase-js must not drop the session', async status => {
+    store(-600);
+    base.mockResolvedValue(new Response('{}', { status }));
+    const renewal = { ...anon, method: 'POST' };
+    await expect(gated('http://db.test/auth/v1/token?grant_type=refresh_token', renewal)).rejects.toThrow(/^Failed to fetch/);
+    // Un rechazo de verdad y el límite al entrar con contraseña llegan tal cual
+    expect((await gated('http://db.test/auth/v1/token?grant_type=password', renewal)).status).toBe(status);
+    base.mockResolvedValue(new Response('{}', { status: 400 }));
+    expect((await gated('http://db.test/auth/v1/token?grant_type=refresh_token', renewal)).status).toBe(400);
+  });
 });
 
 describe('patientGetSession', () => {

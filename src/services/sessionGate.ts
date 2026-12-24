@@ -104,6 +104,12 @@ export function holdWithoutToken(base: typeof fetch, anonKey: string): typeof fe
       const stored = readStoredSession();
       if (stored && isTokenExpired(stored)) return answerFromCopy(base, input, url, stored.accessToken, init);
     }
-    return base(input, init);
+    const response = await base(input, init);
+    // Servidor de sesiones saturado (429) o con un fallo suyo (500): supabase-js tiraba la
+    // sesión como si la hubiera rechazado, y la app cerraba y borraba el móvil. Se reintenta
+    if (isTokenRenewal(url) && (response.status === 429 || response.status >= 500)) {
+      throw new TypeError(`Failed to fetch: the session server answered ${response.status}`);
+    }
+    return response;
   };
 }
