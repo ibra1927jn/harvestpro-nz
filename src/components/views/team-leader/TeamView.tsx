@@ -7,6 +7,8 @@ import { ElsewhereBadge } from '@/components/common/ElsewhereBadge';
 import { useTranslation } from '@/i18n';
 import Toast from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
+import { useOrchardLoad } from '@/hooks/useOrchardLoad';
+import { isUnread, NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
 
 const TeamView = () => {
     const { t } = useTranslation();
@@ -36,6 +38,11 @@ const TeamView = () => {
         const team = selectTeamOf(crew, appUser?.id);
         return showInactive ? team : team.filter(p => isPresentToday(p) || !p.check_out);
     }, [crew, appUser?.id, showInactive]);
+
+    // Vacía sin haberla leído no es «no hay nadie»
+    const { status, retry } = useOrchardLoad('team');
+    const unread = isUnread(status) && displayedCrew.length === 0;
+    const n = (value: number) => (unread ? '—' : value);
 
     // Calculate stats
     const totalCrew = displayedCrew.length;
@@ -69,21 +76,22 @@ const TeamView = () => {
                 <div className="grid grid-cols-3 gap-3 px-5 mt-1">
                     <div className="flex flex-col items-center justify-center p-3 rounded-2xl bg-white/80 backdrop-blur-md border border-white/60 shadow-[0_4px_12px_rgb(0,0,0,0.03)]">
                         <span className="text-[10px] text-slate-400 uppercase tracking-widest font-bold">{t('tl.team.total')}</span>
-                        <span className="text-slate-800 text-xl font-black font-mono tracking-tight">{totalCrew}</span>
+                        <span className="text-slate-800 text-xl font-black font-mono tracking-tight">{n(totalCrew)}</span>
                     </div>
                     <div className="flex flex-col items-center justify-center p-3 rounded-2xl bg-white/80 backdrop-blur-md border border-white/60 shadow-[0_4px_12px_rgb(0,0,0,0.03)]">
                         <span className="text-[10px] text-slate-400 uppercase tracking-widest font-bold">{t('common.active')}</span>
-                        <span className="text-emerald-600 text-xl font-black font-mono tracking-tight">{activeCrew}</span>
+                        <span className="text-emerald-600 text-xl font-black font-mono tracking-tight">{n(activeCrew)}</span>
                     </div>
                     <div className="flex flex-col items-center justify-center p-3 rounded-2xl bg-amber-50/60 backdrop-blur-md border border-amber-200/40 shadow-[0_4px_12px_rgb(245,158,11,0.04)]">
                         <span className="text-[10px] text-amber-600/80 uppercase tracking-widest font-bold">{t('tl.team.pending')}</span>
-                        <span className="text-amber-600 text-xl font-black font-mono tracking-tight">{pendingCrew}</span>
+                        <span className="text-amber-600 text-xl font-black font-mono tracking-tight">{n(pendingCrew)}</span>
                     </div>
                 </div>
             </div>
 
             <div className="px-5 mt-6 space-y-3 pb-24">
-                {displayedCrew.length === 0 ? (
+                {!unread && (status === 'failed' || status === 'stale') && <SavedCopyNotice onRetry={retry} />}
+                {unread ? <NotReadYet status={status} onRetry={retry} /> : displayedCrew.length === 0 ? (
                     <div className="text-center py-12 opacity-60">
                         <div className="mx-auto size-16 bg-slate-50 rounded-2xl shadow-inner border border-slate-100 flex items-center justify-center mb-4">
                             <span aria-hidden="true" className="material-symbols-outlined text-[32px] text-slate-300">group_off</span>
@@ -138,7 +146,7 @@ const TeamView = () => {
                                 </button>
                                 <div className="text-right flex flex-col items-end gap-1.5">
                                     <div>
-                                        <span className="block text-2xl font-black text-slate-800 leading-none tracking-tight">{picker.total_buckets_today || 0}</span>
+                                        <span data-testid={`team-buckets-${picker.id}`} className="block text-2xl font-black text-slate-800 leading-none tracking-tight">{status === 'failed' ? '—' : picker.total_buckets_today || 0}</span>
                                         <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-0.5 block">{t('tl.home.buckets')}</span>
                                     </div>
                                 </div>

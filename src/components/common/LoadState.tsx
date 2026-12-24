@@ -5,6 +5,8 @@
  *  - CouldNotLoad: no hay nada guardado que enseñar; ocupa el sitio de la lista.
  *  - SavedCopyNotice: se ve lo último que se leyó, dicho con calma (sin señal es
  *    lo normal en el huerto, no una alarma).
+ *  - NotReadYet: una lista que está vacía porque aún no se ha leído (cargando) o
+ *    no se ha podido leer.
  */
 import React, { useState } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
@@ -49,6 +51,19 @@ export const SavedCopyNotice: React.FC<{ onRetry?: () => unknown; className?: st
                     {t(busy ? 'common.loading' : 'common.retry')}
                 </button>
             )}
+        </div>
+    );
+};
+
+/** ¿Está vacía porque no hay nada, o porque no se ha leído? Solo en el segundo caso va NotReadYet */
+export const isUnread = (status: string): boolean => status === 'loading' || status === 'failed';
+
+export const NotReadYet: React.FC<{ status: string; onRetry?: () => unknown }> = ({ status, onRetry }) => {
+    const { t } = useTranslation();
+    if (status === 'failed') return <CouldNotLoad onRetry={onRetry} />;
+    return (
+        <div className="flex justify-center py-12" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="not-read-yet">
+            <div className="w-8 h-8 border-3 border-slate-200 border-t-primary rounded-full animate-spin" />
         </div>
     );
 };

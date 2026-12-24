@@ -21,6 +21,7 @@ import { reloadWhenLiveAgain } from '@/utils/liveAgain';
 import { pieceRateOn } from '@/services/harvestMetrics/pay';
 import { flushLiveRecalculation, scheduleLiveRecalculation } from './liveRecalculation';
 import { isWithoutOrchard } from '@/config/orchardAccess';
+import { ALL_READ, markLoad } from './loadState';
 import {
   applyAttendanceChanges,
   applyAttendanceRecord,
@@ -128,7 +129,7 @@ export async function fetchOrchardData(
   if (isWithoutOrchard(state.currentUser)) {
     // Ni el que tenía ni «el primero» de la lista
     stopOrchardRealtime();
-    set({ orchard: null, crew: [], bucketRecords: [], rowAssignments: [], inventory: [], lastSyncAt: null });
+    set({ orchard: null, crew: [], bucketRecords: [], rowAssignments: [], inventory: [], lastSyncAt: null, loadState: ALL_READ });
     return null;
   }
   const lastSync = state.lastSyncAt;
@@ -151,7 +152,10 @@ export async function fetchOrchardData(
   if (light) {
     activeOrchard = state.orchard as ActiveOrchard;
   } else {
-    activeOrchard = await loadActiveOrchard(orchardId ?? state.orchard?.id, state.orchard);
+    activeOrchard = await loadActiveOrchard(orchardId ?? state.orchard?.id, state.orchard).catch((e: unknown) => {
+      markLoad(set, false, 'team', 'rows', 'bins', 'blocks');
+      throw e;
+    });
     const settings = activeOrchard ? await storeSyncRepository.getSettings(activeOrchard.id) : null;
     // A la persona la cambiaron de huerto mientras tanto y el nuevo ya está cargado: este no lo pisa
     const current = get().orchard;
@@ -160,7 +164,7 @@ export async function fetchOrchardData(
       orchard: activeOrchard,
       settings: settings || state.settings,
       // Cuadrilla y cubetas en memoria son de otro huerto: fuera aunque la carga de abajo falle
-      ...(state.orchard?.id && state.orchard.id !== activeOrchard?.id ? { crew: [], bucketRecords: [], lastSyncAt: null } : {}),
+      ...(state.orchard?.id && state.orchard.id !== activeOrchard?.id ? { crew: [], bucketRecords: [], lastSyncAt: null, loadState: {} } : {}),
     });
   }
 
@@ -178,6 +182,7 @@ export async function fetchOrchardData(
     if (isCurrent()) {
       const previousDay = loadedDay();
       bucketsLoadedKey = `${orchardKey}|${today}`;
+      markLoad(set, true, 'team');
       // El pase de lista abierto tampoco se relee solo al desbloquear: seguía con los fichajes de ayer
       if (previousDay && previousDay !== today) void queryClient.invalidateQueries({ queryKey: queryKeys.attendance.all });
     }
@@ -200,8 +205,9 @@ export async function fetchOrchardData(
       await loadBins(setIfCurrent, activeOrchard.id);
       binsLoadedAt = Date.now();
     }
-  } else if (get().rowAssignments.length > 0) {
-    logger.info(`[Store] Using ${get().rowAssignments.length} persisted row assignments`);
+  } else {
+    markLoad(set, true, 'rows', 'bins', 'blocks');
+    if (get().rowAssignments.length > 0) logger.info(`[Store] Using ${get().rowAssignments.length} persisted row assignments`);
   }
 
   // Quien llama abre el tiempo real del huerto que devolvemos: nunca el anterior
@@ -221,6 +227,7 @@ async function loadSimple(set: StoreSetter, orchardKey: string, today: string, s
     ).catch(() => null),
   ]);
   const crew = pickersRes.error || !pickersRes.data ? null : pickersRes.data.map(mapPickerWithAttendance);
+  markLoad(set, !!crew && !!bucketsData, 'team');
   if (!crew && !bucketsData) {
     // Sin red: lastSyncAt tampoco cambia, así el próximo delta trae todo lo de este hueco
     logger.warn('[Sync] Nothing could be read — keeping the data already on this device');
@@ -444,6 +451,7 @@ async function loadRowAssignments(get: StoreGetter, set: StoreSetter, orchardId:
     .eq('status', 'active')
     .is('deleted_at', null);
 
+  markLoad(set, !error, 'rows');
   const server = (data as ServerRowAssignment[] | null) ?? null;
   const next = resolveRowAssignments({ server, serverError: !!error, existing, crew: get().crew });
   if (next === null) return;
@@ -465,8 +473,10 @@ async function loadBins(set: StoreSetter, orchardId: string): Promise<void> {
     const { binService } = await import('@/services/bin.service');
     const bins = await binService.getBins(orchardId);
     set(state => ({ inventory: mergeBins(bins, state.inventory) }));
+    markLoad(set, true, 'bins');
   } catch (e) {
     logger.warn('[Store] Could not load bins:', e);
+    markLoad(set, false, 'bins');
   }
 }
 

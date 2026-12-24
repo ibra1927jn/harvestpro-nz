@@ -22,7 +22,7 @@ import { setupRealtimeSubscriptions, BINS_REALTIME_DEBOUNCE_MS, type StoreGetter
 import type { HarvestStoreState } from './storeTypes';
 
 function makeStore(initial: Partial<HarvestStoreState>) {
-    let state = { recalculateIntelligence: vi.fn(), ...initial } as unknown as HarvestStoreState;
+    let state = { recalculateIntelligence: vi.fn(), loadState: {}, ...initial } as unknown as HarvestStoreState;
     const get: StoreGetter = () => state;
     const set: StoreSetter = partial => {
         const next = typeof partial === 'function' ? partial(state) : partial;
