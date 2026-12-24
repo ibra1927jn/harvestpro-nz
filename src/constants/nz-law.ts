@@ -140,6 +140,28 @@ export const NZ_PUBLIC_HOLIDAYS: ReadonlyArray<string> = [
 ];
 
 /** Set para lookup O(1). */
+/**
+ * Festivos cuya fecha real cae en fin de semana. La nómina los paga a todos en
+ * la fecha observada, pero la ley la separa por persona (Holidays Act 2003
+ * s.45 y 45A): quien trabaja normalmente ese día lo tiene en la fecha real, no el
+ * lunes. La app no sabe los días habituales de cada uno: lo avisa a nómina.
+ */
+export const NZ_WEEKEND_HOLIDAYS: ReadonlyArray<{ actual: string; observed: string }> = [
+  { actual: '2026-04-25', observed: '2026-04-27' }, // ANZAC Day
+  { actual: '2026-12-26', observed: '2026-12-28' }, // Boxing Day
+  { actual: '2027-01-02', observed: '2027-01-04' }, // Day after New Year
+  { actual: '2027-02-06', observed: '2027-02-08' }, // Waitangi Day
+  { actual: '2027-04-25', observed: '2027-04-26' }, // ANZAC Day
+  { actual: '2027-12-25', observed: '2027-12-27' }, // Christmas Day
+  { actual: '2027-12-26', observed: '2027-12-28' }, // Boxing Day
+];
+
+/** Los que tocan la semana [start, end] por su fecha real o por la observada */
+export function weekendHolidaysIn(start: string, end: string): Array<{ actual: string; observed: string }> {
+  const inWeek = (ymd: string) => ymd >= start && ymd <= end;
+  return NZ_WEEKEND_HOLIDAYS.filter(h => inWeek(h.actual) || inWeek(h.observed));
+}
+
 const HOLIDAY_SET = new Set<string>(NZ_PUBLIC_HOLIDAYS);
 
 /**

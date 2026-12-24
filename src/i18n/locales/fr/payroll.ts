@@ -41,6 +41,8 @@ const payroll: TranslationDict = {
     'pay.detail_line': '{buckets} seaux · {hours} h · {piece} à la pièce + {topup} de complément',
     'pay.no_day_detail': 'Aucun détail par jour disponible.',
     'pay.public_holiday': 'Jour férié',
+    'pay.weekend_holiday': 'Le jour férié du {actual} est payé ici le {observed} pour tout le monde.',
+    'pay.weekend_holiday_hint': 'Selon la loi, les personnes qui travaillent habituellement ce jour du week-end ont leur jour férié ce jour-là : heures payées une fois et demie, plus un jour de remplacement. Pour elles, l\'autre date est un jour normal. L\'application ne connaît pas les jours habituels de chacun : vérifiez à la main avant de clôturer la semaine.',
     'pay.estimated_review': 'Estimé · à vérifier',
     'pay.no_checkin': 'Pas d’arrivée pointée · heures estimées d’après les scans',
     'pay.open': '(ouvert)',

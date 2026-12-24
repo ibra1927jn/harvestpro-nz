@@ -41,6 +41,8 @@ const payroll: TranslationDict = {
     'pay.detail_line': '{buckets} cubetas · {hours} h · {piece} por pieza + {topup} complemento',
     'pay.no_day_detail': 'No hay detalle por día.',
     'pay.public_holiday': 'Festivo',
+    'pay.weekend_holiday': 'El festivo del {actual} se paga aquí el {observed} a todo el mundo.',
+    'pay.weekend_holiday_hint': 'Por ley, quien trabaja normalmente ese día del fin de semana tiene el festivo ese mismo día: hora y media por lo trabajado y un día alternativo. Para esa persona, la otra fecha es un día normal. La app no sabe los días habituales de cada uno: revísalo a mano antes de cerrar la semana.',
     'pay.estimated_review': 'Estimado · revisar',
     'pay.no_checkin': 'Sin entrada · horas estimadas por escaneos',
     'pay.open': '(abierto)',

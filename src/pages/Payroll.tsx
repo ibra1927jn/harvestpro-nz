@@ -15,6 +15,7 @@ import { usePayroll } from '@/hooks/usePayroll';
 import { SummaryCard, PayrollDashboard, TimesheetsTab, WageCalculatorTab, ExportTab } from '@/components/views/payroll/PayrollTabs';
 import ExportHistoryTab from '@/components/views/payroll/ExportHistoryTab';
 import { PayWeekCloseBar } from '@/components/views/payroll/PayWeekCloseBar';
+import { WeekendHolidayNotice } from '@/components/views/payroll/WeekendHolidayNotice';
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
 import { UnclosedShiftsAlert } from '@/components/common/UnclosedShiftsAlert';
@@ -81,6 +82,8 @@ const Payroll: React.FC = () => {
                     {t('pay.orchard_scope')}
                 </p>
             )}
+
+            <WeekendHolidayNotice start={pay.week.start} end={pay.week.end} />
 
             <PayWeekCloseBar
                 weekEnd={pay.week.end}
