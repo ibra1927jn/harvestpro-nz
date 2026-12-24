@@ -5,22 +5,26 @@
 import { serve } from 'https://deno.land/std@0.210.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { corsHeaders, handlePreflight } from '../_shared/security.ts';
+import { dbErrorKind } from '../_shared/errors.ts';
 import { auditProvisioning, isInstallationSetUp } from '../_shared/installation.ts';
 import { z } from 'npm:zod@^4.3.6';
 
 // Esquema de validacion con Zod para el request de provision
 const ProvisionRequestSchema = z.object({
-  orchard_name: z.string().min(1, 'orchard_name is required').trim(),
-  orchard_address: z.string().trim().optional(),
-  total_rows: z.number().int().positive().optional(),
+  // Mismos límites que el formulario (onboarding.service)
+  orchard_name: z.string().trim().min(1, 'orchard_name is required').max(100, 'orchard_name is too long'),
+  orchard_address: z.string().trim().max(300, 'orchard_address is too long').optional(),
+  total_rows: z.number().int().positive().max(500, 'total_rows must be 500 or less').optional(),
   admin_email: z.string().email('Valid admin_email is required'),
   admin_password: z.string().min(8, 'admin_password must be at least 8 characters'),
-  admin_name: z.string().min(1, 'admin_name is required').trim(),
+  admin_name: z.string().trim().min(1, 'admin_name is required').max(200, 'admin_name is too long'),
   accepted_terms: z.literal(true, { error: 'You must accept the Terms of Service' }),
   accepted_privacy: z.literal(true, { error: 'You must accept the Privacy Policy' }),
   terms_version: z.string().min(1),
   privacy_version: z.string().min(1),
 });
+
+const ALREADY_SET_UP = 'This HarvestPro installation is already set up. Ask your administrator for an account.';
 
 // Simple in-memory rate limiter (5 signups per IP per hour)
 const ipAttempts = new Map<string, { count: number; resetAt: number }>();
@@ -89,7 +93,7 @@ serve(async (req: Request) => {
       return err(503, 'Could not check this installation. Please try again.', headers);
     }
     if (setUp) {
-      return err(403, 'This HarvestPro installation is already set up. Ask your administrator for an account.', headers);
+      return err(403, ALREADY_SET_UP, headers);
     }
 
     // ── Paso 1: usuario admin ─────────────────────────────────────────────
@@ -108,74 +112,58 @@ serve(async (req: Request) => {
     });
 
     if (authError) {
-      if (authError.message.includes('already registered'))
+      // GoTrue: «A user with this email address has already been registered»
+      if (authError.code === 'email_exists' || /already (been )?registered/.test(authError.message))
         return err(409, 'An account with this email already exists. Please log in.', headers);
+      if ((authError.status ?? 0) >= 500 || !authError.status) {
+        console.error('[provision-orchard] createUser failed:', authError);
+        return err(503, 'Could not create the account. Please try again.', headers);
+      }
       return err(400, `Account creation failed: ${authError.message}`, headers);
     }
 
     const userId = authData.user.id;
-    const rollback = async (orchardId?: string) => {
-      if (orchardId) {
-        await supabase.from('harvest_settings').delete().eq('orchard_id', orchardId);
-        await supabase.from('users').delete().eq('id', userId);
-        await supabase.from('orchards').delete().eq('id', orchardId);
+
+    // ── Paso 2: huerto, perfil de admin y configuración de pago ───────────
+    // Todo o nada en la BD, que vuelve a mirar que no haya ya una empresa: de
+    // dos altas a la vez solo entra una.
+    const { data: created, error: companyError } = await supabase.rpc('create_first_company', {
+      p_user_id: userId,
+      p_email: body.admin_email,
+      p_full_name: body.admin_name,
+      p_orchard_name: body.orchard_name,
+      p_location: body.orchard_address || null,
+      p_total_rows: body.total_rows || 20,
+      p_piece_rate: 6.5,
+      p_min_wage: 23.95,
+    });
+    let orchardId = created as string | null;
+    if (companyError && dbErrorKind(companyError) !== 'refused') {
+      // Se pudo perder solo la respuesta: borrar entonces la cuenta dejaba una
+      // empresa sin admin y el registro cerrado para siempre
+      const { data: profile, error: lookupError } = await supabase.from('users').select('orchard_id').eq('id', userId).maybeSingle();
+      if (lookupError) {
+        console.error('[provision-orchard] create_first_company, unknown result:', companyError, lookupError);
+        return err(503, 'The server did not answer. Try to log in, or sign up again in a minute.', headers);
       }
-      await supabase.auth.admin.deleteUser(userId);
-    };
-
-    // ── Paso 2: huerto (columnas reales: location, no address/created_by) ─
-    const { data: orchard, error: orchardError } = await supabase
-      .from('orchards')
-      .insert({
-        name: body.orchard_name,
-        location: body.orchard_address || null,
-        total_rows: body.total_rows || 20,
-      })
-      .select('id, name')
-      .single();
-
-    if (orchardError) {
-      await rollback();
-      return err(500, `Failed to create orchard: ${orchardError.message}`, headers);
+      orchardId = (profile?.orchard_id as string | undefined) ?? null;
     }
-    const orchardId = orchard.id;
-
-    // ── Paso 3: perfil del admin (sin él, la app no le deja ver nada) ─────
-    const { error: profileError } = await supabase.from('users').insert({
-      id: userId,
-      email: body.admin_email,
-      full_name: body.admin_name,
-      role: 'admin',
-      orchard_id: orchardId,
-      is_active: true,
-      privacy_consent_at: new Date().toISOString(),
-    });
-    if (profileError) {
-      console.error('[provision-orchard] users insert failed:', profileError);
-      await rollback(orchardId);
-      return err(500, 'Failed to create the admin profile. Please try again.', headers);
+    if (!orchardId) {
+      console.error('[provision-orchard] create_first_company failed:', companyError);
+      const { error: undoError } = await supabase.auth.admin.deleteUser(userId);
+      if (undoError) console.error(`[provision-orchard] Account ${userId} left without a company:`, undoError);
+      if (companyError?.message?.includes('INSTALLATION_SET_UP')) return err(403, ALREADY_SET_UP, headers);
+      return err(500, 'Failed to create the company. Please try again.', headers);
     }
 
-    // ── Paso 4: configuración de pago del huerto ──────────────────────────
-    const { error: settingsError } = await supabase.from('harvest_settings').insert({
-      orchard_id: orchardId,
-      piece_rate: 6.5,
-      min_wage_rate: 23.95,
-    });
-    if (settingsError) {
-      console.error('[provision-orchard] harvest_settings insert failed:', settingsError);
-      await rollback(orchardId);
-      return err(500, 'Failed to create orchard settings. Please try again.', headers);
-    }
-
-    // ── Paso 5: registro de auditoría (no crítico) ────────────────────────
+    // ── Paso 3: registro de auditoría (no crítico) ────────────────────────
     await auditProvisioning(supabase, { orchardId, orchardName: body.orchard_name, userId });
 
     return new Response(
       JSON.stringify({
         success: true,
         orchardId,
-        orchardName: orchard.name,
+        orchardName: body.orchard_name,
         userId,
         message: 'Account created successfully. You can now log in.',
       }),
