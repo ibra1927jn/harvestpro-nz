@@ -107,6 +107,21 @@ SELECT sec_test.returns('A.team_leader', 'the signature of a correction cannot b
       RETURNING (corrected_by = {A.manager} AND corrected_at IS NOT NULL)::text$$, 'true');
 SELECT sec_test.returns('A.team_leader', 'who recorded the shift does not change',
     $$UPDATE daily_attendance SET recorded_by = {A.manager} WHERE id = {A.att_pending} RETURNING (recorded_by = {A.team_leader})::text$$, 'true');
+SELECT sec_test.returns('A.team_leader', 'cannot rewrite the reason of a correction signed by someone else',
+    $$UPDATE daily_attendance SET correction_reason = 'the manager told me to' WHERE id = {A.att_long}
+      RETURNING (correction_reason IS NULL AND corrected_by = {A.manager})::text$$, 'true');
+SELECT sec_test.returns('A.team_leader', 'a new correction carries its own reason and signature',
+    $$UPDATE daily_attendance SET corrected_by = auth.uid(), corrected_at = now() + interval '1 second', correction_reason = 'fix' WHERE id = {A.att_long}
+      RETURNING (correction_reason = 'fix' AND corrected_by = auth.uid())::text$$, 'true');
+
+-- ── Un manager sin huerto no revisa los de los demás ────────────────────────
+-- (huerto NULL: la comparación daba NULL y NOT (NULL) no lanzaba la excepción)
+DO $$ BEGIN UPDATE public.users SET orchard_id = NULL WHERE id = sec_test.id_of('B.manager'); END $$;
+SELECT sec_test.deny('B.manager', 'a manager without orchard cannot ' || d || ' a timesheet through review_timesheet',
+    'SELECT * FROM review_timesheet({A.att_pending}, ''' || d || ''', ''SecTest wrong'')')
+FROM unnest(ARRAY['approve', 'reject']) AS d;
+SELECT sec_test.deny('B.manager', 'a manager without orchard cannot approve with a direct UPDATE',
+    $$UPDATE daily_attendance SET verified_by = auth.uid() WHERE id = {A.att_pending}$$);
 
 -- ── La aprobación no viaja con el fichaje ───────────────────────────────────
 SELECT sec_test.returns('A.team_leader', 'moving an approved shift to another day clears the approval',
