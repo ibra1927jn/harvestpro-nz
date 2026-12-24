@@ -20,12 +20,19 @@ import { DonutChart, HBar, KPICard } from './cost-analytics';
 import { formatNZD } from '@/utils/nzFormat';
 import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
 import ContractRatesNotice from '@/components/common/ContractRatesNotice';
+import OrchardReadNotice from '@/components/common/OrchardReadNotice';
+import { useHarvestStore } from '@/stores/useHarvestStore';
 
 const CostAnalyticsView: React.FC = () => {
     const ca = useCostAnalytics();
     const { t } = useTranslation();
+    // Sin leer la cosecha de hoy no hay costes: «$0» y «0 cubetas» serían falsos
+    const noHarvest = useHarvestStore(s => s.bucketRecords.length === 0);
+    const dataStatus = useHarvestStore(s => s.dataStatus);
 
-    if (ca.isLoading) {
+    if (noHarvest && dataStatus === 'failed') return <OrchardReadNotice />;
+
+    if (ca.isLoading || (noHarvest && dataStatus === 'loading')) {
         return (
             <div className="space-y-5 max-w-6xl mx-auto">
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3"><LoadingSkeleton type="metric" count={4} /></div>
@@ -36,6 +43,7 @@ const CostAnalyticsView: React.FC = () => {
 
     return (
         <div className="space-y-5 max-w-6xl mx-auto">
+            <OrchardReadNotice />
             <ContractRatesNotice />
             {/* KPI Summary */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

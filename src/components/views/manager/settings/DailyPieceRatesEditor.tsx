@@ -20,6 +20,7 @@ import { addDaysYMD, todayNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
 import { formatNZD } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
+import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
 
 const GENERAL = '__general__';
 const HISTORY_DAYS = 14;
@@ -81,6 +82,9 @@ export const DailyPieceRatesEditor: React.FC<{
     const [today, setToday] = useState(() => todayNZST());
     const [history, setHistory] = useState<PieceRateRow[]>([]);
     const [varieties, setVarieties] = useState<string[]>([]);
+    // Sin haber leído los precios no se enseña ninguno: el de reserva no es el de hoy
+    const [loaded, setLoaded] = useState(false);
+    const [failed, setFailed] = useState(false);
     const [drafts, setDrafts] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState<string | null>(null);
     const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
@@ -100,10 +104,12 @@ export const DailyPieceRatesEditor: React.FC<{
         try {
             const [rows, names] = await Promise.all([
                 pieceRatesRepository.loadHistory(orchardId, HISTORY_DAYS, day),
-                pieceRatesRepository.loadOrchardVarieties(orchardId).catch(() => [] as string[]),
+                pieceRatesRepository.loadOrchardVarieties(orchardId).catch(() => null),
             ]);
             setHistory(rows);
-            setVarieties(names);
+            if (names) setVarieties(names);
+            setLoaded(true);
+            setFailed(!names);
             const daily = rows.map(toDailyPieceRate);
             const general = pieceRateOn(daily, orchardId, null, day, fallback);
             // Lo que ven el TL, el runner y el panel: los precios que valen hoy
@@ -114,6 +120,7 @@ export const DailyPieceRatesEditor: React.FC<{
             setDrafts({});
         } catch (e) {
             logger.warn('[PieceRates] load failed', e);
+            setFailed(true);
         }
     }, [orchardId, fallback, onGeneralRateChange]);
 
@@ -231,11 +238,14 @@ export const DailyPieceRatesEditor: React.FC<{
         <div className="py-1" data-testid="daily-piece-rates-editor">
             <p className="text-sm font-bold text-text-main">{t('pieceRates.title', { date: dateLabel(today) })}</p>
             <p className="text-xs text-text-muted mb-2">{t('pieceRates.hint')}</p>
+            {failed && <LoadFailedNotice onRetry={load} className="mb-2" />}
+            {!loaded && !failed && <p className="text-xs text-text-muted">{t('common.loading')}</p>}
+            {loaded && <>
             {general && renderLine(general)}
             <p className="text-[11px] text-text-muted mt-1 mb-2">{t('pieceRates.general_hint')}</p>
             <p className="text-[10px] text-text-muted font-bold uppercase tracking-widest mb-1.5">{t('pieceRates.varieties')}</p>
             {byVariety.length === 0
-                ? <p className="text-xs text-text-muted">{t('pieceRates.none')}</p>
+                ? !failed && <p className="text-xs text-text-muted">{t('pieceRates.none')}</p>
                 : <div className="space-y-1.5">{byVariety.map(renderLine)}</div>}
             {message && (
                 <p role="status" className={`mt-2 text-xs font-bold ${message.ok ? 'text-emerald-600' : 'text-red-600'}`}>{message.text}</p>
@@ -255,6 +265,7 @@ export const DailyPieceRatesEditor: React.FC<{
                         </ul>
                     )}
             </details>
+            </>}
         </div>
     );
 };

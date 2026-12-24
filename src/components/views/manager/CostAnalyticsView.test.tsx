@@ -79,6 +79,7 @@ vi.mock('./cost-analytics', () => ({
 }));
 
 import CostAnalyticsView from './CostAnalyticsView';
+import { useHarvestStore } from '@/stores/useHarvestStore';
 
 const Wrapper = ({ children }: { children: React.ReactNode }) => (
     <I18nProvider>{children}</I18nProvider>
@@ -88,6 +89,8 @@ describe('CostAnalyticsView', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         for (const k of Object.keys(over)) delete over[k];
+        // La cosecha de hoy ya leída (el store nace «cargando»)
+        useHarvestStore.setState({ dataStatus: 'ok', bucketRecords: [] });
     });
 
     it('renders KPI cards with correct values', () => {
@@ -132,6 +135,15 @@ describe('CostAnalyticsView', () => {
         Object.assign(over, { totalBuckets: 0, costPerBin: 0 });
         render(<CostAnalyticsView />, { wrapper: Wrapper });
         expect(screen.getByText('COST/BUCKET: —')).toBeTruthy();
+    });
+
+    it('harvest of today not read: says so instead of $0 and 0 buckets', () => {
+        useHarvestStore.setState({ dataStatus: 'failed', bucketRecords: [] });
+        Object.assign(over, { totalBuckets: 0, totalEarnings: 0, totalTopUp: 0 });
+        render(<CostAnalyticsView />, { wrapper: Wrapper });
+        expect(screen.getByRole('alert').textContent).toMatch(/Could not be read/);
+        expect(screen.queryAllByTestId('kpi-card')).toHaveLength(0);
+        expect(screen.queryByText('Cost Per Team')).toBeNull();
     });
 
     it('renders Cost Per Team section', () => {

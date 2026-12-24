@@ -154,4 +154,16 @@ describe('OrchardStructureView', () => {
         fireEvent.click(await screen.findByTestId('ostruct-activate-season'));
         await waitFor(() => expect(repo.activateSeason).toHaveBeenCalledWith('s2'));
     });
+
+    it('structure not read: says so with retry, not «Not saved» nor an empty orchard to fill in', async () => {
+        db.seasons = [{ id: 's1', orchard_id: 'o1', name: 'Season 26/27', start_date: '2026-11-01', end_date: null, status: 'active' }];
+        repo.listSeasons.mockRejectedValueOnce(new Error('boom'));
+        render(<OrchardStructureView orchardId="o1" />);
+        expect((await screen.findByRole('alert')).textContent).toMatch(/Could not be read/);
+        expect(screen.queryByText(/Not saved/)).toBeNull();
+        expect(screen.queryByLabelText(/Season name/)).toBeNull();
+        fireEvent.click(screen.getByText('Retry'));
+        expect((await screen.findAllByText(/Season 26\/27/)).length).toBeGreaterThan(0);
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
 });

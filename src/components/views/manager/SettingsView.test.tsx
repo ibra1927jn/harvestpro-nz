@@ -8,6 +8,7 @@ import { useHarvestStore } from '@/stores/useHarvestStore';
 
 const mockHandleChange = vi.fn();
 const mockHandleSave = vi.fn();
+const { over } = vi.hoisted(() => ({ over: {} as Record<string, unknown> }));
 const mockHandleNotifToggle = vi.fn();
 const mockHandleNotifType = vi.fn();
 const mockHandleSendTest = vi.fn();
@@ -46,6 +47,7 @@ vi.mock('@/hooks/useSettings', () => ({
         isSaving: false,
         saveStatus: null,
         handleSave: mockHandleSave,
+        ...over,
     }),
 }));
 
@@ -227,6 +229,16 @@ describe('SettingsView', () => {
         render(<SettingsView />);
         expect(screen.getByRole('alert')).toHaveTextContent('Could not be read');
         act(() => useHarvestStore.setState({ dataStatus: 'ok' }));
+    });
+
+    it('settings never read: no default price, wage or target as if they were the orchard ones', () => {
+        over.settingsNeverRead = true;
+        render(<SettingsView />);
+        expect(screen.queryByText('$6.5')).toBeNull();
+        expect(screen.queryByText('12t')).toBeNull();
+        expect(screen.queryByText(/23\.95/)).toBeNull();
+        expect(screen.queryByTestId('section-Harvest Configuration')).toBeNull();
+        delete over.settingsNeverRead;
     });
 
     it('renders language selector', () => {

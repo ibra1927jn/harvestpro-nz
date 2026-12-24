@@ -137,4 +137,25 @@ describe('DailyPieceRatesEditor', () => {
         fireEvent.click(screen.getByTestId('piece-rate-general').querySelector('button') as HTMLButtonElement);
         expect((await screen.findByRole('status')).textContent).toMatch(/Could not save the price/);
     });
+
+    it('precios sin leer: lo dice con reintentar, no enseña el de reserva como el de hoy', async () => {
+        loadHistory.mockRejectedValueOnce(new Error('down'));
+        render(<DailyPieceRatesEditor orchardId="o1" />);
+        expect((await screen.findByRole('alert')).textContent).toMatch(/Could not be read/);
+        expect(screen.queryByTestId('piece-rate-general')).toBeNull();
+        expect(screen.queryByText(/No varieties found/)).toBeNull();
+        expect(screen.queryByTestId('piece-rates-history')).toBeNull();
+        fireEvent.click(screen.getByText('Retry'));
+        await waitFor(() => expect(screen.getByTestId('piece-rate-general').textContent).toMatch(/\$7\.00/));
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('variedades sin leer: no dice que las filas no tienen variedades', async () => {
+        loadHistory.mockResolvedValue([row('g0', null, '2026-01-01', 6.5)]);
+        loadOrchardVarieties.mockRejectedValue(new Error('down'));
+        render(<DailyPieceRatesEditor orchardId="o1" />);
+        await screen.findByTestId('piece-rate-general');
+        expect((await screen.findByRole('alert')).textContent).toMatch(/Could not be read/);
+        expect(screen.queryByText(/No varieties found/)).toBeNull();
+    });
 });

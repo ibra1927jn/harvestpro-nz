@@ -45,6 +45,14 @@ describe('InvitationsPanel', () => {
         expect(screen.getByText('done@x.nz')).toBeInTheDocument();
     });
 
+    it('invitations not read: the tabs do not count zero', async () => {
+        list.mockRejectedValue(new Error('down'));
+        render(<InvitationsPanel canInviteAdmin />);
+        await screen.findByRole('alert');
+        expect(screen.getByRole('tab', { name: 'Pending' })).toBeInTheDocument();
+        expect(screen.queryByText(/\(0\)/)).toBeNull();
+    });
+
     it('HR does not get the admin role in the form', async () => {
         render(<InvitationsPanel canInviteAdmin={false} />);
         await screen.findByText('pending@x.nz');

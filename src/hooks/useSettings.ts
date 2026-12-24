@@ -48,6 +48,8 @@ export function useSettings() {
     const orchardId = orchard?.id;
     // Sin leer, el formulario lleva valores por defecto o de otro momento: no se guardan encima de los reales
     const settingsUnread = useHarvestStore(s => s.dataStatus === 'failed');
+    // Ni ahora ni antes (los precios del día solo llegan con los ajustes leídos): lo que hay son valores por defecto
+    const settingsNeverRead = useHarvestStore(s => (s.dataStatus === 'failed' || s.dataStatus === 'loading') && !s.settings?.piece_rates);
 
     // Form data
     const [formData, setFormData] = useState<SettingsFormData>({
@@ -223,7 +225,7 @@ export function useSettings() {
 
     return {
         // Context
-        orchard, currentUser, initials, settingsUnread,
+        orchard, currentUser, initials, settingsUnread, settingsNeverRead,
         // Form
         formData, handleChange, setGeneralRate,
         // Permissions & compliance floor

@@ -4,7 +4,8 @@ import EntityId from '@/components/primitives/EntityId';
 
 interface TeamsToolbarProps {
     orchardId?: string;
-    usersCount: number;
+    /** null = la gente no se ha podido leer (todavía): sin cifra */
+    usersCount: number | null;
     setIsAddTeamLeaderModalOpen: (open: boolean) => void;
     setShowImportCSV: (show: boolean) => void;
     /** Importar pickers por CSV: no para el manager (altas = team leader o RRHH) */
@@ -33,11 +34,15 @@ const TeamsToolbar: React.FC<TeamsToolbarProps> = ({
                         {t('teams.header')}
                     </h2>
                     <p className="text-xs text-text-muted mt-1 flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1 bg-green-50 text-green-600 px-2 py-0.5 rounded-full font-bold text-[10px]">
-                            <span className="w-1.5 h-1.5 bg-green-500 rounded-full" />
-                            {t('teams.staff_loaded').replace('{n}', String(usersCount))}
-                        </span>
-                        <span className="text-slate-300">•</span>
+                        {usersCount !== null && (
+                            <>
+                                <span className="inline-flex items-center gap-1 bg-green-50 text-green-600 px-2 py-0.5 rounded-full font-bold text-[10px]">
+                                    <span className="w-1.5 h-1.5 bg-green-500 rounded-full" />
+                                    {t('teams.staff_loaded').replace('{n}', String(usersCount))}
+                                </span>
+                                <span className="text-slate-300">•</span>
+                            </>
+                        )}
                         {orchardId ? (
                             <EntityId id={orchardId} chars={6} className="text-slate-400" />
                         ) : (

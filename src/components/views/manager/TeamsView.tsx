@@ -86,7 +86,7 @@ const TeamsView: React.FC<TeamsViewProps> = ({
             {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
             <TeamsToolbar
                 orchardId={orchardId}
-                usersCount={selectStaff(crew).length}
+                usersCount={isCrewEmpty && (dataStatus === 'failed' || dataStatus === 'loading') ? null : selectStaff(crew).length}
                 setIsAddTeamLeaderModalOpen={setIsAddTeamLeaderModalOpen}
                 setShowImportCSV={setShowImportCSV}
                 search={search}

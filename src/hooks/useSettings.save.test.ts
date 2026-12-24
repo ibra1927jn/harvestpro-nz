@@ -55,6 +55,16 @@ describe('useSettings — handleSave', () => {
         act(() => useHarvestStore.setState({ dataStatus: 'ok' }));
     });
 
+    it('distingue ajustes que nunca se leyeron (valores por defecto) de los últimos leídos', () => {
+        act(() => useHarvestStore.setState({ dataStatus: 'failed' }));
+        const { result } = renderHook(() => useSettings());
+        expect(result.current.settingsNeverRead).toBe(true);
+        act(() => useHarvestStore.setState(s => ({ settings: { ...s.settings, piece_rates: [] } })));
+        expect(result.current.settingsNeverRead).toBe(false);
+        act(() => useHarvestStore.setState(s => ({ dataStatus: 'ok', settings: { ...s.settings, piece_rates: undefined } })));
+        expect(result.current.settingsNeverRead).toBe(false);
+    });
+
     it('guardar no escribe variety ni piece_rate', async () => {
         const { result } = renderHook(() => useSettings());
         act(() => result.current.handleChange('target_tons', 50));

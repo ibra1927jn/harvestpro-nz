@@ -59,8 +59,8 @@ const SettingsView: React.FC = () => {
                         <div className="hidden sm:flex items-center gap-4">
                             {[
                                 { value: s.orchard?.total_rows || '—', label: t('settings.banner.rows') },
-                                { value: `$${s.formData.piece_rate}`, label: t('settings.banner.rate') },
-                                { value: `${s.formData.target_tons}t`, label: t('settings.banner.target') },
+                                { value: s.settingsNeverRead ? '—' : `$${s.formData.piece_rate}`, label: t('settings.banner.rate') },
+                                { value: s.settingsNeverRead ? '—' : `${s.formData.target_tons}t`, label: t('settings.banner.target') },
                             ].map(stat => (
                                 <div key={stat.label} className="text-center">
                                     <p className="text-base font-black text-white tabular-nums leading-tight">{stat.value}</p>
@@ -73,8 +73,8 @@ const SettingsView: React.FC = () => {
                     <div className="sm:hidden grid grid-cols-3 gap-3 px-5 py-3">
                         {[
                             { value: s.orchard?.total_rows || '—', label: t('settings.banner.rows') },
-                            { value: `$${s.formData.piece_rate}`, label: t('settings.banner.rate') },
-                            { value: `${s.formData.target_tons}t`, label: t('settings.banner.target') },
+                            { value: s.settingsNeverRead ? '—' : `$${s.formData.piece_rate}`, label: t('settings.banner.rate') },
+                            { value: s.settingsNeverRead ? '—' : `${s.formData.target_tons}t`, label: t('settings.banner.target') },
                         ].map(stat => (
                             <div key={stat.label} className="text-center p-2 rounded-xl bg-slate-50">
                                 <p className="text-lg font-bold text-text-main tabular-nums">{stat.value}</p>
@@ -88,8 +88,8 @@ const SettingsView: React.FC = () => {
             {/* ── Settings — mosaico: 1 col móvil / 2 tablet / 3 escritorio, cada tarjeta con su altura ── */}
             <div className="columns-1 md:columns-2 lg:columns-3 gap-5 [&>section]:mb-5 [&>section]:break-inside-avoid">
 
-            {/* ── Harvest Configuration ────────────────── */}
-            <SettingsSection icon="tune" iconBg="bg-indigo-50" iconColor="text-indigo-600" title={t('settings.harvest.title')} subtitle={t('settings.harvest.subtitle')} accentColor="border-l-indigo-500" stagger={2}>
+            {/* ── Harvest Configuration (sin leer serían los valores por defecto, no los del huerto) ── */}
+            {!s.settingsNeverRead && <SettingsSection icon="tune" iconBg="bg-indigo-50" iconColor="text-indigo-600" title={t('settings.harvest.title')} subtitle={t('settings.harvest.subtitle')} accentColor="border-l-indigo-500" stagger={2}>
                 {/* Precio por cubeta de HOY por huerto y variedad (piece_rates): no reescribe días pasados */}
                 <DailyPieceRatesEditor orchardId={s.orchard?.id} onGeneralRateChange={s.setGeneralRate} />
                 {s.canEditMinWage
@@ -123,7 +123,7 @@ const SettingsView: React.FC = () => {
                     </div>
                     <p className="text-[11px] text-text-muted mt-1">{t('settings.harvest.shift_end_by_person')}</p>
                 </div>
-            </SettingsSection>
+            </SettingsSection>}
 
             {/* ── Orchard Details ──────────────────────── */}
             <SettingsSection icon="park" iconBg="bg-emerald-50" iconColor="text-emerald-600" title={t('settings.orchard.title')} subtitle={t('settings.orchard.subtitle')} accentColor="border-l-emerald-500" stagger={3}>

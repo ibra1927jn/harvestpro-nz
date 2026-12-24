@@ -23,6 +23,7 @@ const InsightsView: React.FC = () => {
     const [activeTab, setActiveTab] = useState<InsightsTab>('analytics');
     const orchard = useHarvestStore(s => s.orchard);
     const crew = useHarvestStore(s => s.crew);
+    const unread = useHarvestStore(s => s.dataStatus === 'failed' || s.dataStatus === 'loading');
     const pickerCount = selectPickers(crew).length;
     const { t } = useTranslation();
 
@@ -32,7 +33,7 @@ const InsightsView: React.FC = () => {
                 icon="insights"
                 title={t('insights.header')}
                 subtitle={t('insights.subtitle').replace('{orchard}', orchard?.name || 'Orchard')}
-                badges={[
+                badges={pickerCount === 0 && unread ? [] : [
                     { label: t('insights.pickers_badge').replace('{n}', String(pickerCount)), icon: 'groups', color: 'indigo' },
                 ]}
             >

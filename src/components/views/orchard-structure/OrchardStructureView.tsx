@@ -17,6 +17,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from '@/i18n';
+import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
 import { todayNZST } from '@/utils/nzst';
 import {
     orchardStructureRepository as repo,
@@ -91,8 +92,10 @@ const OrchardStructureView: React.FC<OrchardStructureViewProps> = ({ orchardId, 
                 </div>
             )}
 
-            {s.loading && s.seasons.length === 0 ? (
-                <p className="text-sm text-text-muted" role="status">{t('common.loading')}</p>
+            {s.loadFailed && <LoadFailedNotice onRetry={s.reload} />}
+
+            {s.seasons.length === 0 && (s.loading || s.loadFailed) ? (
+                s.loading && <p className="text-sm text-text-muted" role="status">{t('common.loading')}</p>
             ) : (
                 <>
                     <SeasonsSection

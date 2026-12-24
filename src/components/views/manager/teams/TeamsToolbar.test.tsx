@@ -27,6 +27,11 @@ describe('TeamsToolbar', () => {
         expect(screen.getByText('15 staff loaded')).toBeTruthy();
     });
 
+    it('people not read: no «0 staff loaded»', () => {
+        render(<TeamsToolbar {...defaultProps} usersCount={null} />);
+        expect(screen.queryByText(/staff loaded/)).toBeNull();
+    });
+
     it('renders Link Staff button', () => {
         render(<TeamsToolbar {...defaultProps} />);
         expect(screen.getByText('Link Staff')).toBeTruthy();
