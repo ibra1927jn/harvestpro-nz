@@ -30,6 +30,8 @@ export interface PickerTeam {
 
 // deno-lint-ignore no-explicit-any
 type Db = { from: (table: string) => any }
+// deno-lint-ignore no-explicit-any
+type RpcDb = Db & { rpc: (fn: string, args: Record<string, unknown>) => any }
 
 /** Rol y huerto de quien llama (la fila propia de users se lee con su sesión) */
 export async function loadAttendanceCaller(db: Db, userId: string): Promise<AttendanceCaller> {
@@ -69,15 +71,8 @@ export function attendanceDenialReason(
     return 'Not allowed to manage attendance'
 }
 
-/**
- * Lanza AuthError 403 si quien llama no puede tocar los fichajes de esta
- * persona en este huerto. `db` debe ver la fila de pickers (clave de servicio).
- */
-export async function assertCanTouchPicker(
-    db: Db,
-    caller: AttendanceCaller,
-    target: { pickerId: string; orchardId: string },
-): Promise<void> {
+/** Motivo del 403 con el equipo de AHORA, o null. `db` debe ver la fila de pickers (clave de servicio). */
+async function denialNow(db: Db, caller: AttendanceCaller, target: { pickerId: string; orchardId: string }): Promise<string | null> {
     let picker: PickerTeam | null = null
     if (caller.role === 'team_leader' && target.pickerId !== caller.id) {
         const cached = caller.teamCache?.get(target.pickerId)
@@ -93,8 +88,62 @@ export async function assertCanTouchPicker(
             caller.teamCache?.set(target.pickerId, picker)
         }
     }
-    const reason = attendanceDenialReason(caller, picker, target.orchardId, target.pickerId)
+    return attendanceDenialReason(caller, picker, target.orchardId, target.pickerId)
+}
+
+/**
+ * Lanza AuthError 403 si quien llama no puede tocar los fichajes de esta
+ * persona en este huerto. `db` debe ver la fila de pickers (clave de servicio).
+ */
+export async function assertCanTouchPicker(
+    db: Db,
+    caller: AttendanceCaller,
+    target: { pickerId: string; orchardId: string },
+): Promise<void> {
+    const reason = await denialNow(db, caller, target)
     if (reason) throw new AuthError(reason, 403)
+}
+
+/** Fichaje guardado sin señal: su hora, y el día y la entrada del turno al que pertenece */
+export interface PastEntry {
+    at: string
+    date: string
+    /** Salida o descanso: cuándo empezó el turno */
+    checkIn?: string | null
+}
+
+/**
+ * Con qué cliente se escribe un fichaje: la sesión de quien ficha (RLS). RLS solo
+ * conoce el equipo de hoy, y RRHH pudo mover a la persona antes de que llegara lo
+ * que su líder fichó sin señal. Entonces decide la misma regla con el equipo que
+ * tenía a esa hora (o si el turno empezó siendo suya), y se escribe con la clave de
+ * servicio; el día cerrado, que con ella no se mira, se comprueba aquí.
+ */
+export async function attendanceWriter<T extends RpcDb>(
+    admin: T,
+    asUser: T,
+    caller: AttendanceCaller,
+    target: { pickerId: string; orchardId: string },
+    past: PastEntry | null,
+): Promise<T> {
+    const reason = await denialNow(admin, caller, target)
+    if (!reason) return asUser
+    if (!past || !caller.teamCache?.get(target.pickerId)) throw new AuthError(reason, 403)
+
+    const ask = async (fn: string, args: Record<string, unknown>) => {
+        const { data, error } = await admin.rpc(fn, args)
+        if (error) throw dbFailure(`${fn} failed`, error)
+        return data
+    }
+    const leaderAt = (at: string) => ask('picker_team_leader_at', { p_picker_id: target.pickerId, p_at: at }) as Promise<string | null>
+    const then = { id: target.pickerId, team_leader_id: await leaderAt(past.at) }
+    const allowed = !attendanceDenialReason(caller, then, target.orchardId, target.pickerId)
+        || (caller.orchardId === target.orchardId && !!past.checkIn && await leaderAt(past.checkIn) === caller.id)
+    if (!allowed) throw new AuthError(reason, 403)
+    if (await ask('is_attendance_day_closed', { p_orchard_id: target.orchardId, p_date: past.date })) {
+        throw lockedPeriodError('DAY_CLOSED')!
+    }
+    return admin
 }
 
 /**

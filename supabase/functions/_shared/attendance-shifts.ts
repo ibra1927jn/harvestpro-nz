@@ -6,7 +6,9 @@
  */
 import { AuthError, type DbError, dbFailure } from './errors.ts'
 import { lockedPeriodError } from './attendance-access.ts'
-import { shiftHours, shiftNeedsReview } from './pay-rules.ts'
+import { assertCorrectionTimes, timesheetChanged } from './correction-times.ts'
+import { correctedBreak } from './meal-break.ts'
+import { PAY_RULES, shiftHours, shiftNeedsReview } from './pay-rules.ts'
 
 // deno-lint-ignore no-explicit-any
 type Db = { from: (table: string) => any; rpc: (fn: string, args: Record<string, unknown>) => any }
@@ -39,6 +41,8 @@ export function nzDate(iso: string): string {
 }
 
 const ms = (iso: string) => Date.parse(iso)
+const DAY_MS = 86_400_000
+const dayBefore = (iso: string) => nzDate(new Date(ms(iso) - DAY_MS).toISOString())
 
 /** Turno que no existe o está borrado: definitivo, y quien fichó lo ve en sus fallidos */
 export const shiftNotFound = () => new AuthError('SHIFT_NOT_FOUND: this check-in was not found (it may have been deleted).', 404)
@@ -130,11 +134,16 @@ const sameMinute = (a: string | null | undefined, b: string | null | undefined) 
  *   corrección del descanso. Guardar la hoja tal cual sí la confirma.
  * Si no vale, quien corrigió queda en audit_logs y no en la hoja.
  */
-export function reviewsHours(correction: CorrectedTimes, shift: CorrectedTimes): boolean {
+export function reviewsHours(correction: CorrectedTimes, shift: CorrectedTimes, now: number = Date.now()): boolean {
     const checkIn = correction.check_in || shift.check_in
     const checkOut = correction.check_out || shift.check_out
-    // Sin cerrar: una corrección de ahora no cubre la salida que venga después (correctionCovers)
-    if (!checkIn || !checkOut) return Boolean(correction.check_in || correction.check_out)
+    // Sin cerrar: una corrección de ahora no cubre la salida que venga después
+    // (correctionCovers). Una de antes que llegue tarde, sí: el descanso solo firma
+    // mientras esa salida no pueda pasar de las 14 h
+    if (!checkIn || !checkOut) {
+        return Boolean(correction.check_in || correction.check_out)
+            || (!!checkIn && now - ms(checkIn) <= PAY_RULES.maxUnreviewedShiftHours * 3_600_000)
+    }
     if (!shiftNeedsReview({ checkIn, checkOut })) return true
     if (!correction.check_out) return false
     const timesKept = sameMinute(checkIn, shift.check_in) && sameMinute(checkOut, shift.check_out)
@@ -161,6 +170,27 @@ export interface CheckInResult {
     closedShiftId: string | null
 }
 
+/** ¿Ese tramo, con el id que puso el móvil, ya se guardó? (reintento) */
+async function alreadySaved(admin: Db, clientId: string, pickerId: string): Promise<boolean> {
+    const { data: same, error } = await admin.from('daily_attendance').select('id, picker_id, deleted_at').eq('id', clientId).maybeSingle()
+    if (error) throw dbFailure('Shift lookup failed', error)
+    if (!same) return false
+    if (same.picker_id !== pickerId) throw new AuthError('client_id belongs to another person', 409)
+    if (same.deleted_at) throw shiftNotFound()
+    return true
+}
+
+/** A nadie se le apunta un turno de cuando RRHH ya le había dado de baja */
+async function assertWorkedThen(admin: Db, pickerId: string, at: string): Promise<void> {
+    const { data: person, error: personErr } = await admin.from('pickers')
+        .select('id, status, archived_at, deleted_at').eq('id', pickerId).maybeSingle()
+    if (personErr) throw dbFailure('Picker lookup failed', personErr)
+    if (!person) throw new AuthError('PERSON_NOT_FOUND: this person does not exist.', 404)
+    if (hadLeft(person as PersonRow, at)) {
+        throw new AuthError('PERSON_ARCHIVED: this person had already left at that time. Ask HR to bring them back first.', 409)
+    }
+}
+
 /** Dos entradas con menos de esto entre ellas son la misma (doble toque, dos móviles a la vez) */
 const SAME_CHECK_IN_MS = 60_000
 
@@ -176,23 +206,10 @@ export async function checkIn(admin: Db, asUser: Db, input: CheckInInput, retry 
     const { pickerId, orchardId, clientId, at } = input
 
     // Reintento desde la cola: ese tramo ya se creó
-    if (clientId) {
-        const { data: same, error } = await admin.from('daily_attendance').select('id, picker_id, deleted_at').eq('id', clientId).maybeSingle()
-        if (error) throw dbFailure('Shift lookup failed', error)
-        if (same) {
-            if (same.picker_id !== pickerId) throw new AuthError('client_id belongs to another person', 409)
-            if (same.deleted_at) throw shiftNotFound()
-            return { id: same.id, alreadyCheckedIn: true, closedShiftId: null }
-        }
+    if (clientId && await alreadySaved(admin, clientId, pickerId)) {
+        return { id: clientId, alreadyCheckedIn: true, closedShiftId: null }
     }
-
-    const { data: person, error: personErr } = await admin.from('pickers')
-        .select('id, status, archived_at, deleted_at').eq('id', pickerId).maybeSingle()
-    if (personErr) throw dbFailure('Picker lookup failed', personErr)
-    if (!person) throw new AuthError('PERSON_NOT_FOUND: this person does not exist.', 404)
-    if (hadLeft(person as PersonRow, at)) {
-        throw new AuthError('PERSON_ARCHIVED: this person had already left at that time. Ask HR to bring them back first.', 409)
-    }
+    await assertWorkedThen(admin, pickerId, at)
 
     const date = nzDate(at)
     const { data: today, error: todayErr } = await admin.from('daily_attendance')
@@ -259,4 +276,114 @@ export async function checkIn(admin: Db, asUser: Db, input: CheckInInput, retry 
     if (error && retry && isRace(error)) return checkIn(admin, asUser, input, false)
     if (error) throw lockedPeriodError(error.message) ?? dbFailure('Failed to create attendance', error)
     return { id: created.id, alreadyCheckedIn: false, closedShiftId: null }
+}
+
+export interface AddShiftInput {
+    /** Id generado en la pantalla: repetir el envío no añade dos */
+    id: string
+    pickerId: string
+    orchardId: string
+    checkIn: string
+    checkOut: string
+    breakStart?: string
+    breakMinutes?: number
+    reason: string
+    /** Quien lo añade */
+    actorId: string
+}
+
+/** ¿Tiene ya un turno a esas horas, en cualquier huerto? Uno sin cerrar llega, como mucho, a las 14 h */
+async function overlapsAnother(admin: Db, { pickerId, checkIn: from, checkOut: to }: AddShiftInput): Promise<boolean> {
+    const { data, error } = await admin.from('daily_attendance').select('check_in, check_out')
+        .eq('picker_id', pickerId).is('deleted_at', null).gte('date', dayBefore(from)).lte('date', nzDate(to))
+    if (error) throw dbFailure('Shift lookup failed', error)
+    return (data as Pick<ShiftRow, 'check_in' | 'check_out'>[]).some(s => {
+        if (!s.check_in) return false
+        const end = s.check_out ? ms(s.check_out) : ms(s.check_in) + PAY_RULES.maxUnreviewedShiftHours * 3_600_000
+        return ms(s.check_in) < ms(to) && end > ms(from)
+    })
+}
+
+/**
+ * Añade un turno ya terminado que nadie fichó (Hoja de horas). El alcance ya está
+ * comprobado; se escribe con la sesión de quien lo añade, así que el día cerrado, la
+ * semana cerrada y «sin aprobar» los pone la BD. El motivo va también en la fila.
+ */
+export async function addShift(admin: Db, asUser: Db, input: AddShiftInput, retry = true): Promise<{ alreadyAdded: boolean; row: Record<string, unknown> }> {
+    const date = nzDate(input.checkIn)
+    const times = { check_in: input.checkIn, check_out: input.checkOut, break_start: input.breakStart }
+    assertCorrectionTimes({ date }, times)
+    const mealBreak = correctedBreak({}, { break_start: input.breakStart, break_minutes: input.breakMinutes })
+    if (!mealBreak) throw new AuthError('BREAK_NOT_RECORDED: this shift has no meal break. Enter when the break started.', 422)
+    const row = {
+        id: input.id,
+        picker_id: input.pickerId,
+        orchard_id: input.orchardId,
+        date,
+        check_in: input.checkIn,
+        check_out: input.checkOut,
+        ...mealBreak.update,
+        hours_worked: shiftHours({ checkIn: input.checkIn, checkOut: input.checkOut, breakStart: mealBreak.start, breakMinutes: mealBreak.minutes }).hours,
+        status: 'present',
+        recorded_by: input.actorId,
+        notes: `Added later: ${input.reason}`,
+    }
+    if (await alreadySaved(admin, input.id, input.pickerId)) return { alreadyAdded: true, row }
+    await assertWorkedThen(admin, input.pickerId, input.checkIn)
+    if (await overlapsAnother(admin, input)) {
+        throw new AuthError('SHIFT_OVERLAP: this person already has a shift at that time, here or in another orchard. Correct that one instead.', 409)
+    }
+    const { error } = await asUser.from('daily_attendance').insert(row).select('id').single()
+    if (error?.code === '23505' && retry) return addShift(admin, asUser, input, false)
+    if (error) throw lockedPeriodError(error.message) ?? dbFailure('Failed to add the shift', error)
+    return { alreadyAdded: false, row }
+}
+
+/** Cubetas que se quedarían sin turno al quitar este; con otro turno ese día, ninguna */
+async function bucketsLeftAlone(admin: Db, shift: ShiftRow): Promise<number> {
+    const { data: sameDay, error } = await admin.from('daily_attendance').select('id')
+        .eq('picker_id', shift.picker_id).eq('date', shift.date).is('deleted_at', null)
+    if (error) throw dbFailure('Shift lookup failed', error)
+    if ((sameDay as { id: string }[]).some(s => s.id !== shift.id)) return 0
+    // De víspera a pasado mañana en UTC cabe el día NZ entero y lo de después de medianoche
+    const noon = ms(`${shift.date}T12:00:00Z`)
+    const { data, error: bucketErr } = await admin.from('bucket_records').select('scanned_at')
+        .eq('picker_id', shift.picker_id).is('deleted_at', null)
+        .gte('scanned_at', new Date(noon - 2 * DAY_MS).toISOString()).lte('scanned_at', new Date(noon + 2 * DAY_MS).toISOString())
+    if (bucketErr) throw dbFailure('Bucket lookup failed', bucketErr)
+    return (data as { scanned_at: string }[]).filter(b => nzDate(b.scanned_at) === shift.date
+        || (shift.check_in && shift.check_out && ms(b.scanned_at) >= ms(shift.check_in) && ms(b.scanned_at) <= ms(shift.check_out))).length
+}
+
+export interface RemoveShiftInput {
+    id: string
+    reason: string
+    /** updated_at de la hoja que se vio */
+    seenAt?: string
+    /** Ya avisado de que tiene cubetas ese día */
+    withBuckets?: boolean
+}
+
+/**
+ * Quita un turno que no existió (se tocó otro nombre): deleted_at, nunca se borra.
+ * Solo admin, comprobado antes y otra vez en la BD. Sin turno, sus cubetas de ese día
+ * no dejan cerrar la semana: se avisa antes (`buckets`, sin quitar nada).
+ */
+export async function removeShift(admin: Db, asUser: Db, input: RemoveShiftInput): Promise<{ removed: ShiftRow | null; buckets: number }> {
+    const { data, error } = await admin.from('daily_attendance').select(`${SHIFT_COLUMNS}, deleted_at, updated_at`).eq('id', input.id).maybeSingle()
+    if (error) throw dbFailure('Shift lookup failed', error)
+    const shift = data as (ShiftRow & { deleted_at: string | null; updated_at: string }) | null
+    if (!shift) throw shiftNotFound()
+    if (shift.deleted_at) return { removed: null, buckets: 0 }
+    if (input.seenAt && ms(input.seenAt) !== ms(shift.updated_at)) throw timesheetChanged()
+
+    const buckets = input.withBuckets ? 0 : await bucketsLeftAlone(admin, shift)
+    if (buckets > 0) return { removed: null, buckets }
+
+    const { data: hidden, error: hideErr } = await asUser.from('daily_attendance')
+        .update({ deleted_at: new Date().toISOString(), notes: `Removed: ${input.reason}` })
+        .eq('id', shift.id).eq('updated_at', shift.updated_at).select('id')
+    if (hideErr) throw lockedPeriodError(hideErr.message) ?? dbFailure('Failed to remove the shift', hideErr)
+    if (!hidden || hidden.length === 0) throw timesheetChanged()
+    return { removed: shift, buckets: 0 }
 }

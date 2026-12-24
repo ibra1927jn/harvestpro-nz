@@ -50,6 +50,13 @@ describe('pickerHistoryRepository: una lectura que falla no es una lista vacía'
     });
 });
 
+it('getAttendanceSince leaves out the shifts an admin removed (they are not paid)', async () => {
+    const chain = mockChain({ data: [], error: null });
+    fromSpy.mockReturnValue(chain as never);
+    await pickerHistoryRepository.getAttendanceSince('p1', '2026-04-10');
+    expect(chain.is).toHaveBeenCalledWith('deleted_at', null);
+});
+
 // Antes un fallo volvía como «no hay»: días sin horas, «sin inspecciones»
 describe('pickerHistoryRepository: lo que no se puede leer se lanza', () => {
     it.each([

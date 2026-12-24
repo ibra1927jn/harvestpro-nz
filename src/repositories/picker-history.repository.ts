@@ -47,6 +47,7 @@ export const pickerHistoryRepository = {
             .from('daily_attendance')
             .select('*')
             .eq('picker_id', pickerId)
+            .is('deleted_at', null)
             .gte('date', sinceDate)
             .order('date', { ascending: false });
         if (error) throw error;

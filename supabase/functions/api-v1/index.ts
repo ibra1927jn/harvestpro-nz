@@ -119,7 +119,8 @@ async function handleGetAttendance(supabase: SupabaseClient, orchardId: string) 
     .from('daily_attendance')
     .select('picker_id, date, check_in, check_out')
     .eq('orchard_id', orchardId)
-    .eq('date', today);
+    .eq('date', today)
+    .is('deleted_at', null);
 
   if (error) return { error: error.message, status: 500 };
 

@@ -33,6 +33,7 @@ export const attendanceRepository = {
             .select(`*, picker:pickers ( id, name, picker_id )`)
             .eq('orchard_id', orchardId)
             .eq('date', date)
+            .is('deleted_at', null)
             .order('check_in', { ascending: true });
         if (error) throw error;
         return data || [];
@@ -170,6 +171,7 @@ export const attendanceRepository = {
             .select('id, picker_id, date, check_in, check_out, verified_by, orchard_id, updated_at')
             .eq('orchard_id', orchardId)
             .eq('date', date)
+            .is('deleted_at', null)
             .order('check_in', { ascending: true });
         if (error) throw error;
         return data || [];

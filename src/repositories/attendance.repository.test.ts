@@ -86,6 +86,14 @@ describe('attendanceRepository', () => {
         expect(result).toHaveLength(1);
     });
 
+    // Un turno quitado (deleted_at) no se corrige, no se aprueba ni sale en una lista
+    it.each(['getByDateWithPickers', 'getTimesheets'] as const)('%s leaves out the shifts an admin removed', async read => {
+        const chain = mockChain({ data: [], error: null });
+        fromSpy.mockReturnValue(chain as never);
+        await attendanceRepository[read]('o1', '2026-03-01');
+        expect(chain.is).toHaveBeenCalledWith('deleted_at', null);
+    });
+
     it('getTimesheets returns data', async () => {
         fromSpy.mockReturnValue(mockChain({ data: [{ id: '1' }], error: null }) as never);
         const result = await attendanceRepository.getTimesheets('o1', '2026-03-01');

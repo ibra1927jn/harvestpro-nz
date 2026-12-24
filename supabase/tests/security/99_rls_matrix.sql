@@ -59,6 +59,9 @@ BEGIN
         RETURNING id INTO v_id;
         INSERT INTO sec_test.ids VALUES (o || '.outbox', v_id);
 
+        INSERT INTO public.picker_team_changes (picker_id, old_team_leader_id)
+        VALUES (sec_test.id_of(o || '.picker'), sec_test.id_of(o || '.team_leader'));
+
         INSERT INTO public.piece_rates (orchard_id, effective_date, piece_rate, set_by)
         VALUES (sec_test.id_of(o), v_today + 5, 7.25, sec_test.id_of(o || '.manager'))
         RETURNING id INTO v_id;
@@ -152,6 +155,9 @@ INSERT INTO sec_test.m_tables VALUES
  $$INSERT INTO public.pay_week_locks (week_start, expires_at) VALUES (DATE '2020-03-09', now())$$),
 ('payroll_exports', 'id = {export}', NULL,
  $$INSERT INTO public.payroll_exports (exported_by, week_start, week_end, format, filename) VALUES (auth.uid(), DATE '2020-01-06', DATE '2020-01-12', 'csv', 'sectest-new.csv')$$),
+-- De quién era cada persona antes de cada cambio: solo el servidor (99_team_at_the_time.sql)
+('picker_team_changes', 'picker_id = {A.picker}', 'picker_id = {B.picker}',
+ $$INSERT INTO public.picker_team_changes (picker_id, old_team_leader_id) VALUES ({A.picker}, auth.uid())$$),
 ('pickers', 'id = {A.picker}', 'id = {B.picker}',
  $$INSERT INTO public.pickers (picker_id, name, orchard_id, team_leader_id, role, status) VALUES ('SECTEST-NEW', 'SecTest new picker', {A}, auth.uid(), 'picker', 'active')$$),
 ('piece_rates', 'id = {A.piece_rate}', 'id = {B.piece_rate}',
@@ -338,7 +344,7 @@ BEGIN
     PERFORM sec_test.m_allow('leave_requests', ARRAY['update_a'], ARRAY['A.admin', 'A.manager', 'A.hr_admin', 'B.admin', 'B.hr_admin']);
     PERFORM sec_test.m_allow('leave_requests', ARRAY['update_b'], ARRAY['A.admin', 'A.hr_admin', 'B.admin', 'B.manager', 'B.hr_admin']);
 
-    -- notification_outbox, pay_week_locks y security_settings: nadie por la API (solo el servidor)
+    -- notification_outbox, pay_week_locks, picker_team_changes y security_settings: nadie por la API (solo el servidor)
 
     -- Huertos: la lista la lee toda la plantilla activa (también sin 2FA: solo nombres);
     -- crea admin; cambia el manager el suyo y admin; nadie borra
