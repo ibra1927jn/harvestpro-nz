@@ -155,6 +155,8 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
                                             options={['active', 'terminated']}
                                             colorMap={STATUS_COLORS}
                                             onSave={(val) => update(emp, { status: val as Employee['status'] })}
+                                            // La BD solo deja a otro admin (pantalla de Admin)
+                                            disabled={emp.role === 'admin'}
                                         />
                                         </span>
                                         {/* Situación derivada: de permiso hoy o alta incompleta */}
