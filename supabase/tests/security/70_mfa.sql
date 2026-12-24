@@ -54,6 +54,44 @@ SELECT sec_test.deny('A.admin@aal1', 'aal1: cannot change an orchard',
 SELECT sec_test.deny('A.manager@aal1', 'aal1: cannot mark a chat read',
     $$SELECT mark_conversation_read({A.conv})$$);
 
+-- Funciones SECURITY DEFINER: se saltan el RLS, así que lo comprueban ellas (20261224015000)
+SELECT sec_test.deny(w, 'aal1 or deactivated: cannot register a device for push notifications',
+    $$SELECT register_push_subscription('https://fcm.googleapis.com/fcm/send/sectest-aal1', repeat('k', 40), repeat('a', 16))$$)
+FROM unnest(ARRAY['A.manager@aal1', 'A.admin@aal1', 'A.hr_admin@aal1', 'A.payroll_admin@aal1', 'A.inactive_manager']) AS w;
+INSERT INTO sec_test.ids VALUES ('A.group', gen_random_uuid());
+INSERT INTO public.conversations (id, type, name, participant_ids, created_by)
+SELECT sec_test.id_of('A.group'), 'group', 'SecTest group',
+       ARRAY[sec_test.id_of('A.manager')::text, sec_test.id_of('A.team_leader')::text, sec_test.id_of('A.inactive_manager')::text],
+       sec_test.id_of('A.manager');
+SELECT sec_test.deny('A.manager@aal1', 'aal1: cannot add people to a group it created',
+    $$SELECT update_conversation({A.group}, NULL, ARRAY[{A.runner}])$$);
+SELECT sec_test.deny('A.manager@aal1', 'aal1: cannot rename a group it created', $$SELECT update_conversation({A.group}, 'Hacked')$$);
+SELECT sec_test.deny(w, 'aal1 or deactivated: cannot mute a conversation', $$SELECT set_conversation_muted({A.group}, true)$$)
+FROM unnest(ARRAY['A.manager@aal1', 'A.inactive_manager']) AS w;
+SELECT sec_test.deny('A.payroll_admin@aal1', 'aal1: cannot review a timesheet', $$SELECT * FROM review_timesheet({A.att_tl}, 'approve')$$);
+SELECT sec_test.deny('A.admin@aal1', 'aal1: cannot create an orchard',
+    $$SELECT setup_orchard_atomic('SECTEST-AAL1', 'X', NULL, 0, '07:00', 6.5, NULL, 23.95)$$);
+SELECT sec_test.deny('A.manager@aal1', 'aal1: cannot acknowledge a broadcast', $$SELECT acknowledge_broadcast({A.broadcast})$$);
+SELECT sec_test.deny('A.manager@aal1', 'aal1: cannot see who is present', $$SELECT * FROM presence_today({A})$$);
+-- Toda función que un usuario pueda llamar y corra con permisos del dueño tiene
+-- que mirar el 2FA (mfa_satisfied) o estar aquí con su motivo
+SELECT sec_test.record(count(*) = 0, 'catalog: every SECURITY DEFINER function users can call checks 2FA',
+    'without mfa_satisfied(): ' || string_agg(p.proname, ', ' ORDER BY p.proname))
+FROM pg_proc p
+WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef
+  AND p.prorettype <> 'trigger'::regtype
+  AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+  AND strpos(p.prosrc, 'mfa_satisfied(') = 0
+  AND p.proname <> ALL (ARRAY[
+      'mfa_satisfied',                                    -- es la comprobación
+      'check_registration',                               -- antes de tener cuenta
+      'get_my_orchard_id', 'get_auth_orchard_id', 'is_active_member',      -- solo dicen algo de la cuenta propia
+      'is_my_team_member', 'team_leader_can_touch_picker',                 -- solo un team leader (rol sin 2FA) recibe true
+      'is_attendance_day_closed', 'is_pay_day_closed',    -- sí/no de una fecha; las usan los triggers
+      'review_timesheet', 'setup_orchard_atomic',         -- todo pasa por is_role(), que exige 2FA (probado arriba)
+      'update_my_profile'                                 -- solo la fila propia de users, que también se edita en aal1
+  ]);
+
 -- Lo que la app necesita para mostrar la pantalla de 2FA
 SELECT sec_test.sees(w, 'aal1: reads own profile row', $$SELECT 1 FROM users WHERE id = auth.uid()$$, 1)
 FROM unnest(ARRAY['A.manager@aal1', 'A.admin@aal1', 'A.payroll_admin@aal1', 'A.hr_admin@aal1']) AS w;
@@ -69,6 +107,12 @@ SELECT sec_test.allow('A.manager', 'aal2: manager corrects attendance',
     $$UPDATE daily_attendance SET notes = 'x' WHERE id = {A.att}$$);
 SELECT sec_test.sees('A.payroll_admin', 'aal2: payroll sees pay weeks', $$SELECT 1 FROM pay_weeks WHERE id = {payweek}$$, 1);
 SELECT sec_test.returns('A.admin', 'aal2: get_auth_role() = admin', $$SELECT get_auth_role()$$, 'admin');
+SELECT sec_test.allow('A.manager', 'aal2: registers a device for push notifications',
+    $$SELECT register_push_subscription('https://fcm.googleapis.com/fcm/send/sectest-aal2', repeat('k', 40), repeat('a', 16))$$);
+SELECT sec_test.allow('A.manager', 'aal2: adds people to a group', $$SELECT update_conversation({A.group}, NULL, ARRAY[{A.runner}])$$);
+SELECT sec_test.allow('A.manager', 'aal2: mutes a conversation', $$SELECT set_conversation_muted({A.group}, true)$$);
+SELECT sec_test.allow('A.team_leader@aal1', 'aal1 team leader: registers a device and mutes a conversation',
+    $$SELECT register_push_subscription('https://fcm.googleapis.com/fcm/send/sectest-tl', repeat('k', 40), repeat('a', 16)), set_conversation_muted({A.group}, true)$$);
 
 -- Roles de campo: no necesitan 2FA (aal1 = igual que siempre)
 SELECT sec_test.sees('A.team_leader@aal1', 'aal1 team leader: sees attendance of own orchard',
