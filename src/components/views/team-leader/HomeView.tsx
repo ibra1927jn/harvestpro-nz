@@ -34,7 +34,7 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
 
     // Precio por cubeta de HOY de la variedad de la fila de mi equipo (o el general
     // de hoy); cambia sin recargar cuando el manager lo fija (realtime de piece_rates)
-    const { rate: pieceRateToday, variety: rateVariety } = useTodayPieceRate(rowOfTeam(rowAssignments, appUser?.id));
+    const { rate: pieceRateToday, variety: rateVariety, known: priceKnown } = useTodayPieceRate(rowOfTeam(rowAssignments, appUser?.id));
 
     // 2. Safety Status (Real Monitor)
     const safetyIssuePicker = crew.find(p => p.status === 'suspended' || p.status === 'issue');
@@ -52,7 +52,7 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
 
     const cards = [
         { label: t('tl.home.buckets'), value: noFigures ? '—' : teamBuckets, icon: 'shopping_basket', color: 'primary' },
-        { label: t('tl.home.pay_est'), value: noFigures ? '—' : formatNZD(teamPay, 0), icon: 'payments', color: 'text-main' },
+        { label: t('tl.home.pay_est'), value: noFigures || !priceKnown ? '—' : formatNZD(teamPay, 0), icon: 'payments', color: 'text-main' },
         { label: t('tl.home.tons'), value: noFigures ? '—' : stats.tons.toFixed(1), icon: 'scale', color: 'text-main' },
     ];
 
@@ -139,7 +139,7 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
                                 {t('tl.home.bkt_per_hr', { n: settings?.min_buckets_per_hour || 3.6 })}
                             </p>
                             <p className="text-[11px] font-semibold text-slate-500" data-testid="tl-price-today">
-                                {t('tl.piece_rate')}: {t('tl.per_bin', { amount: formatNZD(pieceRateToday) })}{rateVariety ? ` · ${rateVariety}` : ''}
+                                {t('tl.piece_rate')}: {t('tl.per_bin', { amount: priceKnown ? formatNZD(pieceRateToday) : '—' })}{rateVariety ? ` · ${rateVariety}` : ''}
                             </p>
                         </div>
                     </div>

@@ -39,14 +39,15 @@ export function todayPieceRate(
 
 /**
  * Precio de hoy de la fila (si se pasa y se conoce su variedad) o el general.
- * Devuelve también la variedad usada (null = precio general).
+ * Devuelve también la variedad usada (null = precio general). `known` false =
+ * los precios no se han leído nunca: `rate` es el de reserva, no se enseña.
  */
-export function useTodayPieceRate(rowNumber?: number | null): { rate: number; variety: string | null } {
+export function useTodayPieceRate(rowNumber?: number | null): { rate: number; variety: string | null; known: boolean } {
     const settings = useHarvestStore(s => s.settings);
     const orchardId = useHarvestStore(s => s.orchard?.id);
     const blocks = useHarvestStore(s => s.orchardBlocks);
     return useMemo(() => {
         const variety = varietyOfRow(blocks ?? [], rowNumber);
-        return { rate: todayPieceRate(settings, orchardId, variety), variety };
+        return { rate: todayPieceRate(settings, orchardId, variety), variety, known: !!settings?.piece_rates };
     }, [settings, orchardId, blocks, rowNumber]);
 }

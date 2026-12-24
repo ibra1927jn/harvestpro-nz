@@ -26,6 +26,7 @@ import RunnersView from './RunnersView';
 import WarehouseView from './WarehouseView';
 import MyTimesheetView from './MyTimesheetView';
 import { useHarvestStore } from '@/stores/useHarvestStore';
+import { defaultSettings } from '@/stores/slices/settingsSlice';
 
 const down = () => Promise.reject(new Error('500'));
 const flush = () => act(async () => { await new Promise(r => setTimeout(r, 0)); });
@@ -45,6 +46,13 @@ beforeEach(() => {
 });
 
 describe('supply hub', () => {
+    it('price of today never read: no made-up $6.50', async () => {
+        useHarvestStore.setState({ settings: defaultSettings });
+        render(<LogisticsView onScan={vi.fn()} inventory={none} />);
+        await flush();
+        expect(screen.getByTestId('runner-price-today')).toHaveTextContent('Price per bucket today: —');
+    });
+
     it.each([[{}], [{ bins: 'failed' as const }]])('bins not read (%o): no zeros, no "low", no "safe"', async loadState => {
         useHarvestStore.setState({ loadState });
         render(<LogisticsView onScan={vi.fn()} inventory={none} />);

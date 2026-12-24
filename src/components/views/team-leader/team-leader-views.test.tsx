@@ -7,9 +7,9 @@ import { render, screen, fireEvent } from '@testing-library/react';
 
 const { mockOpenPickerProfile } = vi.hoisted(() => ({ mockOpenPickerProfile: vi.fn() }));
 
-// Mock the store — HomeView uses useHarvestStore() returning full object
-vi.mock('@/stores/useHarvestStore', () => ({
-    useHarvestStore: () => ({
+// Mock the store — with and without a selector
+vi.mock('@/stores/useHarvestStore', () => {
+    const state = {
         openPickerProfile: mockOpenPickerProfile,
         currentUser: { id: 'tl1', name: 'Maria Garcia', role: 'team_leader' },
         stats: { totalBuckets: 35, payEstimate: 105, tons: 2.8 },
@@ -20,13 +20,15 @@ vi.mock('@/stores/useHarvestStore', () => ({
             // De otro team leader: no sale en "mi equipo"
             { id: 'p9', name: 'Other Team', total_buckets_today: 40, status: 'active', role: 'picker', orchard_id: 'o1', current_row: 7, qcStatus: [], team_leader_id: 'tl2', check_in: '2026-10-12T07:00:00+13:00' },
         ],
-        settings: { min_buckets_per_hour: 3.6 },
+        settings: { min_buckets_per_hour: 3.6, piece_rate: 6.5, piece_rates: [] },
         bins: [],
         runners: [],
         orchardId: 'orchard1',
         daySettings: { piece_rate_per_bucket: 3.0 },
-    }),
-}));
+        loadState: { team: 'ok' },
+    };
+    return { useHarvestStore: (select?: (s: unknown) => unknown) => (select ? select(state) : state) };
+});
 
 vi.mock('@/hooks/useHarvestMetrics', () => ({
     useHarvestMetrics: () => ({ perPicker: [

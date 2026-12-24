@@ -35,7 +35,7 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
 }) => {
   const { t } = useTranslation();
   // Precio general de hoy del huerto (realtime de piece_rates: sin recargar)
-  const { rate: pieceRateToday } = useTodayPieceRate();
+  const { rate: pieceRateToday, known: priceKnown } = useTodayPieceRate();
   const buckets = useHarvestStore(state => state.buckets);
   const bucketRecords = useHarvestStore(state => state.bucketRecords);
   const storeBins = useHarvestStore(state => state.inventory);
@@ -102,7 +102,7 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
           <div>
             <h1 className="text-2xl font-black bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent tracking-tight">{t('runner.hub.title')}</h1>
             <p className="text-[10px] font-bold text-primary uppercase tracking-widest mt-0.5">{t('runner.hub.subtitle')}</p>
-            <p className="text-[11px] font-semibold text-slate-500 mt-0.5" data-testid="runner-price-today">{t('runner.price_today', { price: formatNZD(pieceRateToday) })}</p>
+            <p className="text-[11px] font-semibold text-slate-500 mt-0.5" data-testid="runner-price-today">{t('runner.price_today', { price: priceKnown ? formatNZD(pieceRateToday) : '—' })}</p>
           </div>
           <div className="flex items-center gap-3">
             <button aria-label={t('settings.notifications')}

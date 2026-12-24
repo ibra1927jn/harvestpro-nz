@@ -23,6 +23,7 @@ import TeamView from './TeamView';
 import TasksView from './TasksView';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import type { LoadState } from '@/stores/loadState';
+import { defaultSettings } from '@/stores/slices/settingsSlice';
 
 const ana = { id: 'p1', name: 'Ana Rua', role: 'picker', status: 'active', team_leader_id: 'tl1', picker_id: 'P-1', current_row: 3, total_buckets_today: 0, safety_verified: true };
 const fetchGlobalData = vi.fn().mockResolvedValue(undefined);
@@ -71,8 +72,14 @@ describe('Home', () => {
         expect(screen.getAllByText('12').length).toBeGreaterThan(0);
     });
 
+    it('price of today never read: neither a made-up $6.50 nor a pay worked out with it', () => {
+        show(<HomeView />, { team: 'ok' }, { crew: [{ ...ana, total_buckets_today: 12 }], settings: defaultSettings });
+        expect(screen.getByTestId('tl-price-today')).not.toHaveTextContent('6.50');
+        expect(screen.queryByText(/^\$/)).toBeNull();
+    });
+
     it('read and empty: the usual zeros, no notice', () => {
-        show(<HomeView />, { team: 'ok' });
+        show(<HomeView />, { team: 'ok' }, { settings: { ...defaultSettings, piece_rates: [] } });
         expect(screen.getByText('$0')).toBeInTheDocument();
         expect(screen.queryByTestId('saved-copy')).toBeNull();
         expect(screen.queryByTestId('could-not-load')).toBeNull();
