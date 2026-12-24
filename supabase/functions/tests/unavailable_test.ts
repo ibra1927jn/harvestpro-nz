@@ -12,6 +12,7 @@
 import { assertEquals } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
 import { AttendanceInputSchema, AuthError, errorResponse, requireRole } from '../_shared/security.ts'
 import { assertCanTouchPicker, loadAttendanceCaller } from '../_shared/attendance-access.ts'
+import { dbFailure } from '../_shared/errors.ts'
 import { fetchAllRows } from '../_shared/fetch-all-rows.ts'
 
 const USER = '11111111-1111-4111-8111-111111111111'
@@ -134,4 +135,34 @@ Deno.test('errorResponse: database error objects by their code', async () => {
     assertEquals(await asIs(new AuthError('DAY_CLOSED', 409)), 409)
     assertEquals(await asIs(await Promise.resolve().then(() => AttendanceInputSchema.parse({ action: 'x' })).catch(e => e)), 400)
     assertEquals(await asIs(await new Request('http://x', { method: 'POST', body: '{' }).json().catch(e => e)), 400)
+})
+
+Deno.test('errorResponse: a refusal says what is wrong without the tables of the database', async () => {
+    const hintOf = (error: unknown) => statusOf({}, () => Promise.reject(error)).then(r => r.body.hint ?? '')
+    const db = (code: string, message: string) => hintOf(dbFailure('Failed to create attendance', { code, message }))
+    // Textos del motor: nombran tablas, columnas y reglas
+    for (const [code, message] of [
+        ['23503', 'insert or update on table "daily_attendance" violates foreign key constraint "daily_attendance_orchard_id_fkey"'],
+        ['23514', 'new row for relation "daily_attendance" violates check constraint "daily_attendance_time_range"'],
+        ['23505', 'duplicate key value violates unique constraint "daily_attendance_pkey"'],
+        ['22P02', 'invalid input syntax for type uuid: "x"'],
+        ['22P05', 'unsupported Unicode escape sequence'],
+        ['22008', 'date/time field value out of range: "2026-02-30"'],
+    ]) {
+        assertEquals(await db(code, message), 'Failed to create attendance: some data is invalid or refers to something that no longer exists.', code)
+    }
+    // Los nuestros se leen tal cual; el de RLS lo reconoce el móvil (queueOwner.ts)
+    for (const [code, message] of [
+        ['P0001', 'Attendance record not found'],
+        ['22023', 'SCAN_IN_FUTURE: the scan time is ahead of the server clock'],
+        ['23505', 'Row 4 is already in block A'],
+        ['42501', 'new row violates row-level security policy for table "bucket_records"'],
+    ]) {
+        assertEquals(await db(code, message), `Failed to create attendance: ${message}`, code)
+    }
+    // Zod: el campo y el motivo, no una lista en JSON
+    const zod = await Promise.resolve().then(() => AttendanceInputSchema.parse({ action: 'check_out', attendance_id: 'x' })).catch(e => e)
+    assertEquals(await hintOf(zod), 'attendance_id must be a valid UUID')
+    const noText = await Promise.resolve().then(() => AttendanceInputSchema.parse({ action: 'check_in' })).catch(e => e)
+    assertEquals((await hintOf(noText)).startsWith('picker_id: '), true)
 })

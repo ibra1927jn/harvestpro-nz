@@ -6,7 +6,7 @@
  */
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { z } from 'npm:zod@^4.3.6';
-import { AuthError, dbFailure, sessionFailure, toStatusError } from './errors.ts';
+import { AuthError, dbFailure, rejectionHint, sessionFailure, toStatusError } from './errors.ts';
 
 export { AuthError };
 
@@ -203,12 +203,11 @@ export function errorResponse(error: unknown, origin: string | null, context: st
   console.error(`[${context}] Error:`, error);
 
   const known = toStatusError(error);
-  const message = (error as { message?: unknown } | null)?.message;
 
   return new Response(
     JSON.stringify(known
       ? { error: known.message }
-      : { error: 'Request failed. Check parameters and try again.', hint: typeof message === 'string' ? message : 'Unknown error' }),
+      : { error: 'Request failed. Check parameters and try again.', hint: rejectionHint(error) }),
     {
       status: known?.status ?? 400,
       headers: {
@@ -237,9 +236,10 @@ export function jsonResponse(data: unknown, origin: string | null, status = 200)
 export const PayrollInputSchema = z.object({
   // Sin orchard_id = nómina de la empresa (todos los huertos, suma por persona)
   orchard_id: z.string().uuid('orchard_id must be a valid UUID').optional(),
-  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'start_date must be YYYY-MM-DD'),
-  end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'end_date must be YYYY-MM-DD'),
-});
+  start_date: z.iso.date('start_date must be a real date (YYYY-MM-DD)'),
+  end_date: z.iso.date('end_date must be a real date (YYYY-MM-DD)'),
+  // Al revés salía una nómina de $0 sin avisar
+}).refine(p => p.end_date >= p.start_date, 'end_date must not be before start_date');
 
 // Anomaly Detection
 export const AnomalyInputSchema = z.object({
@@ -287,6 +287,11 @@ export const AttendanceBreakSchema = z.object({
   ...DeviceClockFields,
 });
 
+// Con tope: va a la auditoría de cada fichaje
+const correctionReason = z.string()
+  .min(5, 'Correction reason must be at least 5 characters')
+  .max(500, 'Correction reason must be at most 500 characters');
+
 export const AttendanceCorrectionSchema = z.object({
   action: z.literal('correct'),
   attendance_id: z.string().uuid('attendance_id must be a valid UUID'),
@@ -298,7 +303,7 @@ export const AttendanceCorrectionSchema = z.object({
   break_start: z.string().datetime({ offset: true }).nullable().optional(),
   // Cuánto duró el descanso (CHECK de la tabla: 0–120)
   break_minutes: z.number().int().min(0).max(120).optional(),
-  reason: z.string().min(5, 'Correction reason must be at least 5 characters'),
+  reason: correctionReason,
   // Se ignora: quien corrige es siempre quien llama (antes se guardaba este id)
   admin_id: z.string().optional(),
 });
@@ -321,11 +326,8 @@ export const AttendanceBatchCorrectionSchema = z.object({
   items: z.array(AttendanceBatchItemSchema)
     .min(1, 'At least one item is required')
     .max(ATTENDANCE_BATCH_MAX, `At most ${ATTENDANCE_BATCH_MAX} items per batch`),
-  // Un solo motivo para todo el lote (va a la auditoría de cada fichaje);
-  // mismo mínimo que `correct`, con tope para no inflar N filas de auditoría
-  reason: z.string()
-    .min(5, 'Correction reason must be at least 5 characters')
-    .max(500, 'Correction reason must be at most 500 characters'),
+  // Un solo motivo para todo el lote (va a la auditoría de cada fichaje)
+  reason: correctionReason,
   // Se ignora: quien corrige es siempre quien llama
   admin_id: z.string().optional(),
 });
@@ -343,7 +345,7 @@ export const BucketRecordSchema = z.object({
   picker_id: z.string().min(1, 'picker_id is required'),
   orchard_id: z.string().uuid('orchard_id must be a valid UUID'),
   row_number: z.number().int().positive().optional(),
-  quality_grade: z.string().optional(),
+  quality_grade: z.enum(['A', 'B', 'C', 'reject']).optional(),
   bin_id: z.string().optional(),
   scanned_by: z.string().uuid('scanned_by must be a valid UUID').optional(),
   scanned_at: z.string().optional(),
