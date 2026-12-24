@@ -18,6 +18,7 @@ export default function OrchardSwitcher() {
   const { t } = useTranslation();
   const { orchardId, orchardName, availableOrchards, switchOrchard, currentRole, appUser } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown when clicking outside
@@ -42,7 +43,7 @@ export default function OrchardSwitcher() {
   return (
     <div ref={dropdownRef} className="relative">
       <button
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => { setIsOpen(!isOpen); setFailed(false); }}
         className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors border border-border-light"
         aria-label={t('orchards.switch')}
         aria-expanded={isOpen ? 'true' : 'false'}
@@ -57,9 +58,14 @@ export default function OrchardSwitcher() {
         </span>
       </button>
 
+      {failed && (
+        <p role="alert" className="absolute top-full left-0 sm:left-auto sm:right-0 mt-1 w-64 bg-red-50 border border-red-200 text-red-800 text-xs font-medium rounded-lg shadow-xl p-3 z-50">
+          {t('orchards.switch_failed')}
+        </p>
+      )}
       {isOpen && (
         <div
-          className="absolute top-full right-0 mt-1 w-64 bg-white rounded-lg shadow-xl border border-slate-200 py-1 z-50"
+          className="absolute top-full left-0 sm:left-auto sm:right-0 mt-1 w-64 bg-white rounded-lg shadow-xl border border-slate-200 py-1 z-50"
           role="listbox"
           aria-label={t('orchards.available')}
         >
@@ -70,7 +76,7 @@ export default function OrchardSwitcher() {
                 key={orchard.id}
                 onClick={() => {
                   if (!isActive) {
-                    switchOrchard(orchard.id);
+                    switchOrchard(orchard.id).catch(() => setFailed(true));
                   }
                   setIsOpen(false);
                 }}

@@ -111,6 +111,15 @@ describe('SyncStatusMonitor', () => {
         expect(screen.getByText(/the day was already closed when it was sent/)).toBeInTheDocument();
     });
 
+    it('a person who could not be added: says that what was recorded for them must be entered by hand', async () => {
+        mocks.getDeadLetters.mockResolvedValue([
+            { id: 'p1', type: 'PICKER', failureReason: 'BADGE_TAKEN: ID P001 is already used by another person (TEST was not added)', movedAt: 1, personName: 'TEST New' },
+        ]);
+        render(<SyncStatusMonitor />);
+        fireEvent.click(await screen.findByRole('button', { name: /could not be sent/ }));
+        expect(screen.getByRole('listitem')).toHaveTextContent(/by hand the hours and buckets/);
+    });
+
     describe('try again (nothing else on screen could send them again)', () => {
         const madeAt = Date.parse('2026-12-17T18:30:00Z');
         const failed = (id: string, extra = {}) => ({
@@ -150,7 +159,8 @@ describe('SyncStatusMonitor', () => {
 
         it('what another person did cannot be sent from this account: it says whose it is', async () => {
             await open([failed('a1', { heldFor: 'Lena Lead' })]);
-            expect(mocks.getDeadLetters).toHaveBeenCalledWith(50, 'u-lead');
+            // Todos: con 50 decía «50 cambios» habiendo más
+            expect(mocks.getDeadLetters).toHaveBeenCalledWith(Infinity, 'u-lead');
             expect(screen.getByRole('listitem')).toHaveTextContent('Lena Lead');
             expect(screen.queryByRole('button', { name: /again/ })).toBeNull();
         });

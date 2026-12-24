@@ -34,6 +34,7 @@ import { claimDevice } from '../services/deviceOwner';
 import { edgeFunctionWarmupService } from '../services/edgeFunctionWarmup.service';
 import { notificationService } from '../services/notification.service';
 import { isRecoverySession } from '../services/passwordRecovery';
+import { readStoredSession } from '../services/storedSession';
 import type { AuthState, AuthContextType } from './auth.types';
 import {
   FAILED_PROFILE_LOAD_STATE,
@@ -41,19 +42,18 @@ import {
   needsPrivacyConsent,
   orchardNameFor,
 } from './auth/authLogic';
-import {
-  confirmSignOutWithPendingData,
-  handOverDevice,
-  sendPasswordReset,
-  teardownSession,
-  wipeLocalData,
-} from './auth/authActions';
 import { registerWithInvitation } from './auth/registration';
 import { useAuthLifecycle } from './auth/useAuthLifecycle';
 import { useProfileRefresh } from './auth/useProfileRefresh';
 import { useSessionKeepAlive } from './auth/useSessionKeepAlive';
 import { usePreferredLocale } from './auth/usePreferredLocale';
 import { AuthModals } from './auth/AuthModals';
+
+/** Cerrar sesión, ceder el móvil, contraseña olvidada: nada de esto hace falta al arrancar */
+const authActions = () => import('./auth/authActions');
+
+/** Con el perfil ya leído, cuánto se espera a la lista de huertos */
+const ORCHARDS_PATIENCE_MS = 2000;
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -124,10 +124,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         : authContextRepository.getAllOrchards().catch(() => []);
       const { stateUpdate, result, fromCache } = await loadUserProfile(userId, { fromDevice });
       // Si el perfil no tenía huerto se acaba de autoasignar: la lista puede haber cambiado (RLS)
-      const allOrchards = result.userData?.orchard_id || fromCache
-        ? await orchardsPromise
-        : await authContextRepository.getAllOrchards();
+      const needed = result.userData?.orchard_id || fromCache
+        ? orchardsPromise
+        : authContextRepository.getAllOrchards();
+      // Conexión colgada: la lista no retiene la entrada (eran hasta 30 s); se pone cuando llegue
+      const inTime = await Promise.race([
+        needed,
+        new Promise<null>(resolve => setTimeout(() => resolve(null), fromCache ? 0 : ORCHARDS_PATIENCE_MS)),
+      ]);
       if (!isCurrent()) return result;
+      if (!inTime) void needed.then(late => setState(prev =>
+        prev.appUser?.id === userId && prev.availableOrchards.length === 0
+          ? { ...prev, availableOrchards: late, orchardName: orchardNameFor(late, prev.orchardId) }
+          : prev
+      )).catch(() => undefined);
+      const allOrchards = inTime ?? [];
       updateAuthState({
         ...stateUpdate,
         availableOrchards: allOrchards,
@@ -185,27 +196,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const signOut = async (): Promise<boolean> => {
     if (isSigningOutRef.current) return false;
     isSigningOutRef.current = true;
-    let aborted = false;
     try {
+      const userId = userIdRef.current ?? readStoredSession()?.user.id;
+      const { confirmSignOutWithPendingData, leaveDevice } = await authActions();
       // V27: bloquear si hay registros sin sincronizar y el usuario cancela
-      if (!(await confirmSignOutWithPendingData())) {
-        aborted = true;
-        return false;
-      }
-      await teardownSession(userIdRef.current);
-    } catch (error) {
-      logger.error('Error signing out from Supabase:', error);
+      if (!(await confirmSignOutWithPendingData(userId))) return false;
+      await leaveDevice(userId);
+      return true;
     } finally {
-      if (aborted) {
-        isSigningOutRef.current = false;
-      } else {
-        await wipeLocalData();
-        isSigningOutRef.current = false;
-        // V26: recarga para recrear Dexie (la instancia JS apunta a una BD borrada)
-        window.location.reload();
-      }
+      isSigningOutRef.current = false;
     }
-    return true;
   };
 
   /** Cambia de huerto: persiste la preferencia y recarga el store */
@@ -217,6 +217,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return;
       }
       logger.info(`[Auth] Switching to orchard: ${orchard.name} (${orchardId})`);
+      // Si no se guarda (sin señal), lanza antes de borrar nada: la app volvía vacía y en el huerto de antes
       if (state.user?.id) {
         await authContextRepository.assignOrchard(state.user.id, orchardId);
       }
@@ -232,8 +233,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   useAuthLifecycle({
     isAuthenticatedRef,
     isSigningOutRef,
+    userIdRef,
     loadUserData,
     signOut,
+    finishSignOut: async userId => (await authActions()).finishSignOut(userId),
     updateAuthState,
     noteSession,
     refreshProfile,
@@ -245,7 +248,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const signedInUserId = state.appUser?.id;
   useEffect(() => {
     if (!signedInUserId) return;
-    const timer = setTimeout(() => void notificationService.resume(), 2000);
+    const timer = setTimeout(() => {
+      void notificationService.resume();
+      // Ya en memoria: cerrar sesión funciona sin señal y tras actualizarse la app
+      authActions().catch(e => logger.warn('[Auth] Could not preload the sign-out:', e));
+    }, 2000);
     return () => clearTimeout(timer);
   }, [signedInUserId]);
 
@@ -253,7 +260,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     ...state,
     signIn,
     signUp,
-    resetPassword: sendPasswordReset,
+    resetPassword: async email => (await authActions()).sendPasswordReset(email),
     signOut,
     logout: signOut,
     switchOrchard,
@@ -266,7 +273,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       <AuthModals
         state={state}
         onReAuthenticated={() => updateAuthState({ needsReAuth: false })}
-        onUseOtherAccount={() => void handOverDevice(userIdRef.current)}
+        onUseOtherAccount={() => void authActions().then(m => m.handOverDevice(userIdRef.current))}
         onConsentGiven={consentAt => {
           setState(prev => ({
             ...prev,

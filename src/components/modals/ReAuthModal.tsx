@@ -21,13 +21,14 @@ import { authErrorText } from '@/i18n/authErrorText';
 interface ReAuthModalProps {
     /** The email of the expired session user */
     email: string;
+    userId?: string;
     /** Called after successful re-authentication */
     onReAuthenticated: () => void;
     /** Móvil compartido: sigue otra persona; lo que no se subió se queda guardado */
     onUseOtherAccount?: () => void;
 }
 
-const ReAuthModal: React.FC<ReAuthModalProps> = ({ email, onReAuthenticated, onUseOtherAccount }) => {
+const ReAuthModal: React.FC<ReAuthModalProps> = ({ email, userId, onReAuthenticated, onUseOtherAccount }) => {
     const { t } = useTranslation();
     // Sesión caducada: no se puede cerrar con Escape, pero el foco queda dentro
     const dialogRef = useRef<HTMLDivElement>(null);
@@ -38,8 +39,8 @@ const ReAuthModal: React.FC<ReAuthModalProps> = ({ email, onReAuthenticated, onU
     const [pendingCount, setPendingCount] = useState(0);
 
     useEffect(() => {
-        void countUnsentWork().then(setPendingCount);
-    }, []);
+        void countUnsentWork(userId).then(setPendingCount);
+    }, [userId]);
 
     const handleReAuth = useCallback(async (e: React.FormEvent) => {
         e.preventDefault();

@@ -25,6 +25,7 @@ vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error
 
 import { useAttendance } from './useAttendance';
 import { db } from '../services/db';
+import { supabase } from '../services/supabase';
 import { databaseService } from '../services/database.service';
 import { attendanceService } from '../services/attendance.service';
 import { syncService } from '../services/sync.service';
@@ -36,6 +37,8 @@ import type { Picker } from '@/types';
 const setOnline = (v: boolean) => Object.defineProperty(navigator, 'onLine', { value: v, writable: true, configurable: true });
 
 beforeEach(async () => {
+    // Alguien ha entrado: sin sesión la cola no envía nada
+    vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: { user: { id: 'tl1' } } }, error: null } as never);
     await db.sync_queue.clear();
     checkInPicker.mockClear();
 });

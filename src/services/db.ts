@@ -1,6 +1,7 @@
 import Dexie, { Table } from 'dexie';
 import { HarvestSettings, Picker } from '../types';
 import { snapshotPending, saveRescue, restorePending, countRows } from './dbRescue';
+import { whoIsSigningOut } from './storedSession';
 
 export interface QueuedBucket {
   id: string; // UUID from Store
@@ -247,6 +248,15 @@ export class HarvestDB extends Dexie {
 }
 
 export const db = new HarvestDB();
+
+/**
+ * Otra pestaña actualiza o borra la base: Dexie cierra la de esta y ya no la vuelve a
+ * abrir, así que lo que se escaneara aquí no se guardaba en ninguna parte. Se recarga.
+ * Si es un cierre de sesión, la recarga la hace useAuthLifecycle cuando acaba.
+ */
+db.on('versionchange', () => {
+  if (!whoIsSigningOut()) window.location.reload();
+});
 
 /**
  * Lo rescatado en un reinicio anterior vuelve a la cola antes de que la app

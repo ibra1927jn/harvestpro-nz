@@ -17,6 +17,21 @@ describe('reloadWhenLiveAgain', () => {
         expect(run('SUBSCRIBED')).not.toHaveBeenCalled();
     });
 
+    it('the first opening only asks for what happened since the load, once', () => {
+        const reload = vi.fn();
+        const afterOpening = vi.fn();
+        const onStatus = reloadWhenLiveAgain(reload, afterOpening);
+        onStatus('SUBSCRIBED');
+        vi.advanceTimersByTime(RELOAD_SPREAD_MS);
+        onStatus('SUBSCRIBED');
+        vi.advanceTimersByTime(RELOAD_SPREAD_MS);
+        expect([reload.mock.calls.length, afterOpening.mock.calls.length]).toEqual([0, 1]);
+        // Tras un corte manda la recarga entera
+        onStatus('CHANNEL_ERROR'); onStatus('SUBSCRIBED');
+        vi.advanceTimersByTime(RELOAD_SPREAD_MS);
+        expect([reload.mock.calls.length, afterOpening.mock.calls.length]).toEqual([1, 1]);
+    });
+
     it('reloads once when the channel comes back after a cut', () => {
         expect(run('SUBSCRIBED', 'CHANNEL_ERROR', 'CHANNEL_ERROR', 'SUBSCRIBED')).toHaveBeenCalledTimes(1);
         expect(run('SUBSCRIBED', 'TIMED_OUT', 'SUBSCRIBED')).toHaveBeenCalledTimes(1);

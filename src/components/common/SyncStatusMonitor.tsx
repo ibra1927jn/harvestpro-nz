@@ -52,7 +52,7 @@ const SyncStatusMonitor: React.FC = () => {
         // le cambiaron el rol, aquí: si no, no las veía en ninguna pantalla
         const scans = role === 'runner' ? [] : await offlineService.getScansOfOtherOrchard();
         const dead: FailedChange[] = [
-            ...(await syncService.getDeadLetters(50, userId)),
+            ...(await syncService.getDeadLetters(Infinity, userId)),
             ...scans.map(b => {
                 const at = Date.parse(b.timestamp);
                 return { id: b.id, type: 'SCAN', failureReason: OTHER_ORCHARD, movedAt: at, madeAt: at, noRetry: true };

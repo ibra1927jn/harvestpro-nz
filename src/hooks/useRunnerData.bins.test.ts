@@ -6,7 +6,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ appUser: { id: 'u1', full_name: 'Test Runner', role: 'runner' } }) }));
-vi.mock('@/context/MessagingContext', () => ({ useMessaging: () => ({ sendBroadcast: vi.fn() }) }));
 vi.mock('@/services/offline.service', () => ({
     offlineService: { getPendingCount: vi.fn().mockResolvedValue(0), getErrorItems: vi.fn().mockResolvedValue([]) },
 }));

@@ -77,6 +77,13 @@ describe('wipeLocalData', () => {
     expect(sessionStorage.length).toBe(0);
   });
 
+  it('la app instalada se queda: sin ella el siguiente no puede abrirla sin señal', async () => {
+    const c = fakeCaches(['supabase-api-cache', 'workbox-precache-v2-https://app.test/']);
+    vi.stubGlobal('caches', c.api);
+    await wipeLocalData();
+    expect([...c.store]).toEqual(['workbox-precache-v2-https://app.test/']);
+  });
+
   it('si Dexie o la Cache Storage fallan, el resto se borra igual', async () => {
     h.dbDelete.mockRejectedValue(new Error('blocked'));
     vi.stubGlobal('caches', {

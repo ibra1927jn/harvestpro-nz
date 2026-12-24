@@ -35,6 +35,7 @@ async function leftByHr({ ownerKey = false } = {}) {
   await db.auth_cache.put({ id: hr.id, profile: { ...hr, is_active: true }, orchard_id: 'o1', cached_at: Date.now() });
   await db.sync_meta.put({ id: 'crypto-salt', value: 'salt', updated_at: 1 } as never);
   await db.sync_queue.put({ id: 'q1', type: 'BIN', timestamp: Date.now(), retryCount: 0, owner_id: hr.id, owner_name: hr.full_name, payload: { bin_id: 'b' } });
+  await db.sync_conflicts.put({ id: 'c1', table: 'pickers', record_id: 'p1', local_values: { name: 'TEST Picker' } } as never);
   await db.message_queue.put({ id: 'm1', sender_id: hr.id, synced: 0, timestamp: 1 } as never);
   localStorage.setItem(STORE_KEY, JSON.stringify({
     state: { currentUser: { id: hr.id, name: hr.full_name, role: 'hr_admin' }, crew: [{ id: 'p1', name: 'TEST Picker' }], orchard: { id: 'o1' } },
@@ -61,6 +62,7 @@ type App = Awaited<ReturnType<typeof openApp>>;
 async function expectNothingOfHr({ db, store }: App) {
   expect(await db.auth_cache.get(hr.id)).toBeUndefined();
   expect(cacheNames.has('supabase-api-cache')).toBe(false);
+  expect(await db.sync_conflicts.count()).toBe(0);
   expect(store.getState().crew).toEqual([]);
   expect(store.getState().currentUser).toBeNull();
   expect(localStorage.getItem(STORE_KEY) ?? '').not.toContain('TEST');
@@ -93,6 +95,25 @@ describe('copies of a person on a shared device', () => {
     expect(auth.isAuthenticated).toBe(false);
     await waitFor(() => expectNothingOfHr(app));
     await expectUnsentWorkKept(app);
+  });
+
+  it('the server refused the session with the app closed: the phone stops getting the notices of that account', async () => {
+    await leftByHr();
+    const unsubscribe = vi.fn().mockResolvedValue(true);
+    const subscription = { endpoint: 'https://push.test/hr', unsubscribe };
+    vi.stubGlobal('PushManager', class {});
+    vi.stubGlobal('Notification', { permission: 'granted' });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { ready: Promise.resolve({ pushManager: { getSubscription: async () => subscription } }), addEventListener: vi.fn() },
+    });
+    localStorage.setItem('harvestpro_push_endpoint', subscription.endpoint);
+    storeSession(hr, 'aal1', -600);
+    backend.refreshStatus = 400;
+    await openApp();
+    await waitFor(() => expect(unsubscribe).toHaveBeenCalled(), { timeout: 5000 });
+    expect(localStorage.getItem('harvestpro_push_endpoint')).toBeNull();
+    Reflect.deleteProperty(navigator, 'serviceWorker');
   });
 
   it.each([{ ownerKey: false }, { ownerKey: true }])('a different person signs in: they are gone (%o)', async options => {

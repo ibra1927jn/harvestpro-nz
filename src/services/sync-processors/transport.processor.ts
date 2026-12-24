@@ -1,3 +1,4 @@
+import { db } from '../db';
 import { withOptimisticLock } from '../optimistic-lock.service';
 import { nowNZST } from '@/utils/nzst';
 import type { TransportPayload } from './types';
@@ -39,6 +40,12 @@ export async function processTransport(payload: TransportPayload, expectedUpdate
     }
 }
 
+/** Ya está como se pedía: el envío anterior llegó y se perdió la respuesta */
+function isAlreadyDone(row: Record<string, unknown> | undefined, updates: Record<string, unknown>): boolean {
+    return !!row && row.status === updates.status
+        && (updates.assigned_vehicle === undefined || row.assigned_vehicle === updates.assigned_vehicle);
+}
+
 /** Actualiza una solicitud: con bloqueo optimista si se conoce su updated_at */
 async function updateRequest(
     requestId: string,
@@ -46,15 +53,20 @@ async function updateRequest(
     expectedUpdatedAt?: string,
 ): Promise<void> {
     if (expectedUpdatedAt) {
+        // El cambio anterior de este móvil ya cambió la versión: no es un choque con otra persona
+        const ownKey = `transport:${requestId}`;
+        const [seen, left] = String((await db.sync_meta.get(ownKey))?.value ?? '').split('|');
         const result = await withOptimisticLock({
             table: 'transport_requests',
             recordId: requestId,
-            expectedUpdatedAt,
+            expectedUpdatedAt: seen === expectedUpdatedAt ? left : expectedUpdatedAt,
             updates,
         });
-        if (!result.success) {
+        const row = result.data ?? result.conflict?.server_values;
+        if (!result.success && !isAlreadyDone(row, updates)) {
             throw new Error(`Optimistic lock conflict on transport ${requestId}`);
         }
+        if (row?.updated_at) await db.sync_meta.put({ id: ownKey, value: `${expectedUpdatedAt}|${String(row.updated_at)}` });
     } else {
         const { error } = await transportRequestRepo.update(requestId, updates);
         if (error) throw new Error(`Transport ${requestId} not updated: ${error}`);

@@ -52,7 +52,8 @@ const HANDLERS: Partial<Record<QueuedSyncItem['type'], Handler>> = {
   QC_INSPECTION: (item, s) =>
     processQCInspection(s.QCInspectionPayloadSchema.parse(item.payload) as QCInspectionPayload),
   UNLINK: (item, s) => processUnlink(s.UnlinkPayloadSchema.parse(item.payload)),
-  BIN: (item, s) => processBin(s.BinPayloadSchema.parse(item.payload)),
+  // Sin `at` (lo guardó una versión anterior) vale la hora en que se hizo: si no, pisaba lo más nuevo
+  BIN: (item, s) => processBin({ at: toNZST(new Date(item.timestamp)), ...s.BinPayloadSchema.parse(item.payload) }),
   LEAVE_REQUEST: (item, s) => processLeaveRequest(s.LeaveRequestPayloadSchema.parse(item.payload)),
   CHAT_REACTION: (item, s) => processChatReaction(s.ChatReactionPayloadSchema.parse(item.payload)),
 };

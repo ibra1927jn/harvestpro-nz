@@ -88,6 +88,7 @@ vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error
 
 import { db } from '../../db';
 import { syncService } from '../../sync.service';
+import { supabase } from '../../supabase';
 import { createTransportRequest } from '../../logistics-dept.service';
 
 type Action =
@@ -197,6 +198,8 @@ const SEED = process.env.CHAOS_SEED ? Number(process.env.CHAOS_SEED) : 20261013;
 
 beforeEach(async () => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
+    // Alguien ha entrado: sin sesión la cola no envía nada
+    vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null } as never);
 });
 afterEach(() => { vi.useRealTimers(); });
 

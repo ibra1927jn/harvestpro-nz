@@ -37,8 +37,6 @@ const runner: TranslationDict = {
     'runner.warehouse.request_transport': 'Request Transport',
     'runner.warehouse.full_bins': 'Full Cherry Bins',
     'runner.warehouse.critical': 'Critical',
-    'runner.toast.broadcast_sent': 'Broadcast Sent!',
-    'runner.toast.broadcast_failed': 'Broadcast not sent — check your connection',
     'runner.toast.no_orchard_for_request': 'Cannot request bins yet — orchard not loaded',
     'runner.toast.bin_request_sent': 'Bin request sent ({zone})',
     'runner.toast.bin_request_failed': 'Bin request failed — try again',

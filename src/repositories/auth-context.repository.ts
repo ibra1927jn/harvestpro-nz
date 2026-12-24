@@ -4,7 +4,7 @@
 import { supabase } from '@/services/supabase';
 import { logger } from '@/utils/logger';
 import { db } from '@/services/db';
-import { savedProfileIfSlow } from './savedProfile';
+import { giveUpTimer, readSavedProfile, savedProfileIfSlow } from './savedProfile';
 
 /** TTL para el cache de perfil de auth: 7 días en ms */
 const AUTH_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -43,11 +43,21 @@ async function cacheProfile(userId: string, profile: ProfileRow): Promise<void> 
   }
 }
 
+/** Cambia algo de la copia sin hacerla pasar por recién leída (cached_at) */
+async function updateSavedProfile(userId: string, changes: ProfileRow): Promise<void> {
+  const cached = await readSavedProfile(userId);
+  if (!cached) return;
+  const profile = { ...cached.profile, ...changes };
+  await db.auth_cache
+    .put({ ...cached, profile, orchard_id: (profile.orchard_id as string | null) ?? null })
+    .catch(e => logger.warn('[AuthRepo] Could not update the profile saved on this device:', e));
+}
+
 export const authContextRepository = {
   /** Copia del perfil guardada en el móvil, si tiene menos de 7 días. No usa la red. */
   async getCachedProfile(userId: string): Promise<ProfileRow | null> {
     try {
-      const cached = await db.auth_cache.get(userId);
+      const cached = await readSavedProfile(userId);
       if (!cached || Date.now() - cached.cached_at >= AUTH_CACHE_TTL_MS) return null;
       return cached.profile;
     } catch {
@@ -68,11 +78,7 @@ export const authContextRepository = {
 
   /** Acaba de aceptar el aviso de privacidad: que la copia del móvil también lo sepa */
   async rememberConsent(userId: string, at: string): Promise<void> {
-    const cached = await db.auth_cache.get(userId).catch(() => undefined);
-    if (!cached) return;
-    await db.auth_cache
-      .put({ ...cached, profile: { ...cached.profile, privacy_consent_at: at } })
-      .catch(e => logger.warn('[AuthRepo] Could not update the profile saved on this device:', e));
+    await updateSavedProfile(userId, { privacy_consent_at: at });
   },
 
   /** Get user profile by ID with retry on 504/502/PGRST003.
@@ -82,20 +88,29 @@ export const authContextRepository = {
     let userData = null;
     let userError = null;
     let isTransientFailure = false;
+    const giveUp = giveUpTimer();
 
     for (let attempt = 0; attempt <= 2; attempt++) {
       logger.info(`[CONN-TRACE] getUserProfile intento ${attempt + 1}/3`);
       const answer = Promise.resolve(supabase.from('users').select('*').eq('id', userId).maybeSingle());
       // Conexión colgada: se abre con la copia del móvil y lo que conteste tarde queda para la próxima vez
       const saved = await savedProfileIfSlow(answer, userId, AUTH_CACHE_TTL_MS);
+      const keepLateAnswer = () => void answer
+        .then(({ data }) => (data ? cacheProfile(userId, data as ProfileRow) : undefined))
+        .catch(() => {});
       if (saved) {
         logger.warn('[AuthRepo] The server is slow — opening with the profile saved on this device');
-        void answer
-          .then(({ data }) => (data ? cacheProfile(userId, data as ProfileRow) : undefined))
-          .catch(() => {});
+        keepLateAnswer();
+        giveUp.stop();
         return { data: saved, error: null, fromCache: true };
       }
-      const result = await answer;
+      const result = await Promise.race([answer, giveUp.reached]);
+      if (!result) {
+        keepLateAnswer();
+        userError = { message: 'Network timeout: the server did not answer' };
+        isTransientFailure = true;
+        break;
+      }
       userData = result.data;
       userError = result.error;
       if (userData || !userError) break;
@@ -118,6 +133,7 @@ export const authContextRepository = {
       const delay = 1000 * Math.pow(2, attempt);
       await new Promise(resolve => setTimeout(resolve, delay));
     }
+    giveUp.stop();
 
     // Login exitoso — actualizar cache con perfil fresco
     if (userData) {
@@ -163,9 +179,12 @@ export const authContextRepository = {
     return data;
   },
 
-  /** Assign orchard to user */
+  /** Assign orchard to user. Lanza si no se guardó (sin señal, o el servidor no deja) */
   async assignOrchard(userId: string, orchardId: string) {
-    await supabase.from('users').update({ orchard_id: orchardId }).eq('id', userId);
+    const { error } = await supabase.from('users').update({ orchard_id: orchardId }).eq('id', userId);
+    if (error) throw error;
+    // Si la señal se va al recargar se abre con la copia: volvía al huerto anterior
+    await updateSavedProfile(userId, { orchard_id: orchardId });
   },
 
   /** ¿Vale este enlace de invitación? El email solo llega si aún sirve; null = token desconocido */

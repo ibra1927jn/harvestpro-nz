@@ -38,8 +38,8 @@ export const PROACTIVE_REFRESH_MS = 50 * 60 * 1000;
 // Enfriamiento del refresco al volver a primer plano (evita HTTP 429)
 export const VISIBILITY_REFRESH_COOLDOWN_MS = 180_000;
 
-/** Texto del confirm() cuando hay registros sin sincronizar al cerrar sesión */
-export function pendingSignOutMessage(pendingCount: number, t: TFunction = translate): string {
+/** Texto del confirm() cuando hay registros sin sincronizar al cerrar sesión ('?' = no se pudo contar) */
+export function pendingSignOutMessage(pendingCount: number | '?', t: TFunction = translate): string {
   // En el idioma de la app (antes solo en español)
   return `⚠️ ${t('auth.unsynced_signout', { n: pendingCount })}`;
 }

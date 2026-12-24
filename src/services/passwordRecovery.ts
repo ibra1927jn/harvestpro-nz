@@ -8,6 +8,9 @@ import { tokenClaims } from './storedSession';
 
 const PENDING_KEY = 'harvestpro_password_recovery';
 
+/** Se abrió la app con un enlace de un correo caducado o ya usado: supabase-js no avisa */
+let linkRefused = false;
+
 export function notePasswordRecovery(accessToken: string | null | undefined): void {
   const sessionId = tokenClaims(accessToken).session_id;
   try {
@@ -24,7 +27,10 @@ export function notePasswordRecovery(accessToken: string | null | undefined): vo
 export function noteRecoveryLink(hash: string): void {
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   if (params.get('type') === 'recovery') notePasswordRecovery(params.get('access_token'));
+  linkRefused = params.get('error_code') === 'otp_expired';
 }
+
+export const wasLinkRefused = (): boolean => linkRefused;
 
 export function isRecoverySession(sessionId: string | undefined): boolean {
   try {

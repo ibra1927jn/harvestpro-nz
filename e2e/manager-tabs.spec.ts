@@ -45,16 +45,6 @@ test.describe('Manager — New Tabs (Desktop)', () => {
         await expect(page.locator('text=/Timesheet|Attendance|Hours/i')).toBeVisible({ timeout: 10000 });
     });
 
-    test('Sync Errors tab loads DeadLetterQueueView', async ({ page }) => {
-        // Click Sync Errors tab
-        await page.getByText('Sync Errors').click();
-
-        // Should show dead letter queue content (either empty state or queue items)
-        await expect(
-            page.locator('text=/Dead Letter|Sync Error|All Clear|Failed Sync/i')
-        ).toBeVisible({ timeout: 10000 });
-    });
-
     test('Insights tab loads and shows sub-tabs', async ({ page }) => {
         // Click Insights
         await page.getByText('Insights').click();

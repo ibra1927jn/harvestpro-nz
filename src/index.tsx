@@ -1,3 +1,5 @@
+// El primero: los demás ya leen el almacén al cargarse
+import './utils/storageFallback';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';

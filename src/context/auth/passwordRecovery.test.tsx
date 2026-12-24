@@ -125,6 +125,35 @@ describe('password reset link', () => {
     expect(await screen.findByTestId('app')).toBeInTheDocument();
   });
 
+  it('the answer to the first attempt was lost but the password was saved: trying again goes on', async () => {
+    let lost = 0;
+    backend.handler = ({ url, method, body }) => {
+      if (url.pathname !== '/auth/v1/user' || method !== 'PUT' || lost++) return null;
+      runner.password = (body as { password: string }).password;
+      throw new TypeError('Failed to fetch');
+    };
+    await openLink(runner);
+    await choose('brand-new-5');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await choose('brand-new-5');
+    expect(await screen.findByTestId('app')).toBeInTheDocument();
+    // También el resto: fuera los demás dispositivos
+    expect(backend.log.filter(l => l.includes('/auth/v1/logout'))).toHaveLength(1);
+  });
+
+  it('an expired or already used link says so on the sign-in page', async () => {
+    const hash = '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired';
+    Object.assign(window.location, { href: `http://localhost:3000/login${hash}`, hash });
+    cleanup();
+    closeApp();
+    const { AuthProvider } = await import('@/context/AuthContext');
+    const { default: Login } = await import('@/pages/Login');
+    const { MemoryRouter } = await import('react-router-dom');
+    render(<MemoryRouter><AuthProvider><Login /></AuthProvider></MemoryRouter>);
+    Object.assign(window.location, { href: 'http://localhost:3000/login', hash: '' });
+    expect(await screen.findByText(/link has expired or was already used/i, {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
   it('halfway and then without signal: the person can work, and is asked when the signal returns', async () => {
     await openLink(runner);
     await newPassword();

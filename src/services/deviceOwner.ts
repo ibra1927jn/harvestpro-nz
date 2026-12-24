@@ -9,15 +9,18 @@
  * espera a que vuelva, ni sync_meta: sin su sal no se puede descifrar.
  */
 import { logger } from '@/utils/logger';
-import { AUTH_KEY_PREFIX } from './authStorageKey';
+import { deviceSessions } from './storedSession';
 import { db } from './db';
 
-const OWNER_KEY = 'harvestpro_data_owner';
+export const OWNER_KEY = 'harvestpro_data_owner';
 /** La única caché del service worker con datos de personas (vite.config.ts) */
 const API_CACHE = 'supabase-api-cache';
 
 /** Quién está de permiso, para el pase de lista sin señal (lo guarda useLeave.ts) */
 export const ON_LEAVE_KEY = 'harvestpro_on_leave';
+
+/** Suscripción push de este dispositivo (la guarda push.service.ts) */
+export const PUSH_ENDPOINT_KEY = 'harvestpro_push_endpoint';
 
 /** Import diferido: el store importa la cola, y la cola la sesión */
 const getStore = async () => (await import('@/stores/useHarvestStore')).useHarvestStore;
@@ -26,7 +29,7 @@ const getStore = async () => (await import('@/stores/useHarvestStore')).useHarve
 const STEP_TIMEOUT_MS = 3000;
 
 /** Un paso que falla o se cuelga no impide los demás ni entrar en la app */
-async function attempt(what: string, step: () => unknown): Promise<void> {
+export async function attempt(what: string, step: () => unknown): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
@@ -45,12 +48,12 @@ async function attempt(what: string, step: () => unknown): Promise<void> {
 /** Borrado en curso: quien entra espera a que acabe, para que no le borre lo suyo */
 let clearing: Promise<void> = Promise.resolve();
 
-function clearPersonalCopies(keepProfileOf = ''): Promise<void> {
-  clearing = clearing.then(() => clearAll(keepProfileOf));
+export function clearPersonalCopies(keepProfilesOf: string[] = []): Promise<void> {
+  clearing = clearing.then(() => clearAll(keepProfilesOf));
   return clearing;
 }
 
-async function clearAll(keepProfileOf: string): Promise<void> {
+async function clearAll(keepProfilesOf: string[]): Promise<void> {
   // Primero la memoria: el store se vuelve a guardar entero con cada cambio
   await attempt('the saved store', async () => {
     const store = await getStore();
@@ -60,9 +63,9 @@ async function clearAll(keepProfileOf: string): Promise<void> {
   });
   await attempt('the API answers', () => (typeof caches === 'undefined' ? undefined : caches.delete(API_CACHE)));
   // El de quien entra se queda: sin señal es lo único con lo que puede abrir la app
-  await attempt('the profiles', () => db.auth_cache.where('id').notEqual(keepProfileOf).delete());
+  await attempt('the profiles', () => db.auth_cache.where('id').noneOf(keepProfilesOf).delete());
   await attempt('the data copies', () =>
-    Promise.all([db.user_cache.clear(), db.settings_cache.clear(), db.runners_cache.clear()])
+    Promise.all([db.user_cache, db.settings_cache, db.runners_cache, db.sync_conflicts].map(table => table.clear()))
   );
   await attempt('who is on leave', () => localStorage.removeItem(ON_LEAVE_KEY));
   await attempt('the owner', () => localStorage.removeItem(OWNER_KEY));
@@ -78,7 +81,7 @@ export async function claimDevice(userId: string): Promise<void> {
   });
   if (owners.some(owner => owner && owner !== userId)) {
     logger.info('[DeviceOwner] A different person signed in — clearing the copies of the previous one');
-    await clearPersonalCopies(userId);
+    await clearPersonalCopies([userId]);
   }
   await attempt('other profiles', () => db.auth_cache.where('id').notEqual(userId).delete());
   await attempt('the owner', () => localStorage.setItem(OWNER_KEY, userId));
@@ -90,8 +93,11 @@ export async function claimDevice(userId: string): Promise<void> {
  * las sigue usando ella.
  */
 export async function releaseDevice(): Promise<void> {
-  const inUse = Object.keys(localStorage).some(
-    key => key.startsWith(AUTH_KEY_PREFIX) && !!localStorage.getItem(key)?.includes('"refresh_token"')
-  );
-  if (!inUse) await clearPersonalCopies();
+  if (deviceSessions().length > 0) return;
+  await clearPersonalCopies();
+  // Sin sesión la fila del servidor no se puede borrar: se corta en el navegador, y el
+  // servidor la quita cuando el siguiente aviso no llega
+  await attempt('the push notices', async () => {
+    if (localStorage.getItem(PUSH_ENDPOINT_KEY)) await (await import('./push.service')).pushService.disable();
+  });
 }

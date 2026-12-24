@@ -23,6 +23,7 @@ vi.mock('@/utils/logger', () => ({
 }));
 
 import { db } from '@/services/db';
+import { supabase } from '@/services/supabase';
 import { useOfflineQueue } from './useOfflineQueue';
 
 async function queueUnlink(id: string, userId: string): Promise<void> {
@@ -40,6 +41,8 @@ async function reconnect(fetchGlobalData: ReturnType<typeof vi.fn>): Promise<voi
 
 describe('useOfflineQueue', () => {
     beforeEach(async () => {
+        // Alguien ha entrado: sin sesión la cola no envía nada
+        vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: { user: { id: 'tl1' } } }, error: null } as never);
         mockUnassign.mockReset();
         mockUnassign.mockResolvedValue(undefined);
         await db.sync_queue.clear();

@@ -8,7 +8,6 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { isDayClosed } from '@/stores/dayClosed';
 import type { NewScan } from '@/stores/storeTypes';
-import { useMessaging } from '@/context/MessagingContext';
 import { useAuth } from '@/context/AuthContext';
 import { offlineService } from '@/services/offline.service';
 import { onLocalDbChange } from '@/services/dbChanges';
@@ -19,7 +18,7 @@ import { logger } from '@/utils/logger';
 import { type Bin, type Picker } from '@/types/app.types';
 import { createTransportRequest } from '@/services/logistics-dept.service';
 import { binService, bucketsInBin } from '@/services/bin.service';
-import { MAX_BUCKETS_PER_BIN, Role } from '@/types/app.types';
+import { MAX_BUCKETS_PER_BIN } from '@/types/app.types';
 import { bucketSavedAnnouncement, isOnlineNow } from './runnerAnnouncements';
 import { useTranslation } from '@/i18n';
 
@@ -56,7 +55,6 @@ export interface UseRunnerDataResult {
     toast: { message: string; type: 'success' | 'error' | 'info' | 'warning'; announcement?: string } | null
   ) => void;
   handleScanClick: (type?: 'BIN' | 'BUCKET') => void;
-  handleBroadcast: (message: string) => Promise<void>;
   handleRequestRefill: () => Promise<void>;
   handleScanComplete: (scannedData: string | string[]) => void;
 }
@@ -73,7 +71,6 @@ export function useRunnerData(): UseRunnerDataResult {
   const addBuckets = useHarvestStore(state => state.addBuckets);
   const dayClosed = useHarvestStore(state => state.dayClosed);
   const dayClosedOn = useHarvestStore(state => state.dayClosedOn);
-  const { sendBroadcast } = useMessaging();
   const setGlobalState = useHarvestStore(state => state.setGlobalState);
 
   // Cambia el estado de un bin en pantalla al momento; al servidor va por la cola offline
@@ -144,18 +141,6 @@ export function useRunnerData(): UseRunnerDataResult {
     setScanType(type);
     setShowScanner(true);
   }, []);
-
-  const handleBroadcast = useCallback(
-    async (message: string) => {
-      feedbackService.vibrate(50);
-      // Igual que antes del cambio de destinatarios por defecto: a team leaders y runners
-      const ok = await sendBroadcast('Runner Request', message, 'normal', [Role.TEAM_LEADER, Role.RUNNER]);
-      setToast(ok
-        ? { message: t('runner.toast.broadcast_sent'), type: 'success' }
-        : { message: t('runner.toast.broadcast_failed'), type: 'error' });
-    },
-    [sendBroadcast, t]
-  );
 
   // Pedir bins vacíos: crea una petición de transporte que Logística ve en
   // "Requests" (funciona sin conexión: se sube al volver la red) y avisa.
@@ -370,7 +355,6 @@ export function useRunnerData(): UseRunnerDataResult {
     setShowScanner,
     setToast,
     handleScanClick,
-    handleBroadcast,
     handleRequestRefill,
     handleScanComplete,
   };

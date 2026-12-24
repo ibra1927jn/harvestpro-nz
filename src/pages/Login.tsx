@@ -25,6 +25,7 @@ import { useInvitation } from '@/components/auth/useInvitation';
 import { HeroPanel } from '@/components/auth/login';
 import { useTranslation } from '@/i18n';
 import { authErrorText } from '@/i18n/authErrorText';
+import { wasLinkRefused } from '@/services/passwordRecovery';
 import { PROFILE_PROBLEM_TEXT, setProfileProblem, useProfileProblem } from '@/services/registration.service';
 
 type AuthMode = 'LOGIN' | 'REGISTER';
@@ -51,7 +52,8 @@ const Login: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [error, setError] = useState('');
+  // Enlace del correo caducado o ya usado: antes se veía la pantalla de entrar sin más
+  const [error, setError] = useState(() => (wasLinkRefused() ? t('login.link_expired') : ''));
   const [success, setSuccess] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);

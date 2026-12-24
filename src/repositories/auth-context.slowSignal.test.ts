@@ -7,6 +7,7 @@ import { supabase } from '@/services/supabase';
 import { db } from '@/services/db';
 import { authContextRepository } from './auth-context.repository';
 import { PROFILE_PATIENCE_MS } from './savedProfile';
+import { isTransientProfileError } from '@/hooks/useAuthSession';
 
 type Answer = { data: unknown; error: unknown };
 const DAY = 24 * 60 * 60 * 1000;
@@ -61,6 +62,20 @@ describe('getUserProfile with a connection that hangs', () => {
         }
     });
 
+    it('nothing saved and no answer: gives up after 20 s instead of a minute and a half, and a late answer is kept', async () => {
+        const net = hangingRead();
+        let result: Awaited<ReturnType<typeof authContextRepository.getUserProfile>> | undefined;
+        void authContextRepository.getUserProfile('u1').then(r => { result = r; });
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(result).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(6_000);
+        await vi.waitFor(() => expect(result).toMatchObject({ data: null, fromCache: false }));
+        expect(net.from).toHaveBeenCalledTimes(1);
+        expect(isTransientProfileError(result?.error)).toBe(true);
+        net.answer({ data: { id: 'u1', full_name: 'Fresh Jane', orchard_id: 'o2' }, error: null });
+        await vi.waitFor(async () => expect(await db.auth_cache.get('u1')).toMatchObject({ orchard_id: 'o2' }));
+    });
+
     it('a server that answers in time wins over the saved profile', async () => {
         await saveCopy();
         const net = hangingRead();
@@ -68,5 +83,27 @@ describe('getUserProfile with a connection that hangs', () => {
         await vi.advanceTimersByTimeAsync(PROFILE_PATIENCE_MS / 2);
         net.answer({ data: { id: 'u1', full_name: 'Fresh Jane' }, error: null });
         expect((await opening).data).toMatchObject({ full_name: 'Fresh Jane' });
+    });
+});
+
+describe('the database of the phone does not answer (blocked by another tab, full)', () => {
+    it('the server is enough to come in, and with neither it gives up', async () => {
+        const never = new Promise<never>(() => undefined) as never;
+        vi.spyOn(db.auth_cache, 'get').mockReturnValue(never);
+        vi.spyOn(db.auth_cache, 'put').mockReturnValue(never);
+        const net = hangingRead();
+        let result: Awaited<ReturnType<typeof authContextRepository.getUserProfile>> | undefined;
+        void authContextRepository.getUserProfile('u1').then(r => { result = r; });
+        await vi.advanceTimersByTimeAsync(PROFILE_PATIENCE_MS + 100);
+        net.answer({ data: { id: 'u1', full_name: 'Fresh Jane' }, error: null });
+        await vi.advanceTimersByTimeAsync(3000);
+        await vi.waitFor(() => expect(result).toMatchObject({ data: { full_name: 'Fresh Jane' } }));
+
+        result = undefined;
+        net.from.mockRestore();
+        hangingRead();
+        void authContextRepository.getUserProfile('u1').then(r => { result = r; });
+        await vi.advanceTimersByTimeAsync(40_000);
+        await vi.waitFor(() => expect(result).toMatchObject({ data: null }));
     });
 });

@@ -14,9 +14,9 @@
  */
 import { pushRepository, type PushMuteType } from '@/repositories/push.repository';
 import { logger } from '@/utils/logger';
+import { PUSH_ENDPOINT_KEY } from './deviceOwner';
 
 const VAPID_PUBLIC_KEY: string = import.meta.env.VITE_VAPID_PUBLIC_KEY || '';
-const ENDPOINT_KEY = 'harvestpro_push_endpoint';
 const READY_TIMEOUT_MS = 8000;
 
 export type PushUnavailableReason = 'unsupported' | 'ios_needs_install' | 'not_configured' | 'denied';
@@ -84,14 +84,14 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 
 function rememberEndpoint(endpoint: string | null): void {
     try {
-        if (endpoint) localStorage.setItem(ENDPOINT_KEY, endpoint);
-        else localStorage.removeItem(ENDPOINT_KEY);
+        if (endpoint) localStorage.setItem(PUSH_ENDPOINT_KEY, endpoint);
+        else localStorage.removeItem(PUSH_ENDPOINT_KEY);
     } catch { /* almacenamiento lleno o bloqueado */ }
 }
 
 function rememberedEndpoint(): string | null {
     try {
-        return localStorage.getItem(ENDPOINT_KEY);
+        return localStorage.getItem(PUSH_ENDPOINT_KEY);
     } catch {
         return null;
     }
@@ -150,13 +150,19 @@ async function enable(muted: PushMuteType[]): Promise<PushEnableResult> {
     }
 }
 
-/** Desactiva: borra la fila y la suscripción del navegador */
+/**
+ * Desactiva: quita la suscripción del navegador y borra la fila, a la vez. El servidor puede
+ * no contestar (sin señal) o no borrar nada sin decirlo (sesión rechazada: la RLS no da error).
+ */
 async function disable(): Promise<void> {
     try {
         const subscription = await currentSubscription();
         const endpoint = subscription?.endpoint ?? rememberedEndpoint();
-        if (endpoint) await pushRepository.delete(endpoint);
-        await subscription?.unsubscribe();
+        const steps = await Promise.allSettled([
+            subscription?.unsubscribe(),
+            endpoint ? pushRepository.delete(endpoint) : undefined,
+        ]);
+        for (const s of steps) if (s.status === 'rejected') logger.warn('[PushService] Unsubscribe failed:', s.reason);
     } catch (err) {
         logger.warn('[PushService] Unsubscribe failed:', err);
     } finally {
@@ -166,13 +172,7 @@ async function disable(): Promise<void> {
 
 /** Al cerrar sesión (con la sesión aún válida): este móvil deja de avisar a esta cuenta */
 async function forgetDevice(): Promise<void> {
-    const endpoint = rememberedEndpoint();
-    if (!endpoint) return;
-    try {
-        await pushRepository.delete(endpoint);
-    } catch (err) {
-        logger.warn('[PushService] Could not remove the device on sign-out:', err);
-    }
+    if (rememberedEndpoint()) await disable();
 }
 
 /**

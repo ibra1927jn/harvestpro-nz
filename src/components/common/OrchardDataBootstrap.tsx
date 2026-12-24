@@ -15,6 +15,12 @@ import { useHarvestStore } from '@/stores/useHarvestStore';
 import { isWithoutOrchard } from '@/config/orchardAccess';
 import { useTranslation } from '@/i18n';
 
+/**
+ * Último huerto de cada persona en esta página y si falta avisar del cambio. Fuera del
+ * componente: con un cambio de rol se pasa a otra ruta y este se monta de nuevo.
+ */
+let seen: { id: string; orchardId: string; moved: boolean } | null = null;
+
 export const OrchardDataBootstrap = () => {
     const { t } = useTranslation();
     const { appUser, orchardName } = useAuth();
@@ -41,7 +47,10 @@ export const OrchardDataBootstrap = () => {
         const next = { id: appUser.id, orchardId: orchardId ?? '' };
         if (last?.id === next.id && last.orchardId === next.orchardId) return;
         loadedFor.current = next;
-        setMoved(last?.id === next.id && !!last.orchardId && !!next.orchardId);
+        const before = seen?.id === next.id ? seen : null;
+        const isMove = !!before?.orchardId && !!next.orchardId && before.orchardId !== next.orchardId;
+        seen = { ...next, moved: isMove || (before?.orchardId === next.orchardId && before.moved) };
+        setMoved(seen.moved);
         fetchGlobalData(orchardId || undefined);
     }, [appUser?.id, orchardId, fetchGlobalData]);
 
@@ -58,7 +67,10 @@ export const OrchardDataBootstrap = () => {
             <span>{t('sync.orchard_moved', { orchard: orchardName })}</span>
             <button
                 type="button"
-                onClick={() => setMoved(false)}
+                onClick={() => {
+                    if (seen) seen.moved = false;
+                    setMoved(false);
+                }}
                 aria-label={t('common.close')}
                 className="ml-4 shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center rounded hover:bg-sky-200 focus:outline-none focus:ring-2 focus:ring-sky-800"
             >

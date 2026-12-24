@@ -109,6 +109,7 @@ const shared: TranslationDict = {
     'orchards.switch': 'Switch orchard',
     'orchards.select': 'Select Orchard',
     'orchards.available': 'Available orchards',
+    'orchards.switch_failed': 'The orchard was not changed. Check the connection and try again.',
     'orchards.rows_n': '{n} rows',
     'trust.system_status': 'System status',
     'ui.panel': 'Panel',

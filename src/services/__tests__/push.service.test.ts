@@ -116,11 +116,58 @@ describe('pushService', () => {
         expect(push.isRegistered()).toBe(false);
     });
 
+    it('disable() drops the subscription in the browser even if the server never answers', async () => {
+        const push = await load();
+        await push.enable();
+        const sub = current!;
+        remove.mockReturnValue(new Promise(() => {}));
+        void push.disable();
+        await vi.waitFor(() => expect(sub.unsubscribe).toHaveBeenCalled());
+    });
+
+    it('disable() still deletes the row when the browser cannot drop the subscription', async () => {
+        const push = await load();
+        await push.enable();
+        current!.unsubscribe.mockRejectedValue(new Error('busy'));
+        await push.disable();
+        expect(remove).toHaveBeenCalledWith('https://push.example.com/new');
+    });
+
     it('forgetDevice() on sign-out deletes the row of this device', async () => {
         const push = await load();
         localStorage.setItem('harvestpro_push_endpoint', 'https://push.example.com/a');
         await push.forgetDevice();
         expect(remove).toHaveBeenCalledWith('https://push.example.com/a');
+    });
+
+    it('forgetDevice() without signal: the browser drops the subscription, so no notice arrives after signing out', async () => {
+        const push = await load();
+        current = makeSub('https://push.example.com/a');
+        const { unsubscribe } = current;
+        localStorage.setItem('harvestpro_push_endpoint', 'https://push.example.com/a');
+        remove.mockResolvedValue({ error: { message: 'Failed to fetch' } });
+        await push.forgetDevice();
+        expect(unsubscribe).toHaveBeenCalled();
+        expect(push.isRegistered()).toBe(false);
+    });
+
+    it('forgetDevice() with the session refused: the server says nothing and deletes nothing, the browser drops it', async () => {
+        const push = await load();
+        await push.enable([]);
+        const { unsubscribe } = current!;
+        // Sin sesión (o con la cuenta dada de baja) la RLS no borra la fila y no da error
+        await push.forgetDevice();
+        expect(unsubscribe).toHaveBeenCalled();
+        expect(push.isRegistered()).toBe(false);
+    });
+
+    it('forgetDevice() does not wait for a server that never answers', async () => {
+        const push = await load();
+        await push.enable([]);
+        const { unsubscribe } = current!;
+        remove.mockReturnValue(new Promise(() => {}));
+        void push.forgetDevice();
+        await vi.waitFor(() => expect(unsubscribe).toHaveBeenCalled());
     });
 
     it('setMutedTypes() updates this device', async () => {

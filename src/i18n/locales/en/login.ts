@@ -6,6 +6,7 @@ const login: TranslationDict = {
     'login.account_created': 'Account created! Check your email to confirm, then sign in.',
     'login.email_first': 'Enter your email first to reset your password.',
     'login.recovery_sent': 'Recovery email sent. Check your inbox.',
+    'login.link_expired': 'This email link has expired or was already used. If you still need it, use “Forgot your password?” to get a new one.',
     'login.email_failed': 'Failed to send email',
     'login.connecting': 'Connecting to HarvestPro...',
     'login.platform': 'Workforce Management Platform',
