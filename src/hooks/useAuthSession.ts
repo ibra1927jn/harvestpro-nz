@@ -70,14 +70,26 @@ export interface LoadUserResult {
  * Load user profile from DB, resolve role, auto-assign orchard if needed,
  * and set up Sentry + PostHog identification.
  *
+ * fromDevice: solo con la copia guardada en el móvil (sin tocar la red).
  * Returns the built AuthState partial on success, or throws on failure.
  */
-export async function loadUserProfile(userId: string): Promise<{
+export async function loadUserProfile(
+  userId: string,
+  { fromDevice = false }: { fromDevice?: boolean } = {}
+): Promise<{
   stateUpdate: Partial<AuthState>;
   result: LoadUserResult;
+  /** El perfil es la copia del móvil: puede estar anticuado */
+  fromCache: boolean;
 }> {
   // 1. Load user from users table
-  const { data: userData, error: userError } = await authContextRepository.getUserProfile(userId);
+  const {
+    data: userData,
+    error: userError,
+    fromCache = false,
+  } = fromDevice
+    ? { data: await authContextRepository.getCachedProfile(userId), error: null, fromCache: true }
+    : await authContextRepository.getUserProfile(userId);
 
   if (userError || !userData) {
     if (isTransientProfileError(userError)) {
@@ -91,8 +103,9 @@ export async function loadUserProfile(userId: string): Promise<{
 
   // 2. Auto-assign orchard if none — solo roles de empresa / oficina: al personal
   // de campo lo vincula el manager o RRHH (el servidor no deja que se mueva solo)
-  let orchardId = userData?.orchard_id;
-  if (!orchardId && canSwitchOwnOrchard(userData?.role)) {
+  const profile = userData as AppUser;
+  let orchardId: string | null = profile.orchard_id ?? null;
+  if (!orchardId && !fromCache && canSwitchOwnOrchard(profile.role)) {
     orchardId = await authContextRepository.getFirstOrchardId();
     if (orchardId) {
       await authContextRepository.assignOrchard(userId, orchardId);
@@ -100,10 +113,10 @@ export async function loadUserProfile(userId: string): Promise<{
   }
 
   // 3. Role resolution
-  const roleEnum = resolveRole(userData?.role);
+  const roleEnum = resolveRole(profile.role);
   if (!roleEnum) {
     logger.warn(
-      `[useAuthSession] Unknown role "${userData?.role}" for user ${userId}. Access Denied.`
+      `[useAuthSession] Unknown role "${profile.role}" for user ${userId}. Access Denied.`
     );
     throw new Error('Access Denied: You do not have a valid role assigned. Contact Manager.');
   }
@@ -115,18 +128,24 @@ export async function loadUserProfile(userId: string): Promise<{
 
   // 5. Build state update
   const stateUpdate: Partial<AuthState> = {
-    // `user` no se toca aquí: lo pone onAuthStateChange/signIn con session.user
-    appUser: userData as AppUser,
-    currentRole: roleEnum,
-    userName: userData?.full_name || '',
-    userEmail: userData?.email || '',
+    ...profileState(profile, roleEnum, orchardId),
     isAuthenticated: true,
     isSetupComplete: true,
     isLoading: false,
-    orchardId,
-    teamId: userData?.team_id || null,
   };
 
-  return { stateUpdate, result: { userData: userData as AppUser, orchardId } };
+  return { stateUpdate, result: { userData: profile, orchardId }, fromCache };
 }
 
+/** Lo que el estado de sesión copia de la fila de la persona */
+export function profileState(profile: AppUser, role: Role, orchardId: string | null): Partial<AuthState> {
+  return {
+    // `user` no se toca aquí: lo pone onAuthStateChange/signIn con session.user
+    appUser: profile,
+    currentRole: role,
+    userName: profile.full_name || '',
+    userEmail: profile.email || '',
+    orchardId,
+    teamId: profile.team_id || null,
+  };
+}

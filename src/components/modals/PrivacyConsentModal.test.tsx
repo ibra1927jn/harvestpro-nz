@@ -36,8 +36,8 @@ vi.mock('@/utils/logger', () => ({
 describe('PrivacyConsentModal', () => {
   const defaultProps = {
     userId: 'test-user-id-123',
-    userRole: 'runner',
     onConsentGiven: vi.fn(),
+    onLater: vi.fn(),
   };
 
   beforeEach(() => {

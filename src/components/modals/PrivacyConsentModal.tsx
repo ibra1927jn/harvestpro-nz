@@ -22,10 +22,10 @@ import { useTranslation, type TFunction } from '@/i18n';
 interface PrivacyConsentModalProps {
   /** The authenticated user's ID (from auth.users) */
   userId: string;
-  /** The user's role — determines if pickers table also needs updating */
-  userRole: string;
-  /** Called after successful consent recording */
-  onConsentGiven: () => void;
+  /** Called after successful consent recording, with the date that was saved */
+  onConsentGiven: (consentAt: string) => void;
+  /** No se pudo guardar: seguir trabajando y preguntarlo la próxima vez */
+  onLater: () => void;
 }
 
 /**
@@ -45,14 +45,16 @@ function getConsentSections(t: TFunction): Array<{ title: string; body: string }
 
 const PrivacyConsentModal: React.FC<PrivacyConsentModalProps> = ({
   userId,
-  userRole,
   onConsentGiven,
+  onLater,
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
 
   const { t } = useTranslation();
+  // Ya guardado en el registro: un reintento no apunta el mismo consentimiento dos veces
+  const loggedRef = useRef(false);
 
   const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
@@ -70,7 +72,26 @@ const PrivacyConsentModal: React.FC<PrivacyConsentModalProps> = ({
     try {
       const now = new Date().toISOString();
 
-      // 1. Update public.users with consent timestamp
+      // 1. Registro inmutable (privacy_consent_log): es la prueba del consentimiento.
+      // Va primero: antes iba al final y sin mirar el error, y si fallaba quedaba
+      // la fecha en el perfil sin ninguna prueba y ya no se volvía a preguntar.
+      // Sin .select(): un rol con 2FA pendiente puede escribirlo pero no leerlo.
+      if (!loggedRef.current) {
+        const { error: logError } = await supabase.from('privacy_consent_log').insert({
+          user_id: userId,
+          consent_type: 'privacy_policy',
+          policy_version: '1.0',
+          consent_given: true,
+          user_agent: navigator?.userAgent || null,
+        });
+        if (logError) {
+          logger.error('[PrivacyConsent] Failed to write the consent log:', logError);
+          throw new Error(t('privacy.error'));
+        }
+        loggedRef.current = true;
+      }
+
+      // 2. Fecha en el perfil: con ella deja de preguntarse
       const { error: userError } = await supabase
         .from('users')
         .update({ privacy_consent_at: now })
@@ -81,22 +102,8 @@ const PrivacyConsentModal: React.FC<PrivacyConsentModalProps> = ({
         throw new Error(t('privacy.error'));
       }
 
-      // 2. If the user is associated with a picker record, update that too
-      if (['runner', 'team_leader', 'manager'].includes(userRole)) {
-        await supabase.from('pickers').update({ privacy_consent_at: now }).eq('user_id', userId);
-      }
-
-      // 3. Log to immutable audit trail (privacy_consent_log)
-      await supabase.from('privacy_consent_log').insert({
-        user_id: userId,
-        consent_type: 'privacy_policy',
-        policy_version: '1.0',
-        consent_given: true,
-        user_agent: navigator?.userAgent || null,
-      });
-
       logger.info(`[PrivacyConsent] Consent recorded for user ${userId} at ${now}`);
-      onConsentGiven();
+      onConsentGiven(now);
     } catch (err) {
       const message = err instanceof Error ? err.message : t('privacy.error');
       setError(message);
@@ -104,7 +111,7 @@ const PrivacyConsentModal: React.FC<PrivacyConsentModalProps> = ({
     } finally {
       setIsSubmitting(false);
     }
-  }, [userId, userRole, onConsentGiven, t]);
+  }, [userId, onConsentGiven, t]);
 
   // Consentimiento obligatorio: sin Escape, pero el foco no se escapa del diálogo
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -152,9 +159,18 @@ const PrivacyConsentModal: React.FC<PrivacyConsentModalProps> = ({
 
         {/* Error display */}
         {error && (
-          <p role="alert" className="privacy-modal-error">
-            ❌ {error}
-          </p>
+          <div className="privacy-modal-error">
+            <p role="alert">❌ {error}</p>
+            {/* Un fallo al guardarlo no puede dejar a nadie sin trabajar */}
+            <button
+              type="button"
+              data-testid="privacy-consent-later"
+              onClick={onLater}
+              className="mt-2 min-h-[44px] w-full underline"
+            >
+              {t('privacy.later')}
+            </button>
+          </div>
         )}
 
         {/* Accept button */}

@@ -27,7 +27,7 @@ import React, {
 import { supabase } from '../services/supabase';
 import { analytics } from '../config/analytics';
 import { authContextRepository } from '@/repositories/auth-context.repository';
-import { loadUserProfile } from '@/hooks/useAuthSession';
+import { loadUserProfile, type LoadUserResult } from '@/hooks/useAuthSession';
 import { edgeFunctionWarmupService } from '../services/edgeFunctionWarmup.service';
 import { notificationService } from '../services/notification.service';
 import type { AuthState, AuthContextType } from './auth.types';
@@ -79,39 +79,59 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // Evita re-entrada si signOut ya está en curso (doble llamada desde onAuthStateChange)
   const isSigningOutRef = useRef(false);
 
-  // Evita llamadas paralelas a loadUserData (signIn + SIGNED_IN simultáneos):
-  // sin este guard el pool de 15 conexiones se agota en los primeros 300 ms del login
-  const loadUserDataInFlightRef = useRef(false);
+  // Una sola carga a la vez por persona (signIn + SIGNED_IN simultáneos): sin esto el
+  // pool de 15 conexiones se agota en los primeros 300 ms del login. Quien llega
+  // segundo recibe la misma respuesta: antes recibía «sin perfil» y se perdían el
+  // aviso de privacidad y el rol del evento de entrada.
+  const loadInFlightRef = useRef<{ key: string; promise: Promise<LoadUserResult> } | null>(null);
 
-  const loadUserData = async (userId: string) => {
-    if (loadUserDataInFlightRef.current) {
-      logger.warn('[AuthContext] [CONN-TRACE] loadUserData ya está en vuelo — descartando llamada duplicada (protección pool)');
-      return { userData: null, orchardId: null };
-    }
-    loadUserDataInFlightRef.current = true;
+  const loadUserData = (
+    userId: string,
+    options: { fromDevice?: boolean } = {}
+  ): Promise<LoadUserResult> => {
+    const key = `${userId}|${options.fromDevice ? 'device' : 'server'}`;
+    if (loadInFlightRef.current?.key === key) return loadInFlightRef.current.promise;
+    const load = { key, promise: Promise.resolve<LoadUserResult>({ userData: null, orchardId: null }) };
+    // Si entretanto empezó otra carga (otra persona), esta ya no manda
+    const isCurrent = () => loadInFlightRef.current === load;
+    loadInFlightRef.current = load;
+    load.promise = fetchUserData(userId, options, isCurrent).finally(() => {
+      if (isCurrent()) loadInFlightRef.current = null;
+    });
+    return load.promise;
+  };
+
+  const fetchUserData = async (
+    userId: string,
+    { fromDevice = false }: { fromDevice?: boolean },
+    isCurrent: () => boolean
+  ): Promise<LoadUserResult> => {
     try {
       logger.info('[CONN-TRACE] loadUserData start — getUserProfile + getAllOrchards en paralelo');
       // Huertos en paralelo con el perfil: en serie costaban un viaje más (~2 s en 3G)
-      const orchardsPromise = authContextRepository.getAllOrchards().catch(() => []);
-      const { stateUpdate, result } = await loadUserProfile(userId);
+      const orchardsPromise = fromDevice
+        ? Promise.resolve([])
+        : authContextRepository.getAllOrchards().catch(() => []);
+      const { stateUpdate, result, fromCache } = await loadUserProfile(userId, { fromDevice });
       // Si el perfil no tenía huerto se acaba de autoasignar: la lista puede haber cambiado (RLS)
-      const allOrchards = result.userData?.orchard_id
+      const allOrchards = result.userData?.orchard_id || fromCache
         ? await orchardsPromise
         : await authContextRepository.getAllOrchards();
+      if (!isCurrent()) return result;
       updateAuthState({
         ...stateUpdate,
         availableOrchards: allOrchards,
         orchardName: orchardNameFor(allOrchards, stateUpdate.orchardId),
+        // Con la copia del móvil no se sabe si ya aceptó (y sin señal no podría)
+        needsPrivacyConsent: !fromCache && needsPrivacyConsent(result.userData),
       });
       // Warmup de Edge Functions críticas en cuanto hay usuario
       edgeFunctionWarmupService.start(stateUpdate.currentRole);
       return result;
     } catch (error) {
       logger.error('[AuthContext] Critical Error loading user data:', error);
-      updateAuthState(FAILED_PROFILE_LOAD_STATE);
+      if (isCurrent()) updateAuthState(FAILED_PROFILE_LOAD_STATE);
       return { userData: null, orchardId: null };
-    } finally {
-      loadUserDataInFlightRef.current = false;
     }
   };
 
@@ -128,9 +148,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       // BUG-2: guardar el User completo de la sesión
       updateAuthState({ user: data.user, isAuthenticated: true });
       analytics.trackLogin(userData?.role || 'unknown', userData?.orchard_id);
-      if (needsPrivacyConsent(userData)) {
-        updateAuthState({ needsPrivacyConsent: true });
-      }
       return { user: data.user, profile: userData };
     } catch (error) {
       updateAuthState({ isLoading: false });
@@ -232,7 +249,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       <AuthModals
         state={state}
         onReAuthenticated={() => updateAuthState({ needsReAuth: false })}
-        onConsentGiven={() => updateAuthState({ needsPrivacyConsent: false })}
+        onConsentGiven={consentAt => {
+          setState(prev => ({
+            ...prev,
+            needsPrivacyConsent: false,
+            appUser: prev.appUser && { ...prev.appUser, privacy_consent_at: consentAt },
+          }));
+          if (state.appUser) void authContextRepository.rememberConsent(state.appUser.id, consentAt);
+        }}
+        onConsentLater={() => updateAuthState({ needsPrivacyConsent: false })}
       />
     </AuthContext.Provider>
   );

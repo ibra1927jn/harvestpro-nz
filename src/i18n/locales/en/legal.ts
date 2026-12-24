@@ -25,6 +25,7 @@ const legal: TranslationDict = {
     'privacy.scrollToRead': 'Please scroll down to read the full notice',
     'privacy.footer': 'Your consent will be recorded with a timestamp. You may request a copy of this notice at any time.',
     'privacy.error': 'Failed to record consent. Please try again or contact your manager.',
+    'privacy.later': 'Continue and ask me again later',
 };
 
 export default legal;

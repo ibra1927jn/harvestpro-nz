@@ -91,3 +91,9 @@ SET team_leader_id = t.id
 FROM crew c
 JOIN tls t ON t.orchard_id = c.orchard_id AND t.n = c.n % t.total
 WHERE p.id = c.id;
+
+-- Cuentas de prueba con el aviso de privacidad ya aceptado: la app lo enseña a
+-- quien no lo ha aceptado y taparía la pantalla en cada prueba automática.
+UPDATE public.users
+SET privacy_consent_at = now()
+WHERE privacy_consent_at IS NULL AND email LIKE '%@harvestpro.nz';

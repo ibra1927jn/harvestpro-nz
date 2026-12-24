@@ -8,7 +8,7 @@
 import { spawn, type ChildProcess } from 'child_process';
 import { existsSync, mkdirSync, rmSync } from 'fs';
 import { resolve } from 'path';
-import { removeLeftoverPickers } from './db';
+import { acceptPrivacyNotice, removeLeftoverPickers } from './db';
 
 const SHIM_PORT = Number(process.env.MOBILE_FN_SHIM_PORT ?? 54399);
 const FUNCTIONS = [
@@ -57,6 +57,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   mkdirSync(screens, { recursive: true });
   if (existsSync(findings)) rmSync(findings);
   removeLeftoverPickers();
+  acceptPrivacyNotice();
 
   const supabaseUrl = process.env.VITE_SUPABASE_URL ?? 'http://127.0.0.1:54321';
   // MOBILE_FN_SHIM=force: usar el shim aunque el edge runtime funcione (el

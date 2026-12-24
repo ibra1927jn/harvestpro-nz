@@ -6,39 +6,46 @@
 import React from 'react';
 import ReAuthModal from '@/components/modals/ReAuthModal';
 import PrivacyConsentModal from '@/components/modals/PrivacyConsentModal';
+import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { syncService } from '@/services/sync.service';
 import type { AuthState } from '../auth.types';
 
 interface AuthModalsProps {
   state: AuthState;
   onReAuthenticated: () => void;
-  onConsentGiven: () => void;
+  onConsentGiven: (consentAt: string) => void;
+  onConsentLater: () => void;
 }
 
 export const AuthModals: React.FC<AuthModalsProps> = ({
   state,
   onReAuthenticated,
   onConsentGiven,
-}) => (
-  <>
-    {/* R8-Fix2: JWT caducado con datos pendientes */}
-    {state.needsReAuth && state.userEmail && (
-      <ReAuthModal
-        email={state.userEmail}
-        onReAuthenticated={() => {
-          onReAuthenticated();
-          // Reanudar la sincronización tras re-autenticar
-          syncService.processQueue();
-        }}
-      />
-    )}
-    {/* Ley de Privacidad NZ 2020: consentimiento en el primer login */}
-    {state.needsPrivacyConsent && state.user && state.appUser && (
-      <PrivacyConsentModal
-        userId={state.user.id}
-        userRole={state.appUser.role || 'runner'}
-        onConsentGiven={onConsentGiven}
-      />
-    )}
-  </>
-);
+  onConsentLater,
+}) => {
+  const { isOnline } = useNetworkStatus();
+  return (
+    <>
+      {/* R8-Fix2: JWT caducado con datos pendientes */}
+      {state.needsReAuth && state.userEmail && (
+        <ReAuthModal
+          email={state.userEmail}
+          onReAuthenticated={() => {
+            onReAuthenticated();
+            // Reanudar la sincronización tras re-autenticar
+            syncService.processQueue();
+          }}
+        />
+      )}
+      {/* Ley de Privacidad NZ 2020: consentimiento en el primer login. Sin señal no
+          se puede guardar: no tapa la app y vuelve a salir al recuperarla */}
+      {state.needsPrivacyConsent && isOnline && state.appUser && (
+        <PrivacyConsentModal
+          userId={state.appUser.id}
+          onConsentGiven={onConsentGiven}
+          onLater={onConsentLater}
+        />
+      )}
+    </>
+  );
+};
