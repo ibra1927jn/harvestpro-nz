@@ -112,3 +112,27 @@ test.describe('PWA', () => {
     expect(errs.errors.filter(e => e.startsWith('pageerror')), errs.errors.join('\n')).toEqual([]);
   });
 });
+
+test('arranque que no termina: lo dice y deja reintentar (navegador viejo o descarga cortada)', async ({ browser }) => {
+  test.skip(DEV, 'the entry file only has this name in the production build');
+  // Sin service worker: es la primera vez que se abre la app en este móvil
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  await page.route(/\/assets\/index-[^/]+\.js$/, route => route.abort());
+  await page.goto('/login');
+
+  const help = page.getByRole('link', { name: /Try again/ });
+  await expect(page.locator('#splash-screen')).toBeVisible();
+  await expect(help).toBeHidden(); // un arranque normal no lo enseña
+
+  // La espera es una animación CSS: se adelanta en vez de esperar 15 s
+  await page.evaluate(() => document.getAnimations().forEach(a => { if (a.effect?.getComputedTiming().iterations === 1) a.finish(); }));
+  await expect(help).toBeVisible();
+  await expect(page.locator('#splash-screen')).toContainText('Comprueba la señal');
+
+  await page.unroute(/\/assets\/index-[^/]+\.js$/);
+  await help.click();
+  await expect(page.locator('input[type="email"]')).toBeVisible();
+  await expect(page.locator('#splash-screen')).toHaveCount(0);
+  await context.close();
+});

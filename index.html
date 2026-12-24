@@ -62,7 +62,10 @@
     /* Splash Screen */
     #splash-screen {
       position: fixed;
-      inset: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
       z-index: 9999;
       display: flex;
       flex-direction: column;
@@ -118,6 +121,38 @@
       border-radius: 50%;
       animation: splashSpin 0.8s linear infinite;
     }
+
+    /* A los 15 s sin arrancar (navegador viejo o descarga cortada) se dice qué
+       hacer. Solo CSS y un enlace: es para cuando el JavaScript no funciona */
+    .splash-help {
+      visibility: hidden;
+      max-width: 300px;
+      margin: 24px 16px 0;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.55);
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      line-height: 1.4;
+      text-align: center;
+      color: white;
+      animation: splashHelp 0.01s 15s forwards;
+    }
+
+    .splash-help p {
+      margin: 0 0 8px;
+    }
+
+    .splash-help a {
+      display: block;
+      margin-top: 12px;
+      padding: 14px 12px;
+      border-radius: 10px;
+      background: white;
+      color: #3730a3;
+      font-weight: 700;
+      text-decoration: none;
+    }
   </style>
 </head>
 
@@ -130,6 +165,12 @@
     <h1 class="splash-title">HarvestPro</h1>
     <p class="splash-subtitle">New Zealand</p>
     <div class="splash-spinner"></div>
+    <div class="splash-help">
+      <p>Still loading. Check your signal and try again. If it never opens, update your browser.</p>
+      <p lang="es">Sigue cargando. Comprueba la señal y prueba otra vez. Si no abre nunca, actualiza el navegador.</p>
+      <p lang="fr">Chargement en cours. Vérifiez le réseau et réessayez. Si rien ne s'ouvre, mettez à jour le navigateur.</p>
+      <a href="">Try again · Reintentar · Réessayer</a>
+    </div>
   </div>
   <style>
     @keyframes splashPulse {
@@ -141,6 +182,12 @@
 
       50% {
         transform: scale(1.05);
+      }
+    }
+
+    @keyframes splashHelp {
+      to {
+        visibility: visible;
       }
     }
 
