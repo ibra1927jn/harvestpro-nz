@@ -1,6 +1,17 @@
 # HarvestPro NZ — Public REST API Reference (v1)
 
 > **Status (Oct 2026): not usable yet.** The `api-v1` Edge Function exists, but no migration creates the `api_keys` table it authenticates against, so every request fails. The design below is the intended contract.
+>
+> **Fix before enabling it** (review of 24 Dec 2026, `supabase/functions/api-v1/index.ts`):
+>
+> - "Today" is computed in UTC. Until 13:00 NZ time it returns yesterday's attendance, and harvest and payroll start at 13:00. Use the NZ day helpers of `_shared/pay-rules.ts`.
+> - Buckets are read without paging, so a day with more than 1,000 is cut and pays less. Use `_shared/fetch-all-rows.ts`.
+> - A failed read of buckets or prices is answered as 0 buckets and $0. It must be an error.
+> - `/harvest` counts deleted buckets and `/attendance` deleted shifts.
+> - Only `/payroll` checks its scope; `/harvest` and `/attendance` do not.
+> - The orchard id in the address is ignored: another id returns the data of the key's own orchard instead of 404.
+> - The request counter never resets while calls keep coming less than a minute apart.
+> - `/bins` and `/export/mpi` are listed but do not exist.
 
 ## Base URL
 
