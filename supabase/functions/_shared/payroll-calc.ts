@@ -4,7 +4,8 @@
  * close-pay-week (foto de lo que se paga al cerrar la semana), así ambos dan
  * exactamente las mismas cifras.
  */
-import { payForRange, pieceRateOn, nzDateOf, isNZPublicHoliday, minWageFloorOn, PAY_RULES, correctionCovers, companyMinWageOn, contractRateOn, PAY_CONTRACT_STATUSES, type ContractRate, type MinWageSetting, type PayDay, type PickerRangePay } from './pay-rules.ts'
+import { payForRange, pieceRateOn, nzDateOf, isNZPublicHoliday, minWageFloorOn, PAY_RULES, correctionCovers, companyMinWageOn, type MinWageSetting, type PayDay, type PickerRangePay } from './pay-rules.ts'
+import { minWageReader } from './min-wage.ts'
 import { loadDailyPieceRates } from './piece-rates.ts'
 import { fetchAllRows } from './fetch-all-rows.ts'
 import { afterScan, fetchAllAfter } from './fetch-after.ts'
@@ -275,26 +276,8 @@ export async function computePayroll(
         pieceRate: pieceRateOn(dailyRates, e.orchard_id, e.variety, nzDateOf(e.scanned_at), (e.orchard_id ? orchardRates[e.orchard_id] : undefined) ?? companyBucketRate),
     }))
 
-    // Tarifa por hora del contrato: si es mayor que el mínimo, es el mínimo
-    // garantizado de esa persona LOS DÍAS que cubre el contrato (nadie cobra
-    // menos de lo firmado). También los contratos ya terminados: terminar uno el
-    // viernes bajaba al mínimo la semana ya trabajada. Por páginas (con los
-    // terminados se pasa de 1000 filas) y con error si no se pueden leer: antes
-    // se ignoraba y todos cobraban el mínimo sin avisar.
-    const contractsById = new Map<string, ContractRate[]>()
-    try {
-        const contractRows = await fetchAllRows<ContractRate & { employee_id: string }>((from, to) => supabase
-            .from('contracts')
-            .select('employee_id, hourly_rate, hourly_rate_history, start_date, end_date, status, updated_at')
-            // Un contrato borrado no sube el mínimo de nadie
-            .is('deleted_at', null)
-            .in('status', [...PAY_CONTRACT_STATUSES])
-            .order('id').range(from, to))
-        for (const k of contractRows) contractsById.set(k.employee_id, [...(contractsById.get(k.employee_id) ?? []), k])
-    } catch (e) {
-        throw dbFailure('Contracts', e as { message: string; code?: string })
-    }
-    const minWageOf = (id: string, date: string) => Math.max(companyMinWageOn(settingsList, date), contractRateOn(contractsById.get(id) ?? [], date))
+    // Mínimo de cada persona cada día: el de la empresa o la tarifa de su contrato
+    const minWageOf = await minWageReader(settingsList, supabase)
 
     const allRows = restrictToRange(payForRange({
         attendance: attRows,
