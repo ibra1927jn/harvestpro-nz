@@ -25,7 +25,7 @@ const shared: TranslationDict = {
     'rowHistory.none_week': 'No rows assigned this week.',
     'rowHistory.finished': 'Row finished',
     'rowHistory.now': 'now',
-    'rowHistory.offline': 'Row history not available offline',
+    'rowHistory.load_failed': 'Could not load the row history',
     'unclosed.summary_one': '{n} shift from past days with no check-out ({people}). Hours are estimated until fixed.',
     'unclosed.summary_other': '{n} shifts from past days with no check-out ({people}). Hours are estimated until fixed.',
     'unclosed.people_one': '{n} person',

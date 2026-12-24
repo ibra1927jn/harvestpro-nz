@@ -25,7 +25,7 @@ const shared: TranslationDict = {
     'rowHistory.none_week': 'Aucun rang attribué cette semaine.',
     'rowHistory.finished': 'Rang terminé',
     'rowHistory.now': 'maintenant',
-    'rowHistory.offline': 'Historique des rangs indisponible hors ligne',
+    'rowHistory.load_failed': 'Impossible de charger l’historique des rangs',
     'unclosed.summary_one': '{n} poste d’un jour précédent sans départ pointé ({people}). Les heures sont estimées tant que ce n’est pas corrigé.',
     'unclosed.summary_other': '{n} postes de jours précédents sans départ pointé ({people}). Les heures sont estimées tant que ce n’est pas corrigé.',
     'unclosed.people_one': '{n} personne',

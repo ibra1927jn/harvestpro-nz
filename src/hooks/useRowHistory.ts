@@ -2,7 +2,7 @@
  * Historial de filas: por qué filas pasó cada equipo (hoy o esta semana).
  * Se refresca solo cuando cambian las filas activas (tiempo real).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { rowRepository } from '@/repositories/row.repository';
 import { nzMidnight, startOfWeekNZ, todayNZST } from '@/utils/nzst';
@@ -40,22 +40,30 @@ export function useRowHistory(period: RowHistoryPeriod, teamLeaderId?: string) {
     // Cambia cuando se asigna/mueve una fila (llega por tiempo real)
     const activeKey = useHarvestStore(s => s.rowAssignments.map(r => r.id).join(','));
     const [visits, setVisits] = useState<RowVisit[]>([]);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
     const { t } = useTranslation();
+    // De qué es lo que se ve: hoy no se enseña como «esta semana». Solo cuenta la última petición
+    const shownFor = useRef('');
+    const request = useRef(0);
     const load = useCallback(async () => {
         if (!orchardId) return;
+        const mine = ++request.current;
+        const key = `${orchardId}|${period}|${teamLeaderId ?? ''}`;
+        if (shownFor.current !== key) setVisits([]);
+        shownFor.current = key;
         setLoading(true);
         setError(null);
         try {
             const since = period === 'today' ? nzMidnight(todayNZST()) : nzMidnight(startOfWeekNZ());
-            setVisits(await rowRepository.getHistory(orchardId, since, teamLeaderId));
+            const list = await rowRepository.getHistory(orchardId, since, teamLeaderId);
+            if (mine === request.current) setVisits(list);
         } catch (e) {
             logger.warn('[RowHistory] Could not load:', e);
-            setError(t('rowHistory.offline'));
+            if (mine === request.current) setError(t('rowHistory.load_failed'));
         } finally {
-            setLoading(false);
+            if (mine === request.current) setLoading(false);
         }
     }, [orchardId, period, teamLeaderId, t]);
 

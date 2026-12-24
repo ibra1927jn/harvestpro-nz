@@ -25,7 +25,7 @@ const shared: TranslationDict = {
     'rowHistory.none_week': 'Esta semana no hay hileras asignadas.',
     'rowHistory.finished': 'Hilera terminada',
     'rowHistory.now': 'ahora',
-    'rowHistory.offline': 'Historial no disponible sin conexión',
+    'rowHistory.load_failed': 'No se ha podido cargar el historial de filas',
     'unclosed.summary_one': '{n} turno de días pasados sin salida ({people}). Las horas son estimadas hasta corregirlo.',
     'unclosed.summary_other': '{n} turnos de días pasados sin salida ({people}). Las horas son estimadas hasta corregirlo.',
     'unclosed.people_one': '{n} persona',
