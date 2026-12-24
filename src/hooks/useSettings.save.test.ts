@@ -73,8 +73,92 @@ describe('useSettings — handleSave', () => {
         const payload = updateHarvestSettings.mock.calls[0][1] as Record<string, unknown>;
         expect(payload).not.toHaveProperty('variety');
         expect(payload).not.toHaveProperty('piece_rate');
-        expect(payload).toMatchObject({ target_tons: 50, min_wage_rate: 23.95 });
+        // Solo lo que se tocó: antes iban también el mínimo por hora y la hora de inicio de la pantalla
+        expect(payload).toEqual({ target_tons: 50 });
         expect(useHarvestStore.getState().settings.variety).toBeUndefined();
+    });
+
+    // offices-5: dos managers con los ajustes abiertos a la vez
+    describe('dos personas a la vez', () => {
+        const otherSaved = (fields: Record<string, unknown>) =>
+            act(() => useHarvestStore.setState(s => ({ settings: { ...s.settings, ...fields } })));
+
+        it('lo que guarda otra persona llega, y lo que se está escribiendo no se pierde', async () => {
+            const { result } = renderHook(() => useSettings());
+            act(() => result.current.handleChange('target_tons', 55));
+            otherSaved({ shift_start_time: '06:00', target_tons: 60 });
+            expect(result.current.formData.target_tons).toBe(55);
+            expect(result.current.formData.shift_start_time).toBe('06:00');
+            expect(result.current.hasChanges).toBe(true);
+            await act(async () => { await result.current.handleSave(); });
+            expect(updateHarvestSettings).toHaveBeenCalledWith('o1', { target_tons: 55 });
+            // Ya guardado: lo siguiente que llegue vuelve a verse
+            otherSaved({ target_tons: 70 });
+            expect(result.current.formData.target_tons).toBe(70);
+        });
+
+        it('cambiar solo la hora no devuelve la meta ni el mínimo por hora que tenía la pantalla', async () => {
+            const { result } = renderHook(() => useSettings());
+            act(() => result.current.handleChange('shift_start_time', '06:30'));
+            await act(async () => { await result.current.handleSave(); });
+            expect(updateHarvestSettings).toHaveBeenCalledWith('o1', { shift_start_time: '06:30' });
+            expect(useHarvestStore.getState().settings).toMatchObject({ shift_start_time: '06:30', target_tons: 40 });
+        });
+
+        it('lo escrito mientras se guarda sigue pendiente', async () => {
+            let finish: (v: { ok: true }) => void = () => {};
+            updateHarvestSettings.mockReturnValue(new Promise(r => { finish = r; }));
+            const { result } = renderHook(() => useSettings());
+            act(() => result.current.handleChange('target_tons', 50));
+            let saving: Promise<void> = Promise.resolve();
+            act(() => { saving = result.current.handleSave(); });
+            act(() => result.current.handleChange('target_tons', 52));
+            await act(async () => { finish({ ok: true }); await saving; });
+            expect(result.current.formData.target_tons).toBe(52);
+            expect(result.current.hasChanges).toBe(true);
+        });
+
+        it('al cambiar de huerto, lo escrito para el anterior no se queda en el nuevo', () => {
+            const { result } = renderHook(() => useSettings());
+            act(() => result.current.handleChange('target_tons', 55));
+            act(() => useHarvestStore.setState(s => ({ orchard: { id: 'o2', name: 'B' }, settings: { ...s.settings, target_tons: 20 } })));
+            expect([result.current.formData.target_tons, result.current.hasChanges]).toEqual([20, false]);
+        });
+
+        it('un fallo al guardar deja lo escrito para volver a intentarlo', async () => {
+            updateHarvestSettings.mockResolvedValue({ ok: false, reason: 'No connection' });
+            const { result } = renderHook(() => useSettings());
+            act(() => result.current.handleChange('target_tons', 50));
+            await act(async () => { await result.current.handleSave(); });
+            expect([result.current.saveStatus, result.current.saveError]).toEqual(['error', 'No connection']);
+            expect([result.current.formData.target_tons, result.current.hasChanges]).toEqual([50, true]);
+        });
+    });
+
+    it('el mínimo por hora solo lo manda quien puede cambiarlo', async () => {
+        const { result } = renderHook(() => useSettings());
+        act(() => result.current.handleChange('min_wage_rate', 25));
+        act(() => result.current.handleChange('target_tons', 50));
+        await act(async () => { await result.current.handleSave(); });
+        expect(updateHarvestSettings.mock.calls[0][1]).not.toHaveProperty('min_wage_rate');
+
+        for (const role of ['admin', 'hr_admin', 'payroll_admin']) {
+            updateHarvestSettings.mockClear();
+            act(() => useHarvestStore.setState({ currentUser: { id: 'u1', name: 'M', role } as never }));
+            const { result: r } = renderHook(() => useSettings());
+            expect(r.current.canEditMinWage).toBe(true);
+            act(() => r.current.handleChange('min_wage_rate', 25));
+            await act(async () => { await r.current.handleSave(); });
+            expect(updateHarvestSettings).toHaveBeenCalledWith('o1', { min_wage_rate: 25 });
+        }
+    });
+
+    it('el objetivo de cubetas/hora que sube la pantalla sola al mínimo legal también se guarda', async () => {
+        act(() => useHarvestStore.setState(s => ({ settings: { ...s.settings, min_buckets_per_hour: 2 } })));
+        const { result } = renderHook(() => useSettings());
+        act(() => result.current.handleChange('target_tons', 50));
+        await act(async () => { await result.current.handleSave(); });
+        expect(updateHarvestSettings).toHaveBeenCalledWith('o1', { target_tons: 50, min_buckets_per_hour: 4 });
     });
 
     it('setGeneralRate (precio de hoy del editor) no marca cambios y recalcula el mínimo de cubetas/hora', () => {
