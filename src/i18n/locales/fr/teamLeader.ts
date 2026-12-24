@@ -26,8 +26,6 @@ const teamLeader: TranslationDict = {
     'tl.attendance.sr_checked_out': 'Départ de {name} pointé.',
     'tl.attendance.check_in_failed': 'Impossible de pointer l’arrivée',
     'tl.attendance.check_out_failed': 'Impossible de pointer le départ',
-    'tl.attendance.no_signal_check_in': 'Pas de réseau — arrivée non enregistrée. Réessayez quand vous aurez du réseau.',
-    'tl.attendance.no_signal_check_out': 'Pas de réseau — départ non enregistré. Réessayez quand vous aurez du réseau.',
     'tl.home.buckets': 'Seaux',
     'tl.home.pay_est': 'Paie est.',
     'tl.home.tons': 'Tonnes',

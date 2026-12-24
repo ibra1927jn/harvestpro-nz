@@ -7,6 +7,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import DocumentsTab from './DocumentsTab';
 import { hrDocumentsRepository, type HRDocumentRow } from '@/repositories/hr-documents.repository';
 import { useHarvestStore } from '@/stores/useHarvestStore';
+import { userRepository2 } from '@/repositories/user.repository';
 
 vi.mock('@/stores/useHarvestStore', () => ({
     useHarvestStore: vi.fn(),
@@ -103,10 +104,37 @@ describe('DocumentsTab', () => {
 
     it('muestra banner cuando no hay orchardId', async () => {
         (useHarvestStore as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-            (sel: (s: unknown) => unknown) => sel({ orchard: null }),
+            (sel: (s: unknown) => unknown) => sel({ orchard: null, loadState: { team: 'ok' } }),
         );
         render(<DocumentsTab />);
         expect(screen.getByText(/Select an orchard first/)).toBeInTheDocument();
+    });
+
+    it('no orchard because it could not be read: could not load, not "Select an orchard first"', () => {
+        (useHarvestStore as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+            (sel: (s: unknown) => unknown) => sel({ orchard: null, loadState: { team: 'failed' } }),
+        );
+        render(<DocumentsTab />);
+        expect(screen.queryByText(/Select an orchard first/)).toBeNull();
+        expect(screen.getByTestId('could-not-load')).toBeInTheDocument();
+    });
+
+    it('people not read: the documents stay, it says the names are missing and Retry gets them', async () => {
+        vi.spyOn(hrDocumentsRepository, 'listAll').mockResolvedValue([
+            {
+                id: 'd1', orchard_id: 'orchard-1', picker_id: 'p1', user_id: null, contract_id: null,
+                document_type: 'passport', title: 'Passport', storage_path: 'x',
+                file_size_bytes: 100, mime_type: 'application/pdf', expires_at: null, notes: null, uploaded_by: null,
+                uploaded_at: '2026-04-18T00:00:00Z', deleted_at: null,
+            },
+        ]);
+        vi.mocked(userRepository2.getStaff).mockRejectedValueOnce(new Error('500'));
+        render(<DocumentsTab />);
+        expect(await screen.findByRole('alert')).toHaveTextContent(/could not be loaded/);
+        expect(screen.getByTestId('hr-doc-d1')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+        await waitFor(() => expect(screen.getByTestId('hr-doc-d1')).toHaveTextContent('Juan Pérez'));
+        expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('muestra error inline cuando list falla', async () => {

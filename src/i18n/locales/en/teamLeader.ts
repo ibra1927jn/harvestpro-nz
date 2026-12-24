@@ -26,8 +26,6 @@ const teamLeader: TranslationDict = {
     'tl.attendance.sr_checked_out': '{name} checked out.',
     'tl.attendance.check_in_failed': 'Failed to check in',
     'tl.attendance.check_out_failed': 'Failed to check out',
-    'tl.attendance.no_signal_check_in': 'No signal — check-in not saved. Try again when you have signal.',
-    'tl.attendance.no_signal_check_out': 'No signal — check-out not saved. Try again when you have signal.',
     'tl.home.buckets': 'Buckets',
     'tl.home.pay_est': 'Pay Est.',
     'tl.home.tons': 'Tons',

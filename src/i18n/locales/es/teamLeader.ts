@@ -26,8 +26,6 @@ const teamLeader: TranslationDict = {
     'tl.attendance.sr_checked_out': '{name} ha fichado la salida.',
     'tl.attendance.check_in_failed': 'No se pudo fichar la entrada',
     'tl.attendance.check_out_failed': 'No se pudo fichar la salida',
-    'tl.attendance.no_signal_check_in': 'Sin señal — entrada no guardada. Inténtalo cuando tengas señal.',
-    'tl.attendance.no_signal_check_out': 'Sin señal — salida no guardada. Inténtalo cuando tengas señal.',
     'tl.home.buckets': 'Cubetas',
     'tl.home.pay_est': 'Pago est.',
     'tl.home.tons': 'Toneladas',

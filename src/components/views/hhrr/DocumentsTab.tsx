@@ -17,6 +17,8 @@ import {
     type HRDocumentType,
 } from '@/repositories/hr-documents.repository';
 import { useHarvestStore } from '@/stores/useHarvestStore';
+import { useOrchardLoad } from '@/hooks/useOrchardLoad';
+import { NotReadYet, isUnread } from '@/components/common/LoadState';
 import { logger } from '@/utils/logger';
 import { userRepository2, type StaffMember } from '@/repositories/user.repository';
 import { useAuth } from '@/context/AuthContext';
@@ -50,6 +52,9 @@ const DocumentsTab: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [uploadOpen, setUploadOpen] = useState(false);
     const [err, setErr] = useState<string | null>(null);
+    /** El error es de leer (se puede volver a pedir), no de borrar o abrir uno */
+    const [loadFailed, setLoadFailed] = useState(false);
+    const { status: orchardStatus, retry: reloadOrchard } = useOrchardLoad('team');
     // Plantilla de la empresa: a quién pertenece cada documento
     const [staff, setStaff] = useState<StaffMember[]>([]);
     const nameById = useMemo(() => new Map(staff.map(s => [s.id, s.full_name])), [staff]);
@@ -75,13 +80,16 @@ const DocumentsTab: React.FC = () => {
             // RRHH trabaja con toda la empresa (la gente rota entre huertos)
             const [rows, people] = await Promise.all([
                 hrDocumentsRepository.listAll(),
-                userRepository2.getStaff().catch(() => [] as StaffMember[]),
+                userRepository2.getStaff().catch(() => null),
             ]);
             setDocs(rows);
-            setStaff(people);
-            setErr(null);
+            if (people) setStaff(people);
+            // Sin la plantilla los documentos salen, pero sin saber de quién son
+            setLoadFailed(!people);
+            setErr(people ? null : t('hr.load_partial'));
         } catch (e) {
             logger.error('[DocumentsTab] load failed:', e);
+            setLoadFailed(true);
             setErr(e instanceof Error ? e.message : t('hr.docs.load_failed'));
         } finally {
             setLoading(false);
@@ -97,7 +105,7 @@ const DocumentsTab: React.FC = () => {
         try {
             await hrDocumentsRepository.softDelete(doc.id, doc.storage_path);
             setDocs(prev => prev.filter(d => d.id !== doc.id));
-            setErr(null);
+            if (!loadFailed) setErr(null);
         } catch (e) {
             logger.error('[DocumentsTab] delete failed:', e);
             setErr(t('hr.docs.delete_failed', { title: doc.title }));
@@ -115,6 +123,7 @@ const DocumentsTab: React.FC = () => {
     };
 
     if (!orchardId) {
+        if (isUnread(orchardStatus)) return <NotReadYet status={orchardStatus} onRetry={reloadOrchard} />;
         return (
             <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
                 <p className="text-sm font-medium text-amber-800">{t('hr.docs.select_orchard')}</p>
@@ -127,7 +136,7 @@ const DocumentsTab: React.FC = () => {
             {err && (
                 <div role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-red-800 text-sm">
                     {err}
-                    {docs.length === 0 && <button type="button" onClick={() => void reload()} className="min-h-11 px-3 font-bold underline">{t('common.retry')}</button>}
+                    {loadFailed && <button type="button" onClick={() => void reload()} className="min-h-11 px-3 font-bold underline">{t('common.retry')}</button>}
                 </div>
             )}
 
