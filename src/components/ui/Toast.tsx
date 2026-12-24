@@ -10,10 +10,11 @@ interface ToastProps {
     type?: 'success' | 'error' | 'info' | 'warning';
     onClose: () => void;
     className?: string;
+    /** Sin él: 3 s, y más si la frase es larga */
     durationMs?: number;
 }
 
-const Toast: React.FC<ToastProps> = ({ message, announcement, type = 'info', onClose, className = '', durationMs = 3000 }) => {
+const Toast: React.FC<ToastProps> = ({ message, announcement, type = 'info', onClose, className = '', durationMs = Math.max(3000, message.length * 60) }) => {
     const { t } = useTranslation();
     // El toast se monta ya con el texto: se anuncia por las regiones persistentes
     useEffect(() => {

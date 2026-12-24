@@ -49,6 +49,16 @@ describe('Toast', () => {
         expect(onClose).not.toHaveBeenCalled();
     });
 
+    // Cinco líneas en un móvil («…Pide a RR. HH. que la reincorpore antes») no se leen en 3 s
+    it('una frase larga se queda más tiempo', () => {
+        const onClose = vi.fn();
+        render(<Toast message={'x'.repeat(90)} type="error" onClose={onClose} />);
+        vi.advanceTimersByTime(5000);
+        expect(onClose).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1000);
+        expect(onClose).toHaveBeenCalled();
+    });
+
     it('botón close dispara onClose inmediatamente', () => {
         const onClose = vi.fn();
         const { baseElement: container } = render(<Toast message="x" onClose={onClose} />);
