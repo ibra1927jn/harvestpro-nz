@@ -4,6 +4,7 @@
  */
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
+import { searchWords } from '@/utils/searchText';
 import { nzMidnight } from '@/utils/nzst';
 import type { OrchardOverview, OrchardToday, UserRecord } from '@/services/admin.service';
 
@@ -102,8 +103,10 @@ export const adminRepository = {
 
             if (filters?.role) query = query.eq('role', filters.role);
             if (filters?.orchardId) query = query.eq('orchard_id', filters.orchardId);
-            if (filters?.search) {
-                query = query.or(`full_name.ilike.%${filters.search}%,email.ilike.%${filters.search}%`);
+            // Un filtro por palabra (se exigen todas), entre comillas y con % y _ como texto
+            for (const word of searchWords(filters?.search ?? '')) {
+                const pattern = `"%${word.replace(/[\\%_]/g, '\\$&').replace(/[\\"]/g, '\\$&')}%"`;
+                query = query.or(`full_name.ilike.${pattern},email.ilike.${pattern}`);
             }
             return query.range(from, to);
         });

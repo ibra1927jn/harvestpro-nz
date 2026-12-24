@@ -6,7 +6,9 @@
  */
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { adminService, OrchardOverview, UserRecord } from '@/services/admin.service';
+import { translate } from '@/i18n';
 import { logger } from '@/utils/logger';
+import { matchesSearch } from '@/utils/searchText';
 
 export interface UseAdminResult {
     orchards: OrchardOverview[];
@@ -63,12 +65,9 @@ export function useAdmin(): UseAdminResult {
     }, []);
 
     // Se busca en lo ya cargado: así los totales no cambian al escribir
-    const users = useMemo(() => {
-        const q = userSearch.trim().toLowerCase();
-        return (allUsers ?? []).filter(u =>
-            (!roleFilter || u.role === roleFilter)
-            && (!q || (u.full_name ?? '').toLowerCase().includes(q) || (u.email ?? '').toLowerCase().includes(q)));
-    }, [allUsers, roleFilter, userSearch]);
+    const users = useMemo(() => (allUsers ?? []).filter(u =>
+        (!roleFilter || u.role === roleFilter) && matchesSearch(userSearch, u.full_name, u.email),
+    ), [allUsers, roleFilter, userSearch]);
 
     useEffect(() => {
         reload();
@@ -78,15 +77,19 @@ export function useAdmin(): UseAdminResult {
         setActionError(null);
         const success = await adminService.updateUserRole(userId, newRole);
         if (success) reload();
-        else setActionError('Role not changed — please try again');
-    }, [reload]);
+        else {
+            const user = allUsers?.find(u => u.id === userId);
+            setActionError(translate('admin.role_failed', { name: user?.full_name || user?.email || '' }));
+        }
+    }, [reload, allUsers]);
 
     const handleToggleActive = useCallback(async (user: UserRecord) => {
+        setActionError(null);
         const success = user.is_active
             ? await adminService.deactivateUser(user.id)
             : await adminService.reactivateUser(user.id);
         if (success) reload();
-        else setActionError(`${user.full_name}: could not ${user.is_active ? 'deactivate' : 'reactivate'} — please try again`);
+        else setActionError(translate(user.is_active ? 'admin.deactivate_failed' : 'admin.reactivate_failed', { name: user.full_name || user.email }));
     }, [reload]);
 
     return {

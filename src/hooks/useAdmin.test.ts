@@ -27,6 +27,7 @@ vi.mock('@/utils/logger', () => ({
 
 import { useAdmin } from './useAdmin';
 import { adminService } from '@/services/admin.service';
+import { loadLocale, setCurrentLocale } from '@/i18n';
 
 describe('useAdmin', () => {
     beforeEach(() => {
@@ -124,5 +125,35 @@ describe('useAdmin', () => {
         await waitFor(() => expect(result.current.isLoading).toBe(false));
         await result.current.handleToggleActive({ id: 'u3', is_active: false } as any);
         expect(adminService.reactivateUser).toHaveBeenCalledWith('u3');
+    });
+
+    it('finds a person by surname, name and accents (limits-7)', async () => {
+        vi.mocked(adminService.getAllUsers).mockResolvedValue([
+            { id: 'u1', full_name: 'José Ngāta', email: 'jose@x.test', is_active: true, role: 'runner' } as never,
+            { id: 'u2', full_name: 'Ana Singh', email: 'ana@x.test', is_active: true, role: 'runner' } as never,
+        ]);
+        const { result } = renderHook(() => useAdmin());
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        for (const q of ['Ngata, José', 'jose ngata ', 'JOSE@x']) {
+            act(() => result.current.setUserSearch(q));
+            expect(result.current.users.map(u => u.id)).toEqual(['u1']);
+        }
+    });
+
+    it('a change that was not saved is said in the language of the app, with the name', async () => {
+        await loadLocale('es');
+        setCurrentLocale('es');
+        vi.mocked(adminService.updateUserRole).mockResolvedValue(false);
+        vi.mocked(adminService.deactivateUser).mockResolvedValue(false);
+        vi.mocked(adminService.getAllUsers).mockResolvedValue([{ id: 'u1', full_name: 'Ana Singh', email: 'a@x', is_active: true, role: 'runner' } as never]);
+        const { result } = renderHook(() => useAdmin());
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        await act(() => result.current.handleRoleChange('u1', 'manager'));
+        expect(result.current.actionError).toMatch(/Ana Singh.*no/);
+        expect(result.current.actionError).not.toMatch(/please|not changed/);
+        await act(() => result.current.handleToggleActive(result.current.users[0]));
+        expect(result.current.actionError).toMatch(/Ana Singh/);
+        expect(result.current.actionError).not.toMatch(/could not/);
+        setCurrentLocale('en');
     });
 });
