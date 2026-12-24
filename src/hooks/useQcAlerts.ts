@@ -23,23 +23,31 @@ import {
 } from '@/services/qcAlerts';
 import { todayNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
+import { savedCopyAt } from '@/services/savedCopy';
 
 /* ── Inspecciones de hoy (caché compartida) ─────────── */
 
 /** Cada cuánto, como mucho, se vuelve a pedir la lista del día (el resto llega en vivo) */
 export const QC_TODAY_REFRESH_MS = 5 * 60_000;
 
-const todayCache = new Map<string, { at: number; data: QCInspection[]; pending?: Promise<QCInspection[]> }>();
+/** fromCopy: contestó la copia que guarda el móvil (sin señal), no el servidor */
+interface Today { data: QCInspection[]; fromCopy?: boolean }
+const todayCache = new Map<string, Today & { at: number; pending?: Promise<Today> }>();
 
-async function loadToday(orchardId: string, day: string): Promise<QCInspection[]> {
+async function loadToday(orchardId: string, day: string): Promise<Today> {
     const key = `${orchardId}|${day}`;
     const hit = todayCache.get(key);
     if (hit?.pending) return hit.pending;
-    if (hit && Date.now() - hit.at < QC_TODAY_REFRESH_MS) return hit.data;
+    if (hit && Date.now() - hit.at < QC_TODAY_REFRESH_MS) return hit;
     // Import diferido: la campana va en la cabecera de todas las páginas y no
     // debe arrastrar el servicio de QC (ni zod) al bundle inicial
     const pending = import('@/services/qc.service').then(m => m.qcService.getInspections(orchardId, day)).then(
-        data => { todayCache.set(key, { at: Date.now(), data }); return data; },
+        data => {
+            const fromCopy = !!savedCopyAt('qc_inspections');
+            // La copia no cuenta como leída: a la siguiente se pregunta otra vez
+            todayCache.set(key, { at: fromCopy ? 0 : Date.now(), data });
+            return { data, fromCopy };
+        },
         (e: unknown) => { todayCache.delete(key); throw e; },
     );
     todayCache.set(key, { at: hit?.at ?? 0, data: hit?.data ?? [], pending });
@@ -106,8 +114,8 @@ export interface UseQcAlertsResult {
     seen: ReadonlySet<string>;
     /** Inspecciones de hoy del ámbito de quien mira (su equipo o el huerto) */
     todayInspections: QCInspection[];
-    /** ¿Se han podido leer las inspecciones de hoy? Con 'failed', una lista vacía no es «sin avisos» */
-    status: 'loading' | 'ok' | 'failed';
+    /** ¿Se han podido leer las inspecciones de hoy? Con 'failed' o 'stale' (la copia del móvil), una lista vacía no es «sin avisos» */
+    status: 'loading' | 'ok' | 'stale' | 'failed';
     reload: () => void;
     markSeen: (ids: ReadonlyArray<string>) => void;
     markAllSeen: () => void;
@@ -135,7 +143,7 @@ export function useQcAlerts(): UseQcAlertsResult {
         let cancelled = false;
         const run = () => {
             loadToday(orchardId, day)
-                .then(data => { if (!cancelled) { setFetched(data); setStatus('ok'); } })
+                .then(({ data, fromCopy }) => { if (!cancelled) { setFetched(data); setStatus(fromCopy ? 'stale' : 'ok'); } })
                 .catch(e => {
                     logger.warn('[useQcAlerts] could not load today inspections:', e);
                     if (!cancelled) setStatus('failed');

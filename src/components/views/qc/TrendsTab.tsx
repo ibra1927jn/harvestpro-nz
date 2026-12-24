@@ -9,7 +9,8 @@ import { useTranslation } from '@/i18n';
 import { addDaysYMD, todayNZST } from '@/utils/nzst';
 import { formatNZDate } from '@/utils/nzFormat';
 import { gradeLabel } from './gradeLabel';
-import { CouldNotLoad } from '@/components/common/LoadState';
+import { CouldNotLoad, SavedCopyNotice } from '@/components/common/LoadState';
+import { savedCopyAt } from '@/services/savedCopy';
 import { logger } from '@/utils/logger';
 
 interface TrendsTabProps {
@@ -31,15 +32,19 @@ const TrendsTab: React.FC<TrendsTabProps> = ({ orchardId }) => {
   >([]);
   // Un día que no se puede leer no es un día con 0 inspecciones
   const [status, setStatus] = useState<'loading' | 'ok' | 'failed'>('loading');
+  /** Algún día lo contestó la copia que guarda el móvil (sin señal) */
+  const [fromCopy, setFromCopy] = useState(false);
 
   const load = useCallback(async (isCurrent: () => boolean = () => true) => {
     try {
       const results: DayData[] = [];
+      let copy = false;
       // Días de NZ (antes: fecha UTC → por la mañana en NZ "hoy" era ayer)
       const today = todayNZST();
       for (let i = 6; i >= 0; i--) {
         const dateStr = addDaysYMD(today, -i);
         const dist = await qcService.getGradeDistribution(orchardId, dateStr);
+        copy ||= !!savedCopyAt('qc_inspections');
         results.push({
           date: dateStr,
           label: formatNZDate(dateStr, 'weekdayDay'),
@@ -47,6 +52,7 @@ const TrendsTab: React.FC<TrendsTabProps> = ({ orchardId }) => {
         });
       }
       const inspections = await qcService.getInspections(orchardId, today);
+      copy ||= !!savedCopyAt('qc_inspections');
       const map = new Map<
         string,
         { name: string; total: number; aCount: number; rejectCount: number }
@@ -65,6 +71,7 @@ const TrendsTab: React.FC<TrendsTabProps> = ({ orchardId }) => {
       });
       if (!isCurrent()) return;
       setDays(results);
+      setFromCopy(copy);
       setPickerScores(
         Array.from(map.values()).sort((a, b) => {
           const aPct = a.total > 0 ? a.aCount / a.total : 0;
@@ -110,6 +117,7 @@ const TrendsTab: React.FC<TrendsTabProps> = ({ orchardId }) => {
 
   return (
     <div className="space-y-4">
+      {fromCopy && <SavedCopyNotice onRetry={() => load()} />}
       {/* 7-Day Grade Distribution */}
       <div className="bg-white rounded-lg border border-border-light shadow-sm p-5">
         <h3 className="text-sm font-semibold text-text-primary mb-4 flex items-center gap-2">

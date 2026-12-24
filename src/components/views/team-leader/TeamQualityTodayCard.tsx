@@ -47,7 +47,7 @@ export const TeamQualityTodayCard: React.FC = () => {
                     {t('comms.tl_quality_count', { n: todayInspections.length, bad: flagged })}
                 </span>}
             </div>
-            {!unread && status === 'failed' && <SavedCopyNotice onRetry={reload} className="mb-2" />}
+            {!unread && (status === 'failed' || status === 'stale') && <SavedCopyNotice onRetry={reload} className="mb-2" />}
             {unread ? <NotReadYet status={status} onRetry={reload} /> : rows.length === 0 ? (
                 <p className="text-sm text-slate-400">{t('comms.tl_quality_empty')}</p>
             ) : (

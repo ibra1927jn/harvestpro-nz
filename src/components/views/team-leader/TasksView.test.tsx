@@ -28,7 +28,9 @@ vi.mock('@/stores/useHarvestStore', () => {
     const state = {
         crew,
         rowAssignments,
-        bucketRecords: [],
+        // 5 buenas y un rechazo en la fila 3
+        bucketRecords: Array.from({ length: 6 }, (_, i) => ({ id: `b${i}`, row_number: 3, scanned_at: new Date().toISOString(), quality_grade: i === 5 ? 'reject' : 'A' })),
+        rowTargets: { 3: 20 },
         settings: { min_buckets_per_hour: 4 },
         orchard: { id: 'o1', name: 'Sunrise' },
         moveTeamToRow: mockMoveTeamToRow,
@@ -104,6 +106,14 @@ describe('TasksView (team leader map)', () => {
         expect(screen.getByText('2 Pickers')).toBeTruthy();
         expect(screen.queryByText('7')).toBeNull();
         expect(screen.queryByText('1 Pickers')).toBeNull();
+    });
+
+    it('the target of a row is the one of the row, not the buckets per hour of a picker', () => {
+        render(<TasksView />);
+        // 5 de las 20 de esa fila: como en el mapa de arriba (antes, siempre sobre 60 y contando rechazos)
+        expect(screen.getByText('25%')).toBeInTheDocument();
+        // Filas sin objetivo propio: el general del mapa, no los 4 cubos/hora
+        expect(mapProps.last?.targetBucketsPerRow).toBeUndefined();
     });
 
     it('shows the empty state when my team has no rows, even if other teams do', () => {

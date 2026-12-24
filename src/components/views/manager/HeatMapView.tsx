@@ -121,6 +121,8 @@ export const HeatMapView: React.FC = () => {
 
     /* ── Load data ────────────────────────────────────── */
     useEffect(() => {
+        // Con red lenta, la respuesta del periodo (o huerto) anterior llegaba después y se quedaba puesta
+        let current = true;
         const loadData = async () => {
             setLoading(true);
             try {
@@ -133,6 +135,7 @@ export const HeatMapView: React.FC = () => {
                     today,
                     rowTargets
                 );
+                if (!current) return;
 
                 // Filter by selected block if one is chosen
                 let densities = analytics.density_by_row;
@@ -152,12 +155,13 @@ export const HeatMapView: React.FC = () => {
                 });
             } catch (err) {
                 logger.error('[HeatMap] Error loading data:', err);
-                setFailed(true);
+                if (current) setFailed(true);
             } finally {
-                setLoading(false);
+                if (current) setLoading(false);
             }
         };
         loadData();
+        return () => { current = false; };
     }, [dateRange, orchard?.id, selectedBlock, getStartDate, rowTargets, attempt]);
 
     /* ── Close tooltip on outside click ────────────── */

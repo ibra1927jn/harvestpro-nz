@@ -7,6 +7,7 @@ import { useHarvestStore } from '@/stores/useHarvestStore';
 import { rowRepository } from '@/repositories/row.repository';
 import { nzMidnight, startOfWeekNZ, todayNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
+import { savedCopyAt } from '@/services/savedCopy';
 import type { RowVisit } from '@/types';
 import { useTranslation } from '@/i18n';
 
@@ -42,6 +43,8 @@ export function useRowHistory(period: RowHistoryPeriod, teamLeaderId?: string) {
     const [visits, setVisits] = useState<RowVisit[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    /** Sin señal: contestó la copia que guarda el móvil */
+    const [fromCopy, setFromCopy] = useState(false);
 
     const { t } = useTranslation();
     // De qué es lo que se ve: hoy no se enseña como «esta semana». Solo cuenta la última petición
@@ -58,7 +61,7 @@ export function useRowHistory(period: RowHistoryPeriod, teamLeaderId?: string) {
         try {
             const since = period === 'today' ? nzMidnight(todayNZST()) : nzMidnight(startOfWeekNZ());
             const list = await rowRepository.getHistory(orchardId, since, teamLeaderId);
-            if (mine === request.current) setVisits(list);
+            if (mine === request.current) { setVisits(list); setFromCopy(!!savedCopyAt('row_assignments')); }
         } catch (e) {
             logger.warn('[RowHistory] Could not load:', e);
             if (mine === request.current) setError(t('rowHistory.load_failed'));
@@ -75,5 +78,5 @@ export function useRowHistory(period: RowHistoryPeriod, teamLeaderId?: string) {
         return groupByTeam(visits, nameOf);
     }, [visits, crew]);
 
-    return { teams, loading, error, reload: load };
+    return { teams, loading, error, fromCopy, reload: load };
 }

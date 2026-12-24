@@ -7,10 +7,14 @@ vi.mock('@/repositories/row.repository', () => ({ rowRepository: { getHistory } 
 const store = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock('@/stores/useHarvestStore', () => ({ useHarvestStore: (sel: (s: unknown) => unknown) => sel(store.value) }));
 
+const copy = vi.hoisted(() => ({ at: null as number | null }));
+vi.mock('@/services/savedCopy', async importOriginal => ({ ...(await importOriginal<typeof import('@/services/savedCopy')>()), savedCopyAt: () => copy.at }));
+
 import RowHistory from './RowHistory';
 
 const visit = { id: 'v1', row_number: 42, side: 'north', team_leader_id: 'tl1', status: 'active', assigned_at: '2026-10-13T07:00:00+13:00', ended_at: null };
 beforeEach(() => {
+    copy.at = null;
     getHistory.mockReset().mockResolvedValue([visit]);
     store.value = { orchard: { id: 'o1' }, crew: [], rowAssignments: [], loadState: { team: 'ok' } };
 });
@@ -32,6 +36,16 @@ describe('RowHistory', () => {
         fireEvent.click(screen.getByRole('button', { name: 'This week' }));
         await screen.findByText('Could not load the row history');
         expect(screen.queryByText(/42/)).toBeNull();
+    });
+
+    it('answered with the copy the phone keeps: said, with a retry', async () => {
+        copy.at = Date.now() - 3_600_000;
+        render(<RowHistory teamLeaderId="tl1" />);
+        await screen.findAllByText(/42/);
+        expect(screen.getByTestId('saved-copy')).toBeInTheDocument();
+        copy.at = null;
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        await waitFor(() => expect(screen.queryByTestId('saved-copy')).toBeNull());
     });
 
     it('orchard not known yet: does not say no row was worked', async () => {
