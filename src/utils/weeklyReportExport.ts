@@ -27,7 +27,7 @@ import { startOfWeekNZ, todayNZST } from '@/utils/nzst';
 import { formatNZDate } from '@/utils/nzFormat';
 import { bucketsToTons } from '@/services/harvestMetrics/buckets';
 import { round2 } from '@/services/harvestMetrics/pay';
-import { escapeCsvCell, escapeHtml } from '@/utils/escape';
+import { CSV_BOM, escapeCsvCell, escapeHtml } from '@/utils/escape';
 
 interface CrewMember {
     id: string;
@@ -81,7 +81,7 @@ export function exportCSV(ctx: ExportContext): void {
         ].join(',');
     });
     const csv = [headers.join(','), ...rows].join('\n');
-    downloadBlob(csv, 'text/csv;charset=utf-8;', `harvest_report_${dateStamp()}.csv`);
+    downloadBlob(CSV_BOM + csv, 'text/csv;charset=utf-8;', `harvest_report_${dateStamp()}.csv`);
 }
 
 // ═══════════════════════════════════════════

@@ -9,7 +9,7 @@ import { auditRepository, type AuditAction, type AuditExportRow, type AuditFilte
 import { useTranslation } from '@/i18n';
 import { addDaysYMD, todayNZST, toNZST } from '@/utils/nzst';
 import { formatNZDate, formatNZNumber } from '@/utils/nzFormat';
-import { escapeCsvCell } from '@/utils/escape';
+import { CSV_BOM, escapeCsvCell } from '@/utils/escape';
 import { logger } from '@/utils/logger';
 
 /** Tablas con registro automático (trigger log_audit_trail) */
@@ -34,7 +34,7 @@ function downloadCSV(rows: AuditExportRow[]): void {
         ['Date (NZ time)', 'User', 'Action', 'Table', 'Record ID'],
         ...rows.map(r => [nzStamp(r.created_at), r.user_email || 'System', r.action, r.table_name, r.record_id || 'N/A']),
     ];
-    const blob = new Blob([lines.map(line => line.map(escapeCsvCell).join(',')).join('\n')], { type: 'text/csv' });
+    const blob = new Blob([CSV_BOM, lines.map(line => line.map(escapeCsvCell).join(',')).join('\n')], { type: 'text/csv' });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

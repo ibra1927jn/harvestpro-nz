@@ -79,6 +79,9 @@ describe('AuditLogViewer', () => {
     const text = await new Promise<string>(resolve => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.readAsText(files[0]); });
     expect(text.split('\n')).toHaveLength(3);
     expect(text).toContain('2026-12-17 14:34:05');
+    // Marca UTF-8 para Excel: se miran los bytes, el texto leído ya no la lleva
+    const start = await new Promise<number[]>(resolve => { const r = new FileReader(); r.onload = () => resolve([...new Uint8Array(r.result as ArrayBuffer)]); r.readAsArrayBuffer(files[0].slice(0, 3)); });
+    expect(start).toEqual([0xef, 0xbb, 0xbf]);
   });
 
   it('says when the file does not reach the oldest changes, and when it could not be made', async () => {

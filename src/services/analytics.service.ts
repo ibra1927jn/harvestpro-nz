@@ -9,7 +9,7 @@ import { translate } from '@/i18n';
 import { computePerPicker, type ContractRates } from './harvestMetrics/perPicker';
 import { countsAsBucket, tonsToBuckets } from './harvestMetrics/buckets';
 import { isNZPublicHoliday, nzDateOf, PAY_RULES, round2 } from './harvestMetrics/pay';
-import { escapeCsvCell } from '@/utils/escape';
+import { CSV_BOM, escapeCsvCell } from '@/utils/escape';
 import { AnalyticsTrendsService, analyticsTrendsService } from './analytics-trends.service';
 
 interface ReportRow {
@@ -184,7 +184,7 @@ class AnalyticsService extends AnalyticsTrendsService {
      * Trigger browser download of CSV
      */
     downloadCSV(csvContent: string, filename: string): void {
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const blob = new Blob([CSV_BOM, csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.setAttribute('href', url);

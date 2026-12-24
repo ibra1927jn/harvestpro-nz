@@ -15,6 +15,13 @@ export function escapeHtml(value: unknown): string {
 }
 
 /**
+ * Marca UTF-8 al principio de los CSV que la gente abre con doble clic: sin ella
+ * Excel para Windows estropea Māhina o Núñez. Va al crear el fichero, no en el
+ * texto; Xero y PaySauce (se suben tal cual) no la llevan.
+ */
+export const CSV_BOM = '\ufeff';
+
+/**
  * Celda de CSV: comillas si hace falta y, si el texto empieza como una fórmula,
  * un apóstrofo delante para que Excel o Sheets no la ejecuten. Los números se
  * dejan tal cual (un importe negativo no es una fórmula).
