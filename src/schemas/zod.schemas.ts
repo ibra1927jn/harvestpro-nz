@@ -175,6 +175,16 @@ export const LeaveRequestSchema = z.object({
 
 export type ValidatedLeaveRequest = z.infer<typeof LeaveRequestSchema>;
 
+/** Quién está de permiso un día (pase de lista, Equipos, Nómina): sin motivo ni nota */
+export const LeaveOnDaySchema = LeaveRequestSchema
+    .pick({ id: true, picker_id: true, start_date: true, end_date: true, half_day: true, status: true })
+    .extend({
+        /** Solo si se pidió (Nómina) */
+        type: z.enum(LEAVE_TYPES).optional(),
+    });
+
+export type ValidatedLeaveOnDay = z.infer<typeof LeaveOnDaySchema>;
+
 // ─── Utilities ──────────────────────────────────
 
 /**

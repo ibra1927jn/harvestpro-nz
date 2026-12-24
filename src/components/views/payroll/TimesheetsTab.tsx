@@ -20,21 +20,22 @@ export const TimesheetsTab: React.FC<{ orchardId?: string }> = ({ orchardId }) =
     const [isLoading, setIsLoading] = useState(true);
     const { t } = useTranslation();
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-    // Ausencias aprobadas de hoy: se marcan (el pago de la ausencia lo hace el programa de nóminas)
-    const leaveToday = useLeaveOnDay(orchardId);
+    // Ausencias aprobadas de hoy: se marcan (el pago de la ausencia lo hace el programa de nóminas).
+    // El tipo, solo a Nómina, RRHH y admin: al manager le basta con saber quién falta
+    const withType = useHarvestStore(s => ['payroll_admin', 'hr_admin', 'admin'].includes(s.currentUser?.role ?? ''));
+    const leaveToday = useLeaveOnDay(orchardId, { withType });
     const crew = useHarvestStore(s => s.crew);
     const leaveBadge = (pickerId: string) => {
         const leave = leaveToday.get(pickerId);
         return leave ? (
             <span data-testid={`ts-on-leave-${pickerId}`} className="ml-2 text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
-                {t('comms.on_leave_type', { type: t(`leave.type.${leave.type}`) })}
+                {leave.type ? t('comms.on_leave_type', { type: t(`leave.type.${leave.type}`) }) : t('comms.on_leave')}
             </span>
         ) : null;
     };
     const onLeaveNames = [...leaveToday.values()].map(l => ({
         id: l.picker_id,
-        type: l.type,
-        halfDay: l.half_day,
+        detail: [l.type && t(`leave.type.${l.type}`), l.half_day && t('hr.agenda.half_day')].filter(Boolean).join(' · '),
         name: (Array.isArray(crew) ? crew : []).find(p => p.id === l.picker_id)?.name || timesheets.find(ts => ts.picker_id === l.picker_id)?.picker_name || '—',
     }));
     // Rechazo en curso: id de la hoja y motivo que se está escribiendo
@@ -147,7 +148,7 @@ export const TimesheetsTab: React.FC<{ orchardId?: string }> = ({ orchardId }) =
                         {t('comms.ts_on_leave_title', { n: onLeaveNames.length })}
                     </p>
                     <p className="text-xs text-amber-800 mt-1">
-                        {onLeaveNames.map(p => `${p.name} (${t(`leave.type.${p.type}`)}${p.halfDay ? ` · ${t('hr.agenda.half_day')}` : ''})`).join(', ')}
+                        {onLeaveNames.map(p => p.detail ? `${p.name} (${p.detail})` : p.name).join(', ')}
                     </p>
                     <p className="text-[11px] text-amber-700/80 mt-1">{t('comms.ts_on_leave_hint')}</p>
                 </div>

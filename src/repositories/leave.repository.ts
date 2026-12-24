@@ -11,6 +11,11 @@ import type { NewLeaveRequest } from '@/schemas/zod.schemas';
 // Un solo literal: el tipado de supabase-js no entiende una cadena concatenada
 const COLUMNS = 'id, orchard_id, picker_id, type, start_date, end_date, half_day, reason, status, requested_by, decided_by, decided_at, decision_note, created_at, updated_at';
 
+// Quién falta y qué días: lo que necesitan el pase de lista y Equipos. El tipo solo
+// lo pide Nómina; el motivo y la nota de RRHH no salen de aquí
+const DAY_COLUMNS = 'id, picker_id, start_date, end_date, half_day, status';
+const DAY_COLUMNS_WITH_TYPE = 'id, picker_id, start_date, end_date, half_day, status, type';
+
 /** Fila tal cual llega de la BD (se valida con Zod en el servicio) */
 export type LeaveRequestRow = Record<string, unknown>;
 
@@ -30,6 +35,22 @@ export const leaveRepository = {
                 .gte('end_date', from);
             if (orchardId) query = query.eq('orchard_id', orchardId);
             return query.order('id').range(start, end);
+        });
+    },
+
+    /** Ausencias aprobadas que cubren un día en un huerto, sin motivo ni nota */
+    async listOnDay(ymd: string, orchardId: string, withType = false): Promise<LeaveRequestRow[]> {
+        return fetchAllRows<LeaveRequestRow>((start, end) => {
+            const table = supabase.from('leave_requests');
+            const query = withType ? table.select(DAY_COLUMNS_WITH_TYPE) : table.select(DAY_COLUMNS);
+            return query
+                .eq('orchard_id', orchardId)
+                .eq('status', 'approved')
+                .is('deleted_at', null)
+                .lte('start_date', ymd)
+                .gte('end_date', ymd)
+                .order('id')
+                .range(start, end);
         });
     },
 

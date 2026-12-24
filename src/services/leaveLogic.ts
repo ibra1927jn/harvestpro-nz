@@ -5,6 +5,7 @@
 import type { ValidatedLeaveRequest } from '@/schemas/zod.schemas';
 
 type LeaveRequest = ValidatedLeaveRequest;
+type LeaveDates = Pick<LeaveRequest, 'picker_id' | 'status' | 'start_date' | 'end_date'>;
 type LeaveType = LeaveRequest['type'];
 
 /** ¿La ausencia cubre esa fecha (YYYY-MM-DD)? */
@@ -24,9 +25,9 @@ export function onLeaveOn(leaves: ReadonlyArray<LeaveRequest>, ymd: string): Set
     return out;
 }
 
-/** La ausencia aprobada de cada persona ese día (para enseñar el tipo) */
-export function leaveByPickerOn(leaves: ReadonlyArray<LeaveRequest>, ymd: string): Map<string, LeaveRequest> {
-    const out = new Map<string, LeaveRequest>();
+/** La ausencia aprobada de cada persona ese día */
+export function leaveByPickerOn<T extends LeaveDates>(leaves: ReadonlyArray<T>, ymd: string): Map<string, T> {
+    const out = new Map<string, T>();
     for (const l of leaves) {
         if (l.status === 'approved' && leaveCoversDate(l, ymd) && !out.has(l.picker_id)) out.set(l.picker_id, l);
     }

@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockListInRange = vi.fn();
 const mockListByPerson = vi.fn();
+const mockListOnDay = vi.fn();
 const mockInsert = vi.fn();
 const mockSetStatus = vi.fn();
 
@@ -12,6 +13,7 @@ vi.mock('@/repositories/leave.repository', () => ({
     leaveRepository: {
         listInRange: (...a: unknown[]) => mockListInRange(...a),
         listByPerson: (...a: unknown[]) => mockListByPerson(...a),
+        listOnDay: (...a: unknown[]) => mockListOnDay(...a),
         insert: (...a: unknown[]) => mockInsert(...a),
         setStatus: (...a: unknown[]) => mockSetStatus(...a),
     },
@@ -63,6 +65,14 @@ describe('pure helpers', () => {
 });
 
 describe('leaveService', () => {
+    it('listOnDay reads rows without type, reason or note, and drops them if they come', async () => {
+        const day = { id: UUID, picker_id: UUID3, start_date: '2026-10-20', end_date: '2026-10-22', half_day: false, status: 'approved' };
+        mockListOnDay.mockResolvedValue([{ ...day, reason: 'private', decision_note: 'private' }]);
+        const out = await leaveService.listOnDay('2026-10-21', UUID2);
+        expect(mockListOnDay).toHaveBeenCalledWith('2026-10-21', UUID2, false);
+        expect(out).toEqual([day]);
+    });
+
     it('listInRange validates rows and drops invalid ones', async () => {
         mockListInRange.mockResolvedValue([row(), { id: 'bad' }]);
         const out = await leaveService.listInRange('2026-10-01', '2026-10-31', UUID2);

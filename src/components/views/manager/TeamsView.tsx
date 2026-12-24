@@ -41,7 +41,7 @@ const TeamsView: React.FC<TeamsViewProps> = ({
     const [search, setSearch] = useState('');
     const [isAddTeamLeaderModalOpen, setIsAddTeamLeaderModalOpen] = useState(false);
     const [showImportCSV, setShowImportCSV] = useState(false);
-    // Ausencias aprobadas de hoy: «De permiso (tipo)» en cada persona
+    // Ausencias aprobadas de hoy: «De permiso» en cada persona, sin el tipo
     const leaveToday = useLeaveOnDay(orchardId);
 
     const { toast, showToast, hideToast } = useToast();
@@ -176,7 +176,6 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                                                 <PresenceBadge
                                                     testId={`presence-${p.id}`}
                                                     presence={presenceOf(p, leaveToday.has(p.id))}
-                                                    leaveTypeLabel={leaveToday.get(p.id) ? t(`leave.type.${leaveToday.get(p.id)!.type}`) : undefined}
                                                 />
                                             </span>
                                         </button>
