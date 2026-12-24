@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 // ── Mocks ────────────────────────────────────────────
 vi.mock('@/context/AuthContext', () => ({
@@ -74,6 +74,7 @@ vi.mock('@/components/ui/ThemeToggle', () => ({
 }));
 
 import HHRR from './HHRR';
+import { loadHRDashboard } from '@/services/hhrr.service';
 
 describe('HHRR Page', () => {
     it('shows loading skeleton initially', () => {
@@ -102,6 +103,19 @@ describe('HHRR Page', () => {
         expect(employees.length).toBeGreaterThan(0);
         expect(screen.getAllByText('Contracts').length).toBeGreaterThan(0);
         expect(screen.getAllByText('Payroll').length).toBeGreaterThan(0);
+    });
+
+    // Sin red salía «0 personas» y «sin visados por caducar» como si fuera verdad
+    it('if the data could not be read it says so instead of showing zeros, and retries', async () => {
+        vi.mocked(loadHRDashboard).mockRejectedValueOnce(new Error('Failed to fetch'));
+        render(<HHRR />);
+        expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the HR data. Check the connection and try again.');
+        expect(screen.queryByText('Active Workers')).toBeNull();
+        expect(screen.queryByTestId('employees-tab')).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(await screen.findByText('42')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('shows employees tab as default', async () => {

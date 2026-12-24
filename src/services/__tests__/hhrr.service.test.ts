@@ -12,9 +12,11 @@ import {
   fetchEmployees,
   fetchPayroll,
   fetchComplianceAlerts,
+  loadHRDashboard,
   changeContract,
 } from '../hhrr.service';
 import { contractRepository2 } from '@/repositories/contract.repository';
+import { userRepository2 } from '@/repositories/user.repository';
 import { supabase } from '../supabase';
 
 // =============================================
@@ -373,5 +375,12 @@ describe('changeContract', () => {
     await changeContract('c-1', { status: 'active', end_date: '2027-04-30' });
     expect(updateOne).toHaveBeenLastCalledWith('c-1', { status: 'active', end_date: '2027-04-30' });
     expect(terminate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('loadHRDashboard', () => {
+  it('fails when the staff list cannot be read, instead of answering with an empty company', async () => {
+    vi.spyOn(userRepository2, 'getStaff').mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(loadHRDashboard()).rejects.toThrow('Failed to fetch');
   });
 });
