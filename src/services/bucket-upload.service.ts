@@ -8,12 +8,13 @@
  * - Un rechazo definitivo (semana cerrada, tarjeta desconocida) se aparta con
  *   su motivo en vez de reintentarlo para siempre.
  *
- * HarvestSyncBridge decide cuándo llamarla (temporizador, vuelta de la red).
+ * bucketLane decide cuándo (HarvestSyncBridge lo arranca y le avisa de lo nuevo).
  */
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { offlineService } from './offline.service';
 import { isRefusedForOrchard, isWaitingForToken, OTHER_ORCHARD } from './sync-queue/queueOwner';
+import { createSendLane } from './sync-queue/sendLane';
 import { logger } from '@/utils/logger';
 
 export const BUCKET_BATCH_SIZE = 50;
@@ -52,6 +53,9 @@ export type UploadOutcome = 'idle' | 'offline' | 'done' | 'retry';
  * Lanza si la petición falla (sin red, 5xx, timeout): lo pendiente sigue pendiente.
  */
 export async function uploadPendingBuckets(): Promise<UploadOutcome> {
+    // Lo recién escaneado, primero en el móvil: si no cabe se retira con «no guardado» y se
+    // escanea otra vez; enviarla además serían dos cubetas
+    await offlineService.whenAllWritten();
     const { buckets, markAsSynced, markAsFailed } = useHarvestStore.getState();
     const pending = buckets.filter(b => !b.synced && !b.failed);
 
@@ -106,3 +110,12 @@ export async function uploadPendingBuckets(): Promise<UploadOutcome> {
     offlineService.cleanupSynced().catch(e => logger.error('[Upload] Cleanup failed:', e));
     return anyRetry ? 'retry' : 'done';
 }
+
+/** El carril de las cubetas. Parado mientras no hay nadie dentro */
+export const bucketLane = createSendLane(async () => {
+    const outcome = await uploadPendingBuckets();
+    // Con red, «offline» es que falta renovar el token
+    const failed = outcome === 'retry' || (outcome === 'offline' && navigator.onLine);
+    return { sent: outcome === 'done' ? 1 : 0, remaining: failed ? 1 : 0, failed };
+}, 5_000);
+bucketLane.stop();

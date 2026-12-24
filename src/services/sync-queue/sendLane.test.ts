@@ -5,7 +5,7 @@ import { createSendLane, NEW_WORK_MS, RETRY_BASE_MS, RETRY_MAX_MS, type PassResu
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
 const done: PassResult = { sent: 1, remaining: 0 };
-const stuck: PassResult = { sent: 0, remaining: 1 };
+const stuck: PassResult = { sent: 0, remaining: 1, failed: true };
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -36,6 +36,19 @@ describe('createSendLane', () => {
     const waits = at.slice(1).map((t, i) => t - at[i]);
     expect(waits.slice(0, 6)).toEqual([15_000, 30_000, 60_000, 120_000, 240_000, RETRY_MAX_MS]);
     expect(Math.max(...waits)).toBe(RETRY_MAX_MS);
+  });
+
+  it.each(['send', 'soon'] as const)('after a failed attempt there is always a pause, whatever was asked meanwhile (%s)', async ask => {
+    const answers: ((r: PassResult) => void)[] = [];
+    const pass = vi.fn(() => new Promise<PassResult>(r => { answers.push(r); }));
+    const lane = createSendLane(pass);
+    void lane.send();
+    void lane[ask]();
+    answers[0](stuck); // medio minuto sin respuesta
+    await wait(RETRY_BASE_MS - 1);
+    expect(pass).toHaveBeenCalledTimes(1);
+    await wait(1);
+    expect(pass).toHaveBeenCalledTimes(2);
   });
 
   it('a pass that breaks (phone database closed, no signal) is tried again too', async () => {
@@ -81,7 +94,16 @@ describe('createSendLane', () => {
       expect(pass).toHaveBeenCalledTimes(2);
     });
 
-    it('with signal it goes at once, and what comes in the next seconds goes together', async () => {
+    it('goes at once if nothing has been sent lately', async () => {
+      const pass = vi.fn(async () => ({ sent: 0, remaining: 0 }));
+      const lane = createSendLane(pass, 5_000);
+      await lane.send(); // al entrar no había nada
+      lane.soon();
+      await wait(0);
+      expect(pass).toHaveBeenCalledTimes(2);
+    });
+
+    it('with signal, what comes in the next seconds goes together', async () => {
       const pass = vi.fn(async () => done);
       const lane = createSendLane(pass, 5_000);
       lane.soon();
@@ -104,7 +126,7 @@ describe('createSendLane', () => {
     });
   });
 
-  it('stopped: not one more attempt, not even after the pass that was running', async () => {
+  it('stopped: not one more attempt, not even after the pass that was running, until it starts again', async () => {
     let fail = (): void => undefined;
     const pass = vi.fn(() => new Promise<PassResult>((_, reject) => { fail = () => reject(new Error('Failed to fetch')); }));
     const lane = createSendLane(pass);
@@ -112,7 +134,10 @@ describe('createSendLane', () => {
     lane.stop();
     fail();
     lane.soon();
+    expect(await lane.send()).toBe(0);
     await wait(RETRY_MAX_MS);
     expect(pass).toHaveBeenCalledTimes(1);
+    lane.start();
+    expect(pass).toHaveBeenCalledTimes(2);
   });
 });

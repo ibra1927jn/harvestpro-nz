@@ -54,14 +54,15 @@ export const syncService = {
     await Promise.all([changes.send(), photos.send()]);
   },
 
-  // Interno: una pasada por la cola, o por la parte de un carril (con el cerrojo ya cogido)
-  async _doProcessQueue(takes?: (item: QueuedSyncItem) => boolean) {
+  // Interno: una pasada por la cola, o por la parte de un carril (con el cerrojo ya
+  // cogido). Devuelve si algo no pasó
+  async _doProcessQueue(takes?: (item: QueuedSyncItem) => boolean): Promise<boolean> {
     // Import diferido: los procesadores (~10 KB) no hacen falta para abrir la app
     const pass = await import('./sync-queue/runQueuePass').catch(e => {
       logger.warn('[SyncService] The queue code could not be loaded, will retry:', e);
       return null;
     });
-    await pass?.runQueuePass(this, takes);
+    return pass ? pass.runQueuePass(this, takes) : true;
   },
 
   /**
@@ -131,16 +132,16 @@ export const syncService = {
 /** Un carril de la cola con su cerrojo entre pestañas (Web Locks) */
 function queueLane(lock: string, takes: (item: QueuedSyncItem) => boolean): SendLane {
   const pass = async (): Promise<PassResult> => {
-    await syncService._doProcessQueue(takes);
+    const failed = await syncService._doProcessQueue(takes);
     const left = (await db.sync_queue.count()) > 0 ? await db.sync_queue.filter(takes).count() : 0;
-    return { sent: 0, remaining: isOnline() ? left : 0 };
+    return { sent: 0, remaining: isOnline() ? left : 0, failed };
   };
   return createSendLane(async () => {
     if (!('locks' in navigator)) return pass();
     return navigator.locks.request(lock, { ifAvailable: true }, async held => {
       if (held) return pass();
       logger.info('[SyncService] Another tab is already syncing. Looking again later.');
-      return { sent: 0, remaining: 1 };
+      return { sent: 0, remaining: 1, failed: true };
     });
   });
 }

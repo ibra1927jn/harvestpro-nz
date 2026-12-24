@@ -1,62 +1,38 @@
-import { useEffect, useRef, useCallback } from 'react';
-import { uploadPendingBuckets } from '@/services/bucket-upload.service';
-import { logger } from '@/utils/logger';
+import { useEffect } from 'react';
+import { bucketLane } from '@/services/bucket-upload.service';
+import { sendEverything } from '@/services/sendNow';
+import { useHarvestStore } from '@/stores/useHarvestStore';
+import type { ScannedBucket } from '@/stores/storeTypes';
 
-const BASE_DELAY = 5_000; // 5 segundos
-const MAX_DELAY = 300_000; // tope 5 minutos
+const waiting = (buckets: ScannedBucket[]): number => buckets.filter(b => !b.synced && !b.failed).length;
 
 /**
- * Sube las cubetas escaneadas sin conexión (ver bucket-upload.service).
+ * Cuándo se envía lo que espera en el móvil, mientras hay alguien dentro.
  *
- * Sin conexión no intenta nada; al volver la conexión sube al momento. Si algo
- * queda para reintentar (fallo de red, servidor caído) espera cada vez más,
- * con un tope de 5 minutos.
+ * Las cubetas, al entrar, al volver la conexión y al escanear; lo que no pasa se repite
+ * solo, esperando cada vez más (sendLane). Con señal floja nada avisa de que ha mejorado:
+ * al desbloquear el móvil sale todo sin esperar.
  */
 export const HarvestSyncBridge = () => {
-    const retryDelay = useRef(BASE_DELAY);
-    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const running = useRef(false);
-    const syncRef = useRef<(() => Promise<void>) | null>(null);
-
-    const scheduleNext = useCallback(() => {
-        if (timerRef.current) clearTimeout(timerRef.current);
-        timerRef.current = setTimeout(() => {
-            syncRef.current?.();
-        }, retryDelay.current);
-    }, []);
-
-    const syncPendingBuckets = useCallback(async () => {
-        if (running.current) return;
-        running.current = true;
-        try {
-            const outcome = await uploadPendingBuckets();
-            retryDelay.current = outcome === 'retry' ? Math.min(retryDelay.current * 2, MAX_DELAY) : BASE_DELAY;
-        } catch (e) {
-            // Sin red / servidor caído: se reintenta más tarde (o al volver la conexión)
-            logger.warn('[Bridge] Upload failed, will retry:', e);
-            retryDelay.current = Math.min(retryDelay.current * 2, MAX_DELAY);
-        } finally {
-            running.current = false;
-            scheduleNext();
-        }
-    }, [scheduleNext]);
-
     useEffect(() => {
-        syncRef.current = syncPendingBuckets;
-    }, [syncPendingBuckets]);
-
-    useEffect(() => {
-        const onOnline = () => {
-            retryDelay.current = BASE_DELAY;
-            syncPendingBuckets();
+        const onOnline = () => { void bucketLane.send(); };
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') void sendEverything();
         };
         window.addEventListener('online', onOnline);
-        syncPendingBuckets();
+        document.addEventListener('visibilitychange', onVisible);
+        // Recién escaneadas, o guardadas en el móvil y leídas ahora
+        const unsubscribe = useHarvestStore.subscribe((now, before) => {
+            if (now.buckets !== before.buckets && waiting(now.buckets) > waiting(before.buckets)) bucketLane.soon();
+        });
+        bucketLane.start();
         return () => {
             window.removeEventListener('online', onOnline);
-            if (timerRef.current) clearTimeout(timerRef.current);
+            document.removeEventListener('visibilitychange', onVisible);
+            unsubscribe();
+            bucketLane.stop();
         };
-    }, [syncPendingBuckets]);
+    }, []);
 
     return null;
 };

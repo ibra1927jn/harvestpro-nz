@@ -7,9 +7,7 @@ import React from 'react';
 import ReAuthModal from '@/components/modals/ReAuthModal';
 import PrivacyConsentModal from '@/components/modals/PrivacyConsentModal';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
-import { messageOutbox } from '@/services/message-outbox.service';
-import { syncService } from '@/services/sync.service';
-import { logger } from '@/utils/logger';
+import { sendEverything } from '@/services/sendNow';
 import type { AuthState } from '../auth.types';
 
 interface AuthModalsProps {
@@ -39,9 +37,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
           onUseOtherAccount={onUseOtherAccount}
           onReAuthenticated={() => {
             onReAuthenticated();
-            // Reanudar la sincronización tras re-autenticar (los mensajes también esperaban)
-            syncService.processQueue();
-            messageOutbox.flush().catch(e => logger.warn('[Auth] Messages not sent after signing in again:', e));
+            void sendEverything();
           }}
         />
       )}

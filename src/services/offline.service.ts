@@ -57,6 +57,11 @@ export const offlineService = {
     await inflightWrites.get(id);
   },
 
+  /** Espera a que no quede ningún escaneo a medio guardar */
+  async whenAllWritten(): Promise<void> {
+    while (inflightWrites.size > 0) await Promise.all(inflightWrites.values());
+  },
+
   async _writeBuckets(buckets: Omit<QueuedBucket, 'synced'>[]): Promise<(Error | null)[]> {
     const records = await Promise.all(
       buckets.map(async bucket => {

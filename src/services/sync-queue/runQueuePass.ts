@@ -121,8 +121,8 @@ async function handleFailure(
   return (await giveUp(deps, item, error, category, newRetryCount)) ? 'removed' : 'kept';
 }
 
-/** `takes`: qué elementos le tocan a este carril (sin él, todos) */
-export async function runQueuePass(deps: QueuePassDeps, takes: (item: QueuedSyncItem) => boolean = () => true): Promise<void> {
+/** `takes`: qué elementos le tocan a este carril (sin él, todos). Devuelve si alguno no pasó */
+export async function runQueuePass(deps: QueuePassDeps, takes: (item: QueuedSyncItem) => boolean = () => true): Promise<boolean> {
   const syncStartTime = Date.now(); // M-3: hora real de inicio para analytics
   // Zod (~45 KB gzip) no va en el arranque: se carga con la primera pasada (5 s después),
   // aunque no haya nada que enviar. Si se instala una versión nueva con la app abierta, el
@@ -130,17 +130,18 @@ export async function runQueuePass(deps: QueuePassDeps, takes: (item: QueuedSync
   const loading = import('../sync.schemas');
   loading.catch(() => undefined);
   const pending = (await deps.getQueue()).filter(takes);
-  if (pending.length === 0 || (await isWaitingForToken())) return;
+  if (pending.length === 0 || (await isWaitingForToken())) return false;
   // Sin sesión no se envía nada (el servidor lo rechazaría como anónimo) y lo que dejó
   // otra persona en este móvil espera a que vuelva a entrar
   const userId = await sessionUserId();
-  if (userId === null) return;
+  if (userId === null) return false;
   const queue = pending.filter(i => !isHeldForOwner(i, userId));
-  if (queue.length === 0 || (await isWaitingFor2FA())) return;
+  if (queue.length === 0 || (await isWaitingFor2FA())) return false;
   const schemas = await loading;
 
   const processedIds: string[] = [];
   let refused = 0; // ya salieron de la cola al pasar a fallidos (putDeadLetter)
+  let failed = false;
   const state: PassState = { consecutiveNetworkErrors: 0, blockedGroups: new Set() };
 
   for (const item of queue) {
@@ -155,15 +156,17 @@ export async function runQueuePass(deps: QueuePassDeps, takes: (item: QueuedSync
       }
     } catch (e) {
       const outcome = await handleFailure(deps, item, e, state);
+      failed ||= outcome !== 'removed';
       if (outcome === 'stop') break;
       if (outcome === 'removed') refused++;
       else if (group) state.blockedGroups.add(group);
     }
   }
 
-  if (processedIds.length + refused === 0) return;
+  if (processedIds.length + refused === 0) return failed;
   await db.sync_queue.bulkDelete(processedIds);
   await deps.setLastSyncTime();
   // 📊 PostHog: lote sincronizado y duración real
   analytics.trackSync(processedIds.length + refused, Date.now() - syncStartTime, true);
+  return failed;
 }

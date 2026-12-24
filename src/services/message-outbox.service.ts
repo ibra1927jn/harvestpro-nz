@@ -77,6 +77,7 @@ async function sendWaiting(inLane: (m: QueuedMessage) => boolean): Promise<PassR
     items.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 
     let sent = 0;
+    let failed = false;
     for (const m of items) {
         try {
             const a = m.upload;
@@ -99,13 +100,17 @@ async function sendWaiting(inLane: (m: QueuedMessage) => boolean): Promise<PassR
             sent++;
         } catch (e) {
             const why = whyNotSent(e);
-            if (why === 'no_signal') break;
+            if (why === 'no_signal') {
+                failed = true;
+                break;
+            }
             const failure_reason = ((e as { message?: string })?.message ?? String(e)).slice(0, 300);
             const attempts = (m.attempts ?? 0) + 1;
             if (why === 'server_busy' && attempts < maxRetriesFor('server')) {
                 // Se queda en la cola y no retiene a los demás
                 logger.warn('[Outbox] The server could not take a message, trying later:', e);
                 await db.message_queue.update(m.id, { attempts });
+                failed = true;
                 continue;
             }
             if ((e as { code?: string })?.code === '23505' || (await alreadyDelivered(m.id))) {
@@ -122,7 +127,7 @@ async function sendWaiting(inLane: (m: QueuedMessage) => boolean): Promise<PassR
     }
     const remaining = await db.message_queue.where('synced').equals(0)
         .filter(m => inLane(m) && !isHeldForOwner({ owner_id: m.sender_id }, userId)).count();
-    return { sent, remaining };
+    return { sent, remaining, failed };
 }
 
 /** Los adjuntos van por su carril: una foto que no acaba de subir no retiene los textos */

@@ -47,6 +47,7 @@ vi.mock('../../services/sync.service', () => ({
         getHeldForOthers: mocks.getHeldForOthers,
     },
 }));
+vi.mock('../../services/sendNow', () => ({ sendEverything: vi.fn() }));
 vi.mock('../../hooks/useNetworkStatus', () => ({
     useNetworkStatus: () => ({
         isOnline: mocks.isOnline,

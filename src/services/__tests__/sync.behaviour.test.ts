@@ -40,7 +40,7 @@ vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error
 
 import { db, type QueuedSyncItem } from '../db';
 import { syncService } from '../sync.service';
-import { RETRY_MAX_MS } from '../sync-queue/sendLane';
+import { RETRY_BASE_MS, RETRY_MAX_MS } from '../sync-queue/sendLane';
 import { supabase } from '../supabase';
 import { analytics } from '@/config/analytics';
 
@@ -184,6 +184,23 @@ describe('one request that hangs', () => {
         // Sin adelantar el reloj: antes esperaba al reintento (de 15 s a 5 minutos)
         await vi.waitFor(async () => expect(await db.sync_queue.count()).toBe(0));
         expect(processors.processAttendance).toHaveBeenCalledTimes(1);
+    });
+
+    it('no signal: what is recorded meanwhile does not make one attempt after another, without a rest', async () => {
+        let cut = (): void => undefined;
+        assignUserToOrchard.mockImplementation(() => new Promise<void>((_, reject) => { cut = () => reject(new Error('Failed to fetch')); }));
+        await queue('ASSIGNMENT', ASG);
+        const sending = syncService.processQueue();
+        await vi.waitFor(() => expect(assignUserToOrchard).toHaveBeenCalledTimes(1));
+        await syncService.addToQueue('ATTENDANCE', CHECK_IN);
+        processors.processAttendance.mockRejectedValueOnce(new Error('Failed to fetch'));
+        cut();
+        await sending;
+        expect(assignUserToOrchard).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(RETRY_BASE_MS);
+        await vi.waitFor(() => expect(assignUserToOrchard).toHaveBeenCalledTimes(2));
+        cut();
+        await vi.waitFor(async () => expect(await db.sync_queue.count()).toBe(2));
     });
 });
 

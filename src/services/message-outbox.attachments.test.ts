@@ -93,9 +93,6 @@ describe('messageOutbox with attachments', () => {
         await vi.waitFor(() => expect(sendMessage.mock.calls.map(c => c[3].id)).toEqual(['t1']));
         await vi.waitFor(async () => expect((await messageOutbox.forConversation('conv-1')).map(m => m.id)).toEqual(['m1']));
         cut();
-        // Se pidió enviar con la foto en marcha: vuelve a intentarlo una vez más
-        await vi.waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
-        cut();
         await passes;
         expect(await pendingFiles.has('m1')).toBe(true);
     });

@@ -142,6 +142,20 @@ describe('messageOutbox', () => {
         expect(told.mock.calls.length).toBeGreaterThanOrEqual(2);
     });
 
+    it('no signal: one written meanwhile does not make one attempt after another, without a rest', async () => {
+        let cut: () => void = () => undefined;
+        sendMessage.mockImplementationOnce(() => new Promise((_, reject) => { cut = () => reject(new TypeError('Failed to fetch')); })).mockResolvedValue({});
+        await messageOutbox.queue(msg('a', '2026-10-13T10:01:00+13:00'));
+        const first = messageOutbox.flush();
+        await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+        await messageOutbox.queue(msg('b', '2026-10-13T10:02:00+13:00'));
+        const second = messageOutbox.flush();
+        cut();
+        await Promise.all([first, second]);
+        expect(sendMessage).toHaveBeenCalledTimes(1);
+        expect(await messageOutbox.flush()).toBe(2);
+    });
+
     it('one message the server cannot take does not hold the others, and in the end it is shown as not sent', async () => {
         await messageOutbox.queue(msg('bad', '2026-10-13T10:01:00+13:00'));
         await messageOutbox.queue(msg('good', '2026-10-13T10:02:00+13:00'));

@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useHarvestStore } from '../../stores/useHarvestStore';
 import { offlineService } from '../../services/offline.service';
 import { syncService } from '../../services/sync.service';
+import { sendEverything } from '../../services/sendNow';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { announce } from '../../services/announcer';
 import { useTranslation } from '@/i18n';
@@ -111,7 +112,7 @@ const SyncStatusMonitor: React.FC = () => {
         if (!isOnline || isSyncing) return;
         setIsSyncing(true);
         try {
-            await syncService.processQueue();
+            await sendEverything();
         } finally {
             setIsSyncing(false);
         }
