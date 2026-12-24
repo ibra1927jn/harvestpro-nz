@@ -39,6 +39,7 @@ import {
   mergeBins,
   mergeBucketDelta,
   mergeCrewDelta,
+  teamsChanged,
   resolveRowAssignments,
   shouldUseDelta,
   type AttendanceRecord,
@@ -398,15 +399,21 @@ async function loadCrewAndBuckets(p: {
   const lastSyncAt = copyAt ? new Date(copyAt - phoneAheadBy()).toISOString() : now; // la fechó este móvil
 
   if (useDelta) {
+    let moved = false;
     // Sobre lo que hay ahora, no sobre lo del principio: borraba lo que llegó en vivo mientras tanto
-    set(s => ({
-      crew: applyAttendanceChanges(
-        mergeCrewDelta(s.crew, people),
-        attendanceChanges
-      ),
-      bucketRecords: mergeBucketDelta(s.bucketRecords, bucketsRes.data as BucketRecord[]),
-      lastSyncAt,
-    }));
+    set(s => {
+      moved = teamsChanged(s.crew, people);
+      return {
+        crew: applyAttendanceChanges(
+          mergeCrewDelta(s.crew, people),
+          attendanceChanges
+        ),
+        bucketRecords: mergeBucketDelta(s.bucketRecords, bucketsRes.data as BucketRecord[]),
+        lastSyncAt,
+      };
+    });
+    // RRHH pasó a alguien a otro equipo: su team leader nuevo no lo veía en el pase de lista
+    if (moved) void queryClient.invalidateQueries({ queryKey: queryKeys.pickers.all });
     logger.info(
       `[Sync] Delta applied: ${people.length} pickers, ${bucketsRes.data.length} buckets`
     );

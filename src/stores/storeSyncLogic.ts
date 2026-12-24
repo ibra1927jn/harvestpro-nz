@@ -148,13 +148,21 @@ function mergeById<T extends { id: string }, R = T>(
   return Array.from(map.values());
 }
 
+const hasLeft = (p: PickerWithAttendance) => !!p.deleted_at || p.status === 'archived';
+
 /** Delta de pickers: bajas y archivados salen de la lista en todos los dispositivos */
 export function mergeCrewDelta(crew: Picker[], incoming: PickerWithAttendance[]): Picker[] {
   return mergeById<Picker, PickerWithAttendance>(crew, incoming, {
-    isRemoved: p => !!p.deleted_at || p.status === 'archived',
+    isRemoved: hasLeft,
     toItem: mapPickerWithAttendance,
     idOf: p => p.id,
   });
+}
+
+/** ¿Alguien entra en un equipo, cambia de equipo o se va? (el pase de lista guarda su propia lista) */
+export function teamsChanged(crew: Picker[], incoming: PickerWithAttendance[]): boolean {
+  const teamOf = new Map(crew.map(p => [p.id, p.team_leader_id ?? null]));
+  return incoming.some(p => (hasLeft(p) ? teamOf.has(p.id) : teamOf.get(p.id) !== (p.team_leader_id ?? null)));
 }
 
 /** Delta de cubetas: las borradas salen */
