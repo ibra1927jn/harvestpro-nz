@@ -79,7 +79,7 @@ export interface TimesheetEntry {
   orchard_id: string;
   updated_at?: string; // For optimistic locking on approval
   requires_review?: boolean; // Turno abierto de un día pasado, > 14 h o descanso sin fin
-  /** Turno cerrado con un descanso que nadie terminó: se descuentan 30 min. Se puede aprobar */
+  /** Turno cerrado con un descanso que nadie terminó: se descuentan break_minutes. Se puede aprobar */
   break_unfinished?: boolean;
   /**
    * Más de 14 h (abierto o cerrado) sin corregir: no se aprueba hasta corregirlo

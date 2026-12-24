@@ -101,7 +101,7 @@ describe('contractRepository2', () => {
     describe('terminate', () => {
         function updateChain(results: Array<{ id: string } | null>) {
             const chain: Record<string, ReturnType<typeof vi.fn>> = {};
-            for (const m of ['update', 'eq', 'is', 'lte', 'select']) chain[m] = vi.fn(() => chain);
+            for (const m of ['update', 'eq', 'or', 'lte', 'select']) chain[m] = vi.fn(() => chain);
             chain.maybeSingle = vi.fn(() => Promise.resolve({ data: results.shift() ?? null, error: null }));
             return chain;
         }
@@ -112,16 +112,18 @@ describe('contractRepository2', () => {
         });
         afterEach(() => vi.useRealTimers());
 
-        it('an open-ended contract ends today (NZ date)', async () => {
+        it('an open contract ends today (NZ date)', async () => {
             const chain = updateChain([{ id: 'c1' }]);
             fromSpy.mockReturnValue(chain as never);
             await contractRepository2.terminate('c1');
             expect(chain.update).toHaveBeenCalledTimes(1);
             expect(chain.update).toHaveBeenCalledWith({ status: 'terminated', end_date: '2026-09-11' });
-            expect(chain.is).toHaveBeenCalledWith('end_date', null);
+            // Sin fecha de fin, o con una pactada más tarde (de temporada): acaba hoy
+            expect(chain.or).toHaveBeenCalledWith('end_date.is.null,end_date.gt.2026-09-11');
+            expect(chain.lte).toHaveBeenCalledWith('start_date', '2026-09-11');
         });
 
-        it('a contract that already has an end date (or has not started) keeps its dates', async () => {
+        it('a contract that had already ended (or has not started) keeps its dates', async () => {
             const chain = updateChain([null, { id: 'c1' }]);
             fromSpy.mockReturnValue(chain as never);
             await contractRepository2.terminate('c1');

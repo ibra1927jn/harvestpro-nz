@@ -163,7 +163,7 @@ describe('picker history uses the same minimum as payroll', () => {
         expect(repo.getContracts).toHaveBeenCalledWith('p1');
         repo.getContracts.mockResolvedValue([{ ...contract, start_date: D2 }]);
         expect(await pay()).toEqual([191.6, 240]);
-        repo.getContracts.mockResolvedValue([{ ...contract, status: 'terminated', end_date: D1 }]);
+        repo.getContracts.mockResolvedValue([{ ...contract, status: 'terminated', end_date: D1, updated_at: t(D1, '16:30') }]);
         expect(await pay()).toEqual([240, 191.6]);
     });
 

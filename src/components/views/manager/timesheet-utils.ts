@@ -5,6 +5,7 @@
  */
 import { logger } from '@/utils/logger';
 import { PAY_RULES, mealBreakMissing, shiftHoursOf } from '@/services/harvestMetrics/pay';
+import { BREAK_MAX_MINUTES, breakEndMissing } from '@/services/payroll/timesheetLogic';
 import type { AttendanceCorrectionItem } from '@/services/attendance.service';
 import { addDaysYMD, dateInNZST, todayNZST, nzOffsetOn } from '@/utils/nzst';
 
@@ -123,10 +124,10 @@ export function isMealBreakMissing(
 
 /**
  * Turno cerrado con un descanso que nadie terminó: se descuentan los 30 min
- * normales y hay que confirmar cuánto duró.
+ * normales (hasta 120 en filas antiguas) y hay que confirmar cuánto duró.
  */
-export function isBreakUnfinished(row: Pick<AttendanceRow, 'check_out' | 'break_start' | 'break_end'>): boolean {
-    return !!row.check_out && !!row.break_start && row.break_end === null;
+export function isBreakUnfinished(row: Pick<AttendanceRow, 'check_out' | 'break_start' | 'break_end' | 'break_minutes'>): boolean {
+    return breakEndMissing(row);
 }
 
 /** Flag abnormal hour counts (>12 or <0) */
@@ -146,8 +147,7 @@ export interface CorrectionForm {
 
 export const EMPTY_CORRECTION: CorrectionForm = { checkIn: '', checkOut: '', breakStart: '', breakMinutes: '', reason: '' };
 
-/** Minutos del descanso (CHECK de la tabla) */
-export const BREAK_MAX_MINUTES = 120;
+export { BREAK_MAX_MINUTES };
 
 /** Vacío (no tocar) o minutos enteros de 0 a 120 */
 export function isBreakMinutesValid(value: string): boolean {
@@ -206,6 +206,21 @@ export function isCheckOutBeforeCheckIn(
 }
 
 /**
+ * Con esta corrección, ¿quedaría un turno de más de 14 h que acaba al día
+ * siguiente? Es una salida olvidada que se marcó por la mañana. Corregir otra
+ * cosa (el descanso) la daría por revisada y nómina pagaría todas esas horas.
+ */
+export function isOvernightTooLong(
+    record: Pick<AttendanceRow, 'date' | 'check_in' | 'check_out'>,
+    updates: Pick<AttendanceCorrectionItem, 'check_in' | 'check_out'>,
+): boolean {
+    const checkIn = updates.check_in ?? record.check_in;
+    const checkOut = updates.check_out ?? record.check_out;
+    return !!checkIn && !!checkOut && endsNextDay({ date: record.date, check_out: checkOut })
+        && hoursFrom(checkIn, checkOut) > PAY_RULES.maxUnreviewedShiftHours;
+}
+
+/**
  * Cambios a guardar: horas NZ de ese día → instante UTC. Entrada y salida se
  * envían si tienen valor (una hora sin cambiar conserva su instante y su día);
  * el descanso solo si cambió (vacío = quitarlo). Su
@@ -255,7 +270,7 @@ export function reviewStatusOf(
  * Es lo que selecciona «Seleccionar con aviso» en el editor.
  */
 export function isFlagged(
-    row: Pick<AttendanceRow, 'check_in' | 'check_out' | 'date' | 'break_start' | 'break_end'>,
+    row: Pick<AttendanceRow, 'check_in' | 'check_out' | 'date' | 'break_start' | 'break_end' | 'break_minutes'>,
     today: string = todayNZST(),
     now: Date = new Date(),
 ): boolean {

@@ -482,8 +482,9 @@ export const PAY_CONTRACT_STATUSES = ['active', 'expiring', 'expired', 'terminat
 /**
  * Tarifa por hora firmada que vale un día (YYYY-MM-DD, NZ); 0 si ningún
  * contrato cubre ese día. Manda el contrato vigente; uno terminado o caducado
- * solo vale los días que no cubre otro vigente. Terminado sin fecha de fin
- * (antes no se guardaba): hasta el día NZ en que se cambió por última vez.
+ * solo vale los días que no cubre otro vigente. Uno terminado acaba como tarde
+ * el día NZ en que se cambió por última vez: puede no tener fecha de fin (antes
+ * no se guardaba) o conservar la pactada, más tarde (de temporada).
  */
 export function contractRateOn(contracts: ReadonlyArray<ContractRate>, dateYMD: string): number {
     const day = dateYMD.slice(0, 10);
@@ -492,7 +493,12 @@ export function contractRateOn(contracts: ReadonlyArray<ContractRate>, dateYMD: 
     for (const c of contracts) {
         const isLive = c.status === 'active' || c.status === 'expiring';
         if (!isLive && c.status !== 'expired' && c.status !== 'terminated') continue;
-        const end = c.end_date?.slice(0, 10) ?? (isLive ? null : c.updated_at ? nzDateOf(c.updated_at) : '');
+        let end = c.end_date?.slice(0, 10) ?? null;
+        if (!isLive) {
+            const changedOn = c.updated_at ? nzDateOf(c.updated_at) : null;
+            if (end === null) end = changedOn ?? '';
+            else if (c.status === 'terminated' && changedOn !== null && changedOn < end) end = changedOn;
+        }
         if ((c.start_date && c.start_date.slice(0, 10) > day) || (end !== null && end < day)) continue;
         const rate = Number(c.hourly_rate ?? 0);
         if (isLive) live = Math.max(live ?? 0, rate);

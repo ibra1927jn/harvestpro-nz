@@ -150,8 +150,8 @@ export default function TimesheetRow({
               <span className="ml-1 text-xs text-text-muted">{t('tse.break_length', { n: record.break_minutes })}</span>
             )}
             {isBreakUnfinished(record) && (
-              // Nadie marcó el fin: se descuentan los 30 min normales hasta que se confirme
-              <span className="flex items-center gap-1 text-xs font-semibold text-amber-700" title={t('tse.break_unfinished_title')}>
+              // Nadie marcó el fin: se descuentan los minutos de la fila hasta que se confirme
+              <span className="flex items-center gap-1 text-xs font-semibold text-amber-700" title={t('tse.break_unfinished_title', { n: record.break_minutes ?? 30 })}>
                 <span aria-hidden="true" className="material-symbols-outlined text-sm">warning</span>
                 {t('tse.break_unfinished')}
               </span>

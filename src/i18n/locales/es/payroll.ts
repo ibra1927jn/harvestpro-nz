@@ -131,7 +131,7 @@ const payroll: TranslationDict = {
     'pay.hist.delete_failed': 'No se borró. Inténtalo otra vez.',
     'pay.ts.long_shift_no_approve': 'Más de 14 h sin corregir: solo se pagan 14 h. Corrige la hora de salida en la hoja de horas antes de aprobarla',
     'pay.ts.long_open_shift': 'Abierto desde hace más de 14 h (¿salida olvidada?): solo se pagan 14 h hasta corregirlo',
-    'pay.ts.break_unfinished': 'No se anotó el fin del descanso de comida: se descuentan {n} min. Corrígelo en la hoja de horas si duró más o menos',
+    'pay.ts.break_unfinished': 'No se anotó el fin del descanso de comida, o solo horas después: se descuentan {n} min. Corrígelo en la hoja de horas si duró más o menos',
 };
 
 export default payroll;
