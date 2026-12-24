@@ -174,7 +174,7 @@ export async function fetchOrchardData(
   const setIfCurrent: StoreSetter = partial => { if (isCurrent()) set(partial); };
 
   try {
-    await loadCrewAndBuckets({ state, set: setIfCurrent, orchardKey, today, startOfDayNZ, useDelta, lastSync, now });
+    await loadCrewAndBuckets({ set: setIfCurrent, orchardKey, today, startOfDayNZ, useDelta, lastSync, now });
     if (isCurrent()) {
       const previousDay = loadedDay();
       bucketsLoadedKey = `${orchardKey}|${today}`;
@@ -260,10 +260,45 @@ async function loadActiveOrchard(
   return storeSyncRepository.getFirstOrchard();
 }
 
+/** Cubetas de hoy que cambiaron desde la última carga (por páginas, como la carga entera) */
+const changedBuckets = (orchardId: string, startOfDayNZ: string, lastSync: string): Promise<BucketRecord[]> =>
+  fetchAllRows<BucketRecord>((from, to) =>
+    storeSyncRepository
+      .getBucketRecordsQuery(orchardId, startOfDayNZ)
+      .gte('updated_at', deltaSinceISO(lastSync))
+      .order('id')
+      .range(from, to)
+  );
+
+/**
+ * Cubetas y fichajes que entraron entre la carga y la apertura del canal: no venían en
+ * una ni en otro, y una pantalla que no se bloquea (la oficina) no los veía en todo el
+ * día. true = había algo.
+ */
+async function readLiveGap(orchardId: string, get: StoreGetter, set: StoreSetter): Promise<boolean> {
+  const { lastSyncAt } = get();
+  const isCurrent = () => get().orchard?.id === orchardId;
+  if (!lastSyncAt || !isCurrent() || document.hidden) return false;
+  try {
+    const today = todayNZST();
+    const [buckets, shifts] = await Promise.all([
+      changedBuckets(orchardId, nzMidnight(today), lastSyncAt),
+      storeSyncRepository.getAttendanceChanges(orchardId, today, deltaSinceISO(lastSyncAt)),
+    ]);
+    if (buckets.length + shifts.length === 0 || !isCurrent()) return false;
+    set(s => ({
+      bucketRecords: mergeBucketDelta(s.bucketRecords, buckets),
+      crew: applyAttendanceChanges(s.crew, shifts),
+    }));
+    return true;
+  } catch (e) {
+    logger.warn('[Sync] Could not read what arrived before the live channel opened:', e);
+    return false;
+  }
+}
+
 /** Pickers con sus fichajes de hoy + cubetas de hoy, por delta o carga completa */
 async function loadCrewAndBuckets(p: {
-  /** Estado al empezar la sincronización: base del delta */
-  state: HarvestStoreState;
   set: StoreSetter;
   orchardKey: string;
   today: string;
@@ -272,7 +307,7 @@ async function loadCrewAndBuckets(p: {
   lastSync: string | null | undefined;
   now: string;
 }): Promise<void> {
-  const { state, set, orchardKey, today, startOfDayNZ, useDelta, lastSync, now } = p;
+  const { set, orchardKey, today, startOfDayNZ, useDelta, lastSync, now } = p;
   let pickersQuery = storeSyncRepository.getPickersQuery(orchardKey, today, { onlyStaff: !useDelta });
 
   if (useDelta) {
@@ -289,13 +324,7 @@ async function loadCrewAndBuckets(p: {
   // ~400 cubetas/h pedía un delta de más de 1000 y el resto se perdía sin aviso
   // (prueba de carga 2026-10-21).
   const bucketsPromise = useDelta
-    ? fetchAllRows<BucketRecord>((from, to) =>
-        storeSyncRepository
-          .getBucketRecordsQuery(orchardKey, startOfDayNZ)
-          .gte('updated_at', deltaSinceISO(lastSync!))
-          .order('id')
-          .range(from, to)
-      ).then(data => ({ data, error: null }))
+    ? changedBuckets(orchardKey, startOfDayNZ, lastSync!).then(data => ({ data, error: null }))
     : fetchAllRows<BucketRecord>((from, to) =>
         storeSyncRepository
           .getBucketRecordsQuery(orchardKey, startOfDayNZ)
@@ -313,14 +342,15 @@ async function loadCrewAndBuckets(p: {
   if (bucketsRes.error) throw bucketsRes.error;
 
   if (useDelta) {
-    set({
+    // Sobre lo que hay ahora, no sobre lo del principio: borraba lo que llegó en vivo mientras tanto
+    set(s => ({
       crew: applyAttendanceChanges(
-        mergeCrewDelta(state.crew, pickersRes.data as PickerWithAttendance[]),
+        mergeCrewDelta(s.crew, pickersRes.data as PickerWithAttendance[]),
         attendanceChanges
       ),
-      bucketRecords: mergeBucketDelta(state.bucketRecords, bucketsRes.data as BucketRecord[]),
+      bucketRecords: mergeBucketDelta(s.bucketRecords, bucketsRes.data as BucketRecord[]),
       lastSyncAt: now,
-    });
+    }));
     logger.info(
       `[Sync] Delta applied: ${pickersRes.data.length} pickers, ${bucketsRes.data.length} buckets`
     );
@@ -560,7 +590,9 @@ export function setupRealtimeSubscriptions(
       recalculate: () => get().recalculateIntelligence(),
     });
 
-  const onStatus = reloadWhenLiveAgain(onLiveAgain);
+  const onStatus = reloadWhenLiveAgain(onLiveAgain, () =>
+    void readLiveGap(orchardId, get, set).then(changed => { if (changed) recalculateSoon(); })
+  );
   channel
     .on(
       'postgres_changes',
