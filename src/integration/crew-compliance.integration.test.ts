@@ -47,6 +47,7 @@ vi.mock('@/services/gateway.service', () => ({
 
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { asShiftData } from './shiftFixtures';
+import { CHRISTMAS_DAY, setClock, useFixedClock } from '@/test/fixedClock';
 
 function resetStore(overrides: Record<string, unknown> = {}) {
     if (Array.isArray(overrides.crew)) {
@@ -127,6 +128,7 @@ describe('Crew Management — Integration', () => {
 // ── COMPLIANCE INTEGRATION TESTS ──────────────
 
 describe('Compliance — Integration', () => {
+    useFixedClock();
     beforeEach(() => resetStore());
 
     it('NZ minimum wage top-up calculated correctly across crew', () => {
@@ -176,6 +178,20 @@ describe('Compliance — Integration', () => {
         // p2: piece=7.00, min=8×$23.95=$191.60, topup=184.60
         // Total topup = 372.70
         expect(state.payroll.totalMinimum).toBeCloseTo(372.7, 0);
+    });
+
+    it('on a public holiday the top-up is computed on time and a half', () => {
+        setClock(CHRISTMAS_DAY);
+        resetStore({
+            crew: [
+                { id: 'p1', name: 'Slow', status: 'active', checked_in_today: true, total_buckets_today: 2, hours: 8, current_row: 1, role: 'picker', avatar: 'S' },
+            ],
+        });
+
+        useHarvestStore.getState().recalculateIntelligence();
+
+        // (8×$23.95 − 2×$3.50) × 1.5 = $276.90
+        expect(useHarvestStore.getState().payroll.totalMinimum).toBeCloseTo(276.9, 1);
     });
 
     it('compliance alerts array populated after recalculate', () => {

@@ -15,16 +15,18 @@ DO $$
 DECLARE
     v_id uuid;
     v_today date := (now() AT TIME ZONE 'Pacific/Auckland')::date;
+    -- Ayer a hora fija de NZ: con «now() - 1 día 2 h» el test fallaba de 00:00 a 02:00 NZ
+    v_yesterday timestamptz := (v_today - 1)::timestamp AT TIME ZONE 'Pacific/Auckland';
 BEGIN
     -- A.picker (equipo de A.team_leader) rota: hoy ya fichó en A ({A.att}) y
     -- ayer trabajó en B (fichaje cerrado y una cubeta)
     INSERT INTO public.daily_attendance (picker_id, orchard_id, date, check_in, check_out, status)
     VALUES (sec_test.id_of('A.picker'), sec_test.id_of('B'), v_today - 1,
-            now() - interval '1 day 6 hours', now() - interval '1 day', 'present')
+            v_yesterday + interval '8 hours', v_yesterday + interval '14 hours', 'present')
     RETURNING id INTO v_id;
     INSERT INTO sec_test.ids VALUES ('B.att_rotating', v_id);
     INSERT INTO public.bucket_records (orchard_id, picker_id, scanned_by, scanned_at, quality_grade)
-    VALUES (sec_test.id_of('B'), sec_test.id_of('A.picker'), sec_test.id_of('B.runner'), now() - interval '1 day 2 hours', 'A')
+    VALUES (sec_test.id_of('B'), sec_test.id_of('A.picker'), sec_test.id_of('B.runner'), v_yesterday + interval '12 hours', 'A')
     RETURNING id INTO v_id;
     INSERT INTO sec_test.ids VALUES ('B.bucket_rotating', v_id);
     -- y ahora: salió de A y tiene un tramo abierto en B (presence_today de A: «en otro huerto»)

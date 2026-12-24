@@ -5,11 +5,15 @@
 import { describe, it, expect } from 'vitest';
 import { analyticsService } from '../analytics.service';
 import type { Picker, BucketRecord } from '@/types';
+import { ORDINARY_WORKDAY, useFixedClock } from '@/test/fixedClock';
 
-const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' }).format(new Date());
-const nowMs = Date.now();
+// Día laborable fijo: en un festivo el complemento va a 1,5x
+const today = '2026-04-15';
+const nowMs = Date.parse(ORDINARY_WORKDAY);
 
 describe('analyticsService.generateDailyReport', () => {
+    useFixedClock();
+
     it('usa horas del fichaje y el complemento del día', () => {
         const crew = [{
             id: 'p1', picker_id: 'EMP001', name: 'Ana', role: 'picker', status: 'active',

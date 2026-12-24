@@ -7,9 +7,8 @@
 DO $$
 DECLARE
     scanner_id uuid;
-    first_scan_at timestamptz :=
-        (date_trunc('day', NOW() AT TIME ZONE 'Pacific/Auckland') + INTERVAL '7 hours 5 minutes')
-        AT TIME ZONE 'Pacific/Auckland';
+    nz_today timestamp := date_trunc('day', NOW() AT TIME ZONE 'Pacific/Auckland');
+    first_scan_at timestamptz := (nz_today + INTERVAL '7 hours 5 minutes') AT TIME ZONE 'Pacific/Auckland';
 BEGIN
     SELECT id INTO scanner_id
     FROM public.users
@@ -49,7 +48,8 @@ ON CONFLICT (picker_id, scanned_at) DO NOTHING;
 
 -- ============================================================
 -- PARTE 2: Registros recientes (últimas 2 horas desde NOW)
--- Para que el cálculo de velocity sea > 0
+-- Para que el cálculo de velocity sea > 0. Solo las de hoy: entre las 00:00 y la
+-- 01:30 NZ «hace 90 minutos» es ayer, día ya cerrado, y el seed entero fallaba.
 -- ============================================================
 INSERT INTO public.bucket_records (picker_id, orchard_id, row_number, quality_grade, scanned_by, scanned_at)
 SELECT
@@ -69,6 +69,8 @@ FROM
         LIMIT 1
         OFFSET (n % 20)
     ) AS p
+WHERE NOW() - INTERVAL '90 minutes' + (n * 65 * INTERVAL '1 second')
+      >= nz_today AT TIME ZONE 'Pacific/Auckland'
 ON CONFLICT (picker_id, scanned_at) DO NOTHING;
 
 END $$;

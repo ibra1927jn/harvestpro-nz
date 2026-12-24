@@ -19,8 +19,10 @@ vi.mock('@/utils/logger', () => ({
 
 import { AnalyticsTrendsService } from '../analytics-trends.service';
 import { analyticsTrendsRepository } from '@/repositories/analytics-trends.repository';
+import { useFixedClock } from '@/test/fixedClock';
 
 describe('AnalyticsTrendsService', () => {
+  useFixedClock();
   let service: AnalyticsTrendsService;
 
   beforeEach(() => {

@@ -56,6 +56,7 @@ vi.mock('@/services/gateway.service', () => ({
 // ── Import the REAL store (includes REAL compliance.service) ──
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { asShiftData } from './shiftFixtures';
+import { useFixedClock } from '@/test/fixedClock';
 
 // ── Helpers ────────────────────────────────
 function seedStore(crewOverrides: Record<string, unknown>[] = [], settingsOverrides: Record<string, unknown> = {}) {
@@ -91,6 +92,7 @@ function addBuckets(pickerId: string, count: number) {
 }
 
 describe('Intelligence Engine — Integration', () => {
+    useFixedClock();
     beforeEach(() => {
         vi.clearAllMocks();
         useHarvestStore.getState().reset();
