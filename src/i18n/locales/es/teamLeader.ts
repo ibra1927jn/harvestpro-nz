@@ -13,6 +13,8 @@ const teamLeader: TranslationDict = {
     'tl.attendance.present': 'Presentes',
     'tl.attendance.absent': 'Ausentes',
     'tl.attendance.in_at': 'Entrada: {time}',
+    'tl.attendance.out_at': 'Salida: {time}',
+    'tl.attendance.early_check_out': '{name} fichó la entrada hace {n} min. ¿Fichar ya la salida?',
     'tl.attendance.break_missing': 'Descanso de comida sin anotar',
     'tl.attendance.break_missing_hint': 'Más de 4 h de turno. Toca «Descanso» cuando paren (o anótalo en Planillas) antes de cerrar el día.',
     'tl.attendance.not_checked_in': 'Sin fichar',

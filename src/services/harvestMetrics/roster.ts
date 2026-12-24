@@ -17,7 +17,8 @@ import { Picker } from '@/types';
 type Person = Pick<Picker, 'id' | 'role' | 'status' | 'team_leader_id'> &
     Partial<Pick<Picker, 'checked_in_today' | 'check_in' | 'check_out'>>;
 
-const isStaff = (p: Person) => p.status !== 'archived' && p.status !== 'inactive' && p.status !== 'suspended';
+/** ¿Sigue trabajando aquí? */
+export const isStaff = (p: Pick<Picker, 'status'>): boolean => p.status !== 'archived' && p.status !== 'inactive' && p.status !== 'suspended';
 const isPickerRole = (p: Person) => !p.role || p.role === 'picker';
 const isRunnerRole = (p: Person) => p.role === 'runner' || p.role === 'bucket_runner';
 

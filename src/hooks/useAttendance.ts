@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient, useMutation, type UseQueryResult } from '@tanstack/react-query';
 import { databaseService } from '../services/database.service';
 import { attendanceService } from '../services/attendance.service';
@@ -8,6 +8,7 @@ import { CLOCK_SKEW_WARN_MS } from '../utils/phoneClock';
 import { Picker, AppUser, AttendanceRecord } from '../types';
 import { queryKeys } from '@/config/queryClient';
 import { PAY_RULES, mealBreakMissing } from '@/services/harvestMetrics/pay';
+import { isStaff } from '@/services/harvestMetrics/roster';
 import { savedCopyAt } from '@/services/savedCopy';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { dateInNZST, todayNZST } from '@/utils/nzst';
@@ -19,6 +20,9 @@ const QUEUED_KEY = ['attendance', 'queued'] as const;
 const QUEUED_POLL_MS = 4000;
 
 const HOUR_MS = 3_600_000;
+
+/** Con la red colgada (hay rayitas, no contesta) no se espera más para enseñar lo del móvil */
+const SLOW_MS = 5000;
 
 const NOTHING_QUEUED: { rollCalls: QueuedRollCall[]; people: Picker[] } = { rollCalls: [], people: [] };
 
@@ -88,11 +92,19 @@ export const useAttendance = (appUser: AppUser | undefined) => {
     const known = (attendanceQuery.data as AttendanceRecord[] | undefined) ?? attendanceOnPhone(crew);
     return applyQueuedRollCall(known.filter(a => isCurrentShift(a, today, nowHour)), queued);
   }, [attendanceQuery.data, crew, queued, today, nowHour]);
-  const loading = rosterQuery.isLoading || attendanceQuery.isLoading;
+  const reading = rosterQuery.isLoading || attendanceQuery.isLoading;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!reading) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, [reading]);
+  const loading = reading && !slow;
   // Equipo vacío sin haberlo podido leer = 'failed'; con algo que enseñar = 'stale' (lo último leído)
   const status: 'loading' | 'ok' | 'stale' | 'failed' = loading ? 'loading'
-    : notRead(rosterQuery) && roster.length === 0 ? 'failed'
-      : notRead(rosterQuery) || notRead(attendanceQuery) || savedCopyAt('pickers', 'daily_attendance') ? 'stale' : 'ok';
+    : (slow || notRead(rosterQuery)) && roster.length === 0 ? 'failed'
+      : slow || notRead(rosterQuery) || notRead(attendanceQuery) || savedCopyAt('pickers', 'daily_attendance') ? 'stale' : 'ok';
   // ¿Se sabe quién ha fichado hoy? Si no, nadie es «no ha fichado». La copia del móvil vale
   // también tras cerrar y abrir la app sin señal, si se leyó hoy
   const readOnPhone = useHarvestStore(s => s.loadState?.team === 'ok' || s.loadState?.team === 'stale'
@@ -166,7 +178,7 @@ export const useAttendance = (appUser: AppUser | undefined) => {
 
   // Derived State
   const mergedList = useMemo(() => {
-    return roster.map((picker: Picker) => {
+    return roster.flatMap((picker: Picker) => {
       // Puede haber varios tramos hoy (salió y volvió, o pasó por otro huerto):
       // manda el abierto; si no hay, el último.
       const records = attendance
@@ -174,8 +186,13 @@ export const useAttendance = (appUser: AppUser | undefined) => {
         .sort((x, y) => (x.check_in ?? '').localeCompare(y.check_in ?? ''));
       const record = records.find(r => !r.check_out) ?? records[records.length - 1];
       const isPresent = !!record && !record.check_out;
-      return {
+      // Quien ya no trabaja aquí no sale, salvo que tenga turno de hoy: si le dan la baja con
+      // la entrada fichada, alguien tiene que poder ficharle la salida (y solo eso)
+      const left = !isStaff(picker);
+      if (left && !record) return [];
+      return [{
         ...picker,
+        left,
         attendanceRecord: record,
         isPresent,
         // Descanso empezado y sin terminar en el tramo abierto
@@ -187,13 +204,13 @@ export const useAttendance = (appUser: AppUser | undefined) => {
         breakMissing: isPresent && mealBreakMissing(records.map(r => ({
           checkIn: r.check_in, checkOut: r.check_out, breakStart: r.break_start,
         }))),
-      };
+      }];
     });
   }, [roster, attendance, queuedPeople]);
 
   const stats = useMemo(() => {
     const present = mergedList.filter(p => p.isPresent).length;
-    const absent = mergedList.length - present;
+    const absent = mergedList.filter(p => !p.isPresent && !p.left).length;
     return { present, absent, total: mergedList.length };
   }, [mergedList]);
 

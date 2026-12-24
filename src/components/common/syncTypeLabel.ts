@@ -18,6 +18,10 @@ export function syncFailureReason(t: TFunction, reason: string | undefined): str
     if (r.includes('BADGE_TAKEN')) return t('sync.reason.badge_taken');
     if (r.includes('UNKNOWN_BADGE')) return t('sync.reason.unknown_badge');
     if (r.includes('PAY_WEEK_CLOSED')) return t('sync.reason.pay_week_closed');
+    if (r.includes('SHIFT_NOT_FOUND')) return t('sync.reason.shift_not_found');
+    if (r.includes('SHIFT_CLOSED')) return t('sync.reason.shift_closed');
+    if (r.includes('CHECK_IN_CONFLICT')) return t('sync.reason.other_orchard_now');
+    if (r.includes('PERSON_LEFT') || r.includes('PERSON_ARCHIVED')) return t('sync.reason.person_left');
     if (r === 'OTHER_ORCHARD') return t('sync.reason.other_orchard');
     return r;
 }
