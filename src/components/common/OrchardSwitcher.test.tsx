@@ -3,7 +3,7 @@
  * huerto (A5, migración 20261023013000); el personal de campo no lo ve.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 const auth = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.current }));
@@ -35,6 +35,18 @@ describe('OrchardSwitcher', () => {
     as(role);
     const { container } = render(<OrchardSwitcher />);
     expect(container.innerHTML).toBe('');
+  });
+
+  it('says that the orchard was not changed when it could not be saved', async () => {
+    as('manager');
+    auth.current.switchOrchard = vi.fn().mockRejectedValue(new Error('Failed to fetch'));
+    render(<OrchardSwitcher />);
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(screen.getByRole('option', { name: /South Block/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not changed/i);
+    // Al volver a intentarlo el aviso se va
+    fireEvent.click(screen.getByRole('button', { name: /switch orchard/i }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('an office role with a single orchard does not see it either', () => {

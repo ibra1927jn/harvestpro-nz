@@ -35,36 +35,20 @@ class ErrorBoundary extends Component<Props, State> {
     };
 
     private handleClearCache = () => {
-        // SAFE CLEAR: Preserve unsynced bucket data before nuking storage
-        try {
-            const storeData = localStorage.getItem('harvest-pro-storage');
-            const authKeys = Object.keys(localStorage).filter(k => k.startsWith('sb-'));
-            const authBackup: Record<string, string> = {};
-            authKeys.forEach(k => { authBackup[k] = localStorage.getItem(k) || ''; });
-
-            localStorage.clear();
-            sessionStorage.clear();
-
-            // Restore critical data
-            if (storeData) localStorage.setItem('harvest-pro-storage', storeData);
-            Object.entries(authBackup).forEach(([k, v]) => localStorage.setItem(k, v));
-        } catch (e) {
-            logger.warn('[ErrorBoundary] Backup failed, performing full clear:', e);
-            // Last resort: full clear if backup fails
-            localStorage.clear();
-            sessionStorage.clear();
+        // Se queda lo que solo sabe este móvil: sesiones (y cuál es la de esta pestaña), de
+        // quién son los datos, la suscripción de avisos, el idioma, la contraseña por cambiar
+        for (const storage of [localStorage, sessionStorage]) {
+            for (const key of Object.keys(storage)) {
+                if (!/^(sb-|harvest)/.test(key)) storage.removeItem(key);
+            }
         }
-
-        // Clear service worker caches (these are safe to nuke)
-        if ('caches' in window) {
-            caches.keys().then((names) => {
-                names.forEach((name) => {
-                    caches.delete(name);
-                });
-            });
-        }
-
-        window.location.reload();
+        // Y la app instalada (precache): sin ella no abre donde no hay señal
+        const clearing = 'caches' in window
+            ? caches.keys().then(names => Promise.all(names.filter(n => !n.startsWith('workbox-precache')).map(n => caches.delete(n))))
+            : Promise.resolve();
+        void clearing
+            .catch(e => logger.warn('[ErrorBoundary] Could not clear the caches:', e))
+            .finally(() => window.location.reload());
     };
 
     public render() {

@@ -203,6 +203,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return;
       }
       logger.info(`[Auth] Switching to orchard: ${orchard.name} (${orchardId})`);
+      // Si no se guarda (sin señal), lanza antes de borrar nada: la app volvía vacía y en el huerto de antes
       if (state.user?.id) {
         await authContextRepository.assignOrchard(state.user.id, orchardId);
       }

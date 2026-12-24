@@ -4,7 +4,7 @@
 import { supabase } from '@/services/supabase';
 import { logger } from '@/utils/logger';
 import { db } from '@/services/db';
-import { giveUpTimer, savedProfileIfSlow } from './savedProfile';
+import { giveUpTimer, readSavedProfile, savedProfileIfSlow } from './savedProfile';
 
 /** TTL para el cache de perfil de auth: 7 días en ms */
 const AUTH_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -47,7 +47,7 @@ export const authContextRepository = {
   /** Copia del perfil guardada en el móvil, si tiene menos de 7 días. No usa la red. */
   async getCachedProfile(userId: string): Promise<ProfileRow | null> {
     try {
-      const cached = await db.auth_cache.get(userId);
+      const cached = await readSavedProfile(userId);
       if (!cached || Date.now() - cached.cached_at >= AUTH_CACHE_TTL_MS) return null;
       return cached.profile;
     } catch {
@@ -68,7 +68,7 @@ export const authContextRepository = {
 
   /** Acaba de aceptar el aviso de privacidad: que la copia del móvil también lo sepa */
   async rememberConsent(userId: string, at: string): Promise<void> {
-    const cached = await db.auth_cache.get(userId).catch(() => undefined);
+    const cached = await readSavedProfile(userId);
     if (!cached) return;
     await db.auth_cache
       .put({ ...cached, profile: { ...cached.profile, privacy_consent_at: at } })
@@ -173,9 +173,10 @@ export const authContextRepository = {
     return data;
   },
 
-  /** Assign orchard to user */
+  /** Assign orchard to user. Lanza si no se guardó (sin señal, o el servidor no deja) */
   async assignOrchard(userId: string, orchardId: string) {
-    await supabase.from('users').update({ orchard_id: orchardId }).eq('id', userId);
+    const { error } = await supabase.from('users').update({ orchard_id: orchardId }).eq('id', userId);
+    if (error) throw error;
   },
 
   /** ¿Vale este enlace de invitación? El email solo llega si aún sirve; null = token desconocido */

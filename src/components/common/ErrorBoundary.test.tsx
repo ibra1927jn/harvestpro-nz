@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 // All mocks with vi.hoisted
 const mocks = vi.hoisted(() => ({
@@ -67,6 +67,31 @@ describe('ErrorBoundary', () => {
     it('renders Clear Cache button', () => {
         render(<ErrorBoundary><Bomb shouldThrow={true} /></ErrorBoundary>);
         expect(screen.getByText('Clear Cache & Reload')).toBeTruthy();
+    });
+
+    it('clearing the cache keeps the installed app (it has to open without signal) and what only this phone knows', async () => {
+        const deleted: string[] = [];
+        vi.stubGlobal('caches', {
+            keys: async () => ['workbox-precache-v2-https://app/', 'supabase-field-data'],
+            delete: async (name: string) => { deleted.push(name); return true; },
+        });
+        const kept = {
+            'sb-harvestpro-auth-tab_1': 's', 'harvest-pro-storage': '{}', harvestpro_data_owner: 'u1',
+            harvestpro_push_endpoint: 'https://push.test/a', harvestpro_password_recovery: 'r1', harvestpro_locale: 'es',
+        };
+        for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
+        localStorage.setItem('ph_something', 'x');
+        sessionStorage.setItem('harvestpro_tab_id', 'tab_1');
+        sessionStorage.setItem('other', 'x');
+        render(<ErrorBoundary><Bomb shouldThrow={true} /></ErrorBoundary>);
+        fireEvent.click(screen.getByText('Clear Cache & Reload'));
+        await waitFor(() => expect(window.location.reload).toHaveBeenCalled());
+        expect(deleted).toEqual(['supabase-field-data']);
+        expect({ ...localStorage }).toEqual(kept);
+        expect({ ...sessionStorage }).toEqual({ harvestpro_tab_id: 'tab_1' });
+        localStorage.clear();
+        sessionStorage.clear();
+        vi.unstubAllGlobals();
     });
 
     it('does not show error UI when child is fine', () => {

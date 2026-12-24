@@ -126,7 +126,8 @@ export async function loadUserProfile(
   if (!orchardId && !fromCache && canSwitchOwnOrchard(profile.role)) {
     orchardId = await authContextRepository.getFirstOrchardId();
     if (orchardId) {
-      await authContextRepository.assignOrchard(userId, orchardId);
+      await authContextRepository.assignOrchard(userId, orchardId).catch((e: unknown) =>
+        logger.warn('[useAuthSession] Could not save the first orchard (tried again next time):', e));
     }
   }
 

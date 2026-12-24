@@ -206,3 +206,23 @@ describe('somebody is moved while their app is open', () => {
     expect(crew()).toEqual(['TEST Two']);
   });
 });
+
+describe('changing orchard from the header', () => {
+  it('without signal nothing is erased and the person is told: it used to reload with an empty app', async () => {
+    ana.role = 'manager';
+    const { store } = await openApp();
+    await waitFor(() => expect(auth.availableOrchards).toHaveLength(2), { timeout: 5000 });
+    localStorage.setItem('harvest-pro-storage', '{"state":{"crew":[1]}}');
+    vi.mocked(window.location.reload).mockClear();
+    setSignal(backend, false);
+    await expect(auth.switchOrchard(O2)).rejects.toThrow();
+    expect(localStorage.getItem('harvest-pro-storage')).not.toBeNull();
+    expect(window.location.reload).not.toHaveBeenCalled();
+    expect(auth.orchardId).toBe(O1);
+    expect(store.getState().orchard?.id).toBe(O1);
+
+    setSignal(backend, true);
+    await auth.switchOrchard(O2);
+    expect(window.location.reload).toHaveBeenCalledTimes(1);
+  });
+});
