@@ -6,6 +6,21 @@
 
 const NZ_TIMEZONE = 'Pacific/Auckland';
 
+// Formateadores creados una sola vez: crear uno es lo caro (no usarlo), y cada
+// cubeta en vivo creaba 2.800 y congelaba la pantalla. La zona es fija y el
+// formateador resuelve el cambio de hora según la fecha que recibe.
+/** YYYY-MM-DD */
+const DATE_FMT = new Intl.DateTimeFormat('en-CA', {
+    timeZone: NZ_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+});
+const DATE_TIME_FMT = new Intl.DateTimeFormat('en-GB', {
+    timeZone: NZ_TIMEZONE,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hourCycle: 'h23',
+});
+const OFFSET_FMT = new Intl.DateTimeFormat('en-US', { timeZone: NZ_TIMEZONE, timeZoneName: 'longOffset' });
+
 /**
  * Get current date/time in NZST as an ISO-like string with offset.
  * Example: "2026-02-11T13:30:00+13:00"
@@ -20,13 +35,7 @@ export function nowNZST(): string {
  * Critical: prevents the date from being "yesterday" due to UTC offset.
  */
 export function todayNZST(): string {
-    const formatter = new Intl.DateTimeFormat('en-CA', {
-        timeZone: NZ_TIMEZONE,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-    });
-    return formatter.format(new Date()); // Returns "YYYY-MM-DD"
+    return DATE_FMT.format(new Date()); // Returns "YYYY-MM-DD"
 }
 
 /**
@@ -35,13 +44,7 @@ export function todayNZST(): string {
  */
 export function dateInNZST(isoString: string): string {
     if (!isoString) return '';
-    const formatter = new Intl.DateTimeFormat('en-CA', {
-        timeZone: NZ_TIMEZONE,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-    });
-    return formatter.format(new Date(isoString));
+    return DATE_FMT.format(new Date(isoString));
 }
 
 /**
@@ -49,11 +52,10 @@ export function dateInNZST(isoString: string): string {
  * Correcto en transiciones DST: deriva del calendario NZ, no de "ahora - 24h UTC".
  */
 export function yesterdayNZST(): string {
-    const nzFmt = new Intl.DateTimeFormat('en-CA', { timeZone: NZ_TIMEZONE });
-    const todayStr = nzFmt.format(new Date());
+    const todayStr = DATE_FMT.format(new Date());
     const [year, month, day] = todayStr.split('-').map(Number);
     const todayUtcMidnight = new Date(Date.UTC(year, month - 1, day));
-    return nzFmt.format(new Date(todayUtcMidnight.getTime() - 86_400_000));
+    return DATE_FMT.format(new Date(todayUtcMidnight.getTime() - 86_400_000));
 }
 
 /**
@@ -62,8 +64,7 @@ export function yesterdayNZST(): string {
  * Si se pasa un Date, calcula el lunes de esa semana NZ; por defecto usa "hoy NZ".
  */
 export function startOfWeekNZ(date?: Date): string {
-    const nzFmt = new Intl.DateTimeFormat('en-CA', { timeZone: NZ_TIMEZONE });
-    const todayStr = nzFmt.format(date ?? new Date());
+    const todayStr = DATE_FMT.format(date ?? new Date());
     const [year, month, day] = todayStr.split('-').map(Number);
 
     // Medianoche UTC del día NZ para calcular correctamente el día de semana
@@ -74,7 +75,7 @@ export function startOfWeekNZ(date?: Date): string {
     const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
     const mondayMs = midnightUtc.getTime() - daysToMonday * 86_400_000;
 
-    return nzFmt.format(new Date(mondayMs));
+    return DATE_FMT.format(new Date(mondayMs));
 }
 
 /**
@@ -82,16 +83,7 @@ export function startOfWeekNZ(date?: Date): string {
  */
 export function toNZST(date: Date): string {
     // Get NZST components
-    const parts = new Intl.DateTimeFormat('en-GB', {
-        timeZone: NZ_TIMEZONE,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hourCycle: 'h23',
-    }).formatToParts(date);
+    const parts = DATE_TIME_FMT.formatToParts(date);
 
     const get = (type: string) => parts.find(p => p.type === type)?.value || '00';
 
@@ -99,17 +91,9 @@ export function toNZST(date: Date): string {
 
     // Determine NZST (+12) vs NZDT (+13) offset
     const utcMs = date.getTime();
-    const nzParts = new Intl.DateTimeFormat('en-US', {
-        timeZone: NZ_TIMEZONE,
-        year: 'numeric', month: 'numeric', day: 'numeric',
-        hour: 'numeric', minute: 'numeric', second: 'numeric',
-        hourCycle: 'h23',
-    }).formatToParts(date);
-
-    const nzGet = (type: string) => parseInt(nzParts.find(p => p.type === type)?.value || '0');
     // Date.UTC: la hora NZ se lee como si fuera UTC. Con new Date(y, m, d…) se
     // leía en la zona del móvil y el desfase salía mal fuera de UTC (en NZ, +00:00).
-    const nzAsUtc = Date.UTC(nzGet('year'), nzGet('month') - 1, nzGet('day'), nzGet('hour') % 24, nzGet('minute'), nzGet('second'));
+    const nzAsUtc = Date.UTC(+get('year'), +get('month') - 1, +get('day'), +get('hour') % 24, +get('minute'), +get('second'));
     const offsetMs = nzAsUtc - Math.floor(utcMs / 1000) * 1000;
     const offsetHours = Math.round(offsetMs / 3600000);
     const offsetStr = `+${String(offsetHours).padStart(2, '0')}:00`;
@@ -120,7 +104,7 @@ export function toNZST(date: Date): string {
 /** Desfase NZ ("+13:00" / "+12:00") vigente en un instante concreto. */
 function nzOffsetAt(instant: Date): string {
   return (
-    new Intl.DateTimeFormat('en-US', { timeZone: NZ_TIMEZONE, timeZoneName: 'longOffset' })
+    OFFSET_FMT
       .formatToParts(instant)
       .find(p => p.type === 'timeZoneName')
       ?.value.replace('GMT', '') || '+13:00'
@@ -152,6 +136,14 @@ export function nzMidnight(dateYMD: string): string {
 /** Último segundo del día NZ: "2026-10-05T23:59:59+13:00" */
 export function nzEndOfDay(dateYMD: string): string {
   return `${dateYMD}T23:59:59${nzOffsetAtLocal(dateYMD, '23:59:59')}`;
+}
+
+/**
+ * Un día NZ en milisegundos: [start, end). Para filtrar miles de cubetas se compara
+ * la hora de cada una con estos límites en vez de pasar cada fecha a texto.
+ */
+export function nzDayRangeMs(dateYMD: string): { start: number; end: number } {
+  return { start: Date.parse(nzMidnight(dateYMD)), end: Date.parse(nzMidnight(addDaysYMD(dateYMD, 1))) };
 }
 
 /**
