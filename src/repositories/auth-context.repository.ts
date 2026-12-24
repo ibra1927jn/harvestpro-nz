@@ -4,6 +4,7 @@
 import { supabase } from '@/services/supabase';
 import { logger } from '@/utils/logger';
 import { db } from '@/services/db';
+import { savedProfileIfSlow } from './savedProfile';
 
 /** TTL para el cache de perfil de auth: 7 días en ms */
 const AUTH_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -19,7 +20,17 @@ export const authContextRepository = {
 
     for (let attempt = 0; attempt <= 2; attempt++) {
       logger.info(`[CONN-TRACE] getUserProfile intento ${attempt + 1}/3`);
-      const result = await supabase.from('users').select('*').eq('id', userId).maybeSingle();
+      const answer = Promise.resolve(supabase.from('users').select('*').eq('id', userId).maybeSingle());
+      // Conexión colgada: se abre con la copia del móvil y lo que conteste tarde queda para la próxima vez
+      const saved = await savedProfileIfSlow(answer, userId, AUTH_CACHE_TTL_MS);
+      if (saved) {
+        logger.warn('[AuthRepo] The server is slow — opening with the profile saved on this device');
+        void answer
+          .then(({ data }) => data && db.auth_cache.put({ id: userId, profile: data, orchard_id: data.orchard_id ?? null, cached_at: Date.now() }))
+          .catch(() => {});
+        return { data: saved, error: null, fromCache: true };
+      }
+      const result = await answer;
       userData = result.data;
       userError = result.error;
       if (userData || !userError) break;

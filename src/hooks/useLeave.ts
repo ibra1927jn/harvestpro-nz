@@ -93,6 +93,8 @@ export function useLeaveOnDay(orchardId: string | undefined, { withType = false 
     useEffect(() => {
         if (!orchardId) return;
         let cancelled = false;
+        // Lo último leído sale ya: con mala señal la respuesta puede tardar medio minuto
+        if (!withType) setLeaves(readSavedList(orchardId));
         cached(`day|${orchardId}|${ymd}|${withType}`, LEAVE_STALE_MS, async () => {
             const { leaveService } = await import('@/services/leave.service');
             const data = await leaveService.listOnDay(ymd, orchardId, withType);

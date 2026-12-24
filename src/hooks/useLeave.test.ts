@@ -51,7 +51,22 @@ describe('useLeaveOnDay', () => {
         listOnDay.mockResolvedValue([]);
         const later = renderHook(() => useLeaveOnDay('o1'));
         await waitFor(() => expect(listOnDay).toHaveBeenCalledTimes(3));
-        expect(later.result.current.has('p1')).toBe(false);
+        await waitFor(() => expect(later.result.current.has('p1')).toBe(false));
+    });
+
+    it('while a slow connection answers, the last list read is already on screen', async () => {
+        const first = renderHook(() => useLeaveOnDay('o1'));
+        await waitFor(() => expect(first.result.current.has('p1')).toBe(true));
+        first.unmount();
+        reopen();
+        let answer: (rows: unknown[]) => void = () => undefined;
+        listOnDay.mockReturnValue(new Promise(resolve => { answer = resolve; }));
+        const { result } = renderHook(() => useLeaveOnDay('o1'));
+        await waitFor(() => expect(listOnDay).toHaveBeenCalledTimes(2));
+        expect(result.current.has('p1')).toBe(true);
+        // y manda lo que conteste el servidor
+        answer([away({ id: 'l2', picker_id: 'p2' })]);
+        await waitFor(() => expect([...result.current.keys()]).toEqual(['p2']));
     });
 
     it('someone whose leave is over is not shown as away from the saved list', async () => {
