@@ -12,15 +12,21 @@ export { AuthError };
 
 // ── CORS ─────────────────────────────────────────────
 
-/** Production and preview origins allowed to call Edge Functions */
+const ORIGINS = [
+  'https://app.harvestpro.nz',
+  'https://localhost', // app de Android (Capacitor, androidScheme https)
+  'http://localhost:5173', // desarrollo
+  'http://localhost:3000',
+];
+
+/**
+ * Direcciones desde las que se puede llamar a las funciones: las de arriba y las del
+ * secreto ALLOWED_ORIGINS (exactas, separadas por comas; un comodín no abre nada).
+ */
 function isAllowedOrigin(origin: string | null): boolean {
   if (!origin) return false;
-  // Production custom domain
-  if (origin === 'https://app.harvestpro.nz') return true;
-  // Local development
-  if (origin === 'http://localhost:5173') return true;
-  if (origin === 'http://localhost:3000') return true;
-  return false;
+  const extra = (Deno.env.get('ALLOWED_ORIGINS') ?? '').split(',').map((o) => o.trim().replace(/\/+$/, ''));
+  return !origin.includes('*') && [...ORIGINS, ...extra].includes(origin);
 }
 
 /**
