@@ -8,10 +8,17 @@ import { attempt, clearPersonalCopies, OWNER_KEY } from './deviceOwner';
 import { belongsTo, bucketsOf, countUnsentWork } from './pendingWork.service';
 import { deviceSessions, dropSession, SIGNING_OUT_KEY } from './storedSession';
 
-/** ¿Hay aquí algo de otra persona: su sesión en otra pestaña o trabajo suyo sin subir? */
+/**
+ * ¿Hay aquí algo de otra persona: su sesión en otra pestaña o trabajo suyo sin subir?
+ * Si la base no contesta se da por hecho que sí: borrarla entera tampoco se podría.
+ */
 export async function isSharedWithOthers(userId: string): Promise<boolean> {
-  if (deviceSessions().some(s => s.user.id !== userId)) return true;
-  return (await countUnsentWork()) > (await countUnsentWork(userId));
+  let shared = true;
+  if (deviceSessions().some(s => s.user.id !== userId)) return shared;
+  await attempt('the unsent work of others (could not be read)', async () => {
+    shared = (await countUnsentWork()) > (await countUnsentWork(userId));
+  });
+  return shared;
 }
 
 /** Borra las colas de esta persona (cierra sesión) y deja las de los demás */

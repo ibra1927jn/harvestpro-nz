@@ -166,6 +166,20 @@ describe('the other tab', () => {
     await new Promise<void>(resolve => { indexedDB.deleteDatabase('HarvestProDB').onsuccess = () => resolve(); });
   });
 
+  it('waiting at the sign-in page: reloads when the local database was deleted, or the next person could not save anything', async () => {
+    localStorage.clear();
+    const { db } = await openApp({ signedIn: false });
+    await waitFor(() => expect(auth.isLoading).toBe(false));
+    await act(async () => {
+      fromOtherTab(LEAVING, lead.id);
+      await new Promise<void>(resolve => { indexedDB.deleteDatabase('HarvestProDB').onsuccess = () => resolve(); });
+    });
+    await expect(db.sync_queue.count()).rejects.toThrow();
+    expect(reload()).not.toHaveBeenCalled();
+    await act(async () => { fromOtherTab(LEAVING, null); await sleep(50); });
+    expect(reload()).toHaveBeenCalledTimes(1);
+  });
+
   it('its session was refused but another tab of the same person has a good one: carries on with it', async () => {
     const { db, wipe } = await openApp();
     await queueBin(db, 'mine', runner);
@@ -194,5 +208,31 @@ describe('the app is killed in the middle of a sign-out', () => {
     expect(localStorage.getItem(otherTab(2))).toBeNull();
     expect(localStorage.getItem(LEAVING)).toBeNull();
     expect(reload()).toHaveBeenCalledTimes(1);
+  });
+
+  it('and the account does not open meanwhile, however long the server takes', async () => {
+    localStorage.setItem(LEAVING, runner.id);
+    localStorage.setItem('harvestpro_push_endpoint', 'https://push.example.com/a');
+    const quick = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/push_subscriptions')) await sleep(1500);
+      return quick(input, init);
+    }) as typeof fetch;
+    await openApp({ signedIn: false });
+    for (let i = 0; i < 10; i++) {
+      await act(async () => { await sleep(100); });
+      expect(screen.queryByText('inside')).toBeNull();
+    }
+    await waitFor(() => expect(reload()).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    globalThis.fetch = quick;
+  });
+
+  it('the sign-out cannot be finished now: the app still opens, and the next opening tries again', async () => {
+    localStorage.setItem(LEAVING, runner.id);
+    const actions = await import('./authActions');
+    vi.spyOn(actions, 'finishSignOut').mockRejectedValue(new TypeError('Failed to fetch dynamically imported module'));
+    await openApp();
+    expect(screen.getByText('inside')).toBeTruthy();
+    expect(localStorage.getItem(LEAVING)).toBe(runner.id);
   });
 });

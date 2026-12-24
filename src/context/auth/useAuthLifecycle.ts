@@ -7,7 +7,8 @@
 import { useEffect, type MutableRefObject } from 'react';
 import { logger } from '@/utils/logger';
 import { supabase } from '@/services/supabase';
-import { countUnsentWork } from '@/services/pendingWork.service';
+import { db } from '@/services/db';
+import { unsentWorkIfKnown } from '@/services/pendingWork.service';
 import { syncService } from '@/services/sync.service';
 import { messageOutbox } from '@/services/message-outbox.service';
 import { releaseDevice } from '@/services/deviceOwner';
@@ -53,12 +54,12 @@ async function handleSessionLost(deps: AuthLifecycleDeps): Promise<void> {
     window.location.reload();
     return;
   }
-  const pendingCount = await countUnsentWork(userId);
+  const pendingCount = await unsentWorkIfKnown(userId);
   if (pendingCount === 0) {
     await deps.signOut();
     return;
   }
-  logger.warn(`[Auth] Session lost with ${pendingCount} pending items — showing re-auth modal`);
+  logger.warn(`[Auth] Session lost with ${pendingCount ?? 'unknown'} pending items — showing re-auth modal`);
   deps.updateAuthState({ needsReAuth: true });
 }
 
@@ -73,7 +74,17 @@ const RENEW_WAIT_MS = 3000;
  */
 async function openStoredSession(deps: AuthLifecycleDeps): Promise<void> {
   const leaving = whoIsSigningOut();
-  if (leaving && (await deps.finishSignOut(leaving))) return;
+  if (leaving) {
+    // Mientras se acaba (segundos, con mala señal) no se abre la cuenta de quien ya había salido
+    deps.isSigningOutRef.current = true;
+    const left = await deps.finishSignOut(leaving).catch(e => {
+      // Sin ese trozo de la app no se puede acabar: queda apuntado para la próxima vez
+      logger.warn('[Auth] Could not finish the sign-out:', e);
+      return false;
+    });
+    if (left) return;
+    deps.isSigningOutRef.current = false;
+  }
   const stored = readStoredSession();
   const fromServer = supabase.auth
     .getSession()
@@ -121,7 +132,9 @@ function followSignOutElsewhere(deps: AuthLifecycleDeps): () => void {
     if (newValue && newValue === deps.userIdRef.current) {
       deps.isSigningOutRef.current = true;
       timer = setTimeout(() => window.location.reload(), SIGN_OUT_ELSEWHERE_MS);
-    } else if (!newValue && timer) {
+    } else if (!newValue && (timer || !db.isOpen())) {
+      // También una pestaña sin nadie dentro: el cierre borró la base y la suya ya no se vuelve a
+      // abrir, así que lo que apuntara quien entrase aquí no se guardaba
       clearTimeout(timer);
       window.location.reload();
     }
@@ -183,7 +196,7 @@ export function useAuthLifecycle(deps: AuthLifecycleDeps): void {
         deps.updateAuthState({ mfaVerifiedAt: Date.now() });
       }
       if (session) lostHandled = false;
-      if (action === 'load-session-user' && session?.user) {
+      if (action === 'load-session-user' && session?.user && !deps.isSigningOutRef.current) {
         const { user } = session;
         // BUG-2: guardar el User completo de la sesión
         deps.updateAuthState({ user });

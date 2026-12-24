@@ -47,6 +47,20 @@ export async function countUnsentWork(userId?: string): Promise<number> {
   return counts.reduce((sum, n) => sum + n, 0);
 }
 
+const UNSENT_TIMEOUT_MS = 8000;
+
+/**
+ * Lo mismo con un plazo: la base del móvil puede no contestar nunca (bloqueada, fallo de
+ * iOS) y cerrar sesión se quedaba esperándola. null = no se sabe, que no es «nada».
+ */
+export async function unsentWorkIfKnown(userId?: string): Promise<number | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), UNSENT_TIMEOUT_MS); });
+  const count = await Promise.race([countUnsentWork(userId), late]);
+  clearTimeout(timer);
+  return count;
+}
+
 /** Sin dueño apuntado (versiones anteriores) es de quien está usando el móvil */
 export const belongsTo = (userId?: string) => (owner?: string | null) => !userId || !owner || owner === userId;
 
