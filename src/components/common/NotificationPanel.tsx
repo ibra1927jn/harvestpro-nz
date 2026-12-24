@@ -130,7 +130,8 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onViewAll, onClos
 
     return (
         <div ref={panelRef}
-            className="absolute top-full right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200"
+            // En móvil ocupa el ancho de la cabecera: colgado de la campana se salía por la izquierda
+            className="absolute top-full inset-x-2 sm:left-auto sm:right-0 mt-2 sm:w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200"
         >
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">

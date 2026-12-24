@@ -68,6 +68,21 @@ test('team leader sees the team and the row history', async ({ page }) => {
   expect(errs.errors, errs.errors.join('\n')).toEqual([]);
 });
 
+for (const role of ['runner', 'manager'] as const) {
+  test(`${role}: the notices panel fits on a small phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await loginAs(page, role);
+    await page.getByRole('banner').getByRole('button', { name: /^Notifications/ }).click();
+    const panel = page.getByRole('heading', { name: 'Notifications' }).locator('xpath=ancestor::div[contains(@class,"absolute")][1]');
+    await expect(panel).toBeVisible();
+    await page.waitForTimeout(400); // animación
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    expect(box.width).toBeGreaterThan(280);
+  });
+}
+
 test('chat shows the conversation list full width on a phone', async ({ page }) => {
   await loginAs(page, 'runner');
   const vw = page.viewportSize()!.width;

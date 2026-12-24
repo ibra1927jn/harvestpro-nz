@@ -114,16 +114,4 @@ describe('storeSyncRepository', () => {
             expect(await storeSyncRepository.getBucketCounts('o1', '2026-03-04')).toEqual([]);
         });
     });
-
-    describe('getPieceRate', () => {
-        it('returns piece rate value', async () => {
-            fromSpy.mockReturnValue(mockChain({ data: { piece_rate: 6.50 }, error: null }) as never);
-            expect(await storeSyncRepository.getPieceRate('o1')).toBe(6.50);
-        });
-
-        it('returns null when no settings', async () => {
-            fromSpy.mockReturnValue(mockChain({ data: null, error: null }) as never);
-            expect(await storeSyncRepository.getPieceRate('o1')).toBeNull();
-        });
-    });
 });

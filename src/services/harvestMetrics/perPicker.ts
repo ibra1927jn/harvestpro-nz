@@ -56,7 +56,7 @@ export function computePerPicker(
     now: Date = new Date(),
     contracts?: ContractRates,
 ): PickerMetrics[] {
-    const pieceRate = settings.piece_rate || 6.5;
+    const pieceRate = settings.piece_rate ?? 6.5; // 0 $ es un precio válido (huerto que paga por horas)
     const today = nzDateOf(now);
     const companyMinWage = Math.max(companyMinWageOn([settings], today), minWageFloorOn(today));
     const minWageOf = (pickerId: string, date: string) =>

@@ -218,8 +218,7 @@ test.describe('offline chaos', () => {
     const notice = page.getByTestId('rejected-scans');
     await expect(notice).toBeVisible({ timeout: 45_000 });
     await expect(notice).toContainText('2 scans not accepted');
-    await notice.getByRole('button').click();
-    await expect(notice).toContainText(p.code);
+    await expect(notice).toContainText(p.code); // sale abierto: hay que decirle a alguien de quién eran
     await snap(page, test.info(), 'chaos-runner-rejected');
     await expectNothingPending(page);
     expect(bucketCount(p.id)).toBe(0);

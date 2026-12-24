@@ -14,7 +14,7 @@
  * Seguridad: el warmup requiere un JWT válido — el mismo del usuario autenticado.
  * No es posible hacer warmup sin estar logueado.
  *
- * Consumo: 1–4 llamadas por inicio de sesión.
+ * Consumo: 1–3 llamadas por inicio de sesión.
  */
 import { logger } from '@/utils/logger';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
@@ -22,12 +22,11 @@ import { supabase } from '@/services/supabase';
 import { mfaRequiredFor } from '@/config/mfa';
 import { Role } from '@/types/app.types';
 
-/** Funciones críticas: campo (scan, attendance) + oficina (payroll, compliance) */
+/** Funciones críticas: campo (scan, attendance) + oficina (payroll). check-compliance no: ninguna pantalla la llama */
 const CRITICAL_FUNCTIONS = [
   'manage-attendance',
   'record-bucket',
   'calculate-payroll',
-  'check-compliance',
 ] as const;
 type CriticalFunction = (typeof CRITICAL_FUNCTIONS)[number];
 
@@ -40,7 +39,6 @@ const ALLOWED_ROLES: Record<CriticalFunction, readonly Role[]> = {
   'manage-attendance': [Role.ADMIN, Role.MANAGER, Role.TEAM_LEADER],
   'record-bucket': [Role.ADMIN, Role.MANAGER, Role.TEAM_LEADER, Role.RUNNER],
   'calculate-payroll': [Role.ADMIN, Role.MANAGER, Role.PAYROLL_ADMIN, Role.HR_ADMIN],
-  'check-compliance': [Role.ADMIN, Role.MANAGER, Role.TEAM_LEADER],
 };
 
 /** Funciones que tiene sentido calentar para un rol (sin rol: ninguna). */

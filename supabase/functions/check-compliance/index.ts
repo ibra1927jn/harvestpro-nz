@@ -104,7 +104,7 @@ serve(async (req) => {
             .maybeSingle()
         if (settingsErr) throw dbFailure('Harvest settings', settingsErr)
 
-        const pieceRate = settings?.piece_rate || NZ_CONSTANTS.PIECE_RATE
+        const pieceRate = settings?.piece_rate ?? NZ_CONSTANTS.PIECE_RATE
 
         // Hoy en hora NZ
         const today = nzDateOf(new Date())

@@ -10,9 +10,7 @@ const { fetchGlobalData } = vi.hoisted(() => ({ fetchGlobalData: vi.fn().mockRes
 vi.mock('@/stores/useHarvestStore', () => ({
   useHarvestStore: Object.assign(() => ({ crew: [], inventory: [], fetchGlobalData }), { setState: vi.fn() }),
 }));
-vi.mock('@/context/MessagingContext', () => ({ useMessaging: () => ({}) }));
 vi.mock('@/services/user.service', () => ({ userService: { unassignUserFromOrchard: vi.fn() } }));
-vi.mock('@/services/db', () => ({ db: { sync_queue: { put: vi.fn() } } }));
 
 import { useManagerActions } from './useManagerActions';
 import { userService } from '@/services/user.service';

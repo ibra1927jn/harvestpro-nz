@@ -82,7 +82,7 @@ export const Header: React.FC<HeaderProps> = ({
           <ThemeToggle />
 
           {/* Notifications bell with unread badge + dropdown */}
-          <div className="relative">
+          <div className="sm:relative">
             <button
               onClick={() => setShowNotifications(!showNotifications)}
               className="size-10 rounded-xl bg-slate-100 border border-border-light flex items-center justify-center text-text-sub hover:bg-slate-200 transition-colors relative"

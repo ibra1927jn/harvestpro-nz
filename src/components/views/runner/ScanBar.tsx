@@ -6,10 +6,10 @@
 import React from 'react';
 import { useTranslation } from '@/i18n';
 
-const ScanBar: React.FC<{ onScan: (type: 'BIN' | 'BUCKET') => void }> = ({ onScan }) => {
+const ScanBar: React.FC<{ onScan: (type: 'BIN' | 'BUCKET') => void; barRef?: React.Ref<HTMLDivElement> }> = ({ onScan, barRef }) => {
   const { t } = useTranslation();
   return (
-    <div className="fixed z-30 inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] px-4 flex gap-3 md:left-auto md:right-6 md:bottom-6 md:w-96 md:px-0">
+    <div ref={barRef} className="fixed z-30 inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] px-4 flex gap-3 md:left-auto md:right-6 md:bottom-6 md:w-96 md:px-0">
       <button
         onClick={() => onScan('BIN')}
         className="flex-1 flex flex-col items-center justify-center py-3 bg-white border-2 border-primary/30 text-primary rounded-[1.25rem] font-black text-xs uppercase tracking-widest active:scale-95 shadow-[0_8px_30px_rgba(15,23,42,0.18)] hover:border-primary/50 transition-all"

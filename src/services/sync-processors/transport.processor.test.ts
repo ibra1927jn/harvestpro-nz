@@ -54,6 +54,44 @@ describe('processTransport', () => {
                 expect.objectContaining({ requester_name: 'Unknown' })
             );
         });
+
+        it('keeps what was asked, and with nothing said asks for one bin at normal priority', async () => {
+            const createSpy = vi.spyOn(transportRequestRepo, 'create')
+                .mockResolvedValue({ data: null, error: null } as never);
+
+            await processTransport({ action: 'create', orchard_id: 'o-1', requested_by: 'u-1', zone: 'B', notes: 'By the gate' });
+            await processTransport({ action: 'create', orchard_id: 'o-1', requested_by: 'u-1', zone: 'B' });
+
+            expect(createSpy.mock.calls[0][0]).toMatchObject({ notes: 'By the gate', bins_count: 1, priority: 'normal' });
+            expect(createSpy.mock.calls[1][0]).toMatchObject({ notes: null });
+        });
+    });
+
+    it('a change without its request is refused, not lost in silence', async () => {
+        const updateSpy = vi.spyOn(transportRequestRepo, 'update').mockResolvedValue({ data: null, error: null } as never);
+        for (const action of ['assign', 'complete', 'cancel'] as const) {
+            await expect(processTransport({ action })).rejects.toMatchObject({ name: 'SyncRejectedError' });
+        }
+        expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    describe('two changes of the same request queued from the same phone', () => {
+        const lock = async (updated_at: string) => vi.spyOn(await import('../optimistic-lock.service'), 'withOptimisticLock')
+            .mockResolvedValue({ success: true, data: { updated_at } } as never);
+
+        it('the second one goes against the version the first one left', async () => {
+            const spy = await lock('2026-03-04T10:05:00Z');
+            await processTransport({ action: 'assign', requestId: 'chain-1', vehicleId: 'v-1', assignedBy: 'm' }, '2026-03-04T10:00:00Z');
+            await processTransport({ action: 'complete', requestId: 'chain-1' }, '2026-03-04T10:00:00Z');
+            expect(spy.mock.calls.map(c => c[0].expectedUpdatedAt)).toEqual(['2026-03-04T10:00:00Z', '2026-03-04T10:05:00Z']);
+        });
+
+        it('a version read later is used as it is', async () => {
+            const spy = await lock('2026-03-04T10:05:00Z');
+            await processTransport({ action: 'assign', requestId: 'chain-2', vehicleId: 'v-1', assignedBy: 'm' }, '2026-03-04T10:00:00Z');
+            await processTransport({ action: 'complete', requestId: 'chain-2' }, '2026-03-04T10:09:00Z');
+            expect(spy.mock.calls[1][0].expectedUpdatedAt).toBe('2026-03-04T10:09:00Z');
+        });
     });
 
     describe('already as asked (second click, or the first answer was lost)', () => {

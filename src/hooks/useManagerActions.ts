@@ -1,14 +1,13 @@
 /**
  * useManagerActions — Extracted business logic from Manager.tsx
  *
- * Handles: user removal (online/offline), broadcasting, direct messaging, and data filtering.
+ * Handles: user removal (online/offline) and data filtering.
  * Reduces the Manager orchestrator component from ~450 → ~300 LOC.
  */
 import { useMemo, useCallback } from 'react';
 import { useHarvestStore as useHarvest } from '@/stores/useHarvestStore';
-import { useMessaging } from '@/context/MessagingContext';
 import { userService } from '@/services/user.service';
-import { db } from '@/services/db';
+import { enqueueItem } from '@/services/sync-queue/queueStore';
 import { logger } from '@/utils/logger';
 import { todayNZST, nzDayRangeMs } from '@/utils/nzst';
 
@@ -31,31 +30,9 @@ export function bucketsOfNZDay<
  * Manager-specific action handlers extracted from the Manager page component.
  */
 export function useManagerActions() {
-  const {
-    crew = [],
-    inventory = [],
-    orchard,
-    settings,
-    stats,
-    presentCount,
-    bucketRecords,
-    fetchGlobalData,
-    updateSettings,
-    addPicker,
-    removePicker,
-    updatePicker,
-    assignRow,
-  } = useHarvest();
-
-  const { sendBroadcast, sendMessage, getOrCreateConversation } = useMessaging();
-
-  const activeRunners = useMemo(() => crew.filter(p => p.role === 'runner'), [crew]);
+  const { crew = [], orchard, settings, stats, presentCount, bucketRecords, fetchGlobalData } = useHarvest();
 
   const teamLeaders = useMemo(() => crew.filter(p => p.role === 'team_leader'), [crew]);
-
-  const fullBins = useMemo(() => inventory.filter(b => b.status === 'full').length, [inventory]);
-
-  const emptyBins = useMemo(() => inventory.filter(b => b.status === 'empty').length, [inventory]);
 
   const filteredBucketRecords = useMemo(() => {
     if (!bucketRecords) return [];
@@ -89,67 +66,13 @@ export function useManagerActions() {
         await fetchGlobalData();
       } else {
         logger.info('[Teams] Offline — queuing unlink for', userId);
-        await db.sync_queue.put({
-          id: `unlink-${userId}-${Date.now()}`,
-          type: 'UNLINK',
-          payload: { userId, orchardId: orchard?.id },
-          timestamp: Date.now(),
-          retryCount: 0,
-        });
+        // Por la cola común: con el nombre de quien lo pide (en un móvil compartido lo
+        // enviaba la siguiente persona que entraba) y detrás de lo que ya esperaba
+        await enqueueItem('UNLINK', { userId, orchardId: orchard?.id });
       }
     },
     [fetchGlobalData, orchard?.id]
   );
 
-  /**
-   * Send a broadcast message.
-   */
-  const handleBroadcast = useCallback(
-    async (title: string, message: string, priority: 'normal' | 'high' | 'urgent') => {
-      await sendBroadcast?.(title, message, priority);
-    },
-    [sendBroadcast]
-  );
-
-  /**
-   * Send a direct message to a user via messaging context.
-   */
-  const handleSendMessage = useCallback(
-    async (recipientId: string, message: string) => {
-      try {
-        const conversationId = await getOrCreateConversation?.(recipientId);
-        if (conversationId) {
-          await sendMessage?.(conversationId, message, 'normal');
-        }
-      } catch (err) {
-        logger.error('[Manager] Failed to send message:', err);
-      }
-    },
-    [getOrCreateConversation, sendMessage]
-  );
-
-  return {
-    // Store data
-    crew,
-    orchard,
-    settings,
-    stats,
-    presentCount,
-    updateSettings,
-    addPicker,
-    removePicker,
-    updatePicker,
-    assignRow,
-    fetchGlobalData,
-    // Derived
-    activeRunners,
-    teamLeaders,
-    fullBins,
-    emptyBins,
-    filteredBucketRecords,
-    // Handlers
-    handleRemoveUser,
-    handleBroadcast,
-    handleSendMessage,
-  };
+  return { crew, orchard, settings, stats, presentCount, fetchGlobalData, teamLeaders, filteredBucketRecords, handleRemoveUser };
 }

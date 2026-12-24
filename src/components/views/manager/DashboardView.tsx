@@ -102,7 +102,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
 
   // Precio general, mínimo y precios por variedad de hoy: lo mismo que usa el pago en vivo
   const paySettings = useMemo(() => ({
-    piece_rate: settings.piece_rate || 6.5,
+    piece_rate: settings.piece_rate ?? 6.5,
     min_wage_rate: settings.min_wage_rate || PAY_RULES.minWageFloor,
     min_wage_history: settings.min_wage_history,
     piece_rates: settings.piece_rates,

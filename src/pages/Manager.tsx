@@ -65,21 +65,12 @@ const Manager = () => {
     crew,
     orchard,
     settings,
-    addPicker: _addPicker,
-    removePicker: _removePicker,
-    updatePicker: _updatePicker,
-    assignRow: _assignRow,
     fetchGlobalData,
     stats,
     presentCount,
-    activeRunners: _activeRunners,
     teamLeaders,
-    fullBins: _fullBins,
-    emptyBins: _emptyBins,
     filteredBucketRecords,
     handleRemoveUser,
-    handleBroadcast: _handleBroadcast,
-    handleSendMessage: _handleSendMessage,
   } = useManagerActions();
 
   const openPickerProfile = useHarvestStore(s => s.openPickerProfile);

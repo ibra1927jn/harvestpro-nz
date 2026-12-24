@@ -49,7 +49,7 @@ describe('edgeFunctionWarmupService', () => {
         expect(invokeSpy).toHaveBeenCalledWith('record-bucket', { _warmup: true }, { maxRetries: 0 });
     });
 
-    it('start() dispara ping inmediato a las 4 funciones críticas', async () => {
+    it('start() dispara ping inmediato a las 3 funciones críticas', async () => {
         const invokeSpy = vi.spyOn(edgeFunctionsRepository, 'invoke').mockResolvedValue({
             data: null,
             error: null,
@@ -62,8 +62,8 @@ describe('edgeFunctionWarmupService', () => {
         expect(invokeSpy).toHaveBeenCalledWith('manage-attendance', { _warmup: true }, { maxRetries: 0 });
         expect(invokeSpy).toHaveBeenCalledWith('record-bucket', { _warmup: true }, { maxRetries: 0 });
         expect(invokeSpy).toHaveBeenCalledWith('calculate-payroll', { _warmup: true }, { maxRetries: 0 });
-        expect(invokeSpy).toHaveBeenCalledWith('check-compliance', { _warmup: true }, { maxRetries: 0 });
-        expect(invokeSpy).toHaveBeenCalledTimes(4);
+        // check-compliance no: ninguna pantalla la llama
+        expect(invokeSpy).toHaveBeenCalledTimes(3);
     });
 
     it('no repite pings con el tiempo: solo al entrar (batería)', async () => {
@@ -74,11 +74,11 @@ describe('edgeFunctionWarmupService', () => {
 
         edgeFunctionWarmupService.start(Role.MANAGER);
         await vi.advanceTimersByTimeAsync(0);
-        expect(invokeSpy).toHaveBeenCalledTimes(4);
+        expect(invokeSpy).toHaveBeenCalledTimes(3);
 
         // Un turno entero sin más llamadas
         await vi.advanceTimersByTimeAsync(10 * 60 * 60 * 1000);
-        expect(invokeSpy).toHaveBeenCalledTimes(4);
+        expect(invokeSpy).toHaveBeenCalledTimes(3);
     });
 
     it('start() es idempotente en la misma sesión', async () => {
@@ -93,7 +93,7 @@ describe('edgeFunctionWarmupService', () => {
         await vi.advanceTimersByTimeAsync(0);
 
         // Sólo el primer start hizo pingAll inmediato
-        expect(invokeSpy).toHaveBeenCalledTimes(4);
+        expect(invokeSpy).toHaveBeenCalledTimes(3);
     });
 
     it('tras stop() (logout) la siguiente sesión vuelve a calentar', async () => {
@@ -107,11 +107,11 @@ describe('edgeFunctionWarmupService', () => {
         edgeFunctionWarmupService.stop();
 
         await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
-        expect(invokeSpy).toHaveBeenCalledTimes(4);
+        expect(invokeSpy).toHaveBeenCalledTimes(3);
 
         edgeFunctionWarmupService.start(Role.MANAGER);
         await vi.advanceTimersByTimeAsync(0);
-        expect(invokeSpy).toHaveBeenCalledTimes(8);
+        expect(invokeSpy).toHaveBeenCalledTimes(6);
     });
 
     it('skip completo cuando navigator.onLine === false', async () => {
@@ -132,7 +132,7 @@ describe('edgeFunctionWarmupService', () => {
 
         edgeFunctionWarmupService.start(Role.MANAGER);
         await vi.advanceTimersByTimeAsync(0);
-        expect(invokeSpy).toHaveBeenCalledTimes(4);
+        expect(invokeSpy).toHaveBeenCalledTimes(3);
         // No throws al caller
     });
 
@@ -166,7 +166,6 @@ describe('edgeFunctionWarmupService', () => {
         expect(warmupFunctionsFor(Role.TEAM_LEADER)).toEqual([
             'manage-attendance',
             'record-bucket',
-            'check-compliance',
         ]);
         expect(warmupFunctionsFor(Role.PAYROLL_ADMIN)).toEqual(['calculate-payroll']);
         expect(warmupFunctionsFor(Role.HR_ADMIN)).toEqual(['calculate-payroll']);

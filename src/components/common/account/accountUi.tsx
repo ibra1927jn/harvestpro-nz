@@ -2,10 +2,11 @@
  * Piezas de marcado de «Mi cuenta»: sección con cabecera, campo de texto y
  * línea de estado (éxito / error) con región viva para lectores de pantalla.
  */
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from '@/i18n';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { useScrollLock } from '@/hooks/useScrollLock';
 import type { AccountErrorCode } from '@/services/account.service';
 
 // Sin cn()/tailwind-merge (28 KB que la app no carga en ningún otro sitio)
@@ -90,13 +91,7 @@ export const AccountPanel: React.FC<PanelProps> = ({ title, onClose, children })
     const { t } = useTranslation();
     const panelRef = useRef<HTMLDivElement>(null);
     useDialogA11y(panelRef, { onClose });
-    useEffect(() => {
-        const previous = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => {
-            document.body.style.overflow = previous;
-        };
-    }, []);
+    useScrollLock();
     return createPortal(
         <div className="fixed inset-0 z-[200] flex justify-end">
             <div className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-fade-in" onClick={onClose} />

@@ -8,9 +8,10 @@
  * Va en document.body: dentro de una pestaña, el `transform` que deja su
  * animación hace que «fixed» se mida desde la pestaña y no desde la pantalla.
  */
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { useScrollLock } from '@/hooks/useScrollLock';
 
 interface ModalOverlayProps {
     children: React.ReactNode;
@@ -36,13 +37,7 @@ const ModalOverlay: React.FC<ModalOverlayProps> = ({
     useDialogA11y(dialogRef, { onClose, closeOnEscape: !isStatic });
 
     // Bloquear scroll del body mientras está abierto
-    useEffect(() => {
-        const previous = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => {
-            document.body.style.overflow = previous;
-        };
-    }, []);
+    useScrollLock();
 
     const handleBackdropClick = (e: React.MouseEvent) => {
         if (!isStatic && e.target === e.currentTarget) {

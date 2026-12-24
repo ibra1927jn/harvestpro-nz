@@ -70,4 +70,24 @@ describe('processAttendance — old format (no action) goes through manage-atten
     await expect(processAttendance({ picker_id: 'p', orchard_id: 'o', attendanceId: 'a', check_out: 'T' }))
       .rejects.toMatchObject({ name: 'SyncRejectedError', message: expect.stringContaining('DAY_CLOSED') });
   });
+
+  it('an item that does not say who, where or which shift is refused without calling the server', async () => {
+    const calls = [vi.spyOn(attendanceService, 'checkInPicker'), vi.spyOn(attendanceService, 'checkOutPicker'), vi.spyOn(attendanceService, 'recordBreak')];
+    calls.forEach(c => c.mockResolvedValue(undefined as never));
+    const { processAttendance } = await import('./attendance.processor');
+    for (const item of [
+      { action: 'check_out' as const, picker_id: 'p', orchard_id: 'o', at: 'T' }, // sin tramo
+      { picker_id: '', orchard_id: 'o', check_in: 'T' },
+      { picker_id: 'p', orchard_id: '', check_in: 'T' },
+    ]) await expect(processAttendance(item)).rejects.toMatchObject({ name: 'SyncRejectedError' });
+    calls.forEach(c => expect(c).not.toHaveBeenCalled());
+  });
+
+  it('an old check-in that knows its shift, or a check-out that does not, is sent as a check-in', async () => {
+    const { legacyToRollCall } = await import('./attendance.processor');
+    expect(legacyToRollCall({ picker_id: 'p', orchard_id: 'o', attendanceId: 'a-1', check_in: 'T' }))
+      .toMatchObject({ action: 'check_in', attendance_id: 'a-1', at: 'T' });
+    expect(legacyToRollCall({ picker_id: 'p', orchard_id: 'o', check_in: 'T', check_out: 'T2' }))
+      .toMatchObject({ action: 'check_in', at: 'T' });
+  });
 });

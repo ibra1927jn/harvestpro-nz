@@ -28,10 +28,12 @@ function fixture() {
   write(root, 'src/i18n/locales/index.ts', "export { default } from './en';");
   write(root, 'src/i18n/locales/en/index.ts', "export default { test: 'TEST' };");
   write(root, 'src/test-setup.ts', "import './i18n/locales';");
+  write(root, 'src/sum.ts', 'export const sum = (a: number, b: number) => a + b;');
   write(root, 'src/example.test.ts', `
+    import { sum } from './sum';
     vi.resetModules();
     vi.doMock('@/i18n/locales/index', () => ({}));
-    it('checks a value', () => { expect(2 + 2).toBe(4); });
+    it('checks a value', () => { expect(sum(2, 2)).toBe(4); });
   `);
   return root;
 }
@@ -69,6 +71,22 @@ describe('test guards CLI', () => {
     expect(result.status, result.output).toBe(1);
     expect(result.output).toContain('no assertion');
     expect(result.output).toContain('invalid.test.ts');
+  });
+
+  it('rejects a test that never loads the app: it only checks a copy written in the test', () => {
+    const root = fixture();
+    const copy = "const sum = (a, b) => a + b; it('adds', () => { expect(sum(2, 2)).toBe(4); });";
+    write(root, 'src/copy.test.ts', `import { it, expect } from 'vitest'; ${copy}`);
+    write(root, 'src/types-only.test.ts', `import type { Sum } from './sum'; import { type Other } from './sum'; vi.mock('./sum'); ${copy}`);
+    // Estas sí llegan a algo real: módulo de la app cargado al vuelo, ficheros del repo, servidor
+    write(root, 'src/dynamic.test.ts', "it('adds', async () => { const { sum } = await import('./sum'); expect(sum(1, 1)).toBe(2); });");
+    write(root, 'src/files.test.ts', "import { readFileSync } from 'node:fs'; it('reads', () => { expect(readFileSync('a')).toBe('a'); });");
+    write(root, 'src/server.test.ts', "import { createClient } from '@supabase/supabase-js'; it('asks', () => { expect(createClient()).toBe(1); });");
+    const result = run(root, 'check-test-assertions.mjs');
+    expect(result.status, result.output).toBe(1);
+    expect(result.output).toMatch(/never loads the app\s+src\/copy\.test\.ts/);
+    expect(result.output).toContain('src/types-only.test.ts');
+    for (const ok of ['dynamic', 'files', 'server', 'example']) expect(result.output).not.toContain(`${ok}.test.ts`);
   });
 
   it('rejects preloaded application modules and their mocks outside the locale directory', () => {

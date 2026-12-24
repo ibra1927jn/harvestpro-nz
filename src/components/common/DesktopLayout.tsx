@@ -222,7 +222,7 @@ const DesktopLayout: React.FC<DesktopLayoutProps> = ({
                     {/* Right actions */}
                     <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                         <ThemeToggle />
-                        <div className="relative">
+                        <div className="sm:relative">
                             <button
                                 onClick={() => setShowNotifications(!showNotifications)}
                                 className="p-2 rounded-lg text-slate-600 hover:text-slate-800 hover:bg-slate-50 relative"

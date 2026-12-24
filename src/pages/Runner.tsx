@@ -10,7 +10,7 @@
  *   runnerNav.config.ts     — Navigation tabs
  *   runner/                 — View components (lazy-loaded)
  */
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import ResponsiveLayout from '@/components/common/ResponsiveLayout';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
 import Toast from '@/components/ui/Toast';
@@ -63,6 +63,19 @@ const Runner = () => {
   useEffect(() => {
     preloadRunnerModules();
   }, []);
+
+  // Los botones de escanear no están mientras se escanea: al cerrar, el foco vuelve al que lo abrió
+  const scanBar = useRef<HTMLDivElement>(null);
+  const scanned = useRef<'BIN' | 'BUCKET' | null>(null);
+  useEffect(() => {
+    if (runner.showScanner) {
+      scanned.current = runner.scanType;
+    } else if (scanned.current) {
+      const button = scanBar.current?.querySelectorAll('button')[scanned.current === 'BIN' ? 0 : 1];
+      scanned.current = null;
+      if (document.activeElement === document.body) button?.focus();
+    }
+  }, [runner.showScanner, runner.scanType]);
 
   return (
     <>
@@ -126,7 +139,7 @@ const Runner = () => {
         </div>
       </ResponsiveLayout>
 
-      {activeTab === 'logistics' && !runner.showScanner && <ScanBar onScan={runner.handleScanClick} />}
+      {activeTab === 'logistics' && !runner.showScanner && <ScanBar barRef={scanBar} onScan={runner.handleScanClick} />}
 
       {/* Global toast (fuera del layout — overlay global) */}
       {runner.toast && (

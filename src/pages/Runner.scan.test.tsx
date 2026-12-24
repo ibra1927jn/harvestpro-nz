@@ -95,6 +95,17 @@ describe('the two scan buttons', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
     expect(screen.queryByRole('button', { name: 'Scan Bin' })).toBeNull();
   });
+
+  it('closing the scanner gives the focus back to the button that opened it, for the keyboard and the screen reader', async () => {
+    await open('Scan Bin');
+    fireEvent.click(screen.getByRole('button', { name: 'Close scanner' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Scan Bin' })).toHaveFocus());
+    // Volver de otra pestaña no se lleva el foco
+    fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    fireEvent.click(screen.getByRole('button', { name: 'Logistics' }));
+    expect(await screen.findByRole('button', { name: 'Scan Bin' })).not.toHaveFocus();
+  });
 });
 
 describe('a batch of stickers', () => {

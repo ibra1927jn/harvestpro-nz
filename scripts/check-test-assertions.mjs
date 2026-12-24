@@ -4,6 +4,8 @@
  *  - it()/test() sin ninguna aserción (expect, assert, fc.assert, .rejects/.resolves)
  *  - expect(true).toBe(true) y similares
  *  - try { ... } catch { expect(true)... } (pasa pase lo que pase)
+ *  - ficheros que no cargan nada de la app: comprueban una copia escrita en el propio
+ *    test, así que siguen pasando aunque la app se rompa
  *
  * Barato (solo lee el AST con TypeScript, no ejecuta tests). Uso: npm run test:assertions
  * Cubre todo src/ (src/integration incluido). e2e/ y tests/ van aparte.
@@ -32,6 +34,24 @@ const HELPER = /\b(expect|assert|check|verify)[A-Z]\w*\s*\(/;
 const TRIVIAL = /expect\((true|false|1)\)\.(toBe|toEqual|toBeTruthy|toBeFalsy)\((true|false|1)?\)/;
 const SWALLOW = /catch\s*(\([^)]*\))?\s*\{[^}]*expect\(true\)/;
 
+// Algo real: código de la app, ficheros del repo (node:…) o el servidor. Los tipos y vi.mock no cuentan
+const REAL = /^(@\/(?!test\/)|\.{1,2}\/(?!.*(test-utils|test-setup)$)|node:|fs$|path$|child_process$|@supabase\/supabase-js$)/;
+function loadsSomethingReal(sf) {
+    let found = false;
+    const visit = (n) => {
+        if (found) return;
+        if (ts.isImportDeclaration(n) && REAL.test(n.moduleSpecifier.text)) {
+            const clause = n.importClause, named = clause?.namedBindings;
+            found = !clause || (!clause.isTypeOnly && (!!clause.name || !named || ts.isNamespaceImport(named) || named.elements.some(e => !e.isTypeOnly)));
+        } else if (ts.isCallExpression(n) && n.arguments[0] && ts.isStringLiteralLike(n.arguments[0]) && REAL.test(n.arguments[0].text)) {
+            found = n.expression.kind === ts.SyntaxKind.ImportKeyword || /(^require|importActual)$/.test(n.expression.getText(sf));
+        }
+        ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    return found;
+}
+
 const problems = [];
 for (const file of walk(join(ROOT, 'src'))) {
     const src = readFileSync(file, 'utf8');
@@ -55,6 +75,7 @@ for (const file of walk(join(ROOT, 'src'))) {
         ts.forEachChild(n, visit);
     };
     visit(sf);
+    if (!loadsSomethingReal(sf)) problems.push(`never loads the app  ${relative(ROOT, file)}`);
 }
 
 if (problems.length > 0) {

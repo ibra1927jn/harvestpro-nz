@@ -2,7 +2,7 @@
  * useWeeklyReport — Datos y cálculos para WeeklyReportView
  *
  * KPIs del día (totalBuckets, totalEarnings, costPerBin) provienen
- * de weeklySeries → computePerPicker + computeKPIs para garantizar
+ * de computePerPicker + computeKPIs para garantizar
  * paridad exacta con el tab Analytics (useHarvestMetrics).
  *
  * Pago y horas: Edge Function calculate-payroll; si falla, el mismo cálculo

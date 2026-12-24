@@ -46,6 +46,8 @@ describe('useTodayPieceRate helpers', () => {
         expect(todayPieceRate(settings, 'o1', null)).toBe(7.25);
         expect(todayPieceRate({ piece_rate: 6.8 }, 'o1', 'Braeburn')).toBe(6.8);
         expect(todayPieceRate(null, 'o1', null)).toBe(6.5);
+        // 0 $ es un precio: huerto que paga por horas
+        expect(todayPieceRate({ piece_rate: 0 }, 'o1', null)).toBe(0);
     });
 });
 

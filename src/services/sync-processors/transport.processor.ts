@@ -3,6 +3,7 @@ import { withOptimisticLock } from '../optimistic-lock.service';
 import { nowNZST } from '@/utils/nzst';
 import type { TransportPayload } from './types';
 import { transportRequestRepo } from '@/repositories/index';
+import { SyncRejectedError } from '../sync-queue/rejectedError';
 
 /**
  * Process transport request sync items — create, assign, or complete.
@@ -37,6 +38,9 @@ export async function processTransport(payload: TransportPayload, expectedUpdate
             ? { status: 'cancelled' as const }
             : { status: 'completed' as const, completed_at: nowNZST() };
         await updateRequest(payload.requestId, updates, expectedUpdatedAt);
+    } else {
+        // Sin decir qué solicitud no se puede aplicar: a fallidos, no darlo por subido
+        throw new SyncRejectedError('Transport item without request');
     }
 }
 

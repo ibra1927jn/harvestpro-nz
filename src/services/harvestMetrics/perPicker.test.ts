@@ -5,8 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { computePerPicker } from './perPicker';
 import type { Picker, BucketRecord, HarvestSettings } from '@/types';
 
-// Shift de 07:00 → 16:00 que simulamos como "8h ordinarias". `deriveHoursPerPicker`
-// usa los timestamps del scan, así que pondremos check-in a 07:00 y scans hasta 15:00.
+// Turno desde las 07:00: los escaneos de prueba cuentan minutos desde esa hora
 const settings: Pick<HarvestSettings, 'piece_rate' | 'min_wage_rate' | 'shift_start_time'> = {
     piece_rate: 6.5,
     min_wage_rate: 23.95,
@@ -112,17 +111,32 @@ describe('computePerPicker', () => {
         expect(result[0].teamLeaderId).toBe('tl-xyz');
     });
 
-    it('defaults piece_rate=6.5 y min_wage=23.95 cuando no se pasan', () => {
-        const crew = [picker({ id: 'u1' })];
-        const records = [scan('u1', 10)];
-        const result = computePerPicker(
-            crew,
-            records,
-            { piece_rate: 0, min_wage_rate: 0, shift_start_time: '07:00' } as never,
-            now,
-        );
-        // piece_rate=0 → pieceRateEarnings=0 → earned=topUp ≥ 0
-        expect(result[0].earned).toBeGreaterThanOrEqual(0);
+    it('sin precio leído usa el de reserva, y sin mínimo el legal del día', () => {
+        const [m] = computePerPicker([picker({ id: 'u1' })], [scan('u1', 10)], { shift_start_time: '07:00' } as never, now);
+        expect(m.pieceRateEarnings).toBe(6.5);
+        expect(m.minWage).toBe(23.95); // el legal desde el 1 de abril de 2026
+    });
+
+    it('un precio de 0 $ (huerto que paga por horas) es 0, como en la nómina, no el de reserva', () => {
+        const crew = [{ ...picker({ id: 'u1' }), check_in: '2026-04-18T07:00:00+12:00', check_out: '2026-04-18T11:00:00+12:00' } as Picker];
+        const [m] = computePerPicker(crew, [scan('u1', 10), scan('u1', 20)], { ...settings, piece_rate: 0 }, now);
+        expect(m.pieceRateEarnings).toBe(0);
+        expect(m.topUp).toBe(95.8); // 4 h × 23.95
+        expect(m.earned).toBe(95.8);
+        expect(m.costPerBin).toBe(47.9);
+    });
+
+    it('sin cubetas el coste por cubeta es 0, no infinito', () => {
+        const crew = [{ ...picker({ id: 'u1' }), check_in: '2026-04-18T07:00:00+12:00', check_out: '2026-04-18T11:00:00+12:00' } as Picker];
+        const [m] = computePerPicker(crew, [], settings, now);
+        expect(m.costPerBin).toBe(0);
+        expect(m.pieceRateEarnings).toBe(0);
+        expect(m.holidayPremium).toBe(0);
+    });
+
+    it('los escaneos de ayer no son la paga de hoy', () => {
+        const [m] = computePerPicker([picker({ id: 'u1' })], [scan('u1', 10), scan('u1', 10 - 24 * 60)], settings, now);
+        expect(m.pieceRateEarnings).toBe(6.5);
     });
 });
 

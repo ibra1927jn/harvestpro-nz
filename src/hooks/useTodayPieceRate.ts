@@ -33,7 +33,7 @@ export function todayPieceRate(
     variety: string | null,
     now: Date = new Date(),
 ): number {
-    const fallback = settings?.piece_rate || 6.5;
+    const fallback = settings?.piece_rate ?? 6.5;
     return pieceRateOn(settings?.piece_rates ?? [], orchardId, variety, nzDateOf(now), fallback);
 }
 

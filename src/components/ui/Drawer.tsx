@@ -4,8 +4,9 @@
  * Uses React Portal to render at document root (no z-index battles).
  * Locks body scroll when open per pro-tip #4.
  */
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { useScrollLock } from '@/hooks/useScrollLock';
 import { createPortal } from 'react-dom';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/utils/cn';
@@ -43,14 +44,7 @@ const Drawer: React.FC<DrawerProps> = ({
     useDialogA11y(panelRef, { onClose, enabled: isOpen });
 
     // Bloquear scroll del body mientras está abierto
-    useEffect(() => {
-        if (!isOpen) return;
-        const originalOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => {
-            document.body.style.overflow = originalOverflow;
-        };
-    }, [isOpen]);
+    useScrollLock(isOpen);
 
     if (!isOpen) return null;
 

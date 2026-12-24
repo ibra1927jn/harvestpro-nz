@@ -120,11 +120,4 @@ export const storeSyncRepository = {
             return query.order('scanned_at').order('id').range(from, to);
         });
     },
-
-    /** Get harvest settings piece_rate — maybeSingle evita 406 si la fila no existe aún */
-    async getPieceRate(orchardId: string) {
-        const { data } = await supabase
-            .from('harvest_settings').select('piece_rate').eq('orchard_id', orchardId).maybeSingle();
-        return data?.piece_rate || null;
-    },
 };
