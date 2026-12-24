@@ -7,6 +7,7 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { checkIconSubset } from './scripts/icons/check-icons.mjs';
 import { routePreloadPlugin } from './scripts/route-preload.mjs';
 import { compactLocalesPlugin } from './scripts/i18n/compact-locales.mjs';
+import { apiCacheRoute } from './scripts/pwa/api-cache-route';
 
 /** Falla el build si el código usa un icono que no está en la fuente subconjunto. */
 function iconSubsetGuard(): Plugin {
@@ -74,7 +75,8 @@ export default defineConfig(() => {
         },
         workbox: {
           // Avisos push (mostrar y abrir al tocar) en el mismo service worker
-          importScripts: ['/sw-push.js'],
+          // y las reglas de qué respuestas de la API se guardan sin señal
+          importScripts: ['/sw-push.js', '/sw-api-cache.js'],
           // woff2:fuentes autoalojadas (Inter + iconos) precacheadas → arranque offline con iconos
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           globIgnores: [
@@ -103,15 +105,8 @@ export default defineConfig(() => {
             'assets/AccountSheet-*.js',
           ],
           runtimeCaching: [
-            {
-              urlPattern: ({ url }) => url.origin.includes('supabase.co'),
-              handler: 'NetworkFirst',
-              options: {
-                cacheName: 'supabase-api-cache',
-                networkTimeoutSeconds: 5,
-                cacheableResponse: { statuses: [0, 200] },
-              },
-            },
+            // API: solo las tablas de campo, por persona y con caducidad (public/sw-api-cache.js)
+            apiCacheRoute,
             {
               // Chunks con hash excluidos del precache: inmutables → CacheFirst
               urlPattern: ({ url, sameOrigin }) =>
