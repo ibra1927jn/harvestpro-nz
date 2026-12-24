@@ -35,7 +35,7 @@ const teamLeader: TranslationDict = {
     'tl.home.action_required': 'Action Required',
     'tl.home.morning_huddle': 'Morning Huddle',
     'tl.home.check_picker': 'Check: {name} ({status})',
-    'tl.home.all_verified': 'All crew active & verified.',
+    'tl.home.huddle_hint': 'Check IDs, harness numbers and who is still pending.',
     'tl.home.crew_performance': 'Crew Performance',
     'tl.home.team_target': 'Team Target',
     'tl.home.bkt_per_hr': '{n} bkt/hr',

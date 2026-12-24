@@ -74,7 +74,7 @@ const logistics2: TranslationDict = {
     'logi.bins.confirm_retire': '¿Dar de baja el bin {code}? Los corredores dejarán de verlo.',
     'logi.bins.retired': 'Bin {code} dado de baja',
     'logi.bins.save_failed': 'No se guardó: {error}',
-    'logi.req.no_forklifts': 'Cualquiera menos carretillas',
+    'logi.req.no_forklifts': 'Cualquiera menos montacargas',
     'logi.req.all_types': 'Todos los tipos',
     'logi.req.confirm_cancel_one': '¿Cancelar este pedido de transporte ({zone}, {n} bin)? No se puede deshacer.',
     'logi.req.confirm_cancel_other': '¿Cancelar este pedido de transporte ({zone}, {n} bins)? No se puede deshacer.',

@@ -45,7 +45,7 @@ const comms: TranslationDict = {
     'comms.pay_showing': 'Mostrando {n} de {total} trabajadores',
     'comms.pay_show_all': 'Ver todos ({total})',
     'comms.rows_assigned': 'Fila {rows} asignada',
-    'comms.picker_added': '{name} dado de alta en la cuadrilla',
+    'comms.picker_added': '{name} dado de alta en el equipo',
 };
 
 export default comms;

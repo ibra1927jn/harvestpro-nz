@@ -75,6 +75,13 @@ describe('HomeView (TeamLeader)', () => {
         expect(screen.getByText('Morning Huddle')).toBeTruthy();
     });
 
+    // Decía «All crew active & verified» siempre, también con gente sin fichar o pendiente de alta
+    it('does not claim that everybody is verified: it says what to check', () => {
+        render(<HomeView />);
+        expect(screen.queryByText(/verified/i)).toBeNull();
+        expect(screen.getByText('Check IDs, harness numbers and who is still pending.')).toBeTruthy();
+    });
+
     it('renders Crew Performance section', () => {
         render(<HomeView />);
         expect(screen.getByText('Crew Performance')).toBeTruthy();

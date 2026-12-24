@@ -153,6 +153,8 @@ export const RETIRED = {
         [word('ficheros?'), 'archivo'],
         [word('costes?'), 'costo'],
         [word('sangrado'), 'complemento'],
+        [word('cuadrillas?'), 'equipo'],
+        [word('forklifts?|carretillas?'), 'montacargas'],
         [word('(?:autenticación|verificación) de dos factores'), 'verificación en dos pasos'],
         [word('(?:solicitar|solicitud(?:es)? de) (?:transporte|recogida)'), 'pedido'],
     ],
