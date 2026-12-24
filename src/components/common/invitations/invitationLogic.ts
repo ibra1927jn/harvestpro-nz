@@ -28,15 +28,9 @@ export function isValidEmail(email: string): boolean {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
-/** Enlace que se manda a la persona: abre «Registrarse» con su email puesto */
-export function signupLink(email: string, origin: string): string {
-    return `${origin.replace(/\/$/, '')}/login?invite=${encodeURIComponent(email.trim().toLowerCase())}`;
-}
-
-/** Email de la invitación en la URL (?invite=…), o null */
-export function inviteEmailFromSearch(search: string): string | null {
-    const v = new URLSearchParams(search).get('invite');
-    return v && isValidEmail(v) ? v.trim().toLowerCase() : null;
+/** Enlace que se manda a la persona: lleva el token de un solo uso, nunca el email */
+export function signupLink(token: string, origin: string): string {
+    return `${origin.replace(/\/$/, '')}/login?invite=${encodeURIComponent(token)}`;
 }
 
 /** Cuenta por estado, para las pestañas de la lista */

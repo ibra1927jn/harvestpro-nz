@@ -21,9 +21,6 @@ const mocks = vi.hoisted(() => ({
   onAuthStateChange: vi.fn().mockReturnValue({
     data: { subscription: { unsubscribe: vi.fn() } },
   }),
-  checkWhitelist: vi.fn(),
-  insertUser: vi.fn(),
-  markRegistrationUsed: vi.fn(),
   getUserById: vi.fn().mockResolvedValue({ data: null, error: null }),
   getPendingCount: vi.fn().mockResolvedValue(0),
   processQueue: vi.fn(),
@@ -81,9 +78,6 @@ vi.mock('@/config/analytics', () => ({
 }));
 vi.mock('@/repositories/auth-context.repository', () => ({
   authContextRepository: {
-    checkWhitelist: mocks.checkWhitelist,
-    insertUser: mocks.insertUser,
-    markRegistrationUsed: mocks.markRegistrationUsed,
     getUserById: mocks.getUserById,
   },
 }));
@@ -270,77 +264,44 @@ describe('AuthContext', () => {
     });
   });
 
-  // ── signUp ───────────────────────────────────────
+  // ── signUp (el enlace manda: 20261224045000 y registration-invitation.integration) ──
   describe('signUp', () => {
-    it('throws when email not in whitelist', async () => {
-      mocks.checkWhitelist.mockResolvedValue({ data: null, error: null });
+    const token = 'ab'.repeat(32);
 
+    it('sends the invitation token with the account and writes no profile itself', async () => {
+      mocks.signUp.mockResolvedValue({ data: { user: { id: 'new-user-1', identities: [{}] }, session: null }, error: null });
       const { result } = await renderAuthHook();
 
-      await expect(
-        act(async () => {
-          await result.current.signUp('notlisted@email.com', 'pass123', 'John');
-        })
-      ).rejects.toThrow('email no está autorizado');
-    });
-
-    it('throws when whitelist entry already used', async () => {
-      mocks.checkWhitelist.mockResolvedValue({
-        data: { id: 'reg-1', role: 'picker', orchard_id: 'o1', used_at: '2026-01-01' },
-        error: null,
-      });
-
-      const { result } = await renderAuthHook();
-
-      await expect(
-        act(async () => {
-          await result.current.signUp('used@email.com', 'pass123', 'Jane');
-        })
-      ).rejects.toThrow('ya ha sido registrado');
-    });
-
-    it('registers user when whitelist is valid', async () => {
-      mocks.checkWhitelist.mockResolvedValue({
-        data: { id: 'reg-1', role: 'picker', orchard_id: 'orch-1', used_at: null },
-        error: null,
-      });
-      mocks.signUp.mockResolvedValue({
-        data: { user: { id: 'new-user-1' }, session: null },
-        error: null,
-      });
-      mocks.insertUser.mockResolvedValue(undefined);
-      mocks.markRegistrationUsed.mockResolvedValue(undefined);
-
-      const { result } = await renderAuthHook();
-
+      let answer: { signedIn: boolean } | undefined;
       await act(async () => {
-        await result.current.signUp('new@email.com', 'securepass', 'New User');
+        answer = await result.current.signUp('new@email.com', 'securepass', 'New User', token);
       });
 
-      expect(mocks.signUp).toHaveBeenCalled();
-      expect(mocks.insertUser).toHaveBeenCalledWith(
-        expect.objectContaining({
-          id: 'new-user-1',
-          email: 'new@email.com',
-          role: 'picker',
-        })
-      );
-      expect(mocks.markRegistrationUsed).toHaveBeenCalledWith('reg-1');
+      expect(mocks.signUp).toHaveBeenCalledWith({
+        email: 'new@email.com',
+        password: 'securepass',
+        options: { data: { full_name: 'New User', invite_token: token } },
+      });
+      expect(answer).toEqual({ signedIn: false });
+      // Falta confirmar el email: no llega SIGNED_IN y la pantalla no puede quedarse cargando
+      expect(result.current.isLoading).toBe(false);
     });
 
-    it('throws when whitelist lookup fails', async () => {
-      mocks.checkWhitelist.mockResolvedValue({
-        data: null,
-        error: { message: 'DB error' },
-      });
-
+    it('passes on the server error and stops loading', async () => {
+      mocks.signUp.mockResolvedValue({ data: { user: null, session: null }, error: new Error('Database error saving new user') });
       const { result } = await renderAuthHook();
+      await act(async () => {
+        await expect(result.current.signUp('x@email.com', 'pass123', 'X', token)).rejects.toThrow('Database error');
+      });
+      expect(result.current.isLoading).toBe(false);
+    });
 
-      await expect(
-        act(async () => {
-          await result.current.signUp('fail@email.com', 'pass', 'User');
-        })
-      ).rejects.toThrow('verificar autorización');
+    it('an existing account answers without identities when email confirmation is on', async () => {
+      mocks.signUp.mockResolvedValue({ data: { user: { id: 'x', identities: [] }, session: null }, error: null });
+      const { result } = await renderAuthHook();
+      await act(async () => {
+        await expect(result.current.signUp('x@email.com', 'pass123', 'X', token)).rejects.toThrow('User already registered');
+      });
     });
   });
 

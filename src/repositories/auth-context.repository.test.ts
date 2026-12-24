@@ -151,35 +151,6 @@ describe('authContextRepository', () => {
             expect(fromSpy).toHaveBeenCalledWith('users');
         });
     });
-
-    describe('checkWhitelist', () => {
-        it('returns whitelist entry', async () => {
-            const entry = { id: 'reg-1', role: 'picker', orchard_id: 'o1', used_at: null };
-            vi.spyOn(supabase, 'rpc').mockResolvedValue({ data: [entry], error: null } as never);
-            const result = await authContextRepository.checkWhitelist('Test@Email.com');
-            expect(result.data).toEqual(entry);
-        });
-
-        it('returns null when not whitelisted', async () => {
-            vi.spyOn(supabase, 'rpc').mockResolvedValue({ data: [], error: null } as never);
-            const result = await authContextRepository.checkWhitelist('unknown@test.com');
-            expect(result.data).toBeNull();
-        });
-    });
-
-    describe('insertUser', () => {
-        it('inserts record into users table', async () => {
-            await authContextRepository.insertUser({ id: 'u1', full_name: 'Test' });
-            expect(fromSpy).toHaveBeenCalledWith('users');
-        });
-    });
-
-    describe('markRegistrationUsed', () => {
-        it('updates allowed_registrations table', async () => {
-            await authContextRepository.markRegistrationUsed('reg-1');
-            expect(fromSpy).toHaveBeenCalledWith('allowed_registrations');
-        });
-    });
 });
 
 describe('authContextRepository — offline cache fallback', () => {
@@ -234,28 +205,29 @@ describe('authContextRepository.assignOrchard', () => {
     });
 });
 
-describe('authContextRepository.checkWhitelist', () => {
-    it('lowercase + trim email antes de lookup', async () => {
-        const rpc = vi.spyOn(supabase, 'rpc').mockResolvedValue({ data: [], error: null } as never);
-        const result = await authContextRepository.checkWhitelist('  USER@EXAMPLE.COM  ');
-        expect(rpc).toHaveBeenCalledWith('check_registration', { p_email: 'user@example.com' });
-        expect(result.data).toBeNull();
+describe('authContextRepository.checkInvitation', () => {
+    it('sends only the token and returns what the link allows to see', async () => {
+        const rpc = vi.spyOn(supabase, 'rpc').mockResolvedValue({
+            data: [{ status: 'valid', email: 'a@b.nz', full_name: null }], error: null,
+        } as never);
+        const res = await authContextRepository.checkInvitation('tok');
+        expect(rpc).toHaveBeenCalledWith('check_invitation', { p_token: 'tok' });
+        expect(res).toEqual({ data: { status: 'valid', email: 'a@b.nz', fullName: '' }, error: null });
+    });
+
+    it('unknown token: null, without an error', async () => {
+        vi.spyOn(supabase, 'rpc').mockResolvedValue({ data: [], error: null } as never);
+        expect(await authContextRepository.checkInvitation('tok')).toEqual({ data: null, error: null });
     });
 });
 
-describe('authContextRepository.insertUser / markRegistrationUsed', () => {
-    it('insertUser → from users.insert', async () => {
-        const chain = mockChain({ data: null, error: null });
-        vi.spyOn(supabase, 'from').mockReturnValue(chain as never);
-        await authContextRepository.insertUser({ id: 'u1', email: 'x@y.nz' });
-        expect((chain.insert as ReturnType<typeof vi.fn>)).toHaveBeenCalledWith({ id: 'u1', email: 'x@y.nz' });
-    });
-
-    it('markRegistrationUsed → update con used_at timestamp', async () => {
-        const chain = mockChain({ data: null, error: null });
-        vi.spyOn(supabase, 'from').mockReturnValue(chain as never);
-        await authContextRepository.markRegistrationUsed('reg1');
-        const updateCall = (chain.update as ReturnType<typeof vi.fn>).mock.calls[0][0] as Record<string, unknown>;
-        expect(updateCall.used_at).toMatch(/\d{4}-\d{2}-\d{2}T/);
+describe('authContextRepository.completeRegistration', () => {
+    it('returns the answer of the server, or the error (never swallowed)', async () => {
+        const rpc = vi.spyOn(supabase, 'rpc').mockResolvedValue({ data: 'ready', error: null } as never);
+        expect(await authContextRepository.completeRegistration(null)).toEqual({ status: 'ready', error: null });
+        expect(rpc).toHaveBeenCalledWith('complete_registration', { p_token: null });
+        const error = { message: 'Failed to fetch' };
+        rpc.mockResolvedValue({ data: null, error } as never);
+        expect(await authContextRepository.completeRegistration('tok')).toEqual({ status: null, error });
     });
 });

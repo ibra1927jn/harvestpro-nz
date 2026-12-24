@@ -6,9 +6,11 @@
  * invitan con email, rol, huerto y nombre opcional; ven las pendientes, usadas
  * y caducadas, y reenvían o anulan. No hay envío de correo: la pantalla enseña
  * el enlace de registro para copiarlo y mandarlo (WhatsApp, SMS, correo).
+ * El enlace solo se conoce al crear la invitación o al mandar uno nuevo (la BD
+ * guarda su hash): aquí se puede volver a copiar mientras no se salga de la pantalla.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { invitationsRepository, type InvitationRow, INVITATION_DAYS } from '@/repositories/invitations.repository';
+import { invitationsRepository, type InvitationRow, type IssuedInvitation, INVITATION_DAYS } from '@/repositories/invitations.repository';
 import { loadOrchardNames } from '@/repositories/pay-rates.repository';
 import { roleLabel } from '@/i18n/roleLabel';
 import { useTranslation } from '@/i18n';
@@ -57,6 +59,10 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
     const [notice, setNotice] = useState<string | null>(null);
     /** Enlace de la última invitación creada o reenviada (para copiarlo) */
     const [lastLink, setLastLink] = useState<string | null>(null);
+    /** Enlaces creados desde que se abrió la pantalla, por invitación */
+    const [links, setLinks] = useState<Record<string, string>>({});
+    /** Invitación que está pidiendo un enlace nuevo: con dos toques, el segundo anula el primero */
+    const [resendingId, setResendingId] = useState<string | null>(null);
 
     const reload = useCallback(async () => {
         setLoading(true);
@@ -92,6 +98,17 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
         }
     };
 
+    const showLink = ({ invitation, token }: IssuedInvitation) => {
+        const link = signupLink(token, origin());
+        setLinks(prev => ({ ...prev, [invitation.id]: link }));
+        setLastLink(link);
+    };
+
+    const dropLink = (id: string) => {
+        setLastLink(prev => (prev === links[id] ? null : prev));
+        setLinks(prev => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== id)));
+    };
+
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError(null);
@@ -102,21 +119,23 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
         }
         setSaving(true);
         try {
-            const created = await invitationsRepository.create({
+            const result = await invitationsRepository.create({
                 email,
                 role,
                 orchardId: orchardId || null,
                 fullName,
             });
-            setRows(prev => [created, ...prev]);
-            setLastLink(signupLink(created.email, origin()));
-            setNotice(t('invite.created', { email: created.email, days: INVITATION_DAYS }));
+            setRows(prev => [result.invitation, ...prev]);
+            showLink(result);
+            setNotice(t('invite.created', { email: result.invitation.email, days: INVITATION_DAYS }));
             setTab('pending');
             setEmail('');
             setFullName('');
         } catch (err) {
             logger.warn('[Invitations] Invite failed:', err);
             setError(t(invitationErrorKey(err)));
+            // Quizá sí se creó y se perdió la respuesta: que salga en la lista para mandar su enlace
+            void reload();
         } finally {
             setSaving(false);
         }
@@ -125,14 +144,19 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
     const resend = async (inv: InvitationRow) => {
         setError(null);
         setNotice(null);
+        setResendingId(inv.id);
         try {
-            const updated = await invitationsRepository.resend(inv.id);
-            setRows(prev => prev.map(r => (r.id === updated.id ? updated : r)));
-            setLastLink(signupLink(updated.email, origin()));
-            setNotice(t('invite.resent', { email: updated.email, days: INVITATION_DAYS }));
+            const result = await invitationsRepository.resend(inv.id);
+            setRows(prev => prev.map(r => (r.id === result.invitation.id ? result.invitation : r)));
+            showLink(result);
+            setNotice(t('invite.resent', { email: result.invitation.email, days: INVITATION_DAYS }));
         } catch (err) {
             logger.warn('[Invitations] Resend failed:', err);
             setError(t(invitationErrorKey(err)));
+            // Quizá solo se perdió la respuesta, y entonces el enlace anterior ya no sirve
+            dropLink(inv.id);
+        } finally {
+            setResendingId(null);
         }
     };
 
@@ -143,6 +167,8 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
         try {
             await invitationsRepository.revoke(inv.id);
             setRows(prev => prev.filter(r => r.id !== inv.id));
+            // El enlace de una invitación anulada ya no sirve: que no se pueda copiar
+            dropLink(inv.id);
             setNotice(t('invite.revoked', { email: inv.email }));
         } catch (err) {
             logger.warn('[Invitations] Revoke failed:', err);
@@ -270,7 +296,7 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
                 )}
                 {!loading && visible.map(inv => {
                     const status = invitationStatus(inv);
-                    const link = signupLink(inv.email, origin());
+                    const link: string | undefined = links[inv.id];
                     return (
                         <div key={inv.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border-light px-3 py-2" data-testid={`invitation-${inv.id}`}>
                             <div className="flex-1 min-w-[180px]">
@@ -286,16 +312,21 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
                                             ? t(status === 'expired' ? 'invite.expired_on' : 'invite.expires_on', { date: formatNZDate(inv.expires_at, 'medium') })
                                             : t('invite.no_expiry')}
                                 </p>
+                                {status !== 'used' && !inv.has_link && (
+                                    <p className="text-xs font-semibold text-amber-700">{t('invite.needs_link')}</p>
+                                )}
                             </div>
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${STATUS_STYLES[status]}`}>
                                 {t(`invite.status.${status}`)}
                             </span>
                             {status !== 'used' && (
                                 <div className="flex items-center gap-1">
-                                    <button type="button" onClick={() => { setLastLink(link); void copy(link); }} title={t('invite.copy')} aria-label={t('invite.copy_for', { email: inv.email })} className="p-1.5 rounded-md text-text-muted hover:text-indigo-600 hover:bg-indigo-50">
-                                        <span aria-hidden="true" className="material-symbols-outlined text-base">content_copy</span>
-                                    </button>
-                                    <button type="button" onClick={() => void resend(inv)} title={t('invite.resend')} aria-label={t('invite.resend_for', { email: inv.email })} className="p-1.5 rounded-md text-text-muted hover:text-indigo-600 hover:bg-indigo-50">
+                                    {link && (
+                                        <button type="button" onClick={() => { setLastLink(link); void copy(link); }} title={t('invite.copy')} aria-label={t('invite.copy_for', { email: inv.email })} className="p-1.5 rounded-md text-text-muted hover:text-indigo-600 hover:bg-indigo-50">
+                                            <span aria-hidden="true" className="material-symbols-outlined text-base">content_copy</span>
+                                        </button>
+                                    )}
+                                    <button type="button" disabled={resendingId !== null} onClick={() => void resend(inv)} title={t('invite.resend')} aria-label={t('invite.resend_for', { email: inv.email })} className="p-1.5 rounded-md text-text-muted hover:text-indigo-600 hover:bg-indigo-50 disabled:opacity-50">
                                         <span aria-hidden="true" className="material-symbols-outlined text-base">send</span>
                                     </button>
                                     <button type="button" onClick={() => void revoke(inv)} title={t('invite.revoke')} aria-label={t('invite.revoke_for', { email: inv.email })} className="p-1.5 rounded-md text-text-muted hover:text-red-600 hover:bg-red-50">

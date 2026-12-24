@@ -1,47 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { Role } from '@/types';
 import {
   INITIAL_AUTH_STATE,
-  WHITELIST_ERRORS,
   decideAuthChange,
   needsPrivacyConsent,
-  normalizeEmail,
   orchardNameFor,
   pendingSignOutMessage,
-  resolveWhitelistRegistration,
   shouldRefreshOnVisible,
   tokenNeedsRefresh,
   REFRESH_IF_EXPIRES_WITHIN_MS,
   VISIBILITY_REFRESH_COOLDOWN_MS,
 } from './authLogic';
-
-const invite = { id: 'r1', role: 'team_leader', orchard_id: 'o1', used_at: null };
-
-describe('resolveWhitelistRegistration', () => {
-  it('devuelve rol y huerto de una invitación válida', () => {
-    expect(resolveWhitelistRegistration(invite, null)).toEqual({
-      registrationId: 'r1',
-      role: Role.TEAM_LEADER,
-      orchardId: 'o1',
-    });
-  });
-
-  it('un fallo de consulta gana aunque haya fila', () => {
-    expect(() => resolveWhitelistRegistration(invite, { message: 'x' })).toThrow(
-      WHITELIST_ERRORS.lookupFailed
-    );
-  });
-
-  it('sin invitación: no autorizado', () => {
-    expect(() => resolveWhitelistRegistration(null, null)).toThrow(WHITELIST_ERRORS.notAuthorized);
-  });
-
-  it('invitación ya usada: rechaza', () => {
-    expect(() =>
-      resolveWhitelistRegistration({ ...invite, used_at: '2026-01-01' }, null)
-    ).toThrow(WHITELIST_ERRORS.alreadyUsed);
-  });
-});
 
 describe('decideAuthChange', () => {
   it('TOKEN_REFRESHED nunca recarga ni cierra sesión', () => {
@@ -105,10 +73,6 @@ describe('helpers', () => {
     expect(orchardNameFor(list, 'b')).toBe('Beta');
     expect(orchardNameFor(list, 'z')).toBe('');
     expect(orchardNameFor(list, null)).toBe('');
-  });
-
-  it('normalizeEmail recorta y pasa a minúsculas', () => {
-    expect(normalizeEmail('  Ana@Farm.NZ ')).toBe('ana@farm.nz');
   });
 
   it('el mensaje de cierre con pendientes incluye el número', () => {

@@ -20,9 +20,6 @@ const mocks = vi.hoisted(() => ({
   getUserProfile: vi.fn(),
   getFirstOrchardId: vi.fn(),
   assignOrchard: vi.fn(),
-  checkWhitelist: vi.fn(),
-  insertUser: vi.fn(),
-  markRegistrationUsed: vi.fn(),
   getPendingCount: vi.fn().mockResolvedValue(0),
   setSentryUser: vi.fn(),
   clearSentryUser: vi.fn(),
@@ -66,9 +63,6 @@ vi.mock('@/repositories/auth-context.repository', () => ({
     getUserProfile: mocks.getUserProfile,
     getFirstOrchardId: mocks.getFirstOrchardId,
     assignOrchard: mocks.assignOrchard,
-    checkWhitelist: mocks.checkWhitelist,
-    insertUser: mocks.insertUser,
-    markRegistrationUsed: mocks.markRegistrationUsed,
     fetchUserProfile: vi.fn().mockResolvedValue(null),
     upsertUserProfile: vi.fn().mockResolvedValue(null),
     fetchOrchardId: vi.fn().mockResolvedValue(null),
@@ -267,66 +261,15 @@ describe('AuthContext', () => {
 
   // ── signUp ───────────────────────────────────────
   describe('signUp', () => {
-    it('checks whitelist then creates user', async () => {
-      mocks.checkWhitelist.mockResolvedValue({
-        data: { id: 'reg-1', role: 'manager', orchard_id: 'orchard-1', used_at: null },
-        error: null,
-      });
-      mocks.signUpAuth.mockResolvedValue({
-        data: { user: { id: 'new-user-1' }, session: {} },
-        error: null,
-      });
-      mocks.insertUser.mockResolvedValue({ error: null });
-      mocks.markRegistrationUsed.mockResolvedValue({ error: null });
-
+    it('with a session it reports signedIn and leaves the profile to SIGNED_IN', async () => {
+      mocks.signUpAuth.mockResolvedValue({ data: { user: { id: 'new-user-1' }, session: {} }, error: null });
       const { result } = renderHook(() => useAuth(), { wrapper });
-
+      let answer: { signedIn: boolean } | undefined;
       await act(async () => {
-        await result.current.signUp('new@test.com', 'pass123', 'New User');
+        answer = await result.current.signUp('new@test.com', 'pass123', 'New User', 'ab'.repeat(32));
       });
-
-      expect(mocks.checkWhitelist).toHaveBeenCalledWith('new@test.com');
-      expect(mocks.insertUser).toHaveBeenCalled();
-      expect(mocks.markRegistrationUsed).toHaveBeenCalledWith('reg-1');
-    });
-
-    it('throws when email not on whitelist', async () => {
-      mocks.checkWhitelist.mockResolvedValue({ data: null, error: null });
-
-      const { result } = renderHook(() => useAuth(), { wrapper });
-
-      await expect(
-        act(async () => {
-          await result.current.signUp('nobody@test.com', 'p', 'Nobody');
-        })
-      ).rejects.toThrow('no está autorizado');
-    });
-
-    it('throws when whitelist entry already used', async () => {
-      mocks.checkWhitelist.mockResolvedValue({
-        data: { id: 'reg-1', role: 'manager', used_at: '2024-01-01' },
-        error: null,
-      });
-
-      const { result } = renderHook(() => useAuth(), { wrapper });
-
-      await expect(
-        act(async () => {
-          await result.current.signUp('used@test.com', 'p', 'X');
-        })
-      ).rejects.toThrow('ya ha sido registrado');
-    });
-
-    it('throws when whitelist lookup fails', async () => {
-      mocks.checkWhitelist.mockResolvedValue({ data: null, error: { message: 'DB error' } });
-
-      const { result } = renderHook(() => useAuth(), { wrapper });
-
-      await expect(
-        act(async () => {
-          await result.current.signUp('x@t.com', 'p', 'X');
-        })
-      ).rejects.toThrow('verificar autorización');
+      expect(answer).toEqual({ signedIn: true });
+      expect(mocks.signUpAuth).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -75,7 +75,9 @@ BEGIN
         RAISE EXCEPTION 'sec_test: unknown user %', p_who;
     END IF;
     PERFORM set_config('request.jwt.claims',
-        json_build_object('sub', v_id, 'role', 'authenticated', 'email', v_email, 'aal', v_aal)::text, true);
+        json_build_object('sub', v_id, 'role', 'authenticated', 'email', v_email, 'aal', v_aal,
+            -- Entró con su contraseña (amr, como lo pone GoTrue)
+            'amr', json_build_array(json_build_object('method', 'password', 'timestamp', 0)))::text, true);
     PERFORM set_config('role', 'authenticated', true);
 END $$;
 
@@ -441,13 +443,14 @@ BEGIN
     INSERT INTO sec_test.ids VALUES ('A.att_rotated', v_att);
 END $$;
 
--- Persona invitada (A.invite, rol runner) que acaba de crear su cuenta de
--- acceso pero aún no tiene perfil en public.users
+-- Persona invitada (A.invite, rol runner) que creó su cuenta con el enlace (la
+-- invitación ya es suya: claimed_by) pero aún no tiene perfil en public.users
 DO $$
 DECLARE v_id uuid := gen_random_uuid();
 BEGIN
     INSERT INTO auth.users (id, email, aud, role) VALUES (v_id, 'sectest.invite-a@example.test', 'authenticated', 'authenticated');
     INSERT INTO sec_test.who VALUES ('A.invitee', v_id, 'sectest.invite-a@example.test');
+    UPDATE public.allowed_registrations SET claimed_by = v_id, claimed_at = now() WHERE id = sec_test.id_of('A.invite');
 END $$;
 
 -- Foto de calidad subida por el inspector de A (en la carpeta de su huerto, como useQC.ts)

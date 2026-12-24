@@ -33,8 +33,8 @@ const auth: TranslationDict = {
     'auth.welcome_back': 'Bon retour !',
     'auth.sign_in_desc_alt': 'Connectez-vous pour accéder à votre tableau de bord',
     'auth.register_desc': 'Créez votre compte',
-    'auth.register_hr_notice': 'Inscrivez-vous avec l’e-mail autorisé par les RH',
-    'auth.register_hr_notice_full': 'Inscrivez-vous avec l’e-mail autorisé par les RH. Votre rôle et votre service sont attribués automatiquement.',
+    'auth.register_hr_notice': 'Inscrivez-vous avec le lien envoyé par les RH',
+    'auth.register_hr_notice_full': 'Inscrivez-vous avec le lien envoyé par les RH. Votre invitation définit votre e-mail, votre rôle et votre service.',
 };
 
 export default auth;

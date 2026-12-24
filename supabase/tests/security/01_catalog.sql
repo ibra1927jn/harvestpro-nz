@@ -39,7 +39,7 @@ SELECT sec_test.record(
         OR p.prorettype = 'trigger'::regtype
         OR p.proname = ANY (ARRAY[
             -- antes de iniciar sesión / registrarse
-            'check_registration',
+            'check_invitation',
             -- usadas dentro de políticas RLS (devuelven NULL/false sin sesión)
             'is_role', 'is_manager', 'is_admin', 'is_manager_or_leader', 'is_logistics_or_manager',
             'is_hr_manager_or_admin', 'can_read_company_payroll', 'is_active_member',

@@ -84,7 +84,8 @@ WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef
   AND strpos(p.prosrc, 'mfa_satisfied(') = 0
   AND p.proname <> ALL (ARRAY[
       'mfa_satisfied',                                    -- es la comprobación
-      'check_registration',                               -- antes de tener cuenta
+      'check_invitation',                                 -- antes de tener cuenta
+      'complete_registration',                            -- crea el perfil propio: antes de él no hay rol
       'get_my_orchard_id', 'get_auth_orchard_id', 'is_active_member',      -- solo dicen algo de la cuenta propia
       'is_my_team_member', 'team_leader_can_touch_picker',                 -- solo un team leader (rol sin 2FA) recibe true
       'is_attendance_day_closed', 'is_pay_day_closed',    -- sí/no de una fecha; las usan los triggers

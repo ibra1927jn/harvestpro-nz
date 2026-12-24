@@ -17,6 +17,7 @@ import { analytics } from '@/config/analytics';
 import { authContextRepository } from '@/repositories/auth-context.repository';
 import type { AuthState } from '@/context/auth.types';
 import { canSwitchOwnOrchard } from '@/config/orchardAccess';
+import { completeRegistration, forgetInviteToken, setProfileProblem } from '@/services/registration.service';
 
 // =============================================
 // ROLE MAPPING (pure function, easily testable)
@@ -77,10 +78,25 @@ export async function loadUserProfile(userId: string): Promise<{
   result: LoadUserResult;
 }> {
   // 1. Load user from users table
-  const { data: userData, error: userError } = await authContextRepository.getUserProfile(userId);
+  let { data: userData, error: userError } = await authContextRepository.getUserProfile(userId);
+
+  // Cuenta sin perfil: el alta se quedó a medias; se termina aquí
+  if (!userData && !userError) {
+    const { status, error } = await completeRegistration();
+    if (status === 'ready') {
+      ({ data: userData, error: userError } = await authContextRepository.getUserProfile(userId));
+    } else if (status) {
+      setProfileProblem(status);
+      throw new Error('User profile not found. Please contact support.');
+    } else {
+      userError = error as typeof userError;
+    }
+  }
 
   if (userError || !userData) {
-    if (isTransientProfileError(userError)) {
+    const transient = isTransientProfileError(userError);
+    setProfileProblem(transient ? 'offline' : 'load_failed');
+    if (transient) {
       logger.error('[useAuthSession] Supabase server unreachable:', userError);
       throw new Error('Servidor no disponible. Comprueba tu conexión e inténtalo de nuevo.');
     }
@@ -105,6 +121,7 @@ export async function loadUserProfile(userId: string): Promise<{
     logger.warn(
       `[useAuthSession] Unknown role "${userData?.role}" for user ${userId}. Access Denied.`
     );
+    setProfileProblem('no_role');
     throw new Error('Access Denied: You do not have a valid role assigned. Contact Manager.');
   }
 
@@ -112,6 +129,10 @@ export async function loadUserProfile(userId: string): Promise<{
   // Solo el uuid opaco de auth: nunca email ni nombre hacia Sentry/PostHog (NZ Privacy Act)
   setSentryUser({ id: userId, role: roleEnum ?? undefined });
   analytics.identify(userId, { role: roleEnum, orchard_id: orchardId });
+
+  // Ya está dentro: ni aviso pendiente ni enlace por usar
+  setProfileProblem(null);
+  forgetInviteToken();
 
   // 5. Build state update
   const stateUpdate: Partial<AuthState> = {

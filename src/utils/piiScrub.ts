@@ -6,7 +6,8 @@
  *  - por clave (email, ird_number, bank_account, picker_id, nombres...), y
  *  - por patrón dentro de cualquier texto (mensajes de error, URLs, breadcrumbs).
  * También las claves de sesión: el enlace de «cambiar contraseña» las lleva en la
- * dirección, y con ellas cualquiera entra como esa persona.
+ * dirección, y con ellas cualquiera entra como esa persona. Y el token de un enlace
+ * de invitación (/login?invite=…), que sirve para darse de alta con ella.
  * Se prefiere borrar de más a dejar escapar un dato.
  */
 
@@ -16,7 +17,7 @@ export const REDACTED = '[redacted]';
 const EMAIL_RE = /[A-Za-z0-9._%+-]+?(?:@|%40)[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gi;
 // De una dirección web solo sale la ruta: lo que va tras ? o # puede llevar de todo
 const URL_TAIL_RE = /(\b[a-z]+:\/\/[^\s?#"'<>]+)[?#][^\s"'<>)]*/gi;
-const TOKEN_PARAM_RE = /\b(access_token|refresh_token|provider_token|token_hash|token|apikey)=[^&\s"'#]+/gi;
+const TOKEN_PARAM_RE = /\b(access_token|refresh_token|provider_token|token_hash|token|invite_token|invite|apikey)=[^&\s"'#]+/gi;
 const JWT_RE = /\beyJ[\w-]+\.[\w-]+(?:\.[\w-]*)?/g;
 // Teléfono NZ: 021 555 0147, +64 21 555 0147, 03-555-0147
 const NZ_PHONE_RE = /(^|[^\w+-])(?:\+64[- ]?|0)(?:2\d|[34679])[- ]?\d{3}[- ]?\d{3,5}(?![\w-])/g;
@@ -56,6 +57,8 @@ const PII_KEYS = new Set([
   'access_token',
   'refresh_token',
   'token',
+  'invite',
+  'invite_token',
   'authorization',
   'apikey',
 ]);

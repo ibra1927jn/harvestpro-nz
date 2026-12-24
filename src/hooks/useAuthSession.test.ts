@@ -18,12 +18,14 @@ vi.mock('@/config/analytics', () => ({
 const mockGetUserProfile = vi.fn();
 const mockGetFirstOrchardId = vi.fn();
 const mockAssignOrchard = vi.fn();
+const mockCompleteRegistration = vi.fn();
 
 vi.mock('@/repositories/auth-context.repository', () => ({
   authContextRepository: {
     getUserProfile: (...a: unknown[]) => mockGetUserProfile(...a),
     getFirstOrchardId: (...a: unknown[]) => mockGetFirstOrchardId(...a),
     assignOrchard: (...a: unknown[]) => mockAssignOrchard(...a),
+    completeRegistration: (...a: unknown[]) => mockCompleteRegistration(...a),
   },
 }));
 
@@ -138,6 +140,22 @@ describe('loadUserProfile', () => {
     const result = await loadUserProfile('u2');
     expect(mockAssignOrchard).not.toHaveBeenCalled();
     expect(result.result.orchardId).toBeNull();
+  });
+
+  it('no profile: finishes the sign-up once and reads the profile again', async () => {
+    mockGetUserProfile
+      .mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({ data: { id: 'u1', full_name: 'Alice', email: 'a@test.com', role: 'runner', orchard_id: 'o1' }, error: null });
+    mockCompleteRegistration.mockResolvedValue({ status: 'ready', error: null });
+    const result = await loadUserProfile('u1');
+    expect(result.stateUpdate.currentRole).toBe('runner');
+    expect(mockCompleteRegistration).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed profile query is not a missing profile: it never touches the sign-up', async () => {
+    mockGetUserProfile.mockResolvedValue({ data: null, error: { message: 'Failed to fetch' } });
+    await expect(loadUserProfile('u1')).rejects.toThrow('Servidor no disponible');
+    expect(mockCompleteRegistration).not.toHaveBeenCalled();
   });
 
   it('throws on DB error', async () => {

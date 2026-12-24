@@ -66,12 +66,6 @@ vi.mock('@/repositories/auth-context.repository', () => ({
     }),
     getFirstOrchardId: vi.fn().mockResolvedValue('o1'),
     assignOrchard: vi.fn().mockResolvedValue(undefined),
-    checkWhitelist: vi.fn().mockResolvedValue({
-      data: { id: 'r1', role: 'manager', orchard_id: 'o1', used_at: null },
-      error: null,
-    }),
-    insertUser: vi.fn().mockResolvedValue(undefined),
-    markRegistrationUsed: vi.fn().mockResolvedValue(undefined),
     getAllOrchards: vi.fn().mockResolvedValue([{ id: 'o1', name: 'Test Orchard', total_rows: 10 }]),
   },
 }));

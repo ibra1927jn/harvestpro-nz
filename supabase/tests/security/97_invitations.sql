@@ -2,7 +2,7 @@
 -- Invitaciones (allowed_registrations, B1 de la auditoría 2026-10-23,
 -- migración 20261023040000): quién invita, reenvía y anula; caducidad.
 -- Invitan admin y RRHH (RRHH no invita admins). Nadie más ve ni toca
--- invitaciones; la persona invitada solo comprueba la suya (check_registration).
+-- invitaciones; la persona invitada usa el enlace (99_invitation_links.sql).
 -- =============================================================================
 \set ON_ERROR_STOP 1
 BEGIN;
@@ -50,8 +50,7 @@ SELECT sec_test.deny(w, 'cannot invite',
 FROM unnest(ARRAY['anon', 'A.manager', 'A.team_leader', 'A.runner', 'A.qc_inspector', 'A.logistics',
                   'A.payroll_admin', 'A.inactive_manager', 'A.hr_admin@aal1']) AS w;
 
--- ── Las de admin, solo admin (20261224022000): quien conoce el email de una
--- invitación pendiente puede gastarla y quedarse con su rol ─────────────────
+-- ── Las de admin, solo admin (20261224022000) ───────────────────────────────
 INSERT INTO sec_test.ids VALUES ('A.invite_admin', gen_random_uuid());
 INSERT INTO public.allowed_registrations (id, email, assigned_role, orchard_id)
 VALUES (sec_test.id_of('A.invite_admin'), 'sectest.pending-admin@example.test', 'admin', sec_test.id_of('A'));
@@ -77,10 +76,6 @@ SELECT sec_test.deny(w, 'cannot revoke an invitation', $$DELETE FROM allowed_reg
 FROM unnest(ARRAY['A.manager', 'A.team_leader', 'A.runner', 'A.payroll_admin']) AS w;
 
 -- ── Caducidad ───────────────────────────────────────────────────────────────
-SELECT sec_test.sees('anon', 'an expired invitation is not offered at sign-up',
-    $$SELECT * FROM check_registration('sectest.expired-a@example.test')$$, 0);
-SELECT sec_test.sees('anon', 'a valid invitation is offered at sign-up',
-    $$SELECT * FROM check_registration('sectest.invite-a@example.test')$$, 1);
 SELECT sec_test.deny('A.expired_invitee', 'cannot register with an expired invitation',
     $$INSERT INTO users (id, email, full_name, role, orchard_id) VALUES (auth.uid(), 'sectest.expired-a@example.test', 'Late', 'runner', {A})$$);
 SELECT sec_test.allow('A.invitee', 'registers with a valid invitation',
