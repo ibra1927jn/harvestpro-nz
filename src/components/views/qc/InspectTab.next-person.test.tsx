@@ -22,8 +22,10 @@ class FakeImage {
 }
 
 const saved = vi.fn<(...a: [string, string, boolean, string]) => void>();
+/** Con red lenta la nota tarda en guardarse: answer() es cuando contesta */
+let answer: () => Promise<void> = async () => undefined;
 /** Como useQC: guarda la nota de quien está seleccionado y vacía las notas */
-const Screen = ({ error = false }: { error?: boolean }) => {
+const Screen = ({ error = false, slow = false }: { error?: boolean; slow?: boolean }) => {
   const [selected, setSelected] = React.useState<Picker | null>(null);
   const [notes, setNotes] = React.useState('');
   const [last, setLast] = React.useState<{ grade: 'A' | 'B' | 'C' | 'reject'; picker: string } | null>(null);
@@ -34,8 +36,9 @@ const Screen = ({ error = false }: { error?: boolean }) => {
       isSubmitting={false} lastGrade={last} gradeError={error ? 'Inspection for Ana Singh was NOT saved. Try again.' : null}
       onGrade={async (grade, photo, _details?: InspectionDetails) => {
         if (error) return false;
+        if (slow) await new Promise<void>(r => { answer = () => act(async () => { r(); }); });
         saved(selected!.name, grade, !!photo, notes);
-        setNotes('');
+        setNotes(n => (n === notes ? '' : n));
         setLast({ grade, picker: selected!.name });
         return true;
       }}
@@ -164,5 +167,21 @@ describe('a second tap on a grade', () => {
     render(<Screen error />);
     const grades = screen.getByRole('button', { name: 'Grade A (Good)' }).parentElement!.parentElement!;
     expect(grades).toHaveTextContent('Inspection for Ana Singh was NOT saved');
+  });
+
+  it.each([false, true])('slow network: whoever was chosen while the grade was being saved stays, with their photo (turbo %s)', async turbo => {
+    render(<Screen slow />);
+    if (turbo) fireEvent.click(screen.getByRole('switch', { name: /turbo/i }));
+    select('Ana Singh');
+    for (const b of screen.getAllByRole('button', { name: 'Good' })) fireEvent.click(b);
+    await grade('Grade A (Good)');
+    select('Tama Wright');
+    takePhoto();
+    await loadPhoto();
+    await answer();
+    await wait(5000);
+    expect(saved).toHaveBeenCalledWith('Ana Singh', 'A', false, '');
+    expect(screen.getByText('for Tama Wright')).toBeInTheDocument();
+    expect(screen.getByRole('img')).toBeInTheDocument();
   });
 });

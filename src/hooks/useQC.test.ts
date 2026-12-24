@@ -149,6 +149,20 @@ describe('useQC', () => {
             expect(result.current.isSubmitting).toBe(false);
         });
 
+        it('slow network: the notes already typed for the next person survive the save of the previous one', async () => {
+            const { qcService } = await import('@/services/qc.service');
+            let arrive = (): void => undefined;
+            vi.mocked(qcService.logInspection).mockReturnValueOnce(new Promise(r => { arrive = () => r({ id: 'i9' } as never); }));
+            const { result } = renderHook(() => useQC());
+            act(() => { result.current.setSelectedPicker(result.current.crew[0]); result.current.setNotes('about Alice'); });
+            let saving: Promise<boolean> | undefined;
+            act(() => { saving = result.current.handleGrade('A'); });
+            act(() => { result.current.setSelectedPicker(result.current.crew[1]); result.current.setNotes('about Bob'); });
+            await act(async () => { arrive(); await saving; });
+            expect(qcService.logInspection).toHaveBeenCalledWith(expect.objectContaining({ pickerId: 'p1', notes: 'about Alice' }));
+            expect(result.current.notes).toBe('about Bob');
+        });
+
         it('row is null when the picker has no row', async () => {
             const { qcService } = await import('@/services/qc.service');
             const { result } = renderHook(() => useQC());

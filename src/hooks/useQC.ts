@@ -160,7 +160,8 @@ export function useQC(): UseQCResult {
       if (result) {
         setLastGrade({ grade, picker: selectedPicker.name });
         // El toast de la pantalla lo anuncia al lector de pantalla
-        setNotes('');
+        // Con red lenta puede haber ya notas de la persona siguiente
+        setNotes(now => (now === notes ? '' : now));
         // Se añade la inspección guardada sin volver a bajar todas las del día
         // (antes, cada nota recargaba la lista dos veces)
         setInspections(prev => [result, ...prev.filter(i => i.id !== result.id)]);

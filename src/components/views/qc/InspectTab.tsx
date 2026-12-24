@@ -206,6 +206,8 @@ export default function InspectTab({
     };
     const prevPickerId = useRef<string | null>(null);
     const selectedId = selectedPicker?.id ?? null;
+    const selectedNow = useRef(selectedId);
+    selectedNow.current = selectedId;
     useEffect(() => {
         // Lo marcado era de otra persona: no se arrastra al siguiente picker
         if (selectedId && prevPickerId.current && prevPickerId.current !== selectedId) {
@@ -260,6 +262,8 @@ export default function InspectTab({
         }
         restGrades();
         setLogged({ name: selectedPicker.name, grade });
+        // Con red lenta ya se ha elegido a otra persona: lo que hay en pantalla es suyo
+        if (selectedNow.current && selectedNow.current !== currentId) return;
         clearPhoto();
         resetInspection();
         prevPickerId.current = null; // terminada: lo que se escriba ahora es de la siguiente
