@@ -120,22 +120,17 @@ serve(async (req) => {
         // Paginado: un huerto hace ~3.000 cubetas al día y PostgREST corta en
         // 1000 (antes solo se miraban las de la mañana; prueba de carga 2026-10-21)
         type Row = { id: string; picker_id: string; row_number: number | null; scanned_at: string; pickers: { name: string } | { name: string }[] | null }
-        let rows: Row[]
-        try {
-            rows = await fetchAllRows<Row>((from, to) => supabase
-                .from('bucket_records')
-                .select('id, picker_id, row_number, scanned_at, pickers(name)')
-                .eq('orchard_id', orchard_id)
-                .is('deleted_at', null)
-                .gte('scanned_at', dayStart.toISOString())
-                .lt('scanned_at', dayEnd.toISOString())
-                .order('scanned_at', { ascending: true })
-                .order('id')
-                .range(from, to))
-        } catch (eventsError) {
-            throw new Error(`Failed to fetch events: ${(eventsError as { message?: string })?.message ?? eventsError}`)
-        }
-        const events: BucketEvent[] = ((rows ?? []) as Row[]).map(r => ({
+        const rows = await fetchAllRows<Row>((from, to) => supabase
+            .from('bucket_records')
+            .select('id, picker_id, row_number, scanned_at, pickers(name)')
+            .eq('orchard_id', orchard_id)
+            .is('deleted_at', null)
+            .gte('scanned_at', dayStart.toISOString())
+            .lt('scanned_at', dayEnd.toISOString())
+            .order('scanned_at', { ascending: true })
+            .order('id')
+            .range(from, to))
+        const events: BucketEvent[] = rows.map(r => ({
             id: r.id,
             picker_id: r.picker_id,
             row_number: r.row_number,

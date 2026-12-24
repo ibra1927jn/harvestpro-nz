@@ -9,6 +9,7 @@ import {
     AdminInputSchema,
 } from '../_shared/security.ts'
 import { writeAudit } from '../_shared/audit.ts'
+import { dbFailure } from '../_shared/errors.ts'
 
 /**
  * manage-admin — Server-side admin user management
@@ -61,7 +62,7 @@ serve(async (req) => {
                 .eq('id', user_id)
                 .select('id')
 
-            if (updateErr) throw new Error(`Failed to update role: ${updateErr.message}`)
+            if (updateErr) throw dbFailure('Failed to update role', updateErr)
             requireChanged(changed)
 
             // Audit trail
@@ -93,7 +94,7 @@ serve(async (req) => {
                 .eq('id', user_id)
                 .select('id')
 
-            if (deactErr) throw new Error(`Failed to deactivate user: ${deactErr.message}`)
+            if (deactErr) throw dbFailure('Failed to deactivate user', deactErr)
             requireChanged(changed)
 
             // Audit trail
@@ -126,7 +127,7 @@ serve(async (req) => {
                 .eq('id', user_id)
                 .select('id')
 
-            if (reactErr) throw new Error(`Failed to reactivate user: ${reactErr.message}`)
+            if (reactErr) throw dbFailure('Failed to reactivate user', reactErr)
             requireChanged(changed)
 
             // Audit trail
