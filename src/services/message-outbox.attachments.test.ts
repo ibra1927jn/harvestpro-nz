@@ -110,6 +110,15 @@ describe('messageOutbox with attachments', () => {
         expect(await messageOutbox.flush()).toBe(1);
     });
 
+    // Reloj del móvil atrasado: la app cree vigente un token que para el servidor ya caducó, y el
+    // almacén de archivos lo contesta con un 400, no con un 401
+    it('an expired session while uploading: the photo waits for the new token', async () => {
+        await queued('m1');
+        upload.mockRejectedValueOnce({ status: 400, statusCode: '403', message: '"exp" claim timestamp check failed' });
+        expect(await messageOutbox.flush()).toBe(0);
+        expect((await messageOutbox.forConversation('conv-1'))[0].status).toBe('pending');
+    });
+
     it('deleting one that could not be sent frees its file too', async () => {
         await queued('m1');
         await messageOutbox.discard('m1');

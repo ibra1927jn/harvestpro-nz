@@ -25,6 +25,8 @@ const ATTACHMENT_LOST = 'Attachment file is no longer on this device';
 function whyNotSent(e: unknown): 'no_signal' | 'server_busy' | 'rejected' {
     const { message = String(e), status, code } = (e ?? {}) as { message?: string; status?: number; code?: string };
     if (code === '23505' || message === ATTACHMENT_LOST) return 'rejected';
+    // Token caducado: el almacén de archivos lo dice con un 400
+    if (message.includes('"exp" claim')) return 'server_busy';
     if (status) return status >= 500 || [401, 408, 429].includes(status) ? 'server_busy' : 'rejected';
     if (/fetch|network|offline|timeout|load failed/i.test(message)) return 'no_signal';
     return code ? 'rejected' : 'server_busy';
