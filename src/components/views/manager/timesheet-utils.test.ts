@@ -202,10 +202,29 @@ describe('shift that ends after midnight', () => {
     });
 
     it('correcting only the break or the check-in keeps the check-out on its own day', () => {
-        expect(buildCorrectionUpdates(night, form({ breakStart: '20:30' }))).toMatchObject({
-            check_in: '2026-10-13T03:00:00.000Z', check_out: '2026-10-13T11:30:00.000Z', break_start: '2026-10-13T07:30:00.000Z',
-        });
-        expect(buildCorrectionUpdates(night, form({ checkIn: '15:30' })).check_out).toBe('2026-10-13T11:30:00.000Z');
+        expect(buildCorrectionUpdates(night, form({ breakStart: '20:30' }))).toEqual({ break_start: '2026-10-13T07:30:00.000Z' });
+        expect(buildCorrectionUpdates(night, form({ checkIn: '15:30' }))).toEqual({ check_in: '2026-10-13T02:30:00.000Z' });
+        // La nueva entrada es después de la salida que había: esa salida pasa al día siguiente
+        const early = { ...night, check_in: '2026-10-12T18:00:00Z', check_out: '2026-10-12T20:00:00Z', break_start: null }; // 07:00 → 09:00
+        expect(buildCorrectionUpdates(early, { ...correctionFormFor(early), checkIn: '22:00' }))
+            .toEqual({ check_in: '2026-10-13T09:00:00.000Z', check_out: '2026-10-13T20:00:00.000Z' });
+    });
+
+    // offices-1: el formulario mandaba siempre la entrada y la salida que enseñaba, y
+    // corregir el descanso devolvía la salida que otra persona ya había corregido
+    it('sends only what changed since the form was opened; saving as it is confirms the times', () => {
+        expect(buildCorrectionUpdates(night, form({ breakMinutes: '45' }))).toEqual({ break_minutes: 45 });
+        expect(buildCorrectionUpdates(night, form({ checkOut: '23:45' }))).toEqual({ check_out: '2026-10-13T10:45:00.000Z' });
+        // Nada cambiado: es confirmar las horas (salida provisional, turno largo)
+        expect(buildCorrectionUpdates(night, form())).toEqual({ check_in: '2026-10-13T03:00:00.000Z', check_out: '2026-10-13T11:30:00.000Z' });
+    });
+
+    it('a shift that stays over 14 h: changing the check-in also says which check-out was seen', () => {
+        const long = { ...night, check_in: '2026-10-12T16:00:00Z', check_out: '2026-10-13T08:00:00Z', break_start: null }; // 05:00 → 21:00
+        expect(buildCorrectionUpdates(long, { ...correctionFormFor(long), checkIn: '05:30' }))
+            .toEqual({ check_in: '2026-10-12T16:30:00.000Z', check_out: '2026-10-13T08:00:00.000Z' });
+        // Solo el descanso no da por vista la salida
+        expect(buildCorrectionUpdates(long, { ...correctionFormFor(long), breakStart: '12:00' })).toEqual({ break_start: '2026-10-12T23:00:00.000Z' });
     });
 
     it('a break after midnight is on the next day too; a break before the check-in is not', () => {
