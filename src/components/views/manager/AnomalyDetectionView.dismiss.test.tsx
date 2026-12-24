@@ -3,7 +3,7 @@
  * y suma al contador «Dismissed» real.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 
 const fetchAnomalies = vi.fn();
 const listDismissals = vi.fn();
@@ -52,6 +52,27 @@ describe('AnomalyDetectionView dismissals', () => {
         await waitFor(() => expect(dismissAnomaly).toHaveBeenCalledWith('o1', expect.objectContaining({ pickerName: 'Ana' }), 'heavy trees'));
         await waitFor(() => expect(screen.queryByRole('button', { name: 'Dismiss Ana as a false alarm' })).toBeNull());
         prompt.mockRestore();
+    });
+
+    it('a checked day without anomalies says when it was checked, not «Demo»', async () => {
+        fetchAnomalies.mockResolvedValue([]);
+        render(<AnomalyDetectionView />);
+        expect(await screen.findByText('No anomalies detected')).toBeInTheDocument();
+        expect(screen.getByText(/Updated \d/)).toBeInTheDocument();
+        expect(screen.queryByText(/^(Demo|Live)$/)).toBeNull();
+        expect(screen.queryByText(/Post-pickup|last collection/)).toBeNull();
+    });
+
+    it.each([['anomalies', fetchAnomalies], ['dismissals', listDismissals]])('%s that could not be read are not «no anomalies»', async (_, read) => {
+        read.mockRejectedValueOnce(new Error('offline'));
+        render(<AnomalyDetectionView />);
+        const alert = await screen.findByRole('alert');
+        expect(screen.queryByText('No anomalies detected')).toBeNull();
+        expect(screen.queryByText('Nothing dismissed today.')).toBeNull();
+        expect(screen.getByText('High').nextElementSibling?.textContent).toBe('—');
+        fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+        expect(await screen.findByText('Ana')).toBeInTheDocument();
+        expect(screen.getByText('High').nextElementSibling?.textContent).toBe('1');
     });
 
     it('cancelling the prompt dismisses nothing', async () => {

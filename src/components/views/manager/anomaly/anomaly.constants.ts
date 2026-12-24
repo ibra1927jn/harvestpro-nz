@@ -3,7 +3,8 @@
  */
 import { AnomalyType } from '@/services/fraud-detection.service';
 
-export type FilterType = 'all' | AnomalyType;
+/** Sin post_collection_spike: el servidor no la produce y su filtro estaba siempre a 0 */
+export type FilterType = 'all' | Exclude<AnomalyType, 'post_collection_spike'>;
 
 export const ANOMALY_CONFIG: Record<AnomalyType, { icon: string; color: string; bg: string; label: string }> = {
     impossible_velocity: { icon: 'speed', color: 'text-rose-500', bg: 'bg-rose-50', label: 'Impossible Rate' },
@@ -23,7 +24,6 @@ export const SEVERITY_STYLES: Record<string, string> = {
 export const FILTER_LABELS: Record<FilterType, string> = {
     all: 'fraud.filter_all',
     impossible_velocity: 'fraud.filter_impossible_velocity',
-    post_collection_spike: 'fraud.filter_post_collection_spike',
     peer_outlier: 'fraud.filter_peer_outlier',
     off_hours: 'fraud.filter_off_hours',
     duplicate_proximity: 'fraud.filter_duplicate_proximity',

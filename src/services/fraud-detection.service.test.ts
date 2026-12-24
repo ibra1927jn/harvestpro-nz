@@ -36,25 +36,26 @@ describe('fraudDetectionService.fetchAnomalies', () => {
         expect(anomalies[0].id).toBe('a1');
     });
 
-    it('[] cuando edge function devuelve error', async () => {
+    // Antes devolvía []: la pantalla decía «No anomalies detected» sin haber mirado nada
+    it('falla cuando edge function devuelve error', async () => {
         vi.spyOn(edgeFunctionsRepository, 'invoke').mockResolvedValue({
             data: null,
             error: { message: 'rls' },
         });
-        expect(await fraudDetectionService.fetchAnomalies('o1')).toEqual([]);
+        await expect(fraudDetectionService.fetchAnomalies('o1')).rejects.toThrow('rls');
     });
 
-    it('[] cuando invoke throws (network)', async () => {
+    it('falla cuando invoke throws (network)', async () => {
         vi.spyOn(edgeFunctionsRepository, 'invoke').mockRejectedValue(new Error('net'));
-        expect(await fraudDetectionService.fetchAnomalies('o1')).toEqual([]);
+        await expect(fraudDetectionService.fetchAnomalies('o1')).rejects.toThrow('net');
     });
 
-    it('[] cuando data no pasa schema (fallback safe)', async () => {
+    it('falla cuando data no pasa schema', async () => {
         vi.spyOn(edgeFunctionsRepository, 'invoke').mockResolvedValue({
             data: { garbage: true },
             error: null,
         });
-        expect(await fraudDetectionService.fetchAnomalies('o1')).toEqual([]);
+        await expect(fraudDetectionService.fetchAnomalies('o1')).rejects.toThrow(/Invalid detectAnomalies/);
     });
 
     it('pasa orchard_id a la edge function', async () => {
@@ -87,8 +88,8 @@ describe('fraudDetectionService dismissals (anomaly_dismissals)', () => {
         }));
     });
 
-    it('listing dismissals offline returns an empty list instead of failing', async () => {
+    it('listing dismissals offline fails: with an empty list what was dismissed came back as open', async () => {
         vi.spyOn(anomalyDismissalsRepository, 'listSince').mockRejectedValue(new Error('offline'));
-        expect(await fraudDetectionService.listDismissals('o1', '2026-10-22T11:00:00Z')).toEqual([]);
+        await expect(fraudDetectionService.listDismissals('o1', '2026-10-22T11:00:00Z')).rejects.toThrow('offline');
     });
 });

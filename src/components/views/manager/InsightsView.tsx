@@ -34,7 +34,6 @@ const InsightsView: React.FC = () => {
                 subtitle={t('insights.subtitle').replace('{orchard}', orchard?.name || 'Orchard')}
                 badges={[
                     { label: t('insights.pickers_badge').replace('{n}', String(pickerCount)), icon: 'groups', color: 'indigo' },
-                    { label: t('insights.live_data'), icon: 'monitoring', color: 'emerald' },
                 ]}
             >
 

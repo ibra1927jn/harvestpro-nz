@@ -23,8 +23,9 @@ vi.mock('@/components/ui/ComponentErrorBoundary', () => ({
 }));
 
 vi.mock('@/components/ui/PageHeader', () => ({
-    default: ({ title, subtitle, children }: any) => (
+    default: ({ title, subtitle, badges, children }: any) => (
         <div>
+            {(badges ?? []).map((b: { label: string }) => <span key={b.label}>{b.label}</span>)}
             <h1>{title}</h1>
             <p>{subtitle}</p>
             {children}
@@ -42,6 +43,12 @@ describe('InsightsView', () => {
     it('renders Insights & Analytics heading', () => {
         render(<InsightsView />, { wrapper: Wrapper });
         expect(screen.getByText('Insights & Analytics')).toBeTruthy();
+    });
+
+    it('has no «Live data» badge: nothing checks it, and offline it was false', () => {
+        render(<InsightsView />, { wrapper: Wrapper });
+        expect(screen.getByText('2 pickers', { exact: false })).toBeTruthy();
+        expect(screen.queryByText('Live data')).toBeNull();
     });
 
     it('renders Analytics tab button', () => {

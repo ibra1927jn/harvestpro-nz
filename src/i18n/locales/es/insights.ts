@@ -4,7 +4,6 @@ const insights: TranslationDict = {
     'insights.header': 'Análisis e Informes',
     'insights.subtitle': 'Análisis de costos e informes de rendimiento · {orchard}',
     'insights.pickers_badge': '{n} recolectores',
-    'insights.live_data': 'Datos en vivo',
     // Tabs
     'insights.tabs.analytics': 'Análisis',
     'insights.tabs.report': 'Informe Semanal',
