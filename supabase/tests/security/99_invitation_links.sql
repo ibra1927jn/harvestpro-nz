@@ -169,8 +169,34 @@ SELECT sec_test.is('qc: with the invited role and orchard', sec_test.profile('qc
 SELECT sec_test.is('qc: twice is the same', sec_test.complete('qc', NULL), 'ready');
 
 -- ── 6) Ya había cuenta sin perfil (altas a medias de antes): vale el enlace ─
+INSERT INTO auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+VALUES (gen_random_uuid(), sec_test.id_of('uninvited'), 'own', 'totp', 'verified', now(), now());
 SELECT sec_test.is('another account cannot use the link', sec_test.complete('uninvited', sec_test.token('tl')), 'other_email');
+SELECT sec_test.is('and trying does not touch its 2FA', (SELECT count(*)::text FROM auth.mfa_factors WHERE user_id = sec_test.id_of('uninvited')), '1');
+-- La cuenta la pudo abrir otra persona que solo sabía el email, con SU contraseña y
+-- SU 2FA. Una sesión abierta desde un correo (recuperar, confirmar) no quita esa
+-- contraseña: el enlace no se gasta hasta entrar con la propia
+CREATE FUNCTION sec_test.complete_by_mail(p_who text, p_token text) RETURNS text
+LANGUAGE plpgsql AS $$
+DECLARE v_out text;
+BEGIN
+    PERFORM sec_test.become(p_who);
+    PERFORM set_config('request.jwt.claims',
+        jsonb_set(current_setting('request.jwt.claims')::jsonb, '{amr}', '[{"method": "otp", "timestamp": 0}]')::text, true);
+    v_out := public.complete_registration(p_token);
+    PERFORM set_config('role', 'postgres', true), set_config('request.jwt.claims', '', true);
+    RETURN v_out;
+END $$;
+INSERT INTO auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+VALUES (gen_random_uuid(), sec_test.id_of('email_only'), 'not hers', 'totp', 'verified', now(), now());
+SELECT sec_test.is('a session opened from an email does not spend the link: the password may be someone else''s',
+    sec_test.complete_by_mail('email_only', sec_test.token('tl')), 'password_needed');
+SELECT sec_test.is('but removes the 2FA someone else set up (with it the password cannot be changed)',
+    (SELECT count(*)::text FROM auth.mfa_factors WHERE user_id = sec_test.id_of('email_only')), '0');
+SELECT sec_test.is('and gives no profile', sec_test.profile('email_only'), NULL);
+SELECT sec_test.is('the link still works', sec_test.step('anon', format('SELECT status FROM check_invitation(%L)', sec_test.token('tl'))), 'valid');
 SELECT sec_test.is('the owner of the email finishes with the link', sec_test.complete('email_only', sec_test.token('tl')), 'ready');
+SELECT sec_test.is('once it has a profile, how it signed in does not matter', sec_test.complete_by_mail('email_only', NULL), 'ready');
 SELECT sec_test.is('and gets the invited role', sec_test.profile('email_only'), 'team_leader|A|Person email_only|sectest.link-tl@example.test');
 SELECT sec_test.is('invites a manager', sec_test.invite('A.hr_admin', 'man', 'sectest.link-man@example.test', 'manager', 'B'), 'ok');
 SELECT sec_test.is('an account whose email is not confirmed', sec_test.gotrue_signup('unverified', 'sectest.link-man@example.test', NULL, false), 'ok');

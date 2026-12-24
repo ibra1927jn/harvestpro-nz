@@ -120,7 +120,7 @@ const Login: React.FC = () => {
 
   const handleForgotPassword = async () => {
     if (!email) { setError(t('login.email_first')); triggerShake(); return; }
-    setError(''); setIsSubmitting(true);
+    setError(''); setProfileProblem(null); setIsSubmitting(true);
     try {
       await resetPassword(email);
       setSuccess(`📧 ${t('login.recovery_sent')}`);

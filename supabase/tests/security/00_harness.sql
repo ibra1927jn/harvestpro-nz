@@ -75,7 +75,9 @@ BEGIN
         RAISE EXCEPTION 'sec_test: unknown user %', p_who;
     END IF;
     PERFORM set_config('request.jwt.claims',
-        json_build_object('sub', v_id, 'role', 'authenticated', 'email', v_email, 'aal', v_aal)::text, true);
+        json_build_object('sub', v_id, 'role', 'authenticated', 'email', v_email, 'aal', v_aal,
+            -- Entró con su contraseña (amr, como lo pone GoTrue)
+            'amr', json_build_array(json_build_object('method', 'password', 'timestamp', 0)))::text, true);
     PERFORM set_config('role', 'authenticated', true);
 END $$;
 

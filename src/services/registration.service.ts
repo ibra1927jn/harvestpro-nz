@@ -1,5 +1,5 @@
 /**
- * Alta con enlace de invitación (migración 20261224045000).
+ * Alta con enlace de invitación (migraciones 20261224045000 y 20261224046000).
  *
  * El enlace lleva un token de un solo uso, nunca el email. Aquí vive lo que hace
  * falta fuera de la pantalla: el token mientras se usa (se guarda en la pestaña
@@ -83,6 +83,7 @@ export const PROFILE_PROBLEM_TEXT: Record<ProfileProblem, string> = {
   expired: 'login.profile.expired',
   other_email: 'login.profile.other_email',
   email_not_verified: 'login.err.email_not_confirmed',
+  password_needed: 'login.profile.password_needed',
   offline: 'login.profile.offline',
   load_failed: 'login.profile.load_failed',
   no_role: 'login.profile.no_role',

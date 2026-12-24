@@ -25,6 +25,8 @@ interface Server {
   /** El paso del perfil falla dentro del alta */
   profileStepFails: boolean;
   confirmEmail: boolean;
+  /** La sesión se abrió desde un correo (recuperar contraseña), no con la contraseña */
+  openedByMail: boolean;
   calls: string[];
 }
 let server: Server;
@@ -72,11 +74,14 @@ function handle(path: string, method: string, body: Record<string, unknown> | nu
       return server.confirmEmail ? json(session('u-new').user) : json(session('u-new'));
     }
     case 'POST /auth/v1/token':
-      return server.account && body?.password === server.account.password
-        ? json(session(server.account.id))
-        : json({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
+      if (server.account && body?.password === server.account.password) {
+        server.openedByMail = false;
+        return json(session(server.account.id));
+      }
+      return json({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
     case 'POST /rest/v1/rpc/complete_registration':
       if (server.profile) return json('ready');
+      if (body?.p_token === inv.token && inv.status === 'valid' && server.openedByMail) return json('password_needed');
       if (inv.claimedBy === server.account?.id || (body?.p_token === inv.token && inv.status === 'valid')) {
         createProfile('u-new');
         return json('ready');
@@ -109,7 +114,7 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   server = {
-    online: true, loseAnswerOf: null, account: null, profile: null, profileStepFails: false, confirmEmail: false, calls: [],
+    online: true, loseAnswerOf: null, account: null, profile: null, profileStepFails: false, confirmEmail: false, openedByMail: false, calls: [],
     invitation: { token: TOKEN, email: EMAIL, status: 'valid', claimedBy: null },
   };
   globalThis.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -272,6 +277,19 @@ describe('never back to the login page without a word', () => {
     expect(await screen.findByText(/your account is not set up yet/i)).toBeInTheDocument();
   });
 
+  it('signed in from a recovery email: asks for the own password before using the link', async () => {
+    server.account = { id: 'u-new', email: EMAIL, password: PASSWORD };
+    server.openedByMail = true;
+    sessionStorage.setItem('harvestpro_tab_id', 'tab_mail');
+    localStorage.setItem('sb-harvestpro-auth-tab_mail', JSON.stringify(session('u-new')));
+    await open(link);
+    expect(await screen.findByText(/sign in with your own password/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Sign In/ }));
+    await waitFor(() => expect(emailBox().readOnly).toBe(false));
+    await signIn();
+    expect(await screen.findByText('RUNNER HOME')).toBeInTheDocument();
+  });
+
   it('the signal drops while finishing the account: says so, and signing in again works', async () => {
     server.account = { id: 'u-new', email: EMAIL, password: PASSWORD };
     server.invitation.claimedBy = 'u-new';
@@ -281,6 +299,17 @@ describe('never back to the login page without a word', () => {
     expect(await screen.findByText(/could not be loaded/i)).toBeInTheDocument();
     await signIn();
     expect(await screen.findByText('RUNNER HOME')).toBeInTheDocument();
+  });
+
+  it('asking for a new password takes the notice away', async () => {
+    server.account = { id: 'u-new', email: EMAIL, password: PASSWORD };
+    server.invitation.token = 'ef'.repeat(32);
+    await open();
+    await signIn();
+    expect(await screen.findByText(/your account is not set up yet/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /forgot/i }));
+    expect(await screen.findByText(/📧/)).toBeInTheDocument();
+    expect(screen.queryByText(/your account is not set up yet/i)).toBeNull();
   });
 
   it.each([

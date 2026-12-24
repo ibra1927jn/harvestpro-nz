@@ -22,7 +22,9 @@ export type RegistrationStatus =
   | 'used'
   | 'expired'
   | 'other_email'
-  | 'email_not_verified';
+  | 'email_not_verified'
+  /** Sesión abierta desde un correo: hay que entrar con la contraseña propia (20261224046000) */
+  | 'password_needed';
 
 export const authContextRepository = {
   /** Get user profile by ID with retry on 504/502/PGRST003.
