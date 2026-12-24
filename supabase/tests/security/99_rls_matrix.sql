@@ -203,7 +203,7 @@ DECLARE
     of_b text[] := ARRAY['B.admin', 'B.hr_admin', 'B.payroll_admin'];
 BEGIN
     -- Invitaciones: admin y RRHH, de toda la empresa (decisión: «invitar usuarios: admin y RRHH»).
-    -- La persona invitada lee la suya por su email (97_invitations.sql).
+    -- La persona invitada no lee ninguna: usa el enlace (99_invitation_links.sql).
     PERFORM sec_test.m_allow('allowed_registrations', ARRAY['read_a', 'read_b', 'insert', 'update_a', 'update_b', 'delete_a', 'delete_b'],
         ARRAY['A.admin', 'A.hr_admin', 'B.admin', 'B.hr_admin']);
 

@@ -73,8 +73,7 @@ SELECT sec_test.allow('A.admin', 'invites an admin',
 SELECT sec_test.deny(w, 'cannot create invitations',
     $$INSERT INTO allowed_registrations (email, assigned_role, orchard_id) VALUES ('sectest.new7@example.test', 'runner', {A})$$)
 FROM unnest(ARRAY['anon', 'A.runner', 'A.team_leader', 'A.qc_inspector', 'A.logistics', 'A.payroll_admin']) AS w;
--- El alta comprueba un email sin sesión (función, devuelve solo esa invitación)
-SELECT sec_test.sees('anon', 'checks one invitation by email', $$SELECT * FROM check_registration('sectest.invite-a@example.test')$$, 1);
+-- El alta va por el enlace, nunca por el email: 99_invitation_links.sql
 
 -- ── hr_documents (visados, pasaportes, contratos firmados) ──────────────────
 SELECT sec_test.sees('A.runner', 'reads own HR document record', $$SELECT 1 FROM hr_documents WHERE id = {A.hrdoc}$$, 1);
