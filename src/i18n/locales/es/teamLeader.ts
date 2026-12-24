@@ -20,6 +20,7 @@ const teamLeader: TranslationDict = {
     'tl.attendance.check_out': 'Fichar salida',
     'tl.attendance.check_in_name': 'Fichar entrada de {name}',
     'tl.attendance.check_out_name': 'Fichar salida de {name}',
+    'tl.attendance.unknown': 'No se ha podido leer quién ha fichado',
     'tl.attendance.empty': 'No hay nadie en tu cuadrilla.',
     'tl.attendance.sr_checked_in': '{name} ha fichado la entrada.',
     'tl.attendance.sr_checked_out': '{name} ha fichado la salida.',

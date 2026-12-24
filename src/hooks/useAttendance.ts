@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useMutation, type UseQueryResult } from '@tanstack/react-query';
 import { databaseService } from '../services/database.service';
 import { attendanceService } from '../services/attendance.service';
 import { rollCallService, applyQueuedRollCall, type RollCallAction, type RollCallResult, type RollCallRecord, type QueuedRollCall } from '../services/rollCall.service';
@@ -26,6 +26,9 @@ function isCurrentShift(a: AttendanceRecord, today: string, nowHour: number): bo
   if (!a.date || a.date === today) return true;
   return !a.check_out && nowHour - Date.parse(a.check_in ?? '') / HOUR_MS < PAY_RULES.maxUnreviewedShiftHours;
 }
+
+/** La última lectura no salió: falló, o espera a que vuelva la señal */
+const notRead = (q: UseQueryResult) => q.isError || q.fetchStatus === 'paused';
 
 interface RollCallVars {
   action: RollCallAction;
@@ -85,6 +88,13 @@ export const useAttendance = (appUser: AppUser | undefined) => {
     return applyQueuedRollCall(known.filter(a => isCurrentShift(a, today, nowHour)), queued);
   }, [attendanceQuery.data, crew, queued, today, nowHour]);
   const loading = rosterQuery.isLoading || attendanceQuery.isLoading;
+  // Equipo vacío sin haberlo podido leer = 'failed'; con algo que enseñar = 'stale' (lo último leído)
+  const status: 'loading' | 'ok' | 'stale' | 'failed' = loading ? 'loading'
+    : notRead(rosterQuery) && roster.length === 0 ? 'failed'
+      : notRead(rosterQuery) || notRead(attendanceQuery) ? 'stale' : 'ok';
+  // ¿Se sabe quién ha fichado hoy? Si no, nadie es «no ha fichado»
+  const readOnPhone = useHarvestStore(s => s.loadState?.team === 'ok' || s.loadState?.team === 'stale');
+  const attendanceKnown = attendanceQuery.data !== undefined || readOnPhone;
 
   // La cola se vació (se envió todo): volver a leer los fichajes del servidor
   const lastQueued = useRef(0);
@@ -189,15 +199,17 @@ export const useAttendance = (appUser: AppUser | undefined) => {
   const clockSkewMinutes = Math.abs(clockSkew) > CLOCK_SKEW_WARN_MS ? Math.round(clockSkew / 60000) : 0;
 
   // Refresh — manually refetch both queries
-  const refresh = useCallback(() => {
-    qc.invalidateQueries({ queryKey: queryKeys.attendance.all });
-    qc.invalidateQueries({ queryKey: queryKeys.pickers.all });
-  }, [qc]);
+  const refresh = useCallback(() => Promise.all([
+    qc.invalidateQueries({ queryKey: queryKeys.attendance.all }),
+    qc.invalidateQueries({ queryKey: queryKeys.pickers.all }),
+  ]), [qc]);
 
   return {
     roster,
     attendance,
     loading,
+    status,
+    attendanceKnown,
     processing,
     refresh,
     checkIn,

@@ -20,6 +20,7 @@ const teamLeader: TranslationDict = {
     'tl.attendance.check_out': 'Check Out',
     'tl.attendance.check_in_name': 'Check in {name}',
     'tl.attendance.check_out_name': 'Check out {name}',
+    'tl.attendance.unknown': 'Could not read who is checked in',
     'tl.attendance.empty': 'No crew found in your roster.',
     'tl.attendance.sr_checked_in': '{name} checked in.',
     'tl.attendance.sr_checked_out': '{name} checked out.',

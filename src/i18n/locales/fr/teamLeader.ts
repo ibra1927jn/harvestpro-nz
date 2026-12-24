@@ -20,6 +20,7 @@ const teamLeader: TranslationDict = {
     'tl.attendance.check_out': 'Pointer le départ',
     'tl.attendance.check_in_name': 'Pointer l’arrivée de {name}',
     'tl.attendance.check_out_name': 'Pointer le départ de {name}',
+    'tl.attendance.unknown': 'Impossible de lire qui a pointé',
     'tl.attendance.empty': 'Personne dans votre équipe.',
     'tl.attendance.sr_checked_in': 'Arrivée de {name} pointée.',
     'tl.attendance.sr_checked_out': 'Départ de {name} pointé.',
