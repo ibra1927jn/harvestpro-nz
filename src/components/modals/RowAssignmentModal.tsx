@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import { useToast } from '@/hooks/useToast';
 import ModalOverlay from '@/components/ui/ModalOverlay';
+import Toast from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n';
 
 export interface PickerForAssignment {
@@ -35,7 +36,7 @@ const RowAssignmentModal: React.FC<RowAssignmentModalProps> = ({ onClose, onAssi
   );
   const [selectedPickers, setSelectedPickers] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { showToast } = useToast();
+  const { toast, showToast, hideToast } = useToast();
 
   const togglePicker = (pickerId: string) => {
     setSelectedPickers(prev =>
@@ -60,6 +61,7 @@ const RowAssignmentModal: React.FC<RowAssignmentModalProps> = ({ onClose, onAssi
 
   return (
     <ModalOverlay onClose={onClose}>
+      {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
       <div className="p-6 max-h-[85vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-6">
           <h3 className="text-xl font-black text-text-main">{t('pd.assign_row')}</h3>

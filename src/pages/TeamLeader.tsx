@@ -20,6 +20,8 @@ import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
 import { PickerDrawer } from '@/components/PickerDrawer';
 import { TEAM_LEADER_NAV_TABS, type TeamLeaderTab } from '@/config/navigation/team-leader.nav';
 import { useTranslation } from '@/i18n';
+import { useOrchardLoad } from '@/hooks/useOrchardLoad';
+import { isUnread, NotReadYet } from '@/components/common/LoadState';
 
 // Lazy-loaded views (code-split for performance)
 const HomeView = React.lazy(() => import('@/components/views/team-leader/HomeView'));
@@ -47,6 +49,10 @@ const TeamLeader = () => {
         () => selectTeamOf(crew ?? [], appUser?.id).map(p => p.id),
         [crew, appUser?.id],
     );
+
+    // Sin saber quién es mi equipo, sus horas no se pueden filtrar: no es «sin fichajes»
+    const { status: teamStatus, retry: reloadTeam } = useOrchardLoad('team');
+    const teamUnread = isUnread(teamStatus) && !crew?.length;
 
     const [activeTab, setActiveTab] = useState<TeamLeaderTab>('home');
     // BottomNav has 5 tabs; 'team' doesn't appear there — fallback a 'home'.
@@ -97,7 +103,9 @@ const TeamLeader = () => {
                         {activeTab === 'timesheet' && (
                             <ComponentErrorBoundary componentName="Timesheet">
                                 <div className="p-4">
-                                    <TimesheetEditor orchardId={orchard?.id || ''} pickerIds={teamPickerIds} />
+                                    {teamUnread
+                                        ? <NotReadYet status={teamStatus} onRetry={reloadTeam} />
+                                        : <TimesheetEditor orchardId={orchard?.id || ''} pickerIds={teamPickerIds} />}
                                 </div>
                             </ComponentErrorBoundary>
                         )}

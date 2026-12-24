@@ -12,8 +12,11 @@
 
 import { logger } from '@/utils/logger';
 import { useToast } from '@/hooks/useToast';
+import Toast from '@/components/ui/Toast';
+import { NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
+import { useOrchardLoad } from '@/hooks/useOrchardLoad';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
 import { attendanceService } from '@/services/attendance.service';
 import { payrollService, DailyTimesheetRecord } from '@/services/payroll.service';
@@ -40,6 +43,8 @@ import { formatNZDate } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
 import { useAttendanceLiveRefresh } from '@/hooks/useAttendanceLiveRefresh';
 
+const NO_ROWS: AttendanceRow[] = [];
+
 interface TimesheetEditorProps {
   orchardId: string;
   /** Solo los fichajes de estas personas (el team leader ve y corrige su equipo) */
@@ -52,10 +57,17 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   const { isOnline } = useNetworkStatus();
   const [selectedDate, setSelectedDate] = useState(todayNZST());
   // Timesheet completo con produccion y earnings (generado bajo demanda)
-  const [dailyTimesheet, setDailyTimesheet] = useState<DailyTimesheetRecord[]>([]);
+  const [daily, setDaily] = useState<{ key: string; rows: DailyTimesheetRecord[] }>({ key: '', rows: [] });
   const [generatingTimesheet, setGeneratingTimesheet] = useState(false);
-  const [records, setRecords] = useState<AttendanceRow[]>([]);
-  const [loading, setLoading] = useState(false);
+  // Cada lista con su huerto y su día: la de un día nunca se enseña bajo otra fecha
+  const dayKey = `${orchardId}|${selectedDate}`;
+  const [loaded, setLoaded] = useState<{ key: string; rows: AttendanceRow[] } | null>(null);
+  const records = loaded?.key === dayKey ? loaded.rows : NO_ROWS;
+  const dailyTimesheet = daily.key === dayKey ? daily.rows : [];
+  const [reading, setReading] = useState(false);
+  /** Día que no se ha podido leer (o releer) */
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const orchard = useOrchardLoad('team');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<CorrectionForm>(EMPTY_CORRECTION);
   const [saving, setSaving] = useState(false);
@@ -64,7 +76,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [batchValues, setBatchValues] = useState<CorrectionForm>(EMPTY_CORRECTION);
   const [batchSaving, setBatchSaving] = useState(false);
-  const { showToast } = useToast();
+  const { toast, showToast, hideToast } = useToast();
   const breaksMissing = records.filter(r => isMealBreakMissing(r)).length;
   const flaggedCount = records.filter(r => isFlagged(r)).length;
   const selectedRecords = records.filter(r => selectedIds.has(r.id));
@@ -86,16 +98,22 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   // ========================================
 
   // soft: recarga en vivo sin vaciar la lista (no se pierde lo que se está editando)
+  const current = useRef(dayKey);
+  current.current = dayKey;
   const loadRecords = useCallback(async (soft = false) => {
     if (!orchardId) return;
-    if (!soft) setLoading(true);
+    const key = `${orchardId}|${selectedDate}`;
+    if (!soft) setReading(true);
     try {
       const data = await attendanceService.getAttendanceByDate(orchardId, selectedDate);
+      // Ya se está mirando otro día: esta respuesta llega tarde
+      if (current.current !== key) return;
       // Los fichajes borrados no se muestran ni cuentan; con pickerIds, solo esas personas
       const rows = (data as AttendanceRow[])
         .filter(r => !r.deleted_at)
         .filter(r => !pickerSet || pickerSet.has(r.picker_id));
-      setRecords(rows);
+      setLoaded({ key, rows });
+      setFailedKey(null);
       // La selección no sobrevive a una recarga con filas distintas
       setSelectedIds(prev => {
         const ids = new Set(rows.map(r => r.id));
@@ -103,14 +121,20 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
       });
     } catch (err) {
       logger.error('Failed to load attendance:', err);
+      if (current.current === key) setFailedKey(key);
     } finally {
-      setLoading(false);
+      if (current.current === key) setReading(false);
     }
   }, [orchardId, selectedDate, pickerSet]);
 
   useEffect(() => {
     loadRecords();
   }, [loadRecords]);
+
+  const isRead = loaded?.key === dayKey;
+  const failed = orchardId ? failedKey === dayKey : orchard.status === 'failed';
+  // Aún sin leer no es «no hay fichajes» (sin huerto en la empresa, sí)
+  const loading = reading || (!isRead && !failed && (!!orchardId || orchard.status === 'loading'));
 
   // En vivo (C5): nómina aprueba o rechaza, o alguien corrige un fichaje
   // (realtime de daily_attendance), o se vuelve a la pestaña. Como Nómina.
@@ -234,6 +258,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
 
   return (
     <div className="space-y-4">
+      {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -281,8 +306,12 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
         </div>
       )}
 
+      {!loading && failed && (isRead
+        ? <SavedCopyNotice onRetry={() => loadRecords(true)} />
+        : <NotReadYet status="failed" onRetry={orchardId ? () => loadRecords() : orchard.retry} />)}
+
       {/* Empty State */}
-      {!loading && records.length === 0 && (
+      {!loading && !(failed && !isRead) && records.length === 0 && (
         <div className="text-center py-12 bg-white rounded-xl border border-border-light">
           <span aria-hidden="true" className="material-symbols-outlined text-5xl mx-auto text-slate-300 mb-4">
             schedule
@@ -384,9 +413,10 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
             onClick={async () => {
               setGeneratingTimesheet(true);
               try {
+                const key = dayKey;
                 const data = await payrollService.generateDailyTimesheet(orchardId, selectedDate);
                 // Mismo alcance que la tabla (el team leader solo ve su equipo)
-                setDailyTimesheet(pickerSet ? data.filter(r => pickerSet.has(r.picker_id)) : data);
+                setDaily({ key, rows: pickerSet ? data.filter(r => pickerSet.has(r.picker_id)) : data });
               } catch (err) {
                 logger.error('[Timesheet] Failed to generate daily timesheet:', err);
                 showToast(t('tse.generate_failed'), 'error');
