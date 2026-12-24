@@ -185,6 +185,11 @@ export async function changeContract(
   if (updates.hourly_rate !== undefined && updates.hourly_rate < PAY_RULES.minWageFloor) {
     throw new Error(`Hourly rate cannot be below the NZ minimum wage ($${PAY_RULES.minWageFloor}/h)`);
   }
+  if (updates.status === 'terminated' && updates.end_date === undefined) {
+    const { status: _status, ...rest } = updates;
+    await contractRepository2.terminate(contractId, rest);
+    return;
+  }
   await contractRepository2.updateOne(contractId, updates);
 }
 

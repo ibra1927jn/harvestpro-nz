@@ -1,7 +1,7 @@
 /**
  * Contract Repository Tests
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { supabase } from '@/services/supabase';
 import { contractRepository2 } from './contract.repository';
 
@@ -94,6 +94,43 @@ describe('contractRepository2', () => {
         it('filters by orchardId', async () => {
             const result = await contractRepository2.getExpiredButActive('orch-1');
             expect(result).toEqual([]);
+        });
+    });
+
+    // money-1: sin fecha de fin, la tarifa de los días ya trabajados se perdía
+    describe('terminate', () => {
+        function updateChain(results: Array<{ id: string } | null>) {
+            const chain: Record<string, ReturnType<typeof vi.fn>> = {};
+            for (const m of ['update', 'eq', 'is', 'lte', 'select']) chain[m] = vi.fn(() => chain);
+            chain.maybeSingle = vi.fn(() => Promise.resolve({ data: results.shift() ?? null, error: null }));
+            return chain;
+        }
+
+        beforeEach(() => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(new Date('2026-09-10T20:30:00Z')); // viernes 11, 08:30 en NZ
+        });
+        afterEach(() => vi.useRealTimers());
+
+        it('an open-ended contract ends today (NZ date)', async () => {
+            const chain = updateChain([{ id: 'c1' }]);
+            fromSpy.mockReturnValue(chain as never);
+            await contractRepository2.terminate('c1');
+            expect(chain.update).toHaveBeenCalledTimes(1);
+            expect(chain.update).toHaveBeenCalledWith({ status: 'terminated', end_date: '2026-09-11' });
+            expect(chain.is).toHaveBeenCalledWith('end_date', null);
+        });
+
+        it('a contract that already has an end date (or has not started) keeps its dates', async () => {
+            const chain = updateChain([null, { id: 'c1' }]);
+            fromSpy.mockReturnValue(chain as never);
+            await contractRepository2.terminate('c1');
+            expect(chain.update).toHaveBeenLastCalledWith({ status: 'terminated' });
+        });
+
+        it('says so when the contract does not exist or is not allowed', async () => {
+            fromSpy.mockReturnValue(updateChain([null, null]) as never);
+            await expect(contractRepository2.terminate('c1')).rejects.toThrow(/not found or not allowed/);
         });
     });
 
