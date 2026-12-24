@@ -85,6 +85,7 @@ vi.mock('@/repositories/user.repository', () => ({
 }));
 
 import { MessagingProvider, useMessaging } from './MessagingContext';
+import type { Role } from '@/types';
 
 // ── Helpers ──────────────────────────────────────────
 const wrapper = ({ children }: { children: React.ReactNode }) => <MessagingProvider>{children}</MessagingProvider>;
@@ -96,6 +97,50 @@ describe('MessagingContext', () => {
         mocks.outboxRetry.mockResolvedValue(undefined);
         // Mock navigator.onLine
         Object.defineProperty(navigator, 'onLine', { value: true, writable: true, configurable: true });
+    });
+
+    // offices-12: el servidor lo guardó y se perdió la respuesta
+    describe('a notice sent again after an error', () => {
+        const sender = () => {
+            const { result } = renderHook(() => useMessaging(), { wrapper });
+            act(() => { result.current.setUserId('m1'); result.current.setOrchardId('o1'); });
+            const send = async (content: string, over: { priority?: 'normal' | 'high'; roles?: Role[] } = {}) => {
+                let ok: boolean | undefined;
+                await act(async () => { ok = await result.current.sendBroadcast('Rain', content, over.priority ?? 'normal', over.roles) as boolean; });
+                return ok;
+            };
+            return { result, send };
+        };
+        const ids = () => mocks.insertBroadcast.mock.calls.map(c => (c[0] as { id: string }).id);
+
+        it('is the same notice while nothing in it changes; a corrected one is new', async () => {
+            const { result, send } = sender();
+            mocks.insertBroadcast.mockRejectedValue(new Error('Failed to fetch'));
+            expect(await send('Stop at 3')).toBe(false);
+            expect(await send('Stop at 3')).toBe(false);
+            expect(await send('Stop at 4')).toBe(false);
+            expect(await send('Stop at 4', { priority: 'high' })).toBe(false);
+            mocks.insertBroadcast.mockResolvedValue(undefined);
+            expect(await send('Stop at 4', { priority: 'high' })).toBe(true);
+            const [a, b, c, d, e] = ids();
+            expect(b).toBe(a);
+            expect(new Set([a, c, d]).size).toBe(3);
+            expect(e).toBe(d);
+            expect(result.current.broadcasts).toHaveLength(1);
+        });
+
+        it('once sent, the same text is another notice; and so is one sent long after the error', async () => {
+            const { send } = sender();
+            mocks.insertBroadcast.mockResolvedValue(undefined);
+            await send('Smoko');
+            await send('Smoko');
+            mocks.insertBroadcast.mockRejectedValue(new Error('Failed to fetch'));
+            await send('Smoko');
+            vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 3_600_000 });
+            await send('Smoko');
+            vi.useRealTimers();
+            expect(new Set(ids()).size).toBe(4);
+        });
     });
 
     // ── Provider & Hook ──────────────────────────────

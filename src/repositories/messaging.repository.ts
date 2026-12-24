@@ -216,7 +216,8 @@ export const messagingRepository = {
     async insertBroadcast(broadcast: Record<string, unknown>) {
         // Antes se ignoraba el error y el aviso "se enviaba" sin guardarse
         const { error } = await supabase.from('broadcasts').insert([broadcast]);
-        if (error) throw new Error(`Broadcast not saved: ${error.message}`);
+        // 23505: ya está (se guardó y se perdió la respuesta)
+        if (error && error.code !== '23505') throw new Error(`Broadcast not saved: ${error.message}`);
     },
 
     /** Find direct conversation with two participants */

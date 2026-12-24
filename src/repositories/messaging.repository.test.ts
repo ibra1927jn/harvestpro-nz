@@ -222,6 +222,13 @@ describe('messagingRepository', () => {
             await messagingRepository.insertBroadcast({ message: 'Hello all' });
             expect(fromSpy).toHaveBeenCalledWith('broadcasts');
         });
+
+        it('already there with that id (the answer was lost): sent; any other error is not', async () => {
+            fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'duplicate key', code: '23505' } }) as never);
+            await expect(messagingRepository.insertBroadcast({ id: 'b1' })).resolves.toBeUndefined();
+            fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'denied', code: '42501' } }) as never);
+            await expect(messagingRepository.insertBroadcast({ id: 'b1' })).rejects.toThrow(/not saved/);
+        });
     });
 
     describe('findDirectConversation', () => {

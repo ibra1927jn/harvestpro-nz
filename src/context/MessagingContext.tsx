@@ -19,7 +19,7 @@ import {
   MAX_ATTACHMENT_BYTES,
   type ChatAttachment,
 } from '@/services/chat-attachments.service';
-import { Role, MessagePriority } from '../types';
+import { Role, MessagePriority, type Broadcast } from '../types';
 import { nowNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
 import { messagingRepository } from '@/repositories/messaging.repository';
@@ -52,6 +52,14 @@ import type {
   SendAttachmentResult,
 } from './messaging.types';
 export type { DBMessage, ChatGroup, OutgoingAttachment, SendAttachmentResult } from './messaging.types';
+
+/** Pasado este rato, el mismo texto ya es otro aviso y no un reintento */
+const BROADCAST_RETRY_MS = 10 * 60_000;
+
+const isSameBroadcast = (a: Broadcast, b: Broadcast): boolean => {
+  const content = (x: Broadcast) => JSON.stringify([x.sender_id, x.orchard_id, x.title, x.content, x.priority, x.target_roles]);
+  return content(a) === content(b);
+};
 
 // =============================================
 // CONTEXT
@@ -268,6 +276,10 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
   };
 
+  // Aviso que dio error: pudo guardarse y perderse la respuesta. Al darle otra vez a
+  // enviar sin cambiar nada va el mismo (mismo id), no otro igual para toda la cuadrilla
+  const unconfirmedBroadcast = useRef<{ broadcast: Broadcast; at: number } | null>(null);
+
   const sendBroadcast = async (
     title: string,
     content: string,
@@ -277,7 +289,7 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
     if (!userIdRef.current || !orchardIdRef.current) return false;
 
     try {
-      const broadcast = buildBroadcast(
+      const next = buildBroadcast(
         userIdRef.current,
         orchardIdRef.current,
         title,
@@ -285,10 +297,14 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
         priority,
         targetRoles
       );
+      const last = unconfirmedBroadcast.current;
+      const broadcast = last && isSameBroadcast(last.broadcast, next) && Date.now() - last.at < BROADCAST_RETRY_MS ? last.broadcast : next;
+      unconfirmedBroadcast.current = { broadcast, at: Date.now() };
 
       await messagingRepository.insertBroadcast({ ...broadcast });
+      unconfirmedBroadcast.current = null;
 
-      setState(prev => ({
+      setState(prev => (prev.broadcasts.some(b => b.id === broadcast.id) ? prev : {
         ...prev,
         broadcasts: [broadcast, ...prev.broadcasts],
       }));
