@@ -82,6 +82,8 @@ const teamLeader: TranslationDict = {
     'tl.attendance.sr_break_ended': 'Pause terminée pour {name}.',
     'tl.attendance.clock_ahead': 'L’horloge de ce téléphone avance de {n} min. Les heures sont corrigées avec celle du serveur, mais réglez l’heure du téléphone.',
     'tl.attendance.clock_behind': 'L’horloge de ce téléphone retarde de {n} min. Les heures sont corrigées avec celle du serveur, mais réglez l’heure du téléphone.',
+    'tl.attendance.came_anyway': 'Est au travail quand même',
+    'tl.attendance.came_anyway_confirm': '{name} est en congé aujourd’hui. Pointer son arrivée ? Les RH le verront.',
 };
 
 export default teamLeader;

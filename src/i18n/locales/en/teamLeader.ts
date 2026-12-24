@@ -82,6 +82,8 @@ const teamLeader: TranslationDict = {
     'tl.attendance.sr_break_ended': 'Break ended for {name}.',
     'tl.attendance.clock_ahead': 'This phone’s clock is {n} min ahead. Times are corrected with the server time, but please set the phone clock right.',
     'tl.attendance.clock_behind': 'This phone’s clock is {n} min behind. Times are corrected with the server time, but please set the phone clock right.',
+    'tl.attendance.came_anyway': 'Came to work anyway',
+    'tl.attendance.came_anyway_confirm': '{name} is on leave today. Check them in? HR will see it.',
 };
 
 export default teamLeader;

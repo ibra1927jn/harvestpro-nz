@@ -145,17 +145,25 @@ export const rollCallService = {
     /** Lo que sigue en la cola de este móvil (para pintarlo como «pendiente de enviar») */
     listQueued: queuedItems,
 
-    /** Dadas de alta sin red para este equipo y aún sin enviar: su fichaje va detrás */
-    async listQueuedPeople(teamLeaderId: string): Promise<Picker[]> {
+    /** Dadas de alta sin red (para este equipo, si se dice) y aún sin enviar: su fichaje va detrás */
+    async listQueuedPeople(teamLeaderId?: string): Promise<Picker[]> {
         const { syncService } = await import('./sync.service');
         return (await syncService.getQueue())
-            .filter(i => i.type === 'PICKER' && i.payload.team_leader_id === teamLeaderId)
+            .filter(i => i.type === 'PICKER' && (!teamLeaderId || i.payload.team_leader_id === teamLeaderId))
             .map(i => personFromPayload(i.payload as PickerPayload));
     },
 };
 
 /** Un fichaje tal y como se ve en el pase de lista (con lo que sigue en la cola) */
 export type RollCallRecord = AttendanceRecord & { pending?: boolean };
+
+/**
+ * Lo que el servidor acaba de guardar, sobre la lista leída antes: hasta releerla (con mala
+ * señal, medio minuto) volvía a salir «Entrada» y un segundo toque la pedía otra vez.
+ */
+export function applySavedRollCall(records: ReadonlyArray<AttendanceRecord>, saved: Omit<QueuedRollCall, 'queueId'>): RollCallRecord[] {
+    return applyQueuedRollCall(records, [{ ...saved, queueId: '' }]).map(r => ({ ...r, pending: false }));
+}
 
 /**
  * Aplica lo que sigue en la cola sobre los fichajes del servidor, en orden: la

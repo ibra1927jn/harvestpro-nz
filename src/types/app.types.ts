@@ -20,6 +20,7 @@ export type Tab =
   | 'map'
   | 'settings'
   | 'timesheet'
+  | 'timesheets'
   | 'analytics'
   | 'reports'
   | 'insights'

@@ -36,6 +36,7 @@ const MapToggleView = React.lazy(() => import('@/components/views/manager/MapTog
 const InsightsView = React.lazy(() => import('@/components/views/manager/InsightsView'));
 const SettingsView = React.lazy(() => import('@/components/views/manager/SettingsView'));
 const OrchardStructureView = React.lazy(() => import('@/components/views/orchard-structure/OrchardStructureView'));
+const PeopleHoursView = React.lazy(() => import('@/components/views/manager/PeopleHoursView'));
 
 import { PickerDrawer as PickerProfileDrawer } from '@/components/PickerDrawer';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
@@ -120,7 +121,11 @@ const Manager = () => {
   }, []);
 
   // Tab State
-  const [activeTab, setActiveTab] = useState<Tab>('dashboard');
+  const [activeTab, setTab] = useState<Tab>('dashboard');
+  /** Día que hay que corregir (desde el aviso de turnos sin salida); si no, el pase de lista de hoy */
+  const [hoursDay, setHoursDay] = useState<string>();
+  const setActiveTab = (tab: Tab) => { setHoursDay(undefined); setTab(tab); };
+  const openTimesheets = (day: string) => { setHoursDay(day); setTab('timesheets'); };
 
   // Persist selected orchard ID
   const [selectedOrchardId, setSelectedOrchardId] = useState<string | undefined>(
@@ -154,6 +159,7 @@ const Manager = () => {
               crew={crew}
               presentCount={presentCount}
               setActiveTab={setActiveTab}
+              onOpenTimesheets={openTimesheets}
               bucketRecords={filteredBucketRecords}
               onUserSelect={user => {
                 const fullUser =
@@ -175,6 +181,14 @@ const Manager = () => {
               onRefresh={fetchGlobalData}
               onRemoveUser={handleRemoveUser}
             />
+          </ComponentErrorBoundary>
+        );
+      case 'timesheets':
+        return (
+          <ComponentErrorBoundary componentName="Timesheets">
+            <Suspense fallback={<TabLoader />}>
+              <PeopleHoursView orchardId={orchard?.id ?? ''} initialDate={hoursDay} />
+            </Suspense>
           </ComponentErrorBoundary>
         );
       case 'logistics':
@@ -279,8 +293,8 @@ const Manager = () => {
 
   /* ── Broadcast FAB ──────────────────────────────────── */
   const renderBroadcastFAB = () => {
-    // En «Estructura del huerto» tapaba los botones de los formularios
-    if (activeTab === 'map' || activeTab === 'messaging' || activeTab === 'structure') return null;
+    // En «Estructura del huerto» tapaba los botones de los formularios, y en las horas los de fichar
+    if (activeTab === 'map' || activeTab === 'messaging' || activeTab === 'structure' || activeTab === 'timesheets') return null;
     return (
       <div className="fixed bottom-[136px] md:bottom-8 right-4 z-40">
         <button
@@ -359,7 +373,7 @@ const Manager = () => {
       <BottomNav
         tabs={mobileTabs}
         activeTab={
-          activeTab === 'insights' || activeTab === 'messaging' || activeTab === 'settings'
+          activeTab === 'insights' || activeTab === 'messaging' || activeTab === 'settings' || activeTab === 'timesheets'
             ? 'more'
             : activeTab
         }

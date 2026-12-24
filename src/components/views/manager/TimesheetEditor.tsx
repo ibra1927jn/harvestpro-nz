@@ -58,13 +58,15 @@ interface TimesheetEditorProps {
   orchardId: string;
   /** Solo los fichajes de estas personas (el team leader ve y corrige su equipo) */
   pickerIds?: string[];
+  /** Día con el que se abre (si no, hoy) */
+  initialDate?: string;
 }
 
-export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEditorProps) {
+export default function TimesheetEditor({ orchardId, pickerIds, initialDate }: TimesheetEditorProps) {
   const { t, locale } = useTranslation();
   const { appUser } = useAuth();
   const { isOnline } = useNetworkStatus();
-  const [selectedDate, setSelectedDate] = useState(todayNZST());
+  const [selectedDate, setSelectedDate] = useState(initialDate ?? todayNZST());
   // Timesheet completo con produccion y earnings (generado bajo demanda)
   const [daily, setDaily] = useState<{ key: string; rows: DailyTimesheetRecord[] }>({ key: '', rows: [] });
   const [generatingTimesheet, setGeneratingTimesheet] = useState(false);
