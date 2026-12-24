@@ -271,6 +271,36 @@ describe('TimesheetEditor', () => {
         expect(mockCorrectAttendance.mock.calls.at(-1)![1]).not.toHaveProperty('break_start');
     });
 
+    it('a time that has not arrived yet, or a break outside the shift, is explained and not sent', async () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-10T16:00:00+13:00') });
+        try {
+            mockGetAttendanceByDate.mockResolvedValue(mockRecords);
+            render(<TimesheetEditor orchardId="o1" />);
+            await waitFor(() => screen.getByText('Alice Smith'));
+            fireEvent.click(screen.getByLabelText("Edit Alice Smith's timesheet"));
+            fireEvent.change(screen.getByPlaceholderText('Reason for correction *'), { target: { value: 'Fixing times' } });
+            fireEvent.change(screen.getByTitle('Check-out time'), { target: { value: '18:00' } });
+            fireEvent.click(screen.getByLabelText('Save correction'));
+            expect(mockShowToast).toHaveBeenLastCalledWith('That time has not arrived yet.', 'warning');
+            fireEvent.change(screen.getByTitle('Check-out time'), { target: { value: '15:00' } });
+            fireEvent.change(screen.getByTitle('Break start time'), { target: { value: '15:30' } });
+            fireEvent.click(screen.getByLabelText('Save correction'));
+            expect(mockShowToast).toHaveBeenLastCalledWith('The break must be inside the shift.', 'warning');
+            fireEvent.click(screen.getByLabelText('Cancel edit'));
+
+            fireEvent.click(screen.getByLabelText('Select all timesheets'));
+            const panel = screen.getByRole('region', { name: /Correct \d timesheets/ });
+            fireEvent.change(within(panel).getByLabelText('Check-Out'), { target: { value: '18:00' } });
+            fireEvent.change(screen.getByPlaceholderText('Reason for all corrections *'), { target: { value: 'Everyone left at six' } });
+            fireEvent.click(screen.getByRole('button', { name: /^Apply to/ }));
+            expect(mockShowToast).toHaveBeenLastCalledWith('That time has not arrived yet.', 'warning');
+            expect(mockCorrectAttendance).not.toHaveBeenCalled();
+            expect(mockCorrectAttendanceBatch).not.toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     // money-9
     it('a shift that ends after midnight shows +1 day and can be corrected', async () => {
         mockGetAttendanceByDate.mockResolvedValue([

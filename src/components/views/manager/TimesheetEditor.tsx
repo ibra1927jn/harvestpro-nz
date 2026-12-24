@@ -28,10 +28,12 @@ import {
   correctionFormFor,
   endsNextDay,
   isBreakMinutesValid,
+  isBreakOutsideShift,
   isCheckOutBeforeCheckIn,
   isFlagged,
   isMealBreakMissing,
   isOvernightTooLong,
+  isTimeInFuture,
 } from './timesheet-utils';
 import TimesheetRow from './TimesheetRow';
 import TimesheetBatchPanel from './TimesheetBatchPanel';
@@ -159,6 +161,10 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
       return;
     }
     const items = buildBatchItems(selectedRecords, batchValues);
+    if (items.some(item => isTimeInFuture(item))) {
+      showToast(t('tse.time_in_future'), 'warning');
+      return;
+    }
     setBatchSaving(true);
     try {
       const result = await attendanceService.correctAttendanceBatch(items, batchValues.reason.trim(), appUser.id);
@@ -215,6 +221,14 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
     }
     if (isOvernightTooLong(record, updates)) {
       showToast(t('tse.overnight_too_long'), 'warning');
+      return;
+    }
+    if (isTimeInFuture(updates)) {
+      showToast(t('tse.time_in_future'), 'warning');
+      return;
+    }
+    if (isBreakOutsideShift(record, updates)) {
+      showToast(t('tse.break_outside_shift'), 'warning');
       return;
     }
 

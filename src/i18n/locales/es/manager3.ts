@@ -25,6 +25,8 @@ const manager3: TranslationDict = {
     'tse.next_day_title': 'Este turno termina al día siguiente (pasada la medianoche)',
     'tse.check_out_before_check_in': 'La salida tiene que ser posterior a la entrada.',
     'tse.overnight_too_long': 'Este turno acaba al día siguiente y pasa de 14 h (¿salida olvidada?). Corrige antes la hora de salida.',
+    'tse.time_in_future': 'Esa hora todavía no ha llegado.',
+    'tse.break_outside_shift': 'El descanso tiene que estar dentro del turno.',
     'tse.break_start': 'Inicio del descanso',
     'tse.break_minutes': 'Duración del descanso (minutos)',
     'tse.break_length': '{n} min',

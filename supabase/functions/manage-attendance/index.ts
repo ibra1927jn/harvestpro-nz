@@ -11,6 +11,7 @@ import {
 } from '../_shared/security.ts'
 import { PAY_RULES, correctionCovers, shiftHours } from '../_shared/pay-rules.ts'
 import { BREAK_MAX_MINUTES, correctedBreak } from '../_shared/meal-break.ts'
+import { assertCorrectionTimes } from '../_shared/correction-times.ts'
 import { writeAudit } from '../_shared/audit.ts'
 import {
     type AttendanceCaller,
@@ -103,7 +104,7 @@ async function applyCorrection(
     // y el alcance lo decide assertCanTouchPicker (403), no un «no encontrado».
     const { data: existing, error: fetchExistingErr } = await serviceDb
         .from('daily_attendance')
-        .select('picker_id, orchard_id, check_in, check_out, break_start, break_end, break_minutes, corrected_at')
+        .select('picker_id, orchard_id, date, check_in, check_out, break_start, break_end, break_minutes, corrected_at')
         .eq('id', attendance_id)
         .is('deleted_at', null)
         .maybeSingle()
@@ -112,6 +113,8 @@ async function applyCorrection(
     if (!existing) throw shiftNotFound()
 
     await assertCanTouchPicker(serviceDb, caller, { pickerId: existing.picker_id, orchardId: existing.orchard_id })
+
+    assertCorrectionTimes(existing, { check_in, check_out, break_start })
 
     // Descanso corregido a mano: hora y/o duración (antes la duración se ignoraba)
     const mealBreak = correctedBreak(existing, { break_start, break_minutes })

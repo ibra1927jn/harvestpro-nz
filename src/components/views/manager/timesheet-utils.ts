@@ -209,6 +209,23 @@ export function isCheckOutBeforeCheckIn(
     return !!checkIn && !!checkOut && hoursFrom(checkIn, checkOut) <= 0;
 }
 
+/** ¿Pone una entrada o salida que aún no ha llegado? La salida real ya no se podría fichar. */
+export function isTimeInFuture(updates: Pick<AttendanceCorrectionItem, 'check_in' | 'check_out'>, now: number = Date.now()): boolean {
+    return [updates.check_in, updates.check_out].some(iso => !!iso && Date.parse(iso) > now + 5 * 60_000);
+}
+
+/** ¿El descanso nuevo cae fuera del turno? Ahí no se descontaría. */
+export function isBreakOutsideShift(
+    record: Pick<AttendanceRow, 'check_in' | 'check_out'>,
+    updates: Pick<AttendanceCorrectionItem, 'check_in' | 'check_out' | 'break_start'>,
+): boolean {
+    if (!updates.break_start) return false;
+    const checkIn = updates.check_in ?? record.check_in;
+    const checkOut = updates.check_out ?? record.check_out;
+    return (!!checkIn && hoursFrom(checkIn, updates.break_start) < 0)
+        || (!!checkOut && hoursFrom(updates.break_start, checkOut) <= 0);
+}
+
 /**
  * Con esta corrección, ¿quedaría un turno de más de 14 h que acaba al día
  * siguiente? Es una salida olvidada que se marcó por la mañana. Corregir otra
