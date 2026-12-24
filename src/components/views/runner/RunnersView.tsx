@@ -9,12 +9,15 @@
  *     recogiendo · fila N / conduciendo tractor / forklift / en espera / sin actividad.
  * No hay GPS: la posición es la última fila escaneada o la zona del vehículo.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '@/i18n';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { fetchFleet, type Tractor } from '@/services/logistics-dept.service';
 import { runnersNow, pickersByRow, type RunnerNow, type RunnerActivity } from '@/services/runnersNow';
 import EmptyState from '@/components/ui/EmptyState';
+import { CouldNotLoad, isUnread, NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
+import { useOrchardLoad } from '@/hooks/useOrchardLoad';
+import { savedCopyAt } from '@/services/savedCopy';
 import { logger } from '@/utils/logger';
 
 export const FLEET_REFRESH_MS = 60_000;
@@ -85,27 +88,40 @@ const RunnersView: React.FC<RunnersViewProps> = ({ onBack }) => {
     const bucketRecords = useHarvestStore(s => s.bucketRecords);
     const [fleet, setFleet] = useState<Tractor[]>([]);
     const [now, setNow] = useState(() => new Date());
+    // Sin leer los vehículos, quien conduce saldría «sin actividad»
+    const [fleetLoad, setFleetLoad] = useState<'loading' | 'ok' | 'stale' | 'failed'>('loading');
+    const { status: teamLoad, retry: reloadTeam } = useOrchardLoad('team');
+
+    const loadFleet = useCallback(async (isCurrent: () => boolean = () => true) => {
+        try {
+            const f = await fetchFleet(orchard?.id);
+            if (!isCurrent()) return;
+            setFleet(f);
+            setFleetLoad(savedCopyAt('fleet_vehicles') ? 'stale' : 'ok');
+        } catch (e) {
+            logger.warn('[RunnersView] fleet load failed', e);
+            if (isCurrent()) setFleetLoad(prev => (prev === 'ok' || prev === 'stale' ? 'stale' : 'failed'));
+        }
+        if (isCurrent()) setNow(new Date());
+    }, [orchard?.id]);
+    const reload = useCallback(() => Promise.all([loadFleet(), reloadTeam()]), [loadFleet, reloadTeam]);
 
     useEffect(() => {
         let cancelled = false;
-        const load = async () => {
-            try {
-                const f = await fetchFleet(orchard?.id);
-                if (!cancelled) setFleet(f);
-            } catch (e) {
-                logger.warn('[RunnersView] fleet load failed', e);
-            }
-            if (!cancelled) setNow(new Date());
-        };
-        void load();
-        const id = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, FLEET_REFRESH_MS);
+        const isCurrent = () => !cancelled;
+        void loadFleet(isCurrent);
+        const id = setInterval(() => { if (document.visibilityState === 'visible') void loadFleet(isCurrent); }, FLEET_REFRESH_MS);
         return () => { cancelled = true; clearInterval(id); };
-    }, [orchard?.id]);
+    }, [loadFleet]);
 
     const runners = useMemo(() => runnersNow({ crew, fleet, bucketRecords, now }), [crew, fleet, bucketRecords, now]);
     const pickersPerRow = useMemo(() => pickersByRow(crew), [crew]);
     const activeVehicles = useMemo(() => fleet.filter(v => v.status === 'active'), [fleet]);
     const totalRows = orchard?.total_rows ?? 0;
+    // Nadie en la lista porque no se ha leído (la plantilla, o quién está fichado), no porque no haya nadie
+    const { status: presence } = useOrchardLoad('presence');
+    const presenceUnread = !isUnread(teamLoad) && isUnread(presence);
+    const unread = runners.length === 0 && (presenceUnread || isUnread(teamLoad));
 
     return (
         <div className="flex flex-col h-full bg-slate-50 relative overflow-hidden">
@@ -121,7 +137,10 @@ const RunnersView: React.FC<RunnersViewProps> = ({ onBack }) => {
             </header>
 
             <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-24">
-                <RowMap totalRows={totalRows} runners={runners} pickersPerRow={pickersPerRow} />
+                {!unread && fleetLoad === 'failed' && <CouldNotLoad title={t('runner.now.vehicles')} onRetry={reload} />}
+                {!unread && teamLoad === 'ok' && presence === 'failed' && <CouldNotLoad title={t('tl.attendance.unknown')} onRetry={reload} />}
+                {!unread && ([fleetLoad, teamLoad, presence].includes('stale') || teamLoad === 'failed') && <SavedCopyNotice onRetry={reload} />}
+                {!unread && <RowMap totalRows={totalRows} runners={runners} pickersPerRow={pickersPerRow} />}
 
                 {/* Vehículos activos */}
                 {activeVehicles.length > 0 && (
@@ -146,11 +165,11 @@ const RunnersView: React.FC<RunnersViewProps> = ({ onBack }) => {
                 <section aria-labelledby="runners-title">
                     <div className="flex items-center justify-between px-1 mb-2">
                         <h3 id="runners-title" className="text-xs font-black text-slate-500 uppercase tracking-widest">{t('runner.now.list_title')}</h3>
-                        <span className="text-emerald-700 font-bold text-[10px] uppercase tracking-wider px-2.5 py-1 bg-emerald-50 rounded-full border border-emerald-100">
+                        {!unread && <span className="text-emerald-700 font-bold text-[10px] uppercase tracking-wider px-2.5 py-1 bg-emerald-50 rounded-full border border-emerald-100">
                             {t('runner.now.in_orchard_n', { n: runners.length })}
-                        </span>
+                        </span>}
                     </div>
-                    {runners.length === 0 ? (
+                    {unread ? <NotReadYet status={presenceUnread ? presence : teamLoad} title={presenceUnread ? t('tl.attendance.unknown') : undefined} onRetry={reload} /> : runners.length === 0 ? (
                         <EmptyState icon="directions_run" title={t('runner.now.empty_title')} subtitle={t('runner.now.empty_desc')} iconColor="text-emerald-400" />
                     ) : (
                         <ul className="space-y-2">
@@ -160,7 +179,7 @@ const RunnersView: React.FC<RunnersViewProps> = ({ onBack }) => {
                                     <li key={r.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex items-center gap-3" data-testid="runner-row">
                                         <div className="size-11 rounded-xl bg-slate-100 flex items-center justify-center text-sm font-black text-slate-500 uppercase shrink-0">{r.avatar || r.name.slice(0, 2)}</div>
                                         <div className="flex-1 min-w-0">
-                                            <p className="font-bold text-slate-800 truncate">{r.name}{!r.checkedIn && <span className="ml-2 text-[10px] font-bold text-amber-700">{t('runner.now.not_checked_in')}</span>}</p>
+                                            <p className="font-bold text-slate-800 truncate">{r.name}{!r.checkedIn && presence !== 'failed' && <span className="ml-2 text-[10px] font-bold text-amber-700">{t('runner.now.not_checked_in')}</span>}</p>
                                             <p className="text-xs text-slate-500">
                                                 {r.vehicle
                                                     ? t('runner.now.detail_vehicle', { name: r.vehicle.name, loaded: r.vehicle.binsLoaded, max: r.vehicle.maxCapacity, zone: r.vehicle.zone })

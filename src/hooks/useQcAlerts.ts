@@ -105,6 +105,9 @@ export interface UseQcAlertsResult {
     seen: ReadonlySet<string>;
     /** Inspecciones de hoy del ámbito de quien mira (su equipo o el huerto) */
     todayInspections: QCInspection[];
+    /** ¿Se han podido leer las inspecciones de hoy? Con 'failed', una lista vacía no es «sin avisos» */
+    status: 'loading' | 'ok' | 'failed';
+    reload: () => void;
     markSeen: (ids: ReadonlyArray<string>) => void;
     markAllSeen: () => void;
 }
@@ -124,13 +127,18 @@ export function useQcAlerts(): UseQcAlertsResult {
     const day = enabled ? todayNZST() : '';
 
     const [fetched, setFetched] = useState<QCInspection[]>([]);
+    const [status, setStatus] = useState<UseQcAlertsResult['status']>('loading');
+    const [attempt, setAttempt] = useState(0);
     useEffect(() => {
         if (!enabled || !orchardId) return;
         let cancelled = false;
         const run = () => {
             loadToday(orchardId, day)
-                .then(data => { if (!cancelled) setFetched(data); })
-                .catch(e => logger.warn('[useQcAlerts] could not load today inspections:', e));
+                .then(data => { if (!cancelled) { setFetched(data); setStatus('ok'); } })
+                .catch(e => {
+                    logger.warn('[useQcAlerts] could not load today inspections:', e);
+                    if (!cancelled) setStatus('failed');
+                });
         };
         run();
         // Al volver a la pestaña: ponerse al día (la caché limita a una consulta cada 5 min)
@@ -140,7 +148,8 @@ export function useQcAlerts(): UseQcAlertsResult {
             cancelled = true;
             document.removeEventListener('visibilitychange', onVisible);
         };
-    }, [enabled, orchardId, day]);
+    }, [enabled, orchardId, day, attempt]);
+    const reload = useCallback(() => setAttempt(n => n + 1), []);
 
     const todayInspections = useMemo(() => {
         if (!enabled) return [];
@@ -163,5 +172,5 @@ export function useQcAlerts(): UseQcAlertsResult {
     const markSeen = useCallback((ids: ReadonlyArray<string>) => markQcAlertsSeen(userId, ids), [userId]);
     const markAllSeen = useCallback(() => markQcAlertsSeen(userId, alerts.map(a => a.id)), [userId, alerts]);
 
-    return { enabled, alerts, unseenCount, seen, todayInspections, markSeen, markAllSeen };
+    return { enabled, alerts, unseenCount, seen, todayInspections, status: enabled && orchardId ? status : 'ok', reload, markSeen, markAllSeen };
 }

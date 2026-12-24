@@ -2,13 +2,15 @@
  * TrendsTab — QC Quality Trends over time
  * Grade distribution over past 7 days + per-picker quality scores
  */
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { qcService, GradeDistribution } from '@/services/qc.service';
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import { useTranslation } from '@/i18n';
 import { addDaysYMD, todayNZST } from '@/utils/nzst';
 import { formatNZDate } from '@/utils/nzFormat';
 import { gradeLabel } from './gradeLabel';
+import { CouldNotLoad } from '@/components/common/LoadState';
+import { logger } from '@/utils/logger';
 
 interface TrendsTabProps {
   orchardId: string;
@@ -23,15 +25,15 @@ interface DayData {
 const TrendsTab: React.FC<TrendsTabProps> = ({ orchardId }) => {
   const { t } = useTranslation();
   const [days, setDays] = useState<DayData[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  // Per-picker quality today
+  const [pickerScores, setPickerScores] = useState<
+    { name: string; total: number; aCount: number; rejectCount: number }[]
+  >([]);
+  // Un día que no se puede leer no es un día con 0 inspecciones
+  const [status, setStatus] = useState<'loading' | 'ok' | 'failed'>('loading');
 
-  useEffect(() => {
-    const load = async () => {
-      if (!orchardId) {
-        setIsLoading(false);
-        return;
-      }
-      setIsLoading(true);
+  const load = useCallback(async (isCurrent: () => boolean = () => true) => {
+    try {
       const results: DayData[] = [];
       // Días de NZ (antes: fecha UTC → por la mañana en NZ "hoy" era ayer)
       const today = todayNZST();
@@ -44,21 +46,6 @@ const TrendsTab: React.FC<TrendsTabProps> = ({ orchardId }) => {
           distribution: dist,
         });
       }
-      setDays(results);
-      setIsLoading(false);
-    };
-    load();
-  }, [orchardId]);
-
-  // Per-picker quality across all 7 days
-  const [pickerScores, setPickerScores] = useState<
-    { name: string; total: number; aCount: number; rejectCount: number }[]
-  >([]);
-
-  useEffect(() => {
-    const loadPickerData = async () => {
-      if (!orchardId) return;
-      const today = todayNZST();
       const inspections = await qcService.getInspections(orchardId, today);
       const map = new Map<
         string,
@@ -76,6 +63,8 @@ const TrendsTab: React.FC<TrendsTabProps> = ({ orchardId }) => {
         if (insp.grade === 'reject') existing.rejectCount++;
         map.set(insp.picker_id, existing);
       });
+      if (!isCurrent()) return;
+      setDays(results);
       setPickerScores(
         Array.from(map.values()).sort((a, b) => {
           const aPct = a.total > 0 ? a.aCount / a.total : 0;
@@ -83,9 +72,19 @@ const TrendsTab: React.FC<TrendsTabProps> = ({ orchardId }) => {
           return bPct - aPct;
         })
       );
-    };
-    loadPickerData();
+      setStatus('ok');
+    } catch (e) {
+      logger.warn('[QC] Trends could not be read:', e);
+      if (isCurrent()) setStatus('failed');
+    }
   }, [orchardId]);
+
+  useEffect(() => {
+    let current = true;
+    setStatus('loading');
+    void load(() => current);
+    return () => { current = false; };
+  }, [load]);
 
   // Overall rejection rate trend
   const rejectionTrend = useMemo(
@@ -99,7 +98,9 @@ const TrendsTab: React.FC<TrendsTabProps> = ({ orchardId }) => {
 
   const maxRate = Math.max(...rejectionTrend.map(r => r.rate), 1);
 
-  if (isLoading) {
+  if (status === 'failed') return <CouldNotLoad onRetry={() => load()} />;
+
+  if (status === 'loading') {
     return (
       <div className="space-y-4">
         <LoadingSkeleton type="card" count={3} />

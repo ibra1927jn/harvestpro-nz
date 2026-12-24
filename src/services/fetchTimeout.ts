@@ -13,7 +13,7 @@ export const DATA_TIMEOUT_MS = 30_000;
 
 const DATA_PATH = /\/(rest|auth)\/v1\//;
 
-function urlOf(input: RequestInfo | URL): string {
+export function urlOf(input: RequestInfo | URL): string {
   if (typeof input === 'string') return input;
   return input instanceof URL ? input.href : input.url;
 }

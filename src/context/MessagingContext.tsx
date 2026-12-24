@@ -40,6 +40,7 @@ import {
 } from './messagingLogic';
 import { useMessagingRealtime } from './useMessagingRealtime';
 import { mergeOutbox } from './messagingOutbox';
+import { savedCopyAt } from '@/services/savedCopy';
 
 // Types extracted to messaging.types.ts for reuse
 import type {
@@ -56,6 +57,16 @@ export type { DBMessage, ChatGroup, OutgoingAttachment, SendAttachmentResult } f
 // CONTEXT
 // =============================================
 const MessagingContext = createContext<MessagingContextType | undefined>(undefined);
+
+/** null = no se ha podido leer, que no es «no hay» */
+async function readOrNull<T>(read: () => Promise<T>): Promise<T | null> {
+  try {
+    return await read();
+  } catch (error) {
+    logger.warn('[MessagingContext] Not read:', error);
+    return null;
+  }
+}
 
 // =============================================
 // PROVIDER
@@ -400,14 +411,17 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
   // Estable: si cambiara en cada render, el chat abierto se bajaría otra vez con
   // cada aviso o contador nuevo
   const loadConversation = useCallback(async (conversationId: string, onScreen: DBMessage[] = []): Promise<DBMessage[]> => {
-    let serverMessages: DBMessage[];
-    try {
-      serverMessages = (await messagingRepository.getConversationMessages(conversationId)) || [];
-    } catch (error) {
-      logger.error('[MessagingContext] Error loading conversation:', error);
-      // Sin cobertura se queda lo que ya se veía (lo propio sin enviar sale de la bandeja)
-      serverMessages = onScreen.filter(m => m.conversation_id === conversationId && !m.delivery);
-    }
+    const loaded = await readOrNull(() => messagingRepository.getConversationMessages(conversationId));
+    // Una conversación que ya no se mira y llega tarde no tapa que la abierta ha fallado
+    setState(prev => {
+      const before = prev.historyFailedId ?? null;
+      const failedId = loaded === null || savedCopyAt('chat_messages') ? conversationId : before === conversationId ? null : before;
+      return before === failedId ? prev : { ...prev, historyFailedId: failedId };
+    });
+    // Sin cobertura se queda lo que ya se veía (lo propio sin enviar sale de la bandeja)
+    const serverMessages: DBMessage[] = loaded === null
+      ? onScreen.filter(m => m.conversation_id === conversationId && !m.delivery)
+      : loaded || [];
     // Lo propio que aún no llegó (sin red o rechazado) también se ve, marcado
     try {
       const outbox = await messageOutbox.forConversation(conversationId);
@@ -428,48 +442,47 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
     const currentUserId = userIdRef.current;
     const orchardId = orchardIdRef.current;
 
-    try {
-      // Batch 1: broadcasts y conversations en paralelo — independientes entre sí
-      // Antes era secuencial (4 queries en cadena bloqueando el pool)
-      logger.info('[CONN-TRACE] refreshMessages batch 1 — broadcasts + conversations (paralelo)');
-      const [broadcastsData, convData, unreadMap] = await Promise.all([
-        orchardId ? messagingRepository.getBroadcasts(orchardId) : Promise.resolve([]),
-        messagingRepository.getConversations(currentUserId),
-        messagingRepository.getUnreadCounts().catch(() => ({} as Record<string, number>)),
-      ]);
+    // Cada lectura por su cuenta: lo que falla deja lo que ya se veía y se dice
+    // Batch 1: broadcasts y conversations en paralelo — independientes entre sí
+    const [broadcasts, convData, unreadMap] = await Promise.all([
+      orchardId ? readOrNull(() => messagingRepository.getBroadcasts(orchardId)) : [],
+      readOrNull(() => messagingRepository.getConversations(currentUserId)),
+      readOrNull(() => messagingRepository.getUnreadCounts()),
+    ]);
+    const conversations = (convData || []) as ConversationRow[];
+    const participantIds = collectParticipantIds(conversations, currentUserId);
+    const convIds = conversations.map(c => c.id);
 
-      const conversations = (convData || []) as ConversationRow[];
-      const participantIds = collectParticipantIds(conversations, currentUserId);
-      const convIds = conversations.map(c => c.id);
+    // Batch 2: profiles y lastMessages en paralelo — ambos dependen de convData pero no entre sí
+    const [profileMap, lastMsgs] = await Promise.all([
+      participantIds.length > 0 ? readOrNull(() => userRepository2.getNamesByIds(participantIds)) : {},
+      convIds.length > 0 ? readOrNull(() => messagingRepository.getLastMessages(convIds)) : [],
+    ]);
 
-      // Batch 2: profiles y lastMessages en paralelo — ambos dependen de convData pero no entre sí
-      logger.info('[CONN-TRACE] refreshMessages batch 2 — profiles + lastMsgs (paralelo)');
-      const [profileMap, lastMsgs] = await Promise.all([
-        participantIds.length > 0
-          ? userRepository2.getNamesByIds(participantIds)
-          : Promise.resolve({} as Record<string, string>),
-        convIds.length > 0
-          ? messagingRepository.getLastMessages(convIds)
-          : Promise.resolve([] as Array<{ conversation_id: string; content: string; created_at: string; attachment_type?: string | null }>),
-      ]);
-
+    setState(prev => {
+      const next = {
+        ...prev,
+        broadcasts: broadcasts === null ? prev.broadcasts : broadcasts || [],
+        loadFailed: {
+          chats: convData === null || !!savedCopyAt('conversations') || (convIds.length > 0 && (unreadMap === null || lastMsgs === null)),
+          alerts: broadcasts === null || !!savedCopyAt('broadcasts'),
+        },
+      };
+      if (convData === null) return next;
       const chatGroups = buildChatGroups({
         conversations,
         me: currentUserId,
-        profileMap,
-        lastMsgMap: buildLastMessageMap(lastMsgs),
+        profileMap: profileMap ?? {},
+        lastMsgMap: lastMsgs && buildLastMessageMap(lastMsgs),
         unreadMap,
+        previous: prev.chatGroups,
       });
-
-      setState(prev => ({
-        ...prev,
-        broadcasts: broadcastsData || [],
+      return {
+        ...next,
         chatGroups,
-        unreadCount: sumUnread(unreadMap, mutedIdsOf(chatGroups)),
-      }));
-    } catch (error) {
-      logger.error('[MessagingContext] Error refreshing messages:', error);
-    }
+        unreadCount: unreadMap ? sumUnread(unreadMap, mutedIdsOf(chatGroups)) : prev.unreadCount,
+      };
+    });
   // refs son estables — no necesita deps
   }, []);
 

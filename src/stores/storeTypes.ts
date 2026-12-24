@@ -16,6 +16,7 @@ import {
 } from '@/types';
 import type { OrchardMapSlice } from './slices/orchardMapSlice';
 import type { UISlice } from './slices/uiSlice';
+import type { LoadState } from './loadState';
 
 // --- Local Types (used by store but not exported from @/types) ---
 export interface ScannedBucket {
@@ -121,9 +122,11 @@ export interface OrchestratorSlice {
     recentTimesheetUpdates: Record<string, unknown>[];
     /** Hora (ms) del último cambio de daily_attendance llegado en vivo; 0 = ninguno */
     attendanceChangedAt: number;
+    /** Qué se ha podido leer del huerto en esta sesión (no se guarda en el navegador) */
+    loadState: LoadState;
     // Orchestrator actions
     setGlobalState: (data: Partial<HarvestStoreState>) => void;
-    fetchGlobalData: () => Promise<void>;
+    fetchGlobalData: (orchardId?: string) => Promise<void>;
     setSimulationMode: (enabled: boolean) => void;
     setDayClosed: (closed: boolean) => void;
     reset: () => void;

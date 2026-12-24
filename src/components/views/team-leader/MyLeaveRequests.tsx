@@ -7,6 +7,7 @@ import React from 'react';
 import type { MyLeaveRequest } from '@/hooks/useLeave';
 import { formatNZDate } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
+import { CouldNotLoad, SavedCopyNotice } from '@/components/common/LoadState';
 
 const STATUS_STYLE: Record<string, { cls: string; icon: string; key: string }> = {
     queued: { cls: 'bg-slate-100 text-slate-600', icon: 'cloud_off', key: 'comms.leave_status_queued' },
@@ -16,15 +17,16 @@ const STATUS_STYLE: Record<string, { cls: string; icon: string; key: string }> =
     cancelled: { cls: 'bg-slate-100 text-slate-500', icon: 'block', key: 'comms.leave_status_cancelled' },
 };
 
-export const MyLeaveRequests: React.FC<{ items: MyLeaveRequest[]; names: Map<string, string> }> = ({ items, names }) => {
+export const MyLeaveRequests: React.FC<{ items: MyLeaveRequest[]; names: Map<string, string>; failed?: boolean; onRetry?: () => unknown }> = ({ items, names, failed, onRetry }) => {
     const { t } = useTranslation();
-    if (items.length === 0) return null;
+    if (items.length === 0 && !failed) return null;
     return (
         <section data-testid="my-leave-requests" className="bg-white rounded-xl border border-slate-200 p-4">
             <h2 className="font-bold text-slate-800 mb-2 flex items-center gap-2">
                 <span aria-hidden="true" className="material-symbols-outlined text-blue-600">event_busy</span>
                 {t('comms.my_leave_title')}
             </h2>
+            {failed && (items.some(i => i.kind === 'server') ? <SavedCopyNotice onRetry={onRetry} /> : <CouldNotLoad onRetry={onRetry} />)}
             <ul className="divide-y divide-slate-100">
                 {items.map(item => {
                     const l = item.leave;

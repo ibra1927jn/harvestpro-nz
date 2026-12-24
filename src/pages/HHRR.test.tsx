@@ -118,6 +118,22 @@ describe('HHRR Page', () => {
         expect(screen.queryByRole('alert')).toBeNull();
     });
 
+    it('only a part could not be read: that figure is «—», the rest stays, and it can be read again', async () => {
+        vi.mocked(loadHRDashboard).mockResolvedValueOnce({
+            summary: { activeWorkers: 42, pendingContracts: null, payrollThisWeek: null, complianceAlerts: null },
+            employees: [], payroll: null, alerts: [], incomplete: true,
+        });
+        render(<HHRR />);
+        expect(await screen.findByText('42')).toBeInTheDocument();
+        expect(screen.getAllByText('—')).toHaveLength(3);
+        expect(screen.getByTestId('hr-incomplete')).toBeInTheDocument();
+        fireEvent.click(screen.getAllByText('Payroll')[0]);
+        expect(await screen.findByTestId('could-not-load')).toBeInTheDocument();
+        fireEvent.click(screen.getAllByRole('button', { name: /Retry/ })[0]);
+        expect(await screen.findByText('3')).toBeInTheDocument();
+        expect(screen.queryByTestId('hr-incomplete')).toBeNull();
+    });
+
     it('shows employees tab as default', async () => {
         render(<HHRR />);
         const employeesTab = await screen.findByTestId('employees-tab');

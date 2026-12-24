@@ -22,6 +22,7 @@ vi.mock('@/hooks/usePhotoCapture', () => ({
 }));
 
 import InspectTab from './InspectTab';
+import { useHarvestStore } from '@/stores/useHarvestStore';
 
 const makePicker = (id: string, name: string, extra: Record<string, unknown> = {}) =>
   ({
@@ -254,6 +255,7 @@ describe('InspectTab', () => {
         makePicker('d', 'No row present', { current_row: 0 }),
         makePicker('e', 'Row 3 present too', { current_row: 3 }),
       ];
+      useHarvestStore.setState({ loadState: { team: 'ok', presence: 'ok' } });
       render(<InspectTab {...defaultProps} crew={unordered} />);
       // Por defecto solo los fichados; «ver todos» añade al que no ha fichado
       expect(listedNames()).toEqual([

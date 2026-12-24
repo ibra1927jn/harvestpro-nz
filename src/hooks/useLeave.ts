@@ -120,6 +120,8 @@ export type MyLeaveRequest =
 export function useMyLeaveRequests(userId: string | undefined) {
     const tick = useInvalidationTick();
     const [items, setItems] = useState<MyLeaveRequest[]>([]);
+    /** Las del servidor no se han podido leer (las de la cola del móvil sí) */
+    const [failed, setFailed] = useState(false);
 
     useEffect(() => {
         if (!userId) return;
@@ -127,21 +129,28 @@ export function useMyLeaveRequests(userId: string | undefined) {
         cached(`mine|${userId}`, 60_000, async () => {
             const { leaveService } = await import('@/services/leave.service');
             const [server, queued] = await Promise.all([
-                leaveService.listRequestedBy(userId, addDaysYMD(todayNZST(), -30)).catch(() => [] as LeaveRequest[]),
+                leaveService.listRequestedBy(userId, addDaysYMD(todayNZST(), -30)).catch((e: unknown) => {
+                    logger.warn('[useMyLeaveRequests] could not load:', e);
+                    return null;
+                }),
                 leaveService.listQueued().catch(() => [] as QueuedLeaveRequest[]),
             ]);
-            const serverIds = new Set(server.map(l => l.id));
-            const list: MyLeaveRequest[] = [
-                ...queued.filter(q => !serverIds.has(q.id)).map(q => ({ kind: 'queued' as const, leave: q })),
-                ...server.map(l => ({ kind: 'server' as const, leave: l })),
-            ];
-            return list;
+            return { server, queued };
         })
-            .then(data => { if (!cancelled) setItems(data); })
+            .then(({ server, queued }) => {
+                if (cancelled) return;
+                setFailed(!server);
+                setItems(prev => {
+                    // Sin respuesta se quedan las últimas que se leyeron
+                    const known: MyLeaveRequest[] = server ? server.map(l => ({ kind: 'server', leave: l })) : prev.filter(i => i.kind === 'server');
+                    const ids = new Set(known.map(i => i.leave.id));
+                    return [...queued.filter(q => !ids.has(q.id)).map(q => ({ kind: 'queued' as const, leave: q })), ...known];
+                });
+            })
             .catch(e => logger.warn('[useMyLeaveRequests] could not load:', e));
         return () => { cancelled = true; };
     }, [userId, tick]);
 
     const refetch = useCallback(() => invalidateLeave(), []);
-    return useMemo(() => ({ items, refetch }), [items, refetch]);
+    return useMemo(() => ({ items, failed, refetch }), [items, failed, refetch]);
 }

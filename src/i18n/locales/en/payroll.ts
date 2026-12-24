@@ -77,6 +77,7 @@ const payroll: TranslationDict = {
     'pay.exp.estimated_one': '{n} picker with estimated hours',
     'pay.exp.estimated_other': '{n} pickers with estimated hours',
     'pay.exp.estimated_body': 'These shifts were never closed, so their hours are estimated from check-in to the last bucket. Ask the team leader to fix the timesheets before paying: {names}',
+    'pay.exp.codes_failed': 'Employee codes could not be loaded; the file needs them.',
     'pay.exp.no_code': 'Employee code not found for {n} person(s)',
     'pay.exp.no_code_body': 'The payroll program will not recognise them: the file says "NO EMPLOYEE CODE". Check the connection and their record in HR before paying: {names}',
     'pay.exp.downloaded': 'Downloaded {file}',

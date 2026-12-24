@@ -13,6 +13,7 @@ const mockStore = vi.hoisted(() => ({
     crew: [] as unknown[],
     orchard: { id: 'o1', name: 'Sunny Orchard', total_rows: 12 },
     bucketRecords: [] as unknown[],
+    loadState: { team: 'ok', presence: 'ok' },
 }));
 
 vi.mock('@/stores/useHarvestStore', () => ({

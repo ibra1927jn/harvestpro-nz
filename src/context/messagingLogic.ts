@@ -76,36 +76,40 @@ export function previewText(content: string): string {
  * Lista de chats con nombres resueltos: en un directo (o grupo sin nombre)
  * se muestran los otros participantes; hora del último mensaje o, si no hay,
  * de la última actualización (hora NZ).
+ * null en lastMsgMap / unreadMap = no se pudo leer: sigue lo de `previous`.
  */
 export function buildChatGroups(params: {
   conversations: ConversationRow[];
   me: string;
   profileMap: Record<string, string>;
-  lastMsgMap: Record<string, LastMsg>;
-  unreadMap: Record<string, number>;
+  lastMsgMap: Record<string, LastMsg> | null;
+  unreadMap: Record<string, number> | null;
+  previous?: ChatGroup[];
 }): ChatGroup[] {
-  const { conversations, me, profileMap, lastMsgMap, unreadMap } = params;
+  const { conversations, me, profileMap, lastMsgMap, unreadMap, previous } = params;
   return conversations.map(c => {
+    const before = previous?.find(g => g.id === c.id);
     let displayName = c.name;
     if (c.type !== 'group' || !displayName) {
-      const otherNames = (c.participant_ids || [])
-        .filter(pid => pid !== me)
-        .map(pid => profileMap[pid] || 'Unknown');
-      displayName = otherNames.length > 0 ? otherNames.join(', ') : 'Direct Chat';
+      const others = (c.participant_ids || []).filter(pid => pid !== me);
+      displayName = before && others.some(pid => !profileMap[pid])
+        ? before.name
+        : others.map(pid => profileMap[pid] || 'Unknown').join(', ') || 'Direct Chat';
     }
-    const lastMsg = lastMsgMap[c.id];
+    const lastMsg = lastMsgMap?.[c.id];
     const time = lastMsg ? timeNZ(lastMsg.created_at) : c.updated_at ? timeNZ(c.updated_at) : '';
     return {
       id: c.id,
       name: displayName,
       members: c.participant_ids as string[],
       isGroup: c.type === 'group',
-      lastMsg: lastMsg ? previewText(lastMsg.content) : '',
+      lastMsg: lastMsg ? previewText(lastMsg.content) : lastMsgMap ? '' : before?.lastMsg,
+      ...(!lastMsgMap && before?.lastAttachmentType ? { lastAttachmentType: before.lastAttachmentType } : {}),
       ...(lastMsg?.attachment_type && !lastMsg.content.trim()
         ? { lastAttachmentType: lastMsg.attachment_type as ChatGroup['lastAttachmentType'] }
         : {}),
       time,
-      unreadCount: unreadMap[c.id] ?? 0,
+      unreadCount: unreadMap ? unreadMap[c.id] ?? 0 : before?.unreadCount,
       createdBy: c.created_by ?? null,
       muted: (c.muted_by || []).includes(me),
     };

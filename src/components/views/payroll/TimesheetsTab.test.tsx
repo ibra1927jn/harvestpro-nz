@@ -17,6 +17,12 @@ vi.mock('@/utils/logger', () => ({
 import { payrollService } from '@/services/payroll.service';
 import type { TimesheetEntry } from '@/services/payroll.service';
 import { TimesheetsTab } from './TimesheetsTab';
+import { useHarvestStore } from '@/stores/useHarvestStore';
+import { noteSavedCopies } from '@/services/savedCopy';
+
+/** El service worker contestó esta tabla con su copia, sin llegar al servidor */
+const servedFromCopy = (table: string) => noteSavedCopies(async () => new Response('[]', { headers: { 'x-hp-stored-at': '1000' } }))(`https://x.supabase.co/rest/v1/${table}`);
+const servedByServer = (table: string) => noteSavedCopies(async () => new Response('[]'))(`https://x.supabase.co/rest/v1/${table}`);
 
 function entry(over: Partial<TimesheetEntry>): TimesheetEntry {
   return {
@@ -58,6 +64,35 @@ describe('TimesheetsTab (Payroll screen)', () => {
     expect(within(pendingCard('Aroha')).getByRole('button', { name: /Approve/ })).toBeDefined();
     expect(screen.getByText('Check-out missing')).toBeDefined();
     expect(screen.getByRole('heading', { name: /Rejected/ }).textContent).toContain('(1)');
+  });
+
+  it('timesheets from the copy of the service worker are shown as the last ones loaded', async () => {
+    await servedFromCopy('daily_attendance');
+    render(<TimesheetsTab orchardId="o1" />);
+    expect(await screen.findByText('2 Pending')).toBeDefined();
+    expect(screen.getByTestId('saved-copy')).toBeDefined();
+    await servedByServer('daily_attendance');
+  });
+
+  it('a company with no orchard yet has nothing to read: it is not a failure', () => {
+    useHarvestStore.setState({ loadState: { team: 'ok' } });
+    render(<TimesheetsTab />);
+    expect(screen.queryByTestId('could-not-load')).toBeNull();
+  });
+
+  it('timesheets that cannot be read are not "All timesheets approved"; Retry reads them', async () => {
+    vi.spyOn(payrollService, 'fetchTimesheets').mockRejectedValueOnce(new Error('500')).mockResolvedValue([entry({})]);
+    render(<TimesheetsTab orchardId="o1" />);
+    expect(await screen.findByTestId('could-not-load')).toBeDefined();
+    expect(screen.queryByText('All timesheets approved')).toBeNull();
+    expect(screen.queryByText('0 Pending')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+    expect(await screen.findByText('1 Pending')).toBeDefined();
+  });
+
+  it('without knowing the orchard yet it does not say everything is approved', () => {
+    render(<TimesheetsTab />);
+    expect(screen.queryByText('All timesheets approved')).toBeNull();
   });
 
   it('Reject asks for a reason, sends it to the server and moves the row to Rejected', async () => {

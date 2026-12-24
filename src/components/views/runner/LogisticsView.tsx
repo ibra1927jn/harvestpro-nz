@@ -35,10 +35,13 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
 }) => {
   const { t } = useTranslation();
   // Precio general de hoy del huerto (realtime de piece_rates: sin recargar)
-  const { rate: pieceRateToday } = useTodayPieceRate();
+  const { rate: pieceRateToday, known: priceKnown } = useTodayPieceRate();
   const buckets = useHarvestStore(state => state.buckets);
   const bucketRecords = useHarvestStore(state => state.bucketRecords);
   const storeBins = useHarvestStore(state => state.inventory);
+  // Bins sin leer: ni «0, bajo» ni «nivel seguro» (se comparan 'ok'/'stale' para no traer más código aquí)
+  const binsLoad = useHarvestStore(state => state.loadState?.bins);
+  const binsKnown = binsLoad === 'ok' || binsLoad === 'stale';
   const activeBin = (storeBins || []).find(b => b.id === selectedBinId);
   // Cubetas en el bin activo (móvil + servidor, sin duplicar), desde que se empezó a llenar
   const activeBinBuckets = bucketsInBin(selectedBinId, buckets || [], bucketRecords || [], activeBin?.fillStartedAt);
@@ -99,7 +102,7 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
           <div>
             <h1 className="text-2xl font-black bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent tracking-tight">{t('runner.hub.title')}</h1>
             <p className="text-[10px] font-bold text-primary uppercase tracking-widest mt-0.5">{t('runner.hub.subtitle')}</p>
-            <p className="text-[11px] font-semibold text-slate-500 mt-0.5" data-testid="runner-price-today">{t('runner.price_today', { price: formatNZD(pieceRateToday) })}</p>
+            <p className="text-[11px] font-semibold text-slate-500 mt-0.5" data-testid="runner-price-today">{t('runner.price_today', { price: priceKnown ? formatNZD(pieceRateToday) : '—' })}</p>
           </div>
           <div className="flex items-center gap-3">
             <button aria-label={t('settings.notifications')}
@@ -237,17 +240,17 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
                 {t('runner.sun_exposure')}
               </p>
-              <div className="flex items-center gap-1.5 mt-1">
+              {binsKnown && <div className="flex items-center gap-1.5 mt-1">
                 <span className="size-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>
                 <p className="text-sm font-black text-emerald-600 uppercase tracking-wide">
                   {t('runner.safe_level')}
                 </p>
-              </div>
+              </div>}
             </div>
           </div>
           <div className="text-right bg-slate-50/80 px-4 py-2 rounded-2xl border border-slate-100">
             <p className="text-2xl font-mono font-black text-slate-700 tabular-nums tracking-tight">
-              {maxExposure}
+              {binsKnown ? maxExposure : '—'}
             </p>
           </div>
         </div>
@@ -261,23 +264,23 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
             <div className="bg-gradient-to-b from-slate-50/80 to-slate-100/50 rounded-2xl p-4 border border-slate-100 hover:shadow-md transition-shadow">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{t('runner.empty_bins')}</p>
               <div className="flex items-end justify-between">
-                <span className="text-3xl font-black text-slate-800 tracking-tight leading-none">{emptyBins}</span>
-                <span
+                <span className="text-3xl font-black text-slate-800 tracking-tight leading-none">{binsKnown ? emptyBins : '—'}</span>
+                {binsKnown && <span
                   className={`text-[9px] px-2 py-1 rounded-lg font-black uppercase tracking-widest ${emptyBins < 5 ? 'bg-primary/10 text-primary border border-primary/20' : 'bg-emerald-50 text-emerald-600 border border-emerald-100'}`}
                 >
                   {emptyBins < 5 ? t('runner.stock_low') : t('runner.stock_good')}
-                </span>
+                </span>}
               </div>
             </div>
             <div className="bg-gradient-to-b from-slate-50/80 to-slate-100/50 rounded-2xl p-4 border border-slate-100 hover:shadow-md transition-shadow">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{t('runner.empty_buckets')}</p>
               <div className="flex items-end justify-between">
                 <span className="text-3xl font-black text-slate-800 tracking-tight leading-none">
-                  {Math.max(10, emptyBins * 5)}
+                  {binsKnown ? Math.max(10, emptyBins * 5) : '—'}
                 </span>
-                <span className="text-[9px] px-2 py-1 rounded-lg font-black uppercase tracking-widest bg-emerald-50 text-emerald-600 border border-emerald-100">
+                {binsKnown && <span className="text-[9px] px-2 py-1 rounded-lg font-black uppercase tracking-widest bg-emerald-50 text-emerald-600 border border-emerald-100">
                     {t('runner.stock_ok')}
-                </span>
+                </span>}
               </div>
             </div>
           </div>

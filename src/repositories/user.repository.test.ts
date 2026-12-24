@@ -64,6 +64,11 @@ describe('userRepository2', () => {
             expect(count).toBe(26);
         });
 
+        it('throws when it cannot count: 0 workers would be false', async () => {
+            fromSpy.mockReturnValue(mockChain({ data: null, error: { message: '500' } }) as never);
+            await expect(userRepository2.getActiveCount()).rejects.toMatchObject({ message: '500' });
+        });
+
         it('returns 0 when no data', async () => {
             fromSpy.mockReturnValue(mockChain({ data: null, error: null }) as never);
             const count = await userRepository2.getActiveCount();

@@ -14,9 +14,12 @@ import { logger } from '@/utils/logger';
 export interface UseHHRRResult {
     summary: HRSummary;
     employees: Employee[];
-    payroll: PayrollEntry[];
+    /** null = no se ha podido leer */
+    payroll: PayrollEntry[] | null;
     alerts: ComplianceAlert[];
     isLoading: boolean;
+    /** Se cargó, pero no todo: lo que falta es null, o lo último que se leyó */
+    incomplete: boolean;
     /** La última carga falló (sin red, por ejemplo) */
     loadFailed: boolean;
     /** Alguna carga salió bien: lo que hay en pantalla es de verdad */
@@ -26,10 +29,11 @@ export interface UseHHRRResult {
 
 export function useHHRR(): UseHHRRResult {
     const [summary, setSummary] = useState<HRSummary>({
-        activeWorkers: 0, pendingContracts: 0, payrollThisWeek: 0, complianceAlerts: 0,
+        activeWorkers: null, pendingContracts: null, payrollThisWeek: null, complianceAlerts: null,
     });
     const [employees, setEmployees] = useState<Employee[]>([]);
-    const [payroll, setPayroll] = useState<PayrollEntry[]>([]);
+    const [payroll, setPayroll] = useState<PayrollEntry[] | null>(null);
+    const [incomplete, setIncomplete] = useState(false);
     const [alerts, setAlerts] = useState<ComplianceAlert[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [loadFailed, setLoadFailed] = useState(false);
@@ -41,11 +45,18 @@ export function useHHRR(): UseHHRRResult {
     const reload = useCallback(async () => {
         if (!loadedOnce.current) setIsLoading(true);
         try {
-            const { summary: sum, employees: emps, payroll: pay, alerts: alts } = await loadHRDashboard();
-            setSummary(sum);
+            const { summary: sum, employees: emps, payroll: pay, alerts: alts, incomplete: part } = await loadHRDashboard();
+            setSummary(prev => ({
+                activeWorkers: sum.activeWorkers ?? prev.activeWorkers,
+                pendingContracts: sum.pendingContracts ?? prev.pendingContracts,
+                payrollThisWeek: sum.payrollThisWeek ?? prev.payrollThisWeek,
+                complianceAlerts: sum.complianceAlerts ?? prev.complianceAlerts,
+            }));
             setEmployees(emps);
-            setPayroll(pay);
-            setAlerts(alts);
+            setPayroll(prev => pay ?? prev);
+            // Sin poder leerlas todas no se quitan las que ya se veían
+            setAlerts(prev => (sum.complianceAlerts === null ? [...alts, ...prev.filter(p => !alts.some(a => a.id === p.id))] : alts));
+            setIncomplete(part);
             setHasData(true);
             setLoadFailed(false);
         } catch (err) {
@@ -61,5 +72,5 @@ export function useHHRR(): UseHHRRResult {
         reload();
     }, [reload]);
 
-    return { summary, employees, payroll, alerts, isLoading, loadFailed, hasData, reload };
+    return { summary, employees, payroll, alerts, isLoading, incomplete, loadFailed, hasData, reload };
 }

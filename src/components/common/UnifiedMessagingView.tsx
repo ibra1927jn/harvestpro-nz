@@ -39,6 +39,8 @@ const UnifiedMessagingView = () => {
     createChatGroup,
     refreshMessages,
     markConversationRead,
+    loadFailed,
+    historyFailedId,
   } = useMessaging();
 
   const [activeTab, setActiveTab] = useState<'alerts' | 'chats'>('chats');
@@ -54,6 +56,11 @@ const UnifiedMessagingView = () => {
   const [isSending, setIsSending] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Lo que falló al abrir un chat o crear un grupo: se dice en la propia ventana
+  const [newChatError, setNewChatError] = useState<string | null>(null);
+  const [peopleFailed, setPeopleFailed] = useState(false);
+  // Conversación cuyos mensajes ya se han pedido (antes salía vacía mientras cargaban)
+  const [loadedChatId, setLoadedChatId] = useState<string | null>(null);
   // No leídos: vienen del servidor (antes siempre 0)
   const unreadCounts = useMemo(
     () => Object.fromEntries(chatGroups.map(g => [g.id, g.unreadCount ?? 0])),
@@ -84,16 +91,21 @@ const UnifiedMessagingView = () => {
   }, [availableUsers, allNames]);
 
   // ── Initial Load ──
+  const loadPeople = useCallback(() => simpleMessagingService
+    .getDirectory()
+    .then(d => {
+      setAvailableUsers(d.contacts);
+      setAllNames(d.names);
+      setPeopleFailed(false);
+    })
+    .catch(e => {
+      logger.warn('[Messaging] People not loaded:', e);
+      setPeopleFailed(true);
+    }), []);
   useEffect(() => {
     refreshMessages();
-    simpleMessagingService
-      .getDirectory()
-      .then(d => {
-        setAvailableUsers(d.contacts);
-        setAllNames(d.names);
-      })
-      .catch(e => logger.warn('[Messaging] People not loaded:', e));
-  }, [refreshMessages]);
+    void loadPeople();
+  }, [refreshMessages, loadPeople]);
 
   // ── Load messages + subscribe to real-time ──
   const openChatIdRef = useRef<string | null>(null);
@@ -102,14 +114,16 @@ const UnifiedMessagingView = () => {
   const loadOpenChat = useCallback(async (chatId: string) => {
     const loaded = await loadConversation(chatId, messagesRef.current);
     // Mientras llegaba se abrió otra conversación: sus mensajes no se mezclan
-    if (openChatIdRef.current === chatId) setMessages(loaded);
+    if (openChatIdRef.current !== chatId) return;
+    setMessages(loaded);
+    setLoadedChatId(chatId);
   }, [loadConversation]);
   useEffect(() => {
     openChatIdRef.current = selectedChat?.id ?? null;
-    if (!selectedChat) {
-      setMessages([]);
-      return;
-    }
+    // Los de la conversación anterior no se quedan bajo el nombre de la nueva
+    setMessages([]);
+    setLoadedChatId(null);
+    if (!selectedChat) return;
     void loadOpenChat(selectedChat.id);
     if (window.innerWidth < 768) setIsSidebarOpen(false);
     // Bandeja de salida: al enviarse, fallar o reintentar un mensaje propio,
@@ -222,9 +236,16 @@ const UnifiedMessagingView = () => {
     [retryMessage]
   );
 
+  const openNewChat = () => {
+    setNewChatError(null);
+    setShowNewChatModal(true);
+  };
+
   const handleStartDirectChat = useCallback(
     async (userId: string) => {
+      setNewChatError(null);
       const convId = await getOrCreateConversation(userId);
+      if (!convId) setNewChatError(t('chat.open_failed'));
       if (convId) {
         const user = availableUsers.find(p => p.id === userId);
         setSelectedChat({
@@ -239,7 +260,7 @@ const UnifiedMessagingView = () => {
         setActiveTab('chats');
       }
     },
-    [getOrCreateConversation, availableUsers, appUser?.id]
+    [getOrCreateConversation, availableUsers, appUser?.id, t]
   );
 
   return (
@@ -255,9 +276,11 @@ const UnifiedMessagingView = () => {
         unreadCounts={unreadCounts}
         isManager={isManager}
         onSelectChat={handleSelectChat}
-        onNewChat={() => setShowNewChatModal(true)}
+        onNewChat={openNewChat}
         onNewBroadcast={() => setShowBroadcastModal(true)}
         isSidebarOpen={isSidebarOpen}
+        loadFailed={loadFailed}
+        onRetry={refreshMessages}
       />
 
       <section
@@ -285,6 +308,8 @@ const UnifiedMessagingView = () => {
             typingUserIds={live.typingUserIds}
             onTyping={live.notifyTyping}
             onSent={live.resetTyping}
+            history={historyFailedId === selectedChat.id ? 'failed' : loadedChatId === selectedChat.id ? undefined : 'loading'}
+            onReload={() => loadOpenChat(selectedChat.id)}
             onBack={() => {
               setSelectedChat(null);
               setIsSidebarOpen(true);
@@ -301,7 +326,7 @@ const UnifiedMessagingView = () => {
             </p>
             <div className="flex gap-3">
               <button
-                onClick={() => setShowNewChatModal(true)}
+                onClick={openNewChat}
                 className="px-5 py-2.5 bg-gradient-to-r from-indigo-500 to-blue-600 text-white rounded-xl text-xs font-bold shadow-lg shadow-indigo-500/20 hover:shadow-xl hover:shadow-indigo-500/30 transition active:scale-95"
               >
                 <span aria-hidden="true" className="material-symbols-outlined text-sm mr-1 align-middle">add</span>{t('chat.new_chat')}
@@ -353,8 +378,11 @@ const UnifiedMessagingView = () => {
           currentUserId={appUser?.id || ''}
           onClose={() => setShowNewChatModal(false)}
           onStartDirect={handleStartDirectChat}
+          peopleFailed={peopleFailed}
+          onReloadPeople={loadPeople}
+          error={newChatError}
           onCreateGroup={async (name, ids) => {
-            setActionError(null);
+            setNewChatError(null);
             try {
               const group = await createChatGroup(name, ids);
               if (group) {
@@ -363,8 +391,8 @@ const UnifiedMessagingView = () => {
                 setActiveTab('chats');
               }
             } catch (e) {
-              setActionError(t('chat.group_not_created', { error: e instanceof Error ? e.message : t('chat.try_again') }));
-              setShowNewChatModal(false);
+              // En la ventana: en el móvil la zona de la conversación está oculta y no se veía
+              setNewChatError(t('chat.group_not_created', { error: e instanceof Error ? e.message : t('chat.try_again') }));
             }
           }}
         />

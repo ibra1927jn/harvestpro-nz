@@ -8,6 +8,7 @@ import { logger } from '@/utils/logger';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from '@/i18n';
 import { formatNZD, formatNZDate, formatNZTime } from '@/utils/nzFormat';
+import { CouldNotLoad } from '@/components/common/LoadState';
 import {
     payrollExportsRepository,
     type NewPayrollExport,
@@ -31,6 +32,7 @@ export async function logExportToHistory(record: NewPayrollExport): Promise<bool
 const ExportHistoryTab: React.FC = () => {
     const [history, setHistory] = useState<PayrollExportRow[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const { t } = useTranslation();
 
@@ -39,13 +41,14 @@ const ExportHistoryTab: React.FC = () => {
         setError(null);
         try {
             setHistory(await payrollExportsRepository.list());
+            setLoadFailed(false);
         } catch (e) {
             logger.warn('[ExportHistory] Could not load history:', e);
-            setError(t('pay.hist.load_failed'));
+            setLoadFailed(true);
         } finally {
             setLoading(false);
         }
-    }, [t]);
+    }, []);
 
     useEffect(() => { void load(); }, [load]);
 
@@ -87,7 +90,7 @@ const ExportHistoryTab: React.FC = () => {
             <div className="flex items-center justify-between">
                 <div>
                     <h3 className="text-lg font-bold text-text-main">{t('pay.hist.title')}</h3>
-                    <p className="text-xs text-text-muted">{t('pay.hist.count', { n: history.length })}</p>
+                    {!loading && !loadFailed && <p className="text-xs text-text-muted">{t('pay.hist.count', { n: history.length })}</p>}
                 </div>
             </div>
 
@@ -95,7 +98,9 @@ const ExportHistoryTab: React.FC = () => {
             {loading && <p className="text-sm text-text-muted">{t('pay.hist.loading')}</p>}
 
             {/* Empty State */}
-            {loading ? null : history.length === 0 ? (
+            {loading ? null : loadFailed ? (
+                <CouldNotLoad title={t('pay.hist.load_failed')} onRetry={load} />
+            ) : history.length === 0 ? (
                 <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-8 text-center">
                     <span aria-hidden="true" className="material-symbols-outlined text-slate-300 text-4xl mb-2 block">history</span>
                     <p className="text-sm text-text-muted">{t('pay.hist.empty')}</p>

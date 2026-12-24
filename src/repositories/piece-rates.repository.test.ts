@@ -65,6 +65,12 @@ describe('pieceRatesRepository', () => {
         await expect(pieceRatesRepository.loadRange('2026-10-19', '2026-10-25')).rejects.toThrow('boom');
     });
 
+    it('loadForPay lanza si no se pueden leer los ajustes: sin ellos salía 6,50 y sin mínimo de la empresa', async () => {
+        fromSpy.mockImplementation(((table: string) => chain(table === 'harvest_settings'
+            ? { data: null, error: { message: 'down' } } : { data: [], error: null })) as never);
+        await expect(pieceRatesRepository.loadForPay('2026-10-19', '2026-10-25')).rejects.toBeTruthy();
+    });
+
     it('loadForPay: precios del rango + harvest_settings.piece_rate de cada huerto', async () => {
         fromSpy.mockImplementation(((table: string) => table === 'harvest_settings'
             ? chain({ data: [{ orchard_id: 'o1', piece_rate: '6.5', min_wage_rate: '24.5' }, { orchard_id: 'o2', piece_rate: null, min_wage_rate: null }], error: null })

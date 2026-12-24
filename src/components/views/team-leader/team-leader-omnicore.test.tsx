@@ -10,6 +10,7 @@ import React from 'react';
 // El mock respeta el selector (useHarvestStore(s => s.x)) y la forma sin selector
 vi.mock('@/stores/useHarvestStore', () => {
   const state = {
+    loadState: { team: 'ok', rows: 'ok', blocks: 'ok' },
     openPickerProfile: vi.fn(),
     currentUser: { id: 'u1', full_name: 'Test Leader', role: 'team_leader', orchard_id: 'o1' },
     crew: [

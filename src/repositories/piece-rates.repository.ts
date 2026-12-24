@@ -76,12 +76,14 @@ export const pieceRatesRepository = {
         return (await loadRows(from, to, orchardId)).map(toDailyPieceRate);
     },
 
-    /** Precios del rango + el precio general guardado de cada huerto y el mínimo de la empresa */
+    /** Precios del rango + el precio general guardado de cada huerto y el mínimo de la empresa. Lanza si no se pueden leer */
     async loadForPay(from: string, to: string): Promise<PieceRatesForRange> {
-        const [rates, { data: settings }] = await Promise.all([
+        const [rates, { data: settings, error }] = await Promise.all([
             this.loadRange(from, to),
             supabase.from('harvest_settings').select('orchard_id, piece_rate, min_wage_rate'),
         ]);
+        // Sin los ajustes saldría el precio de reserva y sin el mínimo de la empresa
+        if (error) throw error;
         const orchardFallbacks: Record<string, number> = {};
         let companyMinWage = 0;
         for (const s of (settings ?? []) as { orchard_id: string; piece_rate: number | null; min_wage_rate: number | null }[]) {

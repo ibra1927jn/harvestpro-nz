@@ -130,7 +130,7 @@ describe('qcService', () => {
       expect(result).toHaveLength(2);
     });
 
-    it('returns empty array on error', async () => {
+    it('fails on error (empty would read as «no inspections»)', async () => {
       vi.spyOn(supabase, 'from').mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
@@ -146,8 +146,7 @@ describe('qcService', () => {
         }),
       } as never);
 
-      const result = await qcService.getInspections('o-1');
-      expect(result).toEqual([]);
+      await expect(qcService.getInspections('o-1')).rejects.toBeTruthy();
     });
   });
 
@@ -217,7 +216,7 @@ describe('qcService', () => {
       expect(result).toEqual(mockData);
     });
 
-    it('returns empty array on error', async () => {
+    it('fails on error (empty would read as «no inspections»)', async () => {
       vi.spyOn(supabase, 'from').mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
@@ -231,8 +230,7 @@ describe('qcService', () => {
         }),
       } as never);
 
-      const result = await qcService.getPickerInspections('p-1');
-      expect(result).toEqual([]);
+      await expect(qcService.getPickerInspections('p-1')).rejects.toBeTruthy();
     });
   });
 });

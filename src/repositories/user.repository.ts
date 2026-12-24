@@ -40,11 +40,12 @@ export const userRepository2 = {
      * la app (users), sin pickers y con managers/admins.
      */
     async getActiveCount(_orchardId?: string) {
-        const { count } = await supabase
+        const { count, error } = await supabase
             .from('pickers')
             .select('id', { count: 'exact', head: true })
             .eq('status', 'active')
             .is('deleted_at', null);
+        if (error) throw error;
         return count || 0;
     },
 

@@ -154,6 +154,7 @@ export const useHarvestStore = create<HarvestStoreState>()(
       recentQcInspections: [],
       recentTimesheetUpdates: [],
       attendanceChangedAt: 0,
+      loadState: {},
 
       // === ORCHESTRATOR ACTIONS ===
       setGlobalState: data => set(data),

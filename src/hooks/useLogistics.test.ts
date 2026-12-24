@@ -30,6 +30,11 @@ vi.mock('@/utils/logger', () => ({
 
 import { useLogistics, LOGISTICS_REFRESH_DEBOUNCE_MS } from './useLogistics';
 import { supabase } from '@/services/supabase';
+import { noteSavedCopies } from '@/services/savedCopy';
+
+/** El service worker contestó esta tabla con su copia, sin llegar al servidor */
+const servedFromCopy = (table: string) => noteSavedCopies(async () => new Response('[]', { headers: { 'x-hp-stored-at': '1000' } }))(`https://x.supabase.co/rest/v1/${table}`);
+const servedByServer = (table: string) => noteSavedCopies(async () => new Response('[]'))(`https://x.supabase.co/rest/v1/${table}`);
 
 describe('useLogistics', () => {
     beforeEach(() => {
@@ -47,6 +52,14 @@ describe('useLogistics', () => {
         expect(result.current.tractors).toHaveLength(1);
         expect(result.current.bins).toHaveLength(1);
         expect(result.current.requests).toHaveLength(1);
+    });
+
+    it('answered with the copy of the service worker: that part is the last one loaded', async () => {
+        await servedFromCopy('bins');
+        const { result } = renderHook(() => useLogistics());
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        expect(result.current.status).toEqual({ summary: 'stale', fleet: 'ok', bins: 'stale', requests: 'ok' });
+        await servedByServer('bins');
     });
 
     it('provides summary data', async () => {

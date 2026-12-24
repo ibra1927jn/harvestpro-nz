@@ -22,6 +22,8 @@ import { reloadWhenLiveAgain } from '@/utils/liveAgain';
 import { pieceRateOn } from '@/services/harvestMetrics/pay';
 import { flushLiveRecalculation, scheduleLiveRecalculation } from './liveRecalculation';
 import { isWithoutOrchard } from '@/config/orchardAccess';
+import { savedCopyAt } from '@/services/savedCopy';
+import { ALL_READ, markLoad } from './loadState';
 import {
   applyAttendanceChanges,
   applyAttendanceRecord,
@@ -129,7 +131,7 @@ export async function fetchOrchardData(
   if (isWithoutOrchard(state.currentUser)) {
     // Ni el que tenía ni «el primero» de la lista
     stopOrchardRealtime();
-    set({ orchard: null, crew: [], bucketRecords: [], rowAssignments: [], inventory: [], lastSyncAt: null });
+    set({ orchard: null, crew: [], bucketRecords: [], rowAssignments: [], inventory: [], lastSyncAt: null, loadState: ALL_READ });
     return null;
   }
   const lastSync = state.lastSyncAt;
@@ -154,7 +156,10 @@ export async function fetchOrchardData(
   if (light) {
     activeOrchard = state.orchard as ActiveOrchard;
   } else {
-    activeOrchard = await loadActiveOrchard(orchardId ?? state.orchard?.id, state.orchard);
+    activeOrchard = await loadActiveOrchard(orchardId ?? state.orchard?.id, state.orchard).catch((e: unknown) => {
+      markLoad(set, false, 'team', 'rows', 'bins', 'blocks');
+      throw e;
+    });
     const settings = activeOrchard ? await storeSyncRepository.getSettings(activeOrchard.id) : null;
     // A la persona la cambiaron de huerto mientras tanto y el nuevo ya está cargado: este no lo pisa
     const current = get().orchard;
@@ -163,7 +168,7 @@ export async function fetchOrchardData(
       orchard: activeOrchard,
       settings: settings || state.settings,
       // Cuadrilla y cubetas en memoria son de otro huerto: fuera aunque la carga de abajo falle
-      ...(state.orchard?.id && state.orchard.id !== activeOrchard?.id ? { crew: [], bucketRecords: [], lastSyncAt: null } : {}),
+      ...(state.orchard?.id && state.orchard.id !== activeOrchard?.id ? { crew: [], bucketRecords: [], lastSyncAt: null, loadState: {} } : {}),
     });
   }
 
@@ -176,6 +181,7 @@ export async function fetchOrchardData(
   const isCurrent = () => (get().orchard?.id ?? '') === orchardKey;
   const setIfCurrent: StoreSetter = partial => { if (isCurrent()) set(partial); };
 
+  let teamRead = true;
   try {
     await loadCrewAndBuckets({ set: setIfCurrent, orchardKey, today, startOfDayNZ, useDelta, lastSync, now });
     if (isCurrent()) {
@@ -186,7 +192,13 @@ export async function fetchOrchardData(
     }
   } catch (syncError) {
     logger.warn('[Sync] Delta/full sync failed — falling back to simple fetch:', syncError);
-    await loadSimple(setIfCurrent, orchardKey, today, startOfDayNZ);
+    teamRead = await loadSimple(setIfCurrent, orchardKey, today, startOfDayNZ);
+  }
+  if (isCurrent()) {
+    // Antes de darlo por leído, las cubetas de cada uno: con red lenta salían a 0 hasta
+    // que llegaban filas, bins y bloques
+    get().recalculateIntelligence();
+    markLoad(set, teamRead, 'team');
   }
 
   if (activeOrchard?.id) {
@@ -203,8 +215,9 @@ export async function fetchOrchardData(
       await loadBins(setIfCurrent, activeOrchard.id);
       binsLoadedAt = Date.now();
     }
-  } else if (get().rowAssignments.length > 0) {
-    logger.info(`[Store] Using ${get().rowAssignments.length} persisted row assignments`);
+  } else {
+    markLoad(set, true, 'rows', 'bins', 'blocks', 'presence');
+    if (get().rowAssignments.length > 0) logger.info(`[Store] Using ${get().rowAssignments.length} persisted row assignments`);
   }
 
   // Quien llama abre el tiempo real del huerto que devolvemos: nunca el anterior
@@ -215,8 +228,9 @@ export async function fetchOrchardData(
  * Carga simple cuando la normal falla. Lo que tampoco se pueda leer se queda
  * como estaba: antes, bloquear y desbloquear el móvil sin cobertura vaciaba la
  * cuadrilla y el runner ya no podía apuntar cubetas («not checked in»).
+ * Devuelve si se pudo leer todo.
  */
-async function loadSimple(set: StoreSetter, orchardKey: string, today: string, startOfDayNZ: string): Promise<void> {
+async function loadSimple(set: StoreSetter, orchardKey: string, today: string, startOfDayNZ: string): Promise<boolean> {
   const [people, bucketsData] = await Promise.all([
     fetchAllRows<PickerWithAttendance>((from, to) =>
       storeSyncRepository.getPickersQuery(orchardKey, today).order('id').range(from, to)
@@ -229,7 +243,7 @@ async function loadSimple(set: StoreSetter, orchardKey: string, today: string, s
   if (!crew && !bucketsData) {
     // Sin red: lastSyncAt tampoco cambia, así el próximo delta trae todo lo de este hueco
     logger.warn('[Sync] Nothing could be read — keeping the data already on this device');
-    return;
+    return false;
   }
   set({
     ...(crew ? { crew } : {}),
@@ -238,6 +252,7 @@ async function loadSimple(set: StoreSetter, orchardKey: string, today: string, s
     lastSyncAt: null,
   });
   logger.info(`[Sync] Fallback load: ${crew?.length ?? 'kept'} pickers, ${bucketsData?.length ?? 'kept'} buckets`);
+  return !!crew && !!bucketsData;
 }
 
 type ActiveOrchard = { id: string; name?: string; total_rows?: number } | null;
@@ -341,6 +356,10 @@ async function loadCrewAndBuckets(p: {
   const [people, bucketsRes, attendanceChanges] = await Promise.all([peoplePromise, bucketsPromise, attendancePromise]);
   if (bucketsRes.error) throw bucketsRes.error;
 
+  // Contestado con la copia del móvil: el próximo delta trae todo desde esa copia, no desde ahora
+  const copyAt = savedCopyAt('pickers', 'bucket_records', ...(useDelta ? ['daily_attendance'] : []));
+  const lastSyncAt = copyAt ? new Date(copyAt - phoneAheadBy()).toISOString() : now; // la fechó este móvil
+
   if (useDelta) {
     // Sobre lo que hay ahora, no sobre lo del principio: borraba lo que llegó en vivo mientras tanto
     set(s => ({
@@ -349,14 +368,14 @@ async function loadCrewAndBuckets(p: {
         attendanceChanges
       ),
       bucketRecords: mergeBucketDelta(s.bucketRecords, bucketsRes.data as BucketRecord[]),
-      lastSyncAt: now,
+      lastSyncAt,
     }));
     logger.info(
       `[Sync] Delta applied: ${people.length} pickers, ${bucketsRes.data.length} buckets`
     );
   } else {
     // Sin repetidas: un escaneo que entra entre dos páginas empuja una fila a la siguiente
-    set({ crew: people.map(mapPickerWithAttendance), bucketRecords: mergeBucketDelta([], bucketsRes.data), lastSyncAt: now });
+    set({ crew: people.map(mapPickerWithAttendance), bucketRecords: mergeBucketDelta([], bucketsRes.data), lastSyncAt });
     logger.info(`[Sync] Full load: ${people.length} pickers, ${bucketsRes.data.length} buckets`);
   }
 }
@@ -420,11 +439,18 @@ export async function loadShiftsElsewhere(get: StoreGetter, set: StoreSetter, or
       }
     })(),
     (async (): Promise<PresenceRow[] | null> => {
-      if (!withPresence) return null;
+      if (!withPresence) {
+        markLoad(set, true, 'presence');
+        return null;
+      }
       try {
-        return await storeSyncRepository.getPresenceToday(orchardId);
+        const rows = await storeSyncRepository.getPresenceToday(orchardId);
+        markLoad(set, true, 'presence');
+        return rows;
       } catch (e) {
         logger.warn('[Sync] Could not load presence:', e);
+        // Nunca 'stale': la plantilla recién bajada viene sin fichajes, no queda copia de antes
+        set(s => ({ loadState: { ...s.loadState, presence: 'failed' } }));
         return null;
       }
     })(),
@@ -451,9 +477,11 @@ export async function refreshPresence(get: StoreGetter, set: StoreSetter, orchar
     const presence = await storeSyncRepository.getPresenceToday(orchardId);
     if (get().orchard?.id !== orchardId) return;
     set(s => ({ crew: refreshPresenceOf(s.crew, presence) }));
+    markLoad(set, true, 'presence');
     get().recalculateIntelligence();
   } catch (e) {
     logger.warn('[Sync] Could not refresh presence:', e);
+    if (get().orchard?.id === orchardId) markLoad(set, false, 'presence');
   }
 }
 
@@ -472,6 +500,7 @@ async function loadRowAssignments(get: StoreGetter, set: StoreSetter, orchardId:
     .eq('status', 'active')
     .is('deleted_at', null);
 
+  markLoad(set, !error, 'rows');
   const server = (data as ServerRowAssignment[] | null) ?? null;
   const next = resolveRowAssignments({ server, serverError: !!error, existing, crew: get().crew });
   if (next === null) return;
@@ -493,8 +522,10 @@ async function loadBins(set: StoreSetter, orchardId: string): Promise<void> {
     const { binService } = await import('@/services/bin.service');
     const bins = await binService.getBins(orchardId);
     set(state => ({ inventory: mergeBins(bins, state.inventory) }));
+    markLoad(set, true, 'bins');
   } catch (e) {
     logger.warn('[Store] Could not load bins:', e);
+    markLoad(set, false, 'bins');
   }
 }
 

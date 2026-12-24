@@ -68,9 +68,9 @@ describe('useTodayPieceRate', () => {
     });
 
     it('precio de la variedad de la fila; sin fila, el general', () => {
-        expect(renderHook(() => useTodayPieceRate(1)).result.current).toEqual({ rate: 8.1, variety: 'Braeburn' });
-        expect(renderHook(() => useTodayPieceRate(2)).result.current).toEqual({ rate: 7, variety: 'Royal Gala' });
-        expect(renderHook(() => useTodayPieceRate()).result.current).toEqual({ rate: 7, variety: null });
+        expect(renderHook(() => useTodayPieceRate(1)).result.current).toEqual({ rate: 8.1, variety: 'Braeburn', known: true });
+        expect(renderHook(() => useTodayPieceRate(2)).result.current).toEqual({ rate: 7, variety: 'Royal Gala', known: true });
+        expect(renderHook(() => useTodayPieceRate()).result.current).toEqual({ rate: 7, variety: null, known: true });
     });
 
     it('se actualiza cuando llegan los precios nuevos (realtime) sin recargar', () => {

@@ -235,6 +235,11 @@ describe('messagingRepository', () => {
             fromSpy.mockReturnValue(mockChain({ data: null, error: null }) as never);
             expect(await messagingRepository.findDirectConversation('u1', 'u2')).toEqual([]);
         });
+
+        it('a failed read is not "they never talked": it would open a second conversation', async () => {
+            fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'x' } }) as never);
+            await expect(messagingRepository.findDirectConversation('u1', 'u2')).rejects.toMatchObject({ message: 'x' });
+        });
     });
 
     describe('createGroupConversation', () => {
@@ -257,6 +262,11 @@ describe('messagingRepository', () => {
             fromSpy.mockReturnValue(mockChain({ data: null, error: null }) as never);
             expect(await messagingRepository.getBroadcasts('o1')).toEqual([]);
         });
+
+        it('says when the notices could not be read', async () => {
+            fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'x' } }) as never);
+            await expect(messagingRepository.getBroadcasts('o1')).rejects.toMatchObject({ message: 'x' });
+        });
     });
 
     describe('getLastMessages', () => {
@@ -272,9 +282,10 @@ describe('messagingRepository', () => {
             expect(await messagingRepository.getLastMessages(['c1'])).toEqual([]);
         });
 
-        it('returns empty on error', async () => {
+        // Antes devolvía [] y cada conversación decía «No messages yet»
+        it('says when the last messages could not be read', async () => {
             vi.spyOn(supabase, 'rpc').mockResolvedValue({ data: null, error: { message: 'x' } } as never);
-            expect(await messagingRepository.getLastMessages(['c1'])).toEqual([]);
+            await expect(messagingRepository.getLastMessages(['c1'])).rejects.toMatchObject({ message: 'x' });
         });
     });
 });

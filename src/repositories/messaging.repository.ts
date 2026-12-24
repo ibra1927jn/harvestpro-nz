@@ -221,12 +221,14 @@ export const messagingRepository = {
 
     /** Find direct conversation with two participants */
     async findDirectConversation(userId: string, participantId: string) {
-        const { data } = await supabase
+        // Sin poder leer no se sabe si ya hay una: antes se creaba otra
+        const { data, error } = await supabase
             .from('conversations')
             .select('id')
             .eq('type', 'direct')
             .contains('participant_ids', [userId, participantId])
             .order('updated_at', { ascending: false });
+        if (error) throw error;
         return data || [];
     },
 
@@ -242,12 +244,13 @@ export const messagingRepository = {
 
     /** Get broadcasts for an orchard */
     async getBroadcasts(orchardId: string) {
-        const { data } = await supabase
+        const { data, error } = await supabase
             .from('broadcasts')
             .select('*')
             .eq('orchard_id', orchardId)
             .order('created_at', { ascending: false })
             .limit(20);
+        if (error) throw error;
         return data || [];
     },
 
@@ -313,7 +316,7 @@ export const messagingRepository = {
      */
     async getLastMessages(conversationIds: string[]) {
         const { data, error } = await supabase.rpc('last_messages', { p_conversation_ids: conversationIds });
-        if (error) return [];
+        if (error) throw error;
         return (data || []) as Array<{ conversation_id: string; content: string; created_at: string; attachment_type?: string | null }>;
     },
 };

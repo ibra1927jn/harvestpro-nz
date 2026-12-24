@@ -6,13 +6,16 @@ import React from 'react';
 import { useTranslation } from '@/i18n';
 import type { PickerHistory } from '@/services/picker-history.service';
 import HistoryTab from '../common/picker-profile/HistoryTab';
+import { CouldNotLoad } from '../common/LoadState';
 
 interface PickerDrawerHistoryProps {
     history: PickerHistory | null;
     isLoading: boolean;
+    failed?: boolean;
+    onRetry?: () => void;
 }
 
-const PickerDrawerHistory: React.FC<PickerDrawerHistoryProps> = ({ history, isLoading }) => {
+const PickerDrawerHistory: React.FC<PickerDrawerHistoryProps> = ({ history, isLoading, failed, onRetry }) => {
     const { t } = useTranslation();
 
     if (isLoading) {
@@ -25,6 +28,8 @@ const PickerDrawerHistory: React.FC<PickerDrawerHistoryProps> = ({ history, isLo
             </div>
         );
     }
+
+    if (failed) return <CouldNotLoad onRetry={onRetry} />;
 
     if (history === null) {
         return (

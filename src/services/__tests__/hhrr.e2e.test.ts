@@ -221,15 +221,11 @@ describe('hhrr.service — E2E deep tests', () => {
       expect(summary.payrollThisWeek).toBe(70);
     });
 
-    it('returns zeros on error', async () => {
+    it('what cannot be read is null (not 0), the rest is there', async () => {
       mockGetActiveCount.mockRejectedValueOnce(new Error('DB error'));
       const summary = await fetchHRSummary('o1');
-      expect(summary).toEqual({
-        activeWorkers: 0,
-        pendingContracts: 0,
-        payrollThisWeek: 0,
-        complianceAlerts: 0,
-      });
+      expect(summary.activeWorkers).toBeNull();
+      expect(summary.payrollThisWeek).toBe(311.36);
     });
   });
 
@@ -330,9 +326,9 @@ describe('hhrr.service — E2E deep tests', () => {
       spy.mockRestore();
     });
 
-    it('returns empty on error', async () => {
+    it('returns null (not «nobody was paid») on error', async () => {
       mockGetAll.mockRejectedValueOnce(new Error('fail'));
-      expect(await fetchPayroll('o1')).toEqual([]);
+      expect(await fetchPayroll('o1')).toBeNull();
     });
 
     it('handles worker with 0 hours and 0 buckets', async () => {

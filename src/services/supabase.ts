@@ -11,6 +11,7 @@ import { getConfig } from './config.service';
 import { AUTH_KEY_PREFIX, resolveAuthTabId } from './authStorageKey';
 import { pushAwareFetch } from './pushKick';
 import { fetchWithTimeout } from './fetchTimeout';
+import { noteSavedCopies } from './savedCopy';
 import { holdWithoutToken, patientGetSession } from './sessionGate';
 import { noteRecoveryLink } from './passwordRecovery';
 
@@ -45,10 +46,10 @@ export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON
   },
   // Tras escribir un evento que avisa a otros, despierta send-push (pushKick.ts)
   global: {
-    // y corta lo que se quede colgado (fetchTimeout.ts)
+    // corta lo que se quede colgado (fetchTimeout.ts) y apunta lo que contesta la copia del móvil (savedCopy.ts)
     fetch: holdWithoutToken(
       fetchWithTimeout(
-        pushAwareFetch(() => supabase.functions.invoke('send-push', { body: { action: 'flush' } }))
+        noteSavedCopies(pushAwareFetch(() => supabase.functions.invoke('send-push', { body: { action: 'flush' } })))
       ),
       SUPABASE_ANON_KEY
     ),

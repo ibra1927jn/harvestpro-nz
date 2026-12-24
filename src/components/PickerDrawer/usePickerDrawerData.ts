@@ -6,7 +6,7 @@
  *
  * El historial (14 días) se obtiene async via picker-history.service.
  */
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useCallback } from 'react';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { useHarvestMetrics } from '@/hooks/useHarvestMetrics';
 import { pickerHistoryService, type PickerHistory } from '@/services/picker-history.service';
@@ -31,6 +31,9 @@ export interface PickerDrawerData {
     today: PickerTodayData;
     history: PickerHistory | null;
     isHistoryLoading: boolean;
+    /** No se ha podido leer: history null no es «sin historial» */
+    historyFailed?: boolean;
+    reloadHistory?: () => void;
     role: 'picker' | 'team_leader' | 'runner';
     minWage: number;
     pieceRate: number;
@@ -49,20 +52,28 @@ export function usePickerDrawerData(pickerId: string | null): PickerDrawerData {
 
     const [history, setHistory] = useState<PickerHistory | null>(null);
     const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+    const [historyFailed, setHistoryFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    const reloadHistory = useCallback(() => setAttempt(n => n + 1), []);
 
     // Fetch history async cuando cambia el picker seleccionado
     useEffect(() => {
-        if (!pickerId || !orchardId) {
-            setHistory(null);
-            return;
-        }
+        // Lo de la persona anterior no se queda mientras llega (ni si llega tarde)
+        setHistory(null);
+        setHistoryFailed(false);
+        if (!pickerId || !orchardId) return;
+        let current = true;
         setIsHistoryLoading(true);
         pickerHistoryService
             .getPickerHistory(pickerId, orchardId, 14, orchardName ?? undefined)
-            .then(data => setHistory(data))
-            .catch((e: unknown) => logger.error('[usePickerDrawerData] history fetch failed', e))
-            .finally(() => setIsHistoryLoading(false));
-    }, [pickerId, orchardId, orchardName]);
+            .then(data => { if (current) setHistory(data); })
+            .catch((e: unknown) => {
+                logger.error('[usePickerDrawerData] history fetch failed', e);
+                if (current) setHistoryFailed(true);
+            })
+            .finally(() => { if (current) setIsHistoryLoading(false); });
+        return () => { current = false; };
+    }, [pickerId, orchardId, orchardName, attempt]);
 
     const picker = useMemo(
         () => (pickerId ? crew.find(c => c.id === pickerId) : undefined),
@@ -111,6 +122,8 @@ export function usePickerDrawerData(pickerId: string | null): PickerDrawerData {
         today,
         history,
         isHistoryLoading,
+        historyFailed,
+        reloadHistory,
         role,
         minWage,
         pieceRate,

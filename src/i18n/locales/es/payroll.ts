@@ -77,6 +77,7 @@ const payroll: TranslationDict = {
     'pay.exp.estimated_one': '{n} recolector con horas estimadas',
     'pay.exp.estimated_other': '{n} recolectores con horas estimadas',
     'pay.exp.estimated_body': 'Estos turnos nunca se cerraron, así que sus horas se estiman desde la entrada hasta la última cubeta. Pide al jefe de equipo que corrija las planillas antes de pagar: {names}',
+    'pay.exp.codes_failed': 'No se han podido cargar los códigos de empleado; el fichero los necesita.',
     'pay.exp.no_code': 'Falta el código de empleado de {n} persona(s)',
     'pay.exp.no_code_body': 'El programa de nómina no las reconocerá: el fichero pone "NO EMPLOYEE CODE". Comprueba la conexión y su ficha en RR. HH. antes de pagar: {names}',
     'pay.exp.downloaded': 'Descargado {file}',

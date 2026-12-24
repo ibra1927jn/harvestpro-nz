@@ -10,6 +10,7 @@ import { useState, useMemo } from 'react';
 import { useLeaveOnDay, useMyLeaveRequests } from '@/hooks/useLeave';
 import RequestLeaveModal from './RequestLeaveModal';
 import { MyLeaveRequests } from './MyLeaveRequests';
+import { CouldNotLoad, SavedCopyNotice } from '@/components/common/LoadState';
 
 interface Picker {
     id: string;
@@ -31,6 +32,9 @@ const AttendanceView = () => {
         endBreak,
         queuedCount,
         clockSkewMinutes,
+        status,
+        attendanceKnown,
+        refresh,
     } = useAttendance(appUser ?? undefined);
     const { toast, showToast, hideToast } = useToast();
     // Tocar el nombre abre el cajón de perfil (el mismo que el manager); el fichaje va en su botón
@@ -45,6 +49,10 @@ const AttendanceView = () => {
         [mergedList, leaveToday],
     );
     const names = useMemo(() => new Map(mergedList.map(i => [i.id, i.name])), [mergedList]);
+
+    // Sin haber leído los fichajes de hoy nadie está «ausente»: ni ceros ni «no ha fichado»
+    const unknown = attendanceKnown === false;
+    const count = (n: number) => (unknown ? '—' : n);
 
     // Handlers. Sin cobertura el fichaje se guarda en el móvil y se envía solo
     // (rollCall.service): aviso informativo, no error.
@@ -100,15 +108,15 @@ const AttendanceView = () => {
                 {/* Stats Cards */}
                 <div className="grid grid-cols-3 gap-3">
                     <div className="bg-green-50 p-3 rounded-2xl border border-green-100 flex flex-col items-center">
-                        <span className="text-2xl font-black text-green-600">{stats.present}</span>
+                        <span className="text-2xl font-black text-green-600">{count(stats.present)}</span>
                         <span className="text-xs font-bold text-green-700 uppercase">{t('tl.attendance.present')}</span>
                     </div>
                     <div className="bg-slate-100 p-3 rounded-2xl border border-slate-200 flex flex-col items-center">
-                        <span className="text-2xl font-black text-slate-500">{stats.absent - onLeaveCount}</span>
+                        <span className="text-2xl font-black text-slate-500">{count(stats.absent - onLeaveCount)}</span>
                         <span className="text-xs font-bold text-slate-500 uppercase">{t('tl.attendance.absent')}</span>
                     </div>
                     <div className="bg-amber-50 p-3 rounded-2xl border border-amber-100 flex flex-col items-center" data-testid="on-leave-count">
-                        <span className="text-2xl font-black text-amber-600">{onLeaveCount}</span>
+                        <span className="text-2xl font-black text-amber-600">{count(onLeaveCount)}</span>
                         <span className="text-xs font-bold text-amber-700 uppercase text-center">{t('comms.on_leave')}</span>
                     </div>
                 </div>
@@ -129,6 +137,9 @@ const AttendanceView = () => {
 
             {/* List */}
             <div className="px-4 mt-6 space-y-3">
+                {status === 'stale' && (unknown
+                    ? <CouldNotLoad title={t('tl.attendance.unknown')} onRetry={refresh} />
+                    : <SavedCopyNotice onRetry={refresh} />)}
                 {mergedList.map(item => {
                     const leave = !item.isPresent ? leaveToday.get(item.id) : undefined;
                     return (
@@ -163,7 +174,7 @@ const AttendanceView = () => {
                                 <span className="block text-xs font-semibold text-slate-400">
                                     {item.attendanceRecord?.check_in
                                         ? t('tl.attendance.in_at', { time: formatNZTime(item.attendanceRecord.check_in) })
-                                        : t('tl.attendance.not_checked_in')
+                                        : !unknown && t('tl.attendance.not_checked_in')
                                     }
                                 </span>
                                 {item.onBreak && item.attendanceRecord?.break_start && (
@@ -240,14 +251,15 @@ const AttendanceView = () => {
                     );
                 })}
 
-                {mergedList.length === 0 && !loading && (
+                {status === 'failed' && <CouldNotLoad onRetry={refresh} />}
+                {mergedList.length === 0 && !loading && status !== 'failed' && (
                     <div className="text-center py-12 text-slate-400">
                         <span aria-hidden="true" className="material-symbols-outlined text-4xl mb-2">group_off</span>
                         <p>{t('tl.attendance.empty')}</p>
                     </div>
                 )}
 
-                <MyLeaveRequests items={myLeave.items} names={names} />
+                <MyLeaveRequests items={myLeave.items} names={names} failed={myLeave.failed} onRetry={myLeave.refetch} />
             </div>
 
             {leaveFor && appUser?.orchard_id && (

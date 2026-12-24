@@ -189,6 +189,25 @@ describe('payrollRepository.fetchPickerNames', () => {
     });
 });
 
+// Un fallo no es «sin cubetas» ni «Unknown»
+describe('payrollRepository: reads that fail', () => {
+    beforeEach(() => mockSupabase.from.mockReset());
+
+    it('names: throws', async () => {
+        mockSupabase.from.mockReturnValue(makeQueryBuilder({ data: null, error: { message: '500' } }));
+        await expect(payrollRepository.fetchPickerNames(['p1'])).rejects.toMatchObject({ message: '500' });
+    });
+
+    it('the day of people: shifts throw; buckets come as null, not as none', async () => {
+        const builder = (data: unknown, error: unknown = null) => ({ ...makeQueryBuilder({ data, error }), gte: vi.fn().mockReturnThis(), lte: vi.fn().mockReturnThis() });
+        const failing = { table: 'bucket_records' };
+        mockSupabase.from.mockImplementation((table: string) => (table === failing.table ? builder(null, { message: '500' }) : builder([])));
+        expect(await payrollRepository.fetchDayOfPeople(['p1'], '2026-04-10', 'a', 'b')).toEqual({ shifts: [], buckets: null });
+        failing.table = 'daily_attendance';
+        await expect(payrollRepository.fetchDayOfPeople(['p1'], '2026-04-10', 'a', 'b')).rejects.toMatchObject({ message: '500' });
+    });
+});
+
 // money-4: la exportación necesita el código también de quien ya no está activo
 describe('payrollRepository.fetchPickerCodes', () => {
     it('id → código de empleado, sin filtrar por estado; sin ids no pregunta', async () => {

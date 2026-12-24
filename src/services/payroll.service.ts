@@ -41,16 +41,18 @@ export type { PickerBreakdown, PayrollResult, TimesheetEntry, DailyTimesheetReco
  */
 async function computeDayOfPeople(pickerIds: string[], date: string, minWage: number = PAY_RULES.minWageFloor) {
   // Limites del dia NZ con el desfase de cada extremo (el dia del cambio de hora difieren)
-  const [{ shifts, buckets }, { rates, orchardFallbacks, companyMinWage }, contracts] = await Promise.all([
+  const [{ shifts, buckets }, priced, contracts] = await Promise.all([
     payrollRepository.fetchDayOfPeople(pickerIds, date, nzMidnight(date), nzEndOfDay(date)),
     // Precio de ESE día de cada variedad y huerto (piece_rates)
-    pieceRatesRepository.loadForPay(date, date)
-      .catch(() => ({ rates: [], orchardFallbacks: {} as Record<string, number>, companyMinWage: 0 })),
+    pieceRatesRepository.loadForPay(date, date).catch(() => null),
     payrollRepository.fetchContractRates(pickerIds).catch(e => {
       logger.warn('[Payroll] contracts not readable: the daily sheet uses the minimum wage', e);
       return new Map<string, ContractRate[]>();
     }),
   ]);
+  const { rates, orchardFallbacks, companyMinWage } = priced ?? { rates: [], orchardFallbacks: {} as Record<string, number>, companyMinWage: 0 };
+  // Las horas salen de los tramos; el dinero del día, solo con sus cubetas y precios
+  const moneyKnown = !!buckets && !!priced;
   const floor = Math.max(minWage, companyMinWage || 0, PAY_RULES.minWageFloor);
   const holiday = isNZPublicHoliday(date);
   const byPicker = new Map<string, { day: PayDay | undefined; segHours: Map<string, number> }>();
@@ -59,7 +61,7 @@ async function computeDayOfPeople(pickerIds: string[], date: string, minWage: nu
       .sort((a, b) => (a.check_in ?? '').localeCompare(b.check_in ?? ''));
     const [range] = payForRange({
       attendance: closed.map(s => ({ pickerId: id, date, orchardId: s.orchard_id, checkIn: s.check_in, checkOut: s.check_out, breakStart: s.break_start, breakMinutes: s.break_minutes, corrected: correctionCovers(s.corrected_at, s.check_out) })),
-      buckets: buckets.filter(b => b.picker_id === id).map(b => ({
+      buckets: (buckets ?? []).filter(b => b.picker_id === id).map(b => ({
         pickerId: id, scannedAt: b.scanned_at, qualityGrade: b.quality_grade, orchardId: b.orchard_id, variety: b.variety,
         pieceRate: pieceRateOn(rates, b.orchard_id, b.variety, nzDateOf(b.scanned_at), orchardFallbacks[b.orchard_id ?? ''] ?? 6.5),
       })),
@@ -70,7 +72,7 @@ async function computeDayOfPeople(pickerIds: string[], date: string, minWage: nu
     const day = range?.dayDetails.find(d => d.date === date);
     // Horas de cada tramo = su parte de las horas pagables del día
     const segHours = splitDayHoursBySegment(closed.map(s => s.id), day);
-    byPicker.set(id, { day, segHours });
+    byPicker.set(id, { day: moneyKnown ? day : undefined, segHours });
   }
   return byPicker;
 }
@@ -101,6 +103,8 @@ async function serverDaysOf(result: Promise<PayrollResult>, date: string): Promi
  * - sin servidor (o sin esa persona), el cálculo local con lo que se pueda
  *   leer: para un manager, solo este huerto (el reparto de un día partido
  *   sale aproximado, nunca se rompe).
+ * Lanza si no se pueden leer los fichajes o los nombres: vacío se enseñaba
+ * como «todas aprobadas».
  */
 async function timesheetsOf(
   orchardId: string,
@@ -114,7 +118,7 @@ async function timesheetsOf(
 
   if (error) {
     logger.error('[Payroll] Error fetching timesheets:', error);
-    return [];
+    throw error;
   }
 
   const pickerIds = [...new Set(attendance.map(a => a.picker_id))];
@@ -312,6 +316,8 @@ export const payrollService = {
    * Generar timesheet diario completo para firma de fin de dia.
    * Agrega: horas trabajadas (attendance), buckets escaneados, grades de calidad,
    * piece rate vs hourly, y total earnings.
+   * Se firma: si no se pueden leer las cubetas o los precios no sale (con 0
+   * cubetas o el precio de reserva sería falsa).
    */
   async generateDailyTimesheet(
     orchardId: string,
@@ -344,19 +350,21 @@ export const payrollService = {
         .lte('scanned_at', endISO)
         .order('id')
         .range(from, to)
-    ).catch(() => [] as DayBucket[]);
+    );
 
     // 3. Obtener settings (piece_rate, min_wage_rate) y precios por variedad
-    const { data: settings } = await supabase
+    const { data: settings, error: settingsError } = await supabase
       .from('harvest_settings')
       .select('piece_rate, min_wage_rate')
       .eq('orchard_id', orchardId)
       .single();
+    // PGRST116: el huerto no tiene ajustes guardados
+    if (settingsError && settingsError.code !== 'PGRST116') throw settingsError;
 
     const storedPieceRate = Number(settings?.piece_rate ?? 6.5);
     const minWageRate = settings?.min_wage_rate ?? PAY_RULES.minWageFloor;
     // Precio de ESE día (piece_rates): cambiarlo hoy no reescribe la hoja de ayer
-    const dayRates = await pieceRatesRepository.loadRange(targetDate, targetDate).catch(() => []);
+    const dayRates = await pieceRatesRepository.loadRange(targetDate, targetDate);
     const pieceRate = pieceRateOn(dayRates, orchardId, null, targetDate, storedPieceRate);
     const rateOf = (b: DayBucket) =>
       pieceRateOn(dayRates, b.orchard_id, b.variety, nzDateOf(b.scanned_at), b.orchard_id === orchardId ? storedPieceRate : pieceRate);

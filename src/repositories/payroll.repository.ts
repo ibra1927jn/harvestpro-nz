@@ -80,6 +80,7 @@ export const payrollRepository = {
     /**
      * Todo lo de un día de estas personas en CUALQUIER huerto (tramos y
      * cubetas): las horas y el complemento se calculan con el día entero.
+     * Lanza sin los tramos; buckets null = no se han podido leer (no es «ninguna»).
      */
     async fetchDayOfPeople(pickerIds: string[], date: string, dayStartIso: string, dayEndIso: string) {
         if (pickerIds.length === 0) return { shifts: [], buckets: [] };
@@ -96,7 +97,7 @@ export const payrollRepository = {
                     .is('deleted_at', null)
                     .order('id')
                     .range(from, to),
-            ).catch(() => []),
+            ),
             fetchInChunks(pickerIds, (ids, from, to) =>
                 supabase
                     .from('bucket_records')
@@ -107,11 +108,11 @@ export const payrollRepository = {
                     .lte('scanned_at', dayEndIso)
                     .order('id')
                     .range(from, to),
-            ).catch(() => []),
+            ).catch(() => null),
         ]);
         return {
             shifts: (shifts || []) as { id: string; picker_id: string; orchard_id: string | null; check_in: string | null; check_out: string | null; break_start: string | null; break_minutes: number | null; corrected_at: string | null }[],
-            buckets: (buckets || []) as { picker_id: string; orchard_id: string | null; variety: string | null; scanned_at: string; quality_grade: string | null }[],
+            buckets: buckets as { picker_id: string; orchard_id: string | null; variety: string | null; scanned_at: string; quality_grade: string | null }[] | null,
         };
     },
 
@@ -135,12 +136,12 @@ export const payrollRepository = {
         return byPerson;
     },
 
-    /** Fetch picker names by IDs */
+    /** Fetch picker names by IDs. Lanza: aprobar horas de «Unknown» no sirve */
     async fetchPickerNames(pickerIds: string[]): Promise<Record<string, string>> {
         if (pickerIds.length === 0) return {};
         const data = await fetchInChunks(pickerIds, (ids, from, to) =>
             supabase.from('pickers').select('id, name').in('id', ids).order('id').range(from, to),
-        ).catch(() => [] as { id: string; name: string }[]);
+        );
         return Object.fromEntries(data.map(p => [p.id, p.name]));
     },
 

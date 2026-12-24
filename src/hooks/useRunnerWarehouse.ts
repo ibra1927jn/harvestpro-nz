@@ -24,6 +24,7 @@ import {
     type BinInventory,
     type TransportRequest,
 } from '@/services/logistics-dept.service';
+import { savedCopyAt } from '@/services/savedCopy';
 import { safeUUID } from '@/utils/uuid';
 import { logger } from '@/utils/logger';
 
@@ -70,18 +71,21 @@ export function useRunnerWarehouse() {
     const [loading, setLoading] = useState(true);
     /** La última carga falló: lo que se ve es lo último que se pudo leer */
     const [loadFailed, setLoadFailed] = useState(false);
+    /** ¿Se han leído alguna vez? Vacío sin leer no es «no hay» */
+    const [binsRead, setBinsRead] = useState(false);
+    const [requestsRead, setRequestsRead] = useState(false);
 
     const reload = useCallback(async () => {
         if (!orchardId) { setLoading(false); return; }
         // Sin cobertura se queda lo último que se vio: vaciar la lista parecería
         // que no hay bins ni solicitudes
         const results = await Promise.allSettled([
-            fetchBinInventory(orchardId).then(setBins),
-            fetchTransportRequests(orchardId).then(setRequests),
+            fetchBinInventory(orchardId).then(b => { setBins(b); setBinsRead(true); }),
+            fetchTransportRequests(orchardId).then(r => { setRequests(r); setRequestsRead(true); }),
         ]);
         const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
         if (failed.length > 0) logger.warn('[RunnerWarehouse] reload failed', failed.map(f => f.reason));
-        setLoadFailed(failed.length > 0);
+        setLoadFailed(failed.length > 0 || !!savedCopyAt('bins', 'transport_requests'));
         setLoading(false);
     }, [orchardId]);
 
@@ -100,7 +104,7 @@ export function useRunnerWarehouse() {
         const flush = () => {
             timer = null;
             fetchTransportRequests(orchardId)
-                .then(setRequests)
+                .then(r => { setRequests(r); setRequestsRead(true); })
                 .catch(e => logger.warn('[RunnerWarehouse] realtime refresh failed', e));
         };
         const channel = supabase
@@ -162,5 +166,6 @@ export function useRunnerWarehouse() {
         setRequests(prev => prev.map(r => r.id === request.id ? { ...r, status: 'cancelled' } : r));
     }, [userId]);
 
-    return { bins, zones, myRequests, loading, loadFailed, reload, requestPickup, cancelMine };
+    const statusOf = (read: boolean) => (read ? 'ok' : loading ? 'loading' : loadFailed ? 'failed' : 'ok');
+    return { bins, zones, myRequests, loading, loadFailed, binsStatus: statusOf(binsRead), requestsStatus: statusOf(requestsRead), reload, requestPickup, cancelMine };
 }

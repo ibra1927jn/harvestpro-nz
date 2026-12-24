@@ -152,20 +152,21 @@ describe('fetchTimesheets — hours from the single pay calculation', () => {
         expect(row).toMatchObject({ hours_worked: 0, requires_review: true, picker_name: 'Unknown', break_minutes: 30 });
     });
 
-    it('repository error returns no rows', async () => {
+    // Vacío se enseñaba como «todas aprobadas»
+    it('repository error: fails, it is not a day without timesheets', async () => {
         repo.fetchTimesheetAttendance.mockResolvedValue({ data: [], error: { message: 'rls' } });
-        expect(await payrollService.fetchTimesheets('A', '2026-10-12')).toEqual([]);
+        await expect(payrollService.fetchTimesheets('A', '2026-10-12')).rejects.toMatchObject({ message: 'rls' });
     });
 });
 
 // Auditoría 23-10 (A4): la hoja diaria de un día pasado no cambia al cambiar el precio hoy
 describe('daily timesheet uses the price of THAT day', () => {
     const t = (date: string, hhmm: string) => `${date}T${hhmm}:00+13:00`;
-    function table(data: unknown) {
+    function table(data: unknown, error: unknown = null) {
         const q: Record<string, unknown> = {};
         for (const m of ['select', 'eq', 'is', 'gte', 'lte', 'order', 'range']) q[m] = vi.fn(() => q);
-        q.single = vi.fn(() => Promise.resolve({ data, error: null }));
-        q.then = (ok?: (v: unknown) => unknown) => Promise.resolve({ data, error: null }).then(ok);
+        q.single = vi.fn(() => Promise.resolve({ data, error }));
+        q.then = (ok?: (v: unknown) => unknown) => Promise.resolve({ data, error }).then(ok);
         return q;
     }
 
@@ -232,6 +233,46 @@ describe('daily timesheet uses the price of THAT day', () => {
         from.mockRestore();
         expect(repo.invokeCalculatePayroll).toHaveBeenCalledWith('A', d, d);
         expect(rec).toMatchObject({ piece_earnings: 50, top_up: 33.54, is_below_minimum: true });
+    });
+
+    // La hoja del día se firma: con 0 cubetas o a otro precio sería falsa
+    it.each([
+        ['the buckets', 'bucket_records', { message: '500' }],
+        ['the prices of the orchard', 'harvest_settings', { message: '500', code: '' }],
+        ['the prices of the day', null, null],
+    ])('no daily sheet when %s cannot be read', async (_what, failing, error) => {
+        const d = '2026-10-13';
+        const shift = { id: 's1', picker_id: 'p1', orchard_id: 'A', check_in: t(d, '07:00'), check_out: t(d, '11:00'), break_start: null, break_minutes: null };
+        repo.fetchTimesheetAttendance.mockResolvedValue({ data: [{ ...shift, date: d, verified_by: null, updated_at: 'u' }], error: null });
+        repo.fetchPickerNames.mockResolvedValue({ p1: 'Ana' });
+        repo.fetchDayOfPeople.mockResolvedValue({ shifts: [shift], buckets: [] });
+        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 5 } });
+        if (failing) rates.loadRange.mockResolvedValue([]); else rates.loadRange.mockRejectedValue(new Error('500'));
+        repo.invokeCalculatePayroll.mockRejectedValue(new Error('offline'));
+        const from = vi.spyOn(supabase, 'from').mockImplementation(((name: string) => name === failing
+            ? table(null, error)
+            : table(name === 'harvest_settings' ? { piece_rate: 5, min_wage_rate: 23.95 } : [])) as never);
+        await expect(payrollService.generateDailyTimesheet('A', d)).rejects.toBeTruthy();
+        from.mockRestore();
+    });
+
+    it.each([
+        ['buckets of the whole day', { buckets: null }, false],
+        ['prices of the other orchards', {}, true],
+    ])('%s not read: the top-up uses what this orchard knows, never 0 buckets or a made-up price', async (_what, over, noRates) => {
+        const d = '2026-10-13';
+        const shift = { id: 's1', picker_id: 'p1', orchard_id: 'A', check_in: t(d, '07:00'), check_out: t(d, '11:00'), break_start: null, break_minutes: null };
+        const buckets = Array.from({ length: 10 }, () => ({ picker_id: 'p1', orchard_id: 'A', variety: null, scanned_at: t(d, '08:00'), quality_grade: 'A' }));
+        repo.fetchTimesheetAttendance.mockResolvedValue({ data: [{ ...shift, date: d, verified_by: null, updated_at: 'u' }], error: null });
+        repo.fetchPickerNames.mockResolvedValue({ p1: 'Ana' });
+        repo.fetchDayOfPeople.mockResolvedValue({ shifts: [shift], buckets, ...over });
+        rates.loadRange.mockResolvedValue([{ orchardId: 'A', variety: null, effectiveDate: '2026-10-01', pieceRate: 5 }]);
+        if (noRates) rates.loadForPay.mockRejectedValue(new Error('500')); else rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 5 } });
+        repo.invokeCalculatePayroll.mockRejectedValue(new Error('offline'));
+        const from = vi.spyOn(supabase, 'from').mockImplementation(((name: string) => table(name === 'harvest_settings' ? { piece_rate: 5, min_wage_rate: 23.95 } : buckets)) as never);
+        const [rec] = await payrollService.generateDailyTimesheet('A', d);
+        from.mockRestore();
+        expect(rec).toMatchObject({ hours_worked: 4, piece_earnings: 50, top_up: 45.8 });
     });
 
     it.each([

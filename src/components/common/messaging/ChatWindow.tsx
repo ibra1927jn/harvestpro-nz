@@ -17,6 +17,7 @@ import {
 import { useVoiceRecorder, type VoiceRecording } from '@/hooks/useVoiceRecorder';
 import ChatAttachmentView from './ChatAttachmentView';
 import type { ReactionSummary } from '@/services/chat-reactions.logic';
+import { CouldNotLoad, SavedCopyNotice } from '../LoadState';
 
 /** Mantener pulsado el micrófono al menos esto = grabar mientras se pulsa y enviar al soltar */
 export const HOLD_TO_RECORD_MS = 400;
@@ -56,11 +57,14 @@ interface Props {
     /** Mensaje enviado */
     onSent?: () => void;
     onBack: () => void;
+    /** Mensajes aún cargando, o que no se han podido leer; sin valor = leídos */
+    history?: 'loading' | 'failed';
+    onReload?: () => unknown;
 }
 
 const ChatWindow: React.FC<Props> = ({
     selectedChat, messages, appUserId, userNameMap, isSending, onSend, onSendAttachment, onOpenInfo, onRetry,
-    reactions = {}, onToggleReaction, typingUserIds = [], onTyping, onSent, onBack,
+    reactions = {}, onToggleReaction, typingUserIds = [], onTyping, onSent, onBack, history, onReload,
 }) => {
     const { t } = useTranslation();
     const [newMessage, setNewMessage] = useState('');
@@ -254,9 +258,14 @@ const ChatWindow: React.FC<Props> = ({
                 </button>
             </header>
 
+            {history === 'failed' && messages.length > 0 && <SavedCopyNotice onRetry={onReload} className="mx-3 mt-2" />}
             {/* Message Stream */}
             <div ref={streamRef} className="flex-1 overflow-y-auto px-5 py-4 no-scrollbar chat-bg-pattern">
-                {messages.length === 0 ? (
+                {messages.length === 0 && history === 'failed' ? (
+                    <CouldNotLoad onRetry={onReload} compact={false} />
+                ) : messages.length === 0 && history === 'loading' ? (
+                    <p role="status" className="py-16 text-center text-sm text-slate-400">{t('common.loading')}</p>
+                ) : messages.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-full text-center px-6">
                         <div className="size-24 rounded-3xl bg-white/80 backdrop-blur-sm shadow-lg flex items-center justify-center mb-5">
                             <span aria-hidden="true" className="material-symbols-outlined text-5xl text-indigo-300">waving_hand</span>

@@ -21,6 +21,8 @@ import Toast from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import { selectTeamOf } from '@/services/harvestMetrics/roster';
 import { selectTeamRowAssignments } from '@/services/harvestMetrics/rowTeams';
+import { useOrchardLoad } from '@/hooks/useOrchardLoad';
+import { isUnread, NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
 
 const TARGET_BUCKETS_PER_ROW = 60;
 
@@ -29,7 +31,7 @@ const TasksView = () => {
     // Confirmación al asignar fila (el modal se cierra; los errores los enseña el modal)
     const { toast, showToast, hideToast } = useToast();
     const { appUser } = useAuth();
-    const { rowAssignments, bucketRecords, moveTeamToRow, crew, settings } = useHarvest();
+    const { rowAssignments, bucketRecords, moveTeamToRow, crew, settings, orchardBlocks } = useHarvest();
     const { broadcasts } = useMessaging();
     // Fila preseleccionada al abrir el modal desde el mapa (null = sin preselección)
     const [assignRowNumber, setAssignRowNumber] = useState<number | null>(null);
@@ -41,6 +43,16 @@ const TasksView = () => {
         () => selectTeamRowAssignments(rowAssignments ?? [], crew, appUser?.id),
         [rowAssignments, crew, appUser?.id],
     );
+
+    // Sin leer: ni «0 filas» en el mapa ni «no tienes filas, toca para asignar»
+    const teamLoad = useOrchardLoad('team');
+    const rowsLoad = useOrchardLoad('rows');
+    const blocksLoad = useOrchardLoad('blocks');
+    const noMap = isUnread(blocksLoad.status) && !orchardBlocks?.length;
+    // Las filas de mi equipo salen de las filas y de quién es mi equipo
+    const listStatus = isUnread(teamLoad.status) && crew.length === 0 ? teamLoad.status : rowsLoad.status;
+    const noRows = isUnread(listStatus) && teamAssignments.length === 0;
+    const savedCopy = !(noMap && noRows) && [teamLoad, rowsLoad, blocksLoad].some(l => l.status === 'failed' || l.status === 'stale');
 
     // Obtener última alerta REAL (Filtrar por prioridad alta/urgente, rol manager y ventana de 12h)
     const latestAlert = useMemo(() => {
@@ -79,7 +91,10 @@ const TasksView = () => {
         status: p.status === 'active' ? 'Active' : p.status === 'break' ? 'Break' : 'Off Duty'
     }));
 
+    // Sin haber leído las filas, la ventana diría que el manager no ha asignado ninguna
+    const rowsUnknown = isUnread(rowsLoad.status) && allowedRows.length === 0;
     const openAssign = (rowNumber: number | null = null) => {
+        if (rowsUnknown) return;
         setAssignRowNumber(rowNumber);
         setIsModalOpen(true);
     };
@@ -91,6 +106,7 @@ const TasksView = () => {
                 OrchardMapView trae pt-14 (hueco para la barra de modos del manager,
                 que aquí no existe): se compensa para no dejar un vacío bajo la cabecera. */}
             <ComponentErrorBoundary componentName="Tactical Map">
+                {noMap ? <NotReadYet status={blocksLoad.status} onRetry={blocksLoad.retry} /> : (
                 <div className="-mt-10">
                 <OrchardMapView
                     crew={crew}
@@ -100,10 +116,12 @@ const TasksView = () => {
                     highlightTeamLeaderId={appUser?.id}
                 />
                 </div>
+                )}
             </ComponentErrorBoundary>
 
             {/* CONTENIDO */}
             <div className="px-4 space-y-5">
+                {savedCopy && <SavedCopyNotice onRetry={teamLoad.retry} />}
                 {/* Recorrido de filas de mi equipo */}
                 {appUser?.id && <RowHistory teamLeaderId={appUser.id} title={t('tl.tasks.my_rows')} />}
 
@@ -131,13 +149,14 @@ const TasksView = () => {
                         </h3>
                         <button
                             onClick={() => openAssign()}
-                            className="text-primary-vibrant text-xs font-bold uppercase flex items-center gap-1 bg-white border border-border-light px-3 py-1.5 rounded-lg shadow-sm active:scale-95 transition-transform"
+                            disabled={rowsUnknown}
+                            className="disabled:opacity-50 text-primary-vibrant text-xs font-bold uppercase flex items-center gap-1 bg-white border border-border-light px-3 py-1.5 rounded-lg shadow-sm active:scale-95 transition-transform"
                         >
                             <span aria-hidden="true" className="material-symbols-outlined text-sm">add</span> {t('tl.tasks.assign')}
                         </button>
                     </div>
 
-                    {teamAssignments.length > 0 ? (
+                    {noRows ? <NotReadYet status={listStatus} onRetry={rowsLoad.retry} /> : teamAssignments.length > 0 ? (
                         <div className="space-y-3">
                             {teamAssignments.map((assignment) => {
                                 const progress = getRowProgress(assignment.row_number);
@@ -158,7 +177,7 @@ const TasksView = () => {
                                                 </div>
                                             </div>
                                             <div className="flex flex-col items-end">
-                                                <span className="text-xs font-bold text-text-main">{Math.round(progress)}%</span>
+                                                <span className="text-xs font-bold text-text-main">{isUnread(teamLoad.status) ? '—' : `${Math.round(progress)}%`}</span>
                                             </div>
                                         </div>
                                         <div className="w-full bg-background-light rounded-full h-2.5 overflow-hidden">

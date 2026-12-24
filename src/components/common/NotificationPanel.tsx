@@ -14,6 +14,7 @@ import { relativeTime } from '@/i18n/relativeTime';
 import { useQcAlerts } from '@/hooks/useQcAlerts';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { gradeLongLabel } from '@/components/views/qc/gradeLabel';
+import { CouldNotLoad, SavedCopyNotice } from './LoadState';
 
 export interface AppNotification {
     id: string;
@@ -34,7 +35,7 @@ interface NotificationPanelProps {
 
 const NotificationPanel: React.FC<NotificationPanelProps> = ({ onViewAll, onClose }) => {
     const { t } = useTranslation();
-    const { broadcasts, unreadCount, acknowledgeBroadcast } = useMessaging();
+    const { broadcasts, unreadCount, acknowledgeBroadcast, loadFailed, refreshMessages } = useMessaging();
     const { appUser } = useAuth();
     const panelRef = useRef<HTMLDivElement>(null);
     const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -42,6 +43,10 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onViewAll, onClos
     const qc = useQcAlerts();
     const openPickerProfile = useHarvestStore(s => s.openPickerProfile);
     const qcItems = qc.alerts.slice(0, 5);
+    // Sin haber podido leer los avisos no se dice «todo listo»
+    const failed = !!loadFailed?.alerts || qc.status === 'failed';
+    const nothingToShow = qcItems.length === 0 && !broadcasts?.length;
+    const reload = () => { qc.reload(); return refreshMessages(); };
 
     // Build notification feed from broadcasts + system alerts
     useEffect(() => {
@@ -164,6 +169,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onViewAll, onClos
 
             {/* Notification list */}
             <div className="max-h-64 overflow-y-auto">
+                {failed && (nothingToShow ? <CouldNotLoad onRetry={reload} /> : <SavedCopyNotice onRetry={reload} className="m-2" />)}
                 {qcItems.map(alert => {
                     const unseen = !qc.seen.has(alert.id);
                     const criteria = alert.badCriteria.map(k => t(`qc.crit.${k}`)).join(', ');
@@ -191,7 +197,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onViewAll, onClos
                         </button>
                     );
                 })}
-                {notifications.filter(n => !(n.id === 'welcome' && qcItems.length > 0)).map(notif => (
+                {notifications.filter(n => !(n.id === 'welcome' && (failed || qcItems.length > 0))).map(notif => (
                     <div key={notif.id}
                         className={`flex items-start gap-3 px-4 py-3 border-b border-slate-50 last:border-0 transition-colors ${!notif.read ? 'bg-blue-50/50' : 'hover:bg-slate-50'}`}
                     >

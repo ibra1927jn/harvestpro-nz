@@ -126,7 +126,8 @@ export const qcService = {
     },
 
     /**
-     * Get inspections for a specific orchard and date
+     * Get inspections for a specific orchard and date.
+     * Si no se pueden leer lanza: [] significa «no hay inspecciones».
      */
     async getInspections(
         orchardId: string,
@@ -138,13 +139,8 @@ export const qcService = {
         const startISO = nzMidnight(targetDate);
         const endISO = nzEndOfDay(targetDate);
 
-        try {
-            const data = await qcRepository.getByOrchardAndDateRange(orchardId, startISO, endISO);
-            return (data || []) as QCInspection[];
-        } catch (error) {
-            logger.error('[QCService] Failed to fetch inspections:', (error as Error).message);
-            return [];
-        }
+        const data = await qcRepository.getByOrchardAndDateRange(orchardId, startISO, endISO);
+        return (data || []) as QCInspection[];
     },
 
     /**
@@ -164,12 +160,7 @@ export const qcService = {
         pickerId: string,
         limit = 20
     ): Promise<QCInspection[]> {
-        try {
-            const data = await qcRepository.getByPicker(pickerId, limit);
-            return (data || []) as QCInspection[];
-        } catch (error) {
-            logger.error('[QCService] Failed to fetch picker inspections:', (error as Error).message);
-            return [];
-        }
+        const data = await qcRepository.getByPicker(pickerId, limit);
+        return (data || []) as QCInspection[];
     },
 };

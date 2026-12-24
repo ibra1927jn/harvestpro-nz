@@ -10,6 +10,8 @@ import { useTranslation } from '@/i18n';
 import { formatNZD, formatNZDate } from '@/utils/nzFormat';
 import { TeamQualityTodayCard } from './TeamQualityTodayCard';
 import { useTodayPieceRate, rowOfTeam } from '@/hooks/useTodayPieceRate';
+import { useOrchardLoad } from '@/hooks/useOrchardLoad';
+import { isUnread, NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
 
 const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
     const { t } = useTranslation();
@@ -32,7 +34,7 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
 
     // Precio por cubeta de HOY de la variedad de la fila de mi equipo (o el general
     // de hoy); cambia sin recargar cuando el manager lo fija (realtime de piece_rates)
-    const { rate: pieceRateToday, variety: rateVariety } = useTodayPieceRate(rowOfTeam(rowAssignments, appUser?.id));
+    const { rate: pieceRateToday, variety: rateVariety, known: priceKnown } = useTodayPieceRate(rowOfTeam(rowAssignments, appUser?.id));
 
     // 2. Safety Status (Real Monitor)
     const safetyIssuePicker = crew.find(p => p.status === 'suspended' || p.status === 'issue');
@@ -43,10 +45,15 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
     const currentAvg = totalCrew > 0 ? (teamBuckets / totalCrew) : 0;
     const progressPercent = Math.min((currentAvg / dailyGoalPerPicker) * 100, 100);
 
+    // Sin leer (o leyéndose aún) no hay cifras: «—», no 0 ni las que dejó guardadas otro día la cuadrilla del móvil
+    const { status, retry } = useOrchardLoad('team');
+    const noFigures = isUnread(status);
+    const unread = noFigures && crew.length === 0;
+
     const cards = [
-        { label: t('tl.home.buckets'), value: teamBuckets, icon: 'shopping_basket', color: 'primary' },
-        { label: t('tl.home.pay_est'), value: formatNZD(teamPay, 0), icon: 'payments', color: 'text-main' },
-        { label: t('tl.home.tons'), value: stats.tons.toFixed(1), icon: 'scale', color: 'text-main' },
+        { label: t('tl.home.buckets'), value: noFigures ? '—' : teamBuckets, icon: 'shopping_basket', color: 'primary' },
+        { label: t('tl.home.pay_est'), value: noFigures || !priceKnown ? '—' : formatNZD(teamPay, 0), icon: 'payments', color: 'text-main' },
+        { label: t('tl.home.tons'), value: noFigures ? '—' : stats.tons.toFixed(1), icon: 'scale', color: 'text-main' },
     ];
 
     const rankedCrew = useMemo(() => {
@@ -89,7 +96,9 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
                 </div>
             </div>
 
+            {unread ? <NotReadYet status={status} onRetry={retry} /> : (
             <div className="px-5 mt-6 space-y-6">
+                {(status === 'failed' || status === 'stale') && <SavedCopyNotice onRetry={retry} />}
                 {/* 1. SAFETY MONITOR (REAL DATA) */}
                 <div
                     onClick={() => onNavigate && onNavigate('team')}
@@ -130,14 +139,14 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
                                 {t('tl.home.bkt_per_hr', { n: settings?.min_buckets_per_hour || 3.6 })}
                             </p>
                             <p className="text-[11px] font-semibold text-slate-500" data-testid="tl-price-today">
-                                {t('tl.piece_rate')}: {t('tl.per_bin', { amount: formatNZD(pieceRateToday) })}{rateVariety ? ` · ${rateVariety}` : ''}
+                                {t('tl.piece_rate')}: {t('tl.per_bin', { amount: priceKnown ? formatNZD(pieceRateToday) : '—' })}{rateVariety ? ` · ${rateVariety}` : ''}
                             </p>
                         </div>
                     </div>
                     <div className="bg-white/80 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm transition-all duration-300 group-hover:shadow-md group-hover:border-slate-200">
                         <div className="flex justify-between text-sm font-bold text-slate-500 mb-3">
                             <span>{t('tl.home.daily_progress')}</span>
-                            <span className="text-slate-800">{Math.round(progressPercent)}%</span>
+                            <span className="text-slate-800">{noFigures ? '—' : `${Math.round(progressPercent)}%`}</span>
                         </div>
                         <div className="w-full bg-slate-100 rounded-full h-3.5 overflow-hidden border border-slate-200/50 shadow-inner">
                             <div
@@ -147,9 +156,11 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
                                 {/* Shimmer effect overlay */}
                             </div>
                         </div>
-                        <p className="text-center text-[11px] text-slate-500 font-medium mt-4 tracking-wide">
-                            {progressPercent < 50 ? t('tl.home.pace_slow') : t('tl.home.pace_good')}
-                        </p>
+                        {!noFigures && (
+                            <p className="text-center text-[11px] text-slate-500 font-medium mt-4 tracking-wide">
+                                {progressPercent < 50 ? t('tl.home.pace_slow') : t('tl.home.pace_good')}
+                            </p>
+                        )}
                     </div>
                 </div>
 
@@ -213,7 +224,7 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
                                 </div>
                                 <div className="text-right">
                                     <span className="block text-2xl font-black text-slate-800 leading-none">
-                                        {picker.total_buckets_today || 0}
+                                        {noFigures ? '—' : picker.total_buckets_today || 0}
                                     </span>
                                     <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1 block">{t('tl.home.buckets')}</span>
                                 </div>
@@ -222,6 +233,7 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
                     </div>
                 </section>
             </div>
+            )}
             {accountOpen && (
                 <Suspense fallback={null}>
                     <AccountSheet onClose={() => setAccountOpen(false)} />

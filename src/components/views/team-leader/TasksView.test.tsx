@@ -32,6 +32,7 @@ vi.mock('@/stores/useHarvestStore', () => {
         settings: { min_buckets_per_hour: 4 },
         orchard: { id: 'o1', name: 'Sunrise' },
         moveTeamToRow: mockMoveTeamToRow,
+        loadState: { team: 'ok', rows: 'ok', blocks: 'ok' },
     };
     return {
         useHarvestStore: (selector?: (st: typeof state) => unknown) => (selector ? selector(state) : state),

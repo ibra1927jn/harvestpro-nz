@@ -45,7 +45,7 @@ interface RowHistoryProps {
 export default function RowHistory({ teamLeaderId, title }: RowHistoryProps) {
     const { t } = useTranslation();
     const [period, setPeriod] = useState<RowHistoryPeriod>('today');
-    const { teams, loading, error } = useRowHistory(period, teamLeaderId);
+    const { teams, loading, error, reload } = useRowHistory(period, teamLeaderId);
 
     return (
         <section className="rounded-2xl border border-border-light bg-white p-4" data-testid="row-history">
@@ -67,7 +67,12 @@ export default function RowHistory({ teamLeaderId, title }: RowHistoryProps) {
                 </div>
             </div>
 
-            {error && <p className="text-xs text-amber-700">{error}</p>}
+            {error && (
+                <p className="text-xs text-amber-700">
+                    {error}
+                    <button type="button" onClick={() => void reload()} className="min-h-11 px-3 font-bold underline">{t('common.retry')}</button>
+                </p>
+            )}
             {!error && !loading && teams.length === 0 && (
                 <p className="text-xs text-text-muted">{period === 'today' ? t('rowHistory.none_today') : t('rowHistory.none_week')}</p>
             )}

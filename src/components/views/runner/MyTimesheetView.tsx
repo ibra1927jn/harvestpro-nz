@@ -8,15 +8,17 @@
  *   - «Pedir corrección»: mensaje al manager del huerto con lo que propone la
  *     persona; nadie se corrige a sí mismo.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/i18n';
 import { myTimesheetService, payWeekAt, type MyShift } from '@/services/my-timesheet.service';
 import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
+import { savedCopyAt } from '@/services/savedCopy';
 import { logger } from '@/utils/logger';
 import { useToast } from '@/hooks/useToast';
 import Toast from '@/components/ui/Toast';
 import EmptyState from '@/components/ui/EmptyState';
+import { SavedCopyNotice } from '@/components/common/LoadState';
 
 const STATUS_STYLE: Record<MyShift['status'], { key: string; className: string; icon: string }> = {
     open: { key: 'runner.myts.status_open', className: 'bg-emerald-50 text-emerald-700 border-emerald-100', icon: 'radio_button_checked' },
@@ -105,26 +107,33 @@ const MyTimesheetView: React.FC = () => {
     const [shifts, setShifts] = useState<MyShift[]>([]);
     const [loading, setLoading] = useState(true);
     const [failed, setFailed] = useState(false);
+    const [fromCopy, setFromCopy] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
 
     const week = useMemo(() => payWeekAt(weekOffset), [weekOffset]);
 
+    // Solo cuenta la última petición: la de otra semana puede llegar tarde
+    const request = useRef(0);
     const load = useCallback(async () => {
         if (!appUser?.id) return;
+        const mine = ++request.current;
         setLoading(true);
         setFailed(false);
         try {
-            setShifts(await myTimesheetService.fetchMyShifts(appUser.id, week.start, week.end));
+            const list = await myTimesheetService.fetchMyShifts(appUser.id, week.start, week.end);
+            if (mine === request.current) { setShifts(list); setFromCopy(!!savedCopyAt('daily_attendance')); }
         } catch (e) {
             logger.error('[MyTimesheet] load failed', e);
-            setFailed(true);
+            if (mine === request.current) setFailed(true);
         } finally {
-            setLoading(false);
+            if (mine === request.current) setLoading(false);
         }
     }, [appUser?.id, week.start, week.end]);
 
     useEffect(() => { void load(); }, [load]);
 
+    // Sin leer la semana no hay «0 horas» (ni las de la semana que se veía antes)
+    const known = !loading && !failed;
     const totalHours = useMemo(() => shifts.reduce((s, x) => s + x.hours, 0), [shifts]);
     const daysWorked = useMemo(() => new Set(shifts.filter(s => s.hours > 0).map(s => s.date)).size, [shifts]);
 
@@ -173,16 +182,18 @@ const MyTimesheetView: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-2 gap-3 mt-4">
                     <div className="rounded-xl bg-slate-50 p-3 text-center">
-                        <p className="text-2xl font-black text-text-main tabular-nums">{fmtHours(totalHours)}</p>
+                        <p className="text-2xl font-black text-text-main tabular-nums">{known ? fmtHours(totalHours) : '—'}</p>
                         <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{t('runner.myts.hours_week')}</p>
                     </div>
                     <div className="rounded-xl bg-slate-50 p-3 text-center">
-                        <p className="text-2xl font-black text-text-main tabular-nums">{daysWorked}</p>
+                        <p className="text-2xl font-black text-text-main tabular-nums">{known ? daysWorked : '—'}</p>
                         <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{t('runner.myts.days_worked')}</p>
                     </div>
                 </div>
                 <p className="text-[11px] text-text-muted mt-3">{t('runner.myts.self_note')}</p>
             </div>
+
+            {known && fromCopy && <SavedCopyNotice onRetry={load} />}
 
             {/* Tramos */}
             {loading ? (

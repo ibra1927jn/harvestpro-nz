@@ -11,7 +11,7 @@ import type { Picker } from '@/types';
 
 const h = vi.hoisted(() => ({
     data: null as unknown as PickerDrawerData,
-    store: { pickerProfileId: 'p1' as string | null, closePickerProfile: vi.fn(), crew: [] as unknown[] },
+    store: { pickerProfileId: 'p1' as string | null, closePickerProfile: vi.fn(), crew: [] as unknown[], loadState: { team: 'ok' } as Record<string, string>, fetchGlobalData: vi.fn() },
 }));
 
 vi.mock('./usePickerDrawerData', () => ({ usePickerDrawerData: () => h.data }));
@@ -23,7 +23,7 @@ vi.mock('@/hooks/useDialogA11y', () => ({ useDialogA11y: () => undefined }));
 // Foto de la cuenta (Mi cuenta): sin Supabase aquí, siempre iniciales
 vi.mock('@/hooks/useAvatarUrl', () => ({ useAvatarSignedUrl: () => null, useUserAvatarUrl: () => null }));
 vi.mock('./PickerDrawerToday', () => ({ default: () => <div>TODAY_PANEL</div> }));
-vi.mock('./PickerDrawerHistory', () => ({ default: () => <div>HISTORY_PANEL</div> }));
+vi.mock('./PickerDrawerHistory', () => ({ default: ({ failed }: { failed?: boolean }) => <div>{failed ? 'HISTORY_FAILED' : 'HISTORY_PANEL'}</div> }));
 vi.mock('../common/picker-profile', () => ({
     QualityRing: ({ score }: { score: number }) => <div>RING {score}</div>,
     RiskBadge: ({ badge }: { badge: { type: string } }) => <div>RISK {badge.type}</div>,
@@ -53,6 +53,7 @@ function setData(over: Partial<PickerDrawerData>): void {
 beforeEach(() => {
     h.store.pickerProfileId = 'p1';
     h.store.closePickerProfile.mockReset();
+    h.store.loadState = { team: 'ok' };
     setData({});
 });
 
@@ -72,6 +73,34 @@ describe('PickerDrawer', () => {
     it('shows "not found" when there is no crew entry, no history and nothing today', () => {
         render(<PickerDrawer />);
         expect(screen.getByText('panel.not_found')).toBeInTheDocument();
+    });
+
+    it('history that could not be read is not "not found"', () => {
+        const reloadHistory = vi.fn();
+        setData({ historyFailed: true, reloadHistory });
+        render(<PickerDrawer />);
+        expect(screen.queryByText('panel.not_found')).toBeNull();
+        expect(screen.getByRole('alert')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /common.retry/ }));
+        expect(reloadHistory).toHaveBeenCalled();
+    });
+
+    it('a person of the crew: history and quality say they could not be read, not "no data"', () => {
+        setData({ picker, historyFailed: true });
+        render(<PickerDrawer />);
+        fireEvent.click(screen.getByText('panel.tabs.history'));
+        expect(screen.getByText('HISTORY_FAILED')).toBeInTheDocument();
+        fireEvent.click(screen.getByText('panel.tabs.quality'));
+        expect(screen.getByTestId('could-not-load')).toBeInTheDocument();
+        expect(screen.queryByText('panel.no_data')).toBeNull();
+    });
+
+    it('today without having read the harvest is not "no scans today"', () => {
+        h.store.loadState = { team: 'failed' };
+        setData({ picker });
+        render(<PickerDrawer />);
+        expect(screen.queryByText('TODAY_PANEL')).toBeNull();
+        expect(screen.getByTestId('could-not-load')).toBeInTheDocument();
     });
 
     it('with scans today but no profile it shows the profile (not "not found"), using the id', () => {

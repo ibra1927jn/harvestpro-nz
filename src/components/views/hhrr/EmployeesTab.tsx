@@ -38,7 +38,7 @@ const VISA_COLORS: Record<string, string> = {
 };
 
 const visaLabel = (t: TFunction, emp: Employee) =>
-    emp.visa_status === 'work_visa'
+    emp.documents_unread ? '—' : emp.visa_status === 'work_visa'
         ? (emp.visa_expiry ? t('hr.visa_until', { date: formatNZDate(emp.visa_expiry, 'medium') }) : t('hr.visa'))
         : emp.visa_status === 'expired' ? t('hr.visa_expired') : t('hr.visa_none');
 

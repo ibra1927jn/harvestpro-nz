@@ -121,10 +121,9 @@ describe('pickerHistoryService — E2E deep tests', () => {
             expect(history!.teamLeadersWorkedWith).toContain('Bob (TL)');
         });
 
-        it('returns null on error', async () => {
+        it('an error is not "no history": it is thrown', async () => {
             mockGetPickerById.mockRejectedValueOnce(new Error('DB error'));
-            const history = await pickerHistoryService.getPickerHistory('p1', 'o1');
-            expect(history).toBeNull();
+            await expect(pickerHistoryService.getPickerHistory('p1', 'o1')).rejects.toThrow('DB error');
         });
     });
 

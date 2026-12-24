@@ -46,6 +46,7 @@ vi.mock('@/stores/useHarvestStore', () => ({
       stats: { totalBuckets: 100, activePickers: 5, rate: 12.5 },
       inventory: [],
       settings: { piece_rate: 3.5, min_wage_rate: 23.5 },
+      loadState: { team: 'ok', rows: 'ok', bins: 'ok', blocks: 'ok', presence: 'ok' },
     };
     return sel ? sel(state) : state;
   }),

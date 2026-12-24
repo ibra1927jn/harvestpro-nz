@@ -13,6 +13,7 @@ import { payrollRepository } from '@/repositories/payroll.repository';
 import { namePreview } from './payrollTabsLogic';
 import { useTranslation } from '@/i18n';
 import { formatNZD, formatNZDate } from '@/utils/nzFormat';
+import { CouldNotLoad } from '@/components/common/LoadState';
 
 /* ── Export Tab ── */
 // label/desc son claves de traducción (los nombres de producto no se traducen)
@@ -45,26 +46,30 @@ export const ExportTab: React.FC<{
     // La cuadrilla solo trae gente activa: el código de quien ya está archivado o
     // inactivo se pide aparte (antes salía su id interno en el fichero)
     const missingIds = pickers.map(p => p.picker_id).filter(id => !codeById.get(id)).sort().join(',');
-    const [extraCodes, setExtraCodes] = useState<{ ids: string; byId: Record<string, string> }>({ ids: '', byId: {} });
+    const [extraCodes, setExtraCodes] = useState<{ ids: string; byId: Record<string, string>; failed?: boolean }>({ ids: '', byId: {} });
+    const [attempt, setAttempt] = useState(0);
     useEffect(() => {
         if (!missingIds) return;
         let current = true;
         payrollRepository.fetchPickerCodes(missingIds.split(','))
-            .catch(err => {
+            .then(byId => ({ byId, failed: false }), (err: unknown) => {
                 logger.error('[Payroll] Employee codes could not be loaded:', err);
-                return {} as Record<string, string>;
+                return { byId: {}, failed: true };
             })
-            .then(byId => { if (current) setExtraCodes({ ids: missingIds, byId }); });
+            .then(read => { if (current) setExtraCodes({ ids: missingIds, ...read }); });
         return () => { current = false; };
-    }, [missingIds]);
+    }, [missingIds, attempt]);
     const loadingCodes = missingIds !== '' && extraCodes.ids !== missingIds;
+    // Sin poder leerlos no se sabe a quién le falta: el fichero saldría sin códigos que existen
+    const codesFailed = missingIds !== '' && !loadingCodes && !!extraCodes.failed;
+    const retryCodes = () => { setExtraCodes({ ids: '', byId: {} }); setAttempt(n => n + 1); };
     const data = exportService.preparePayrollData(pickers, { start: week.start, end: week.end }, id => codeById.get(id) || extraCodes.byId[id], {
         closedAt,
         orchardName: id => (id ? orchards[id] ?? id.slice(0, 8) : '—'),
     });
     const toReview = data.crew.filter(p => (p.estimatedDays ?? 0) > 0);
-    const withoutCode = loadingCodes ? [] : data.crew.filter(p => p.missingCode);
-    const disabled = isLoading || loadingCodes || data.crew.length === 0;
+    const withoutCode = loadingCodes || codesFailed ? [] : data.crew.filter(p => p.missingCode);
+    const disabled = isLoading || loadingCodes || codesFailed || data.crew.length === 0;
 
     const handleExport = (format: ExportFormat) => {
         setExportError(null);
@@ -107,6 +112,8 @@ export const ExportTab: React.FC<{
                     <p className="text-[12px] text-orange-800 mt-1">{t('pay.exp.draft_body')}</p>
                 </div>
             )}
+
+            {codesFailed && <CouldNotLoad title={t('pay.exp.codes_failed')} onRetry={retryCodes} />}
 
             {withoutCode.length > 0 && (
                 <div data-testid="export-no-code-warning" className="bg-red-50/90 border border-red-200 rounded-2xl px-5 py-4">

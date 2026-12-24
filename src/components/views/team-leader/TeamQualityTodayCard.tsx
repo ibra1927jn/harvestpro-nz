@@ -12,6 +12,7 @@ import { asGrade, canViewWellbeing, hasWellbeingFlag, isQcAlert, worstCriterionO
 import { gradeLabel, gradeLetter } from '@/components/views/qc/gradeLabel';
 import { formatNZTime } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
+import { isUnread, NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
 
 const PILL: Record<string, string> = {
     A: 'bg-emerald-100 text-emerald-700',
@@ -25,13 +26,15 @@ const MAX_ROWS = 8;
 export const TeamQualityTodayCard: React.FC = () => {
     const { t } = useTranslation();
     const { appUser } = useAuth();
-    const { todayInspections } = useQcAlerts();
+    const { todayInspections, status, reload } = useQcAlerts();
     const crew = useHarvestStore(s => s.crew);
     const openPickerProfile = useHarvestStore(s => s.openPickerProfile);
     const showWellbeing = canViewWellbeing(appUser?.role);
     const names = new Map((Array.isArray(crew) ? crew : []).map(p => [p.id, p.name]));
     const rows = todayInspections.slice(0, MAX_ROWS);
     const flagged = todayInspections.filter(isQcAlert).length;
+    // Vacía sin haberla leído no es «hoy no hay controles»
+    const unread = rows.length === 0 && isUnread(status);
 
     return (
         <section data-testid="tl-quality-today" className="bg-white/80 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm">
@@ -40,11 +43,12 @@ export const TeamQualityTodayCard: React.FC = () => {
                     <span aria-hidden="true" className="material-symbols-outlined text-primary">grading</span>
                     {t('comms.tl_quality_title')}
                 </h3>
-                <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${flagged > 0 ? 'bg-red-50 text-red-600' : 'bg-slate-100 text-slate-500'}`}>
+                {!unread && <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${flagged > 0 ? 'bg-red-50 text-red-600' : 'bg-slate-100 text-slate-500'}`}>
                     {t('comms.tl_quality_count', { n: todayInspections.length, bad: flagged })}
-                </span>
+                </span>}
             </div>
-            {rows.length === 0 ? (
+            {!unread && status === 'failed' && <SavedCopyNotice onRetry={reload} className="mb-2" />}
+            {unread ? <NotReadYet status={status} onRetry={reload} /> : rows.length === 0 ? (
                 <p className="text-sm text-slate-400">{t('comms.tl_quality_empty')}</p>
             ) : (
                 <ul className="divide-y divide-slate-100">

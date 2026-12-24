@@ -272,8 +272,8 @@ describe('pickerHistoryRepository', () => {
         expect(result?.name).toBe('Alice');
     });
 
-    it('getPickerById returns null on error', async () => {
-        fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'err' } }) as never);
+    it('getPickerById returns null when there is no such picker', async () => {
+        fromSpy.mockReturnValue(mockChain({ data: null, error: { code: 'PGRST116', message: 'no rows' } }) as never);
         const result = await repo.getPickerById('p1');
         expect(result).toBeNull();
     });
