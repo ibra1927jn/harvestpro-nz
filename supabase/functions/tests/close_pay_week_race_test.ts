@@ -8,7 +8,8 @@
  * - un cierre a medias no deja la semana bloqueada: la marca caduca, y se
  *   suelta si algo está pendiente;
  * - aprobar mientras se cierra dice que se está cerrando, también en lote;
- * - dos cierres a la vez: el segundo recibe 409.
+ * - dos cierres a la vez: el segundo recibe 409;
+ * - dos personas la reabren a la vez: solo una lo hace (y queda su motivo).
  * Necesita la migración 20261224030000_pay_week_closing.
  */
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
@@ -123,6 +124,27 @@ Deno.test({ name: 'close-pay-week: nothing saved is left out of the paid snapsho
             assertEquals(r.json.closed, false, show(r))
             assertEquals(r.json.reason, 'UNREVIEWED_HOURS')
             assertEquals(status(await scan(103)), 'saved')
+        })
+
+        await t.step('two people reopen it at once: only one does, with its reason and one audit line', async () => {
+            const admins = [await makeUser('payroll_admin', { orchardId: orchard }), await makeUser('payroll_admin', { orchardId: orchard })]
+            for (let i = 0; i < 4; i++) {
+                must(await service.from('pay_weeks').delete().eq('week_start', monday), 'reset week')
+                const { data: week } = must(await service.from('pay_weeks').insert({
+                    week_start: monday, week_end: addDays(monday, 6), status: 'closed', closed_at: new Date().toISOString(), snapshot: {},
+                }).select('id').single(), 'closed week')
+                onCleanup(() => service.from('audit_logs').delete().eq('record_id', week!.id))
+                const answers = await Promise.all(admins.map(who => call('close-pay-week', {
+                    token: who.token, body: { action: 'reopen', week_start: monday, reason: `reopened by ${who.id}` },
+                })))
+                assertEquals(answers.map(r => r.status).sort(), [200, 400], answers.map(show).join(' '))
+                const { data: saved } = must(await service.from('pay_weeks').select('reopened_by, reopen_reason').eq('id', week!.id).single(), 'reopened')
+                const winner = admins[answers.findIndex(r => r.status === 200)].id
+                assertEquals(saved, { reopened_by: winner, reopen_reason: `reopened by ${winner}` })
+                const { count } = await service.from('audit_logs').select('id', { count: 'exact', head: true })
+                    .eq('record_id', week!.id).eq('new_values->>event', 'pay_week_reopened')
+                assertEquals(count, 1)
+            }
         })
     } finally {
         await cleanupAll()

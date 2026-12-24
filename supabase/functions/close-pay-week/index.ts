@@ -38,7 +38,7 @@ const CLOSING_TTL_SECONDS = 120
 
 const InputSchema = z.object({
     action: z.enum(['close', 'reopen', 'status']),
-    week_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    week_start: z.iso.date('week_start must be a real date (YYYY-MM-DD)'),
     reason: z.string().trim().max(500).optional(),
 })
 
@@ -178,14 +178,17 @@ serve(async (req) => {
             throw new Error('REASON_REQUIRED: say why the week is being reopened (at least 5 characters)')
         }
         const nowIso = new Date().toISOString()
-        const { error: reopenErr } = await admin.from('pay_weeks').update({
+        // Solo el cierre que se leyó: si otra persona la reabrió (o la volvió a
+        // cerrar) a la vez, no se pisa su motivo ni su nuevo cierre
+        const { data: reopened, error: reopenErr } = await admin.from('pay_weeks').update({
             status: 'reopened',
             reopened_by: user.id,
             reopened_at: nowIso,
             reopen_reason: reason,
             updated_at: nowIso,
-        }).eq('week_start', week.start)
+        }).eq('id', current.id).eq('status', 'closed').eq('closed_at', current.closed_at).select('id')
         if (reopenErr) throw dbFailure('Failed to reopen week', reopenErr)
+        if (!reopened?.length) throw new Error(`WEEK_NOT_CLOSED: the pay week ${week.start} is not closed`)
 
         const { error: auditErr } = await writeAudit(admin, {
             action: 'pay_week_reopened',
