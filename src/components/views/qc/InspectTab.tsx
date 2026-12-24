@@ -108,6 +108,8 @@ interface InspectTabProps {
     lastGrade: { grade: QualityGrade; picker: string } | null;
     /** Fallo al guardar la última inspección */
     gradeError?: string | null;
+    /** La última se guardó sin su foto */
+    photoWarning?: string | null;
     onGrade: (grade: QualityGrade, photoBlob?: Blob | null, details?: InspectionDetails) => Promise<boolean> | void;
     /** Las inspecciones de hoy no se han podido leer: ni recuento ni reparto */
     gradesUnread?: boolean;
@@ -131,7 +133,7 @@ const showOnScreen = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: '
 
 export default function InspectTab({
     crew, inspections, distribution, selectedPicker, setSelectedPicker,
-    notes, setNotes, isSubmitting, lastGrade, gradeError, onGrade, gradesUnread = false, onReload,
+    notes, setNotes, isSubmitting, lastGrade, gradeError, photoWarning, onGrade, gradesUnread = false, onReload,
 }: InspectTabProps) {
     const { t } = useTranslation();
     const { status: crewStatus, retry: reloadCrew } = useOrchardLoad('team');
@@ -610,7 +612,7 @@ export default function InspectTab({
                             }
                         )}
                     </div>
-                    {/* «NO guardado» junto a la nota que se acaba de tocar, no arriba del todo */}
+                    {/* Junto a la nota que se acaba de tocar, no arriba del todo */}
                     {gradeError && (
                         <div
                             ref={showOnScreen}
@@ -620,6 +622,11 @@ export default function InspectTab({
                             <span aria-hidden="true" className="material-symbols-outlined text-base text-red-600">error</span>
                             <span className="text-sm font-bold text-red-800">{gradeError}</span>
                         </div>
+                    )}
+                    {photoWarning && (
+                        <p ref={showOnScreen} role="alert" className="mt-3 scroll-mb-28 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                            {photoWarning}
+                        </p>
                     )}
                 </div>
             </Card>
