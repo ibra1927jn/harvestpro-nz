@@ -196,6 +196,12 @@ describe('attendanceService', () => {
             });
         });
 
+        it('sends the break length (also 0)', async () => {
+            mockInvoke.mockResolvedValue({ data: { success: true }, error: null });
+            await attendanceService.correctAttendance('att-1', { break_minutes: 0 }, 'No break taken', 'admin-1');
+            expect(mockInvoke.mock.calls.at(-1)![1]).toMatchObject({ action: 'correct', break_minutes: 0 });
+        });
+
         it('throws on Edge Function error', async () => {
             mockInvoke.mockResolvedValue({ data: null, error: { message: 'RLS violation' } });
 
@@ -229,6 +235,7 @@ describe('attendanceService', () => {
                 [
                     { attendance_id: 'att-1', check_out: '2026-10-21T03:30:00.000Z', break_start: undefined },
                     { attendance_id: 'att-2', check_in: '2026-10-20T18:00:00.000Z', break_start: null },
+                    { attendance_id: 'att-3', break_minutes: 45 },
                 ],
                 'Everyone forgot to check out',
                 'tl-1'
@@ -239,6 +246,7 @@ describe('attendanceService', () => {
                 items: [
                     { attendance_id: 'att-1', check_out: '2026-10-21T03:30:00.000Z' },
                     { attendance_id: 'att-2', check_in: '2026-10-20T18:00:00.000Z', break_start: null },
+                    { attendance_id: 'att-3', break_minutes: 45 },
                 ],
                 reason: 'Everyone forgot to check out',
                 admin_id: 'tl-1',

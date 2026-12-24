@@ -457,6 +457,45 @@ function addDays(dateYMD: string, days: number): string {
     return t.toISOString().slice(0, 10);
 }
 
+/** Contrato tal como viene de la BD (contracts): lo justo para saber su tarifa cada día */
+export interface ContractRate {
+    hourly_rate: number | string | null;
+    /** Fechas NZ YYYY-MM-DD, las dos incluidas */
+    start_date: string | null;
+    end_date: string | null;
+    status: string;
+    updated_at?: string | null;
+}
+
+/**
+ * Contratos que cuentan para el pago: también los ya terminados o caducados,
+ * por los días que cubrieron (terminar un contrato no cambia lo ya trabajado).
+ * Un borrador no cuenta.
+ */
+export const PAY_CONTRACT_STATUSES = ['active', 'expiring', 'expired', 'terminated'] as const;
+
+/**
+ * Tarifa por hora firmada que vale un día (YYYY-MM-DD, NZ); 0 si ningún
+ * contrato cubre ese día. Manda el contrato vigente; uno terminado o caducado
+ * solo vale los días que no cubre otro vigente. Terminado sin fecha de fin
+ * (antes no se guardaba): hasta el día NZ en que se cambió por última vez.
+ */
+export function contractRateOn(contracts: ReadonlyArray<ContractRate>, dateYMD: string): number {
+    const day = dateYMD.slice(0, 10);
+    let live: number | null = null;
+    let ended: number | null = null;
+    for (const c of contracts) {
+        const isLive = c.status === 'active' || c.status === 'expiring';
+        if (!isLive && c.status !== 'expired' && c.status !== 'terminated') continue;
+        const end = c.end_date?.slice(0, 10) ?? (isLive ? null : c.updated_at ? nzDateOf(c.updated_at) : '');
+        if ((c.start_date && c.start_date.slice(0, 10) > day) || (end !== null && end < day)) continue;
+        const rate = Number(c.hourly_rate ?? 0);
+        if (isLive) live = Math.max(live ?? 0, rate);
+        else ended = Math.max(ended ?? 0, rate);
+    }
+    return live ?? ended ?? 0;
+}
+
 export interface PayWeek {
     /** Lunes, YYYY-MM-DD */
     start: string;
@@ -722,7 +761,6 @@ function dayHours(
 
     const grossMs = ranges.reduce((sum, x) => sum + (x.end - x.start), 0) + totalTravelMs;
     const grossHours = grossMs / MS_PER_HOUR;
-    const breakMinutesSetting = sorted.find(r => r.breakMinutes != null)?.breakMinutes ?? PAY_RULES.mealBreakMinutes;
 
     let deducted = 0;
     const withBreak = ranges.find(x => {
@@ -731,7 +769,8 @@ function dayHours(
     });
     if (withBreak) {
         const b = toMs(withBreak.row.breakStart) as number;
-        deducted = Math.min(breakMinutesSetting, (withBreak.end - b) / 60_000);
+        // La duración anotada en ESE tramo (los demás llevan el 30 por defecto de la BD)
+        deducted = Math.min(withBreak.row.breakMinutes ?? PAY_RULES.mealBreakMinutes, (withBreak.end - b) / 60_000);
     }
 
     const segments: PaySegment[] = ranges.map((x, i) => ({
@@ -982,16 +1021,20 @@ export function payForRange(params: {
     buckets: ReadonlyArray<BucketRow>;
     /** Precio por cubeta cuando la cubeta no trae el suyo */
     pieceRate: number;
-    minWage: number;
+    /**
+     * Mínimo por hora garantizado (nunca se paga menos que el legal del día).
+     * Función si depende de la persona y del día (tarifa de su contrato).
+     */
+    minWage: number | ((pickerId: string, dateYMD: string) => number);
     /** Por defecto, festivos nacionales NZ (isNZPublicHoliday) */
     isPublicHoliday?: (dateYMD: string) => boolean;
     now?: Date;
 }): PickerRangePay[] {
     const { attendance, buckets, pieceRate, minWage } = params;
     const nowDate = params.now ?? new Date();
-    const ctx: DayContext = {
+    const minWageOn = typeof minWage === 'function' ? minWage : () => minWage;
+    const ctx: Omit<DayContext, 'minWage'> = {
         pieceRate,
-        minWage,
         isPublicHoliday: params.isPublicHoliday ?? isNZPublicHoliday,
         today: nzDateOf(nowDate),
         nowMs: nowDate.getTime(),
@@ -1004,7 +1047,7 @@ export function payForRange(params: {
     const dayKeys = [...new Set<string>([...shifts.keys(), ...scans.keys()])].sort();
     for (const k of dayKeys) {
         const [pickerId, date] = k.split('|');
-        const day = payDayOf(date, shifts.get(k) ?? [], scans.get(k) ?? [], ctx);
+        const day = payDayOf(date, shifts.get(k) ?? [], scans.get(k) ?? [], { ...ctx, minWage: minWageOn(pickerId, date) });
         if (!day) continue;
         const acc = byPicker.get(pickerId) ?? emptyRangePay(pickerId);
         addDay(acc, day);

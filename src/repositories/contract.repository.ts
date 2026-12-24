@@ -112,4 +112,19 @@ export const contractRepository2 = {
         if (error) throw error;
         if (!data) throw new Error('Contract not found or not allowed');
     },
+
+    /**
+     * Termina un contrato. Sin fecha de fin, acaba hoy (día NZ): nómina paga su
+     * tarifa por los días que cubrió. Con fecha de fin, o si aún no había
+     * empezado, sus fechas no se tocan.
+     */
+    async terminate(contractId: string, updates: Record<string, unknown> = {}) {
+        const today = todayNZST();
+        const { data, error } = await supabase.from('contracts')
+            .update({ ...updates, status: 'terminated', end_date: today })
+            .eq('id', contractId).is('end_date', null).lte('start_date', today)
+            .select('id').maybeSingle();
+        if (error) throw error;
+        if (!data) await this.updateOne(contractId, { ...updates, status: 'terminated' });
+    },
 };

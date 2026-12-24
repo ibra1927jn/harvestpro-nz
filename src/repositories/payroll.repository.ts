@@ -68,7 +68,7 @@ export const payrollRepository = {
             .from('daily_attendance')
             // CRIT-1 FIX: hours_worked column does NOT exist in daily_attendance.
             // Hours are calculated as diff(check_out - check_in) in the service layer.
-            .select('id, picker_id, date, check_in, check_out, break_start, break_minutes, verified_by, rejected_at, rejection_reason, orchard_id, updated_at, corrected_at')
+            .select('id, picker_id, date, check_in, check_out, break_start, break_end, break_minutes, verified_by, rejected_at, rejection_reason, orchard_id, updated_at, corrected_at')
             .eq('orchard_id', orchardId)
             .eq('date', date)
             .is('deleted_at', null)
@@ -121,6 +121,17 @@ export const payrollRepository = {
             supabase.from('pickers').select('id, name').in('id', ids).order('id').range(from, to),
         ).catch(() => [] as { id: string; name: string }[]);
         return Object.fromEntries(data.map(p => [p.id, p.name]));
+    },
+
+    /**
+     * Código de empleado (pickers.picker_id) por id, de cualquier estado: quien
+     * trabajó la semana puede estar ya archivado al exportarla.
+     */
+    async fetchPickerCodes(pickerIds: string[]): Promise<Record<string, string>> {
+        const data = await fetchInChunks<{ id: string; picker_id: string | null }>(pickerIds, (ids, from, to) =>
+            supabase.from('pickers').select('id, picker_id').in('id', ids).order('id').range(from, to),
+        );
+        return Object.fromEntries(data.flatMap(p => (p.picker_id ? [[p.id, p.picker_id]] : [])));
     },
 };
 

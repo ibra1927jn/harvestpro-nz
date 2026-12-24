@@ -17,6 +17,7 @@ const repo = vi.hoisted(() => ({
     getInspectionsSince: vi.fn(),
     getDaySetupsSince: vi.fn(),
     getDaysElsewhere: vi.fn(),
+    getContracts: vi.fn(),
 }));
 vi.mock('@/repositories/picker-history.repository', () => ({ pickerHistoryRepository: repo }));
 const rates = vi.hoisted(() => ({ loadForPay: vi.fn() }));
@@ -47,6 +48,7 @@ beforeEach(() => {
     repo.getInspectionsSince.mockResolvedValue([]);
     repo.getDaySetupsSince.mockResolvedValue([]);
     repo.getDaysElsewhere.mockResolvedValue(new Set());
+    repo.getContracts.mockResolvedValue([]);
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -139,5 +141,44 @@ describe('picker history when the other orchard\'s rows are not readable (manage
         repo.getDaysElsewhere.mockRejectedValue(new Error('offline'));
         const h = await pickerHistoryService.getPickerHistory('p1', 'A', 14);
         expect(h!.dailyRecords.find(r => r.date === D2)?.earnings).toBe(100);
+    });
+});
+
+// money-8: el historial enseñaba 191.60 $ de un día que nómina paga a 240 $
+describe('picker history uses the same minimum as payroll', () => {
+    const contract = { hourly_rate: 30, start_date: '2026-01-01', end_date: null, status: 'active', updated_at: '2026-01-01T00:00:00Z' };
+    const eightHours = (d: string) => ({ date: d, orchard_id: 'A', check_in: t(d, '07:00'), check_out: t(d, '15:00') });
+    const pay = async () => (await pickerHistoryService.getPickerHistory('p1', 'A', 14))!.dailyRecords.map(r => r.earnings);
+
+    beforeEach(() => {
+        repo.getAttendanceSince.mockResolvedValue([eightHours(D1), eightHours(D2)]);
+        repo.getBucketRecordsSince.mockResolvedValue([]);
+        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 6.5 }, companyMinWage: 0 });
+    });
+
+    it('contract rate, only on the days the contract covers (also once terminated)', async () => {
+        expect(await pay()).toEqual([191.6, 191.6]);
+        repo.getContracts.mockResolvedValue([contract]);
+        expect(await pay()).toEqual([240, 240]);
+        expect(repo.getContracts).toHaveBeenCalledWith('p1');
+        repo.getContracts.mockResolvedValue([{ ...contract, start_date: D2 }]);
+        expect(await pay()).toEqual([191.6, 240]);
+        repo.getContracts.mockResolvedValue([{ ...contract, status: 'terminated', end_date: D1 }]);
+        expect(await pay()).toEqual([240, 191.6]);
+    });
+
+    it('company minimum above the legal one', async () => {
+        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 6.5 }, companyMinWage: 25 });
+        expect(await pay()).toEqual([200, 200]);
+    });
+
+    it('day_setups does not set the minimum (payroll does not read it)', async () => {
+        repo.getDaySetupsSince.mockResolvedValue([{ date: D1, variety: null, piece_rate: 6.5, min_wage_rate: 40 }]);
+        expect(await pay()).toEqual([191.6, 191.6]);
+    });
+
+    it('if the contracts cannot be read the history still loads', async () => {
+        repo.getContracts.mockRejectedValue(new Error('offline'));
+        expect(await pay()).toEqual([191.6, 191.6]);
     });
 });

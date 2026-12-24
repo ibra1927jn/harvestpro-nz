@@ -92,6 +92,16 @@ describe('buildTimesheetEntry', () => {
     expect(fixed.requires_review).toBe(true); // > 14 h: se sigue señalando, pero ya se puede aprobar
   });
 
+  it('break without a recorded end (30 min deducted): marked for review, can still be approved', () => {
+    const row = att({ break_start: '2026-10-12T23:00:00Z', break_minutes: 30 });
+    expect(buildTimesheetEntry({ ...row, break_end: null }, 'A', 8, '2026-10-13')).toMatchObject({ requires_review: true, break_unfinished: true });
+    expect(buildTimesheetEntry({ ...row, break_end: '2026-10-12T23:30:00Z' }, 'A', 8, '2026-10-13').break_unfinished).toBeUndefined();
+    // En descanso ahora mismo (turno abierto): nada que revisar
+    const onBreak = buildTimesheetEntry({ ...row, break_end: null, check_out: null }, 'A', undefined, '2026-10-13', new Date('2026-10-12T23:10:00Z'));
+    expect(onBreak).toMatchObject({ requires_review: false });
+    expect(onBreak.break_unfinished).toBeUndefined();
+  });
+
   it('more than 14 h needs review; verified shifts are marked', () => {
     const e = buildTimesheetEntry(att({ verified_by: 'tl1' }), 'A', 14.5, '2026-10-13');
     expect(e.requires_review).toBe(true);

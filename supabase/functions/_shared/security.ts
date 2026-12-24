@@ -306,6 +306,8 @@ export const AttendanceCorrectionSchema = z.object({
   check_out: z.string().datetime({ offset: true }).optional(),
   // Hora del descanso de 30 min (no pagado) que anota el team leader; null = quitarla
   break_start: z.string().datetime({ offset: true }).nullable().optional(),
+  // Cuánto duró el descanso (CHECK de la tabla: 0–120)
+  break_minutes: z.number().int().min(0).max(120).optional(),
   reason: z.string().min(5, 'Correction reason must be at least 5 characters'),
   // Se ignora: quien corrige es siempre quien llama (antes se guardaba este id)
   admin_id: z.string().optional(),
@@ -318,6 +320,7 @@ export const AttendanceBatchItemSchema = z.object({
   check_in: z.string().datetime({ offset: true }).optional(),
   check_out: z.string().datetime({ offset: true }).optional(),
   break_start: z.string().datetime({ offset: true }).nullable().optional(),
+  break_minutes: z.number().int().min(0).max(120).optional(),
 });
 
 /** Máximo de fichajes por lote (un día de un huerto grande cabe de sobra) */

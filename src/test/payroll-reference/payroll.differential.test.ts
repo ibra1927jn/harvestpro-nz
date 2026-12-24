@@ -124,7 +124,33 @@ describe('payroll differential: payForRange ↔ reference', () => {
 
 // ─── Edge Function (computePayroll) con un Supabase en memoria ──────────────
 
-function dbTables(w: GeneratedWeek, contracts: Record<string, number>) {
+/** Contrato de prueba: fila de la BD y los días que cubre según las reglas */
+interface TestContract {
+    row: { employee_id: string; hourly_rate: number; start_date: string; end_date: string | null; status: string; updated_at: string };
+    to: string | null;
+}
+
+const plusDays = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Contratos de picker-1 que empiezan o acaban cualquier día de la semana, vivos o ya terminados */
+function contractOf(w: GeneratedWeek, spec: { kind: 'open' | 'ends' | 'terminated' | 'terminated-no-end'; startDay: number; endDay: number }): TestContract {
+    const start = plusDays(w.weekStart, spec.startDay);
+    const last = plusDays(w.weekStart, Math.max(spec.startDay, spec.endDay));
+    // 13:30 UTC de la víspera = madrugada NZ de ese día: la fecha que cuenta es la NZ
+    const updated = `${plusDays(last, -1)}T13:30:00Z`;
+    const base = { employee_id: 'picker-1', hourly_rate: 27.5, start_date: start, updated_at: updated };
+    if (spec.kind === 'open') return { row: { ...base, end_date: null, status: 'active' }, to: null };
+    if (spec.kind === 'ends') return { row: { ...base, end_date: last, status: 'active' }, to: last };
+    return { row: { ...base, end_date: spec.kind === 'terminated' ? last : null, status: 'terminated' }, to: last };
+}
+
+const contractSpecArb = fc.option(fc.record({
+    kind: fc.constantFrom('open' as const, 'ends' as const, 'terminated' as const, 'terminated-no-end' as const),
+    startDay: fc.integer({ min: -3, max: 6 }),
+    endDay: fc.integer({ min: 0, max: 8 }),
+}), { nil: null });
+
+function dbTables(w: GeneratedWeek, contracts: TestContract[]) {
     const settings = [
         { orchard_id: 'orch-a', piece_rate: w.rates.orchardRates['orch-a'], min_wage_rate: w.minWage },
         { orchard_id: 'orch-b', piece_rate: w.rates.orchardRates['orch-b'], min_wage_rate: w.minWage },
@@ -138,12 +164,12 @@ function dbTables(w: GeneratedWeek, contracts: Record<string, number>) {
             ...w.buckets.slice(0, 1).map(b => ({ id: -1, picker_id: b.pickerId, orchard_id: b.orchardId, variety: b.variety, scanned_at: b.scannedAt, quality_grade: 'A', deleted_at: '2026-01-01T00:00:00Z' })),
         ],
         daily_attendance: w.shifts.map((s, i) => ({ id: i, picker_id: s.pickerId, orchard_id: s.orchardId, date: s.date, check_in: s.checkIn, check_out: s.checkOut, break_start: s.breakStart ?? null, break_minutes: s.breakMinutes ?? null, deleted_at: null })),
-        contracts: Object.entries(contracts).map(([id, rate]) => ({ employee_id: id, hourly_rate: rate, start_date: '2026-01-01', end_date: null, status: 'active' })),
+        contracts: contracts.map((c, i) => ({ id: `k-${i}`, deleted_at: null, ...c.row })),
         pickers: ['picker-1', 'picker-2', 'picker-3'].map(id => ({ id, name: `Name ${id}` })),
     };
 }
 
-async function edgePayroll(w: GeneratedWeek, contracts: Record<string, number> = {}, orchardId?: string): Promise<PayrollResult> {
+async function edgePayroll(w: GeneratedWeek, contracts: TestContract[] = [], orchardId?: string): Promise<PayrollResult> {
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     // La Edge Function usa el reloj real para los turnos abiertos de hoy
@@ -157,16 +183,17 @@ async function edgePayroll(w: GeneratedWeek, contracts: Record<string, number> =
 }
 
 /** Configuración de referencia equivalente a la que ve la Edge Function */
-function edgeRefCfg(w: GeneratedWeek, contracts: Record<string, number>): RefConfig {
+function edgeRefCfg(w: GeneratedWeek, contracts: TestContract[]): RefConfig {
     // Sin precio de huerto (orch-c): el del primer huerto con precio
-    return refCfg(w, { rates: { ...w.rates, fallback: w.rates.orchardRates['orch-a'] }, contractRates: contracts });
+    return refCfg(w, { rates: { ...w.rates, fallback: w.rates.orchardRates['orch-a'] }, contracts: contracts.map(c => ({ pickerId: c.row.employee_id, rate: c.row.hourly_rate, from: c.row.start_date, to: c.to })) });
 }
 
 const inWeek = (w: GeneratedWeek, d: string) => d >= w.weekStart && d <= w.weekEnd;
 
 describe('payroll differential: calculate-payroll (Edge Function) ↔ reference', () => {
-    it('company-wide pay per person and per day matches, with contract rates above the minimum', async () => {
-        await fc.assert(fc.asyncProperty(weekArb, fc.constantFrom<Record<string, number>>({}, { 'picker-1': 27.5 }), async (w, contracts) => {
+    it('company-wide pay per person and per day matches, with contracts that start, end or are terminated any day of the week', async () => {
+        await fc.assert(fc.asyncProperty(weekArb, contractSpecArb, async (w, spec) => {
+            const contracts = spec ? [contractOf(w, spec)] : [];
             const result = await edgePayroll(w, contracts);
             const ref = referencePay(w.shifts, w.buckets, edgeRefCfg(w, contracts)).filter(d => inWeek(w, d.date));
             for (const p of result.picker_breakdown) {
@@ -195,7 +222,7 @@ describe('payroll differential: calculate-payroll per orchard ↔ company split'
             const company = await edgePayroll(w);
             const sumByPicker = new Map<string, number>();
             for (const orchard of ['orch-a', 'orch-b']) {
-                const r = await edgePayroll(w, {}, orchard);
+                const r = await edgePayroll(w, [], orchard);
                 for (const p of company.picker_breakdown) {
                     const share = p.days.flatMap(d => d.byOrchard).filter(o => o.orchardId === orchard);
                     const own = r.picker_breakdown.find(x => x.picker_id === p.picker_id);
@@ -238,7 +265,7 @@ describe('payroll differential: exports (CSV / Xero / PaySauce) ↔ calculate-pa
     it('re-read exports: per-employee lines add up to the payroll total, to the cent', async () => {
         await fc.assert(fc.asyncProperty(weekArb, async w => {
             const result = await edgePayroll(w);
-            const data = exportService.preparePayrollData(result.picker_breakdown, { start: w.weekStart, end: w.weekEnd });
+            const data = exportService.preparePayrollData(result.picker_breakdown, { start: w.weekStart, end: w.weekEnd }, id => id);
             const totalOf = new Map(result.picker_breakdown.map(p => [p.picker_id, cents(p.total_earnings)]));
 
             // CSV: columnas por persona

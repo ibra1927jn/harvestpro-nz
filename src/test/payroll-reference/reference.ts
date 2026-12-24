@@ -12,7 +12,8 @@
  *      DISTINTOS (hueco entre un tramo y el siguiente) − UN descanso de comida
  *      no pagado al día.
  *  R3  Descanso: SOLO si el team leader anotó la hora dentro de un tramo se
- *      descuenta (como mucho lo que quedaba del tramo). Sin anotar (o anotado
+ *      descuenta, con la duración de ESE tramo (30 min si no la tiene; como
+ *      mucho lo que quedaba del tramo). Sin anotar (o anotado
  *      fuera de todo tramo) no se descuenta nada, ni en días sin fichaje
  *      (decisión del dueño 2026-10-14). Descansos cortos: pagados.
  *  R4  Tramo abierto hoy: hasta ahora (sin pisar el siguiente tramo). Abierto
@@ -24,7 +25,9 @@
  *      del escaneo) de su variedad en su huerto (el último fijado ese día o
  *      antes) → el general del huerto ese día → harvest_settings del huerto →
  *      general (decisión del dueño 2026-10-23: un cambio no reescribe días pasados).
- *  R7  Mínimo/h = máx(legal 23.95, configurado, contrato si es mayor).
+ *  R7  Mínimo/h = máx(legal 23.95, configurado, contrato si es mayor). El
+ *      contrato vale solo los días que cubre (inicio y fin incluidos), también
+ *      si ya se terminó.
  *  R8  Complemento POR DÍA: total del día = M × máx(cubetas, mínimo × horas),
  *      M = 1.5 en festivo nacional NZ (Holidays Act s.50), 1 si no. El
  *      complemento se redondea al céntimo HACIA ARRIBA (nunca bajo el mínimo).
@@ -74,6 +77,8 @@ export interface RefConfig {
     minWage: number;
     /** Tarifa por hora de contrato por persona (si es mayor que el mínimo, manda) */
     contractRates?: Readonly<Record<string, number>>;
+    /** Contratos con los días NZ que cubren, los dos incluidos (to null = sin fin) */
+    contracts?: ReadonlyArray<{ pickerId: string; rate: number; from: string; to: string | null }>;
     holidays: ReadonlySet<string>;
     now: Date;
     /** 'centihour': las horas del día se redondean a 0.01 h antes de pagar (como la app) */
@@ -275,7 +280,6 @@ export function referencePay(shifts: ReadonlyArray<RefShift>, buckets: ReadonlyA
                     }
                     prev = i;
                 });
-                const mealSetting = segs.find(s => s.shift.breakMinutes != null)?.shift.breakMinutes ?? DEFAULT_MEAL_MIN;
                 const withBreak = clipped.find(s => {
                     const bs = ms(s.shift.breakStart);
                     return bs !== null && bs >= s.start && bs < s.end;
@@ -283,7 +287,7 @@ export function referencePay(shifts: ReadonlyArray<RefShift>, buckets: ReadonlyA
                 // R3: solo el descanso anotado; nunca uno supuesto
                 if (withBreak) {
                     const bs = ms(withBreak.shift.breakStart) as number;
-                    breakMin = Math.min(mealSetting, (withBreak.end - bs) / MIN_MS);
+                    breakMin = Math.min(withBreak.shift.breakMinutes ?? DEFAULT_MEAL_MIN, (withBreak.end - bs) / MIN_MS);
                 }
                 weights = clipped.map((s, i) => ({ orchardId: s.shift.orchardId, w: (s.end - s.start) + travelBySeg[i] }));
             } else {
@@ -301,7 +305,10 @@ export function referencePay(shifts: ReadonlyArray<RefShift>, buckets: ReadonlyA
             // R6/R7/R8/R9: céntimos
             const rateCents = (b: RefBucket) => Math.round(refRate(b, cfg.rates) * 100);
             const pieceCents = dayBuckets.reduce((s, b) => s + rateCents(b), 0);
-            const minWage = Math.max(REF_LEGAL_MIN_WAGE, cfg.minWage || 0, cfg.contractRates?.[pickerId] ?? 0);
+            let minWage = Math.max(REF_LEGAL_MIN_WAGE, cfg.minWage || 0, cfg.contractRates?.[pickerId] ?? 0);
+            for (const c of cfg.contracts ?? []) {
+                if (c.pickerId === pickerId && c.from <= date && (c.to === null || date <= c.to)) minWage = Math.max(minWage, c.rate);
+            }
             const holiday = cfg.holidays.has(date);
             const mult = holiday ? 1.5 : 1;
             const minimumCents = hours * minWage * 100;

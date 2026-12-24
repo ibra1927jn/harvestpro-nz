@@ -4,7 +4,7 @@
  * close-pay-week (foto de lo que se paga al cerrar la semana), así ambos dan
  * exactamente las mismas cifras.
  */
-import { payForRange, pieceRateOn, nzDateOf, isNZPublicHoliday, minWageFloorOn, PAY_RULES, correctionCovers, type PayDay, type PickerRangePay } from './pay-rules.ts'
+import { payForRange, pieceRateOn, nzDateOf, isNZPublicHoliday, minWageFloorOn, PAY_RULES, correctionCovers, contractRateOn, PAY_CONTRACT_STATUSES, type ContractRate, type PayDay, type PickerRangePay } from './pay-rules.ts'
 import { loadDailyPieceRates } from './piece-rates.ts'
 import { fetchAllRows } from './fetch-all-rows.ts'
 import { fetchInChunks } from './fetch-in-chunks.ts'
@@ -274,36 +274,33 @@ export async function computePayroll(
     }))
 
     // Tarifa por hora del contrato: si es mayor que el mínimo, es el mínimo
-    // garantizado de esa persona (nadie cobra menos de lo firmado).
-    const { data: contractRows } = await supabase
-        .from('contracts')
-        .select('employee_id, hourly_rate, start_date, end_date, status')
-        // Un contrato borrado no sube el mínimo de nadie
-        .is('deleted_at', null)
-        .in('status', ['active', 'expiring'])
-    const minWageById = new Map<string, number>()
-    for (const k of (contractRows ?? []) as { employee_id: string; hourly_rate: number | null; start_date: string | null; end_date: string | null }[]) {
-        const rate = Number(k.hourly_rate ?? 0)
-        const covers = (!k.start_date || k.start_date <= end_date) && (!k.end_date || k.end_date >= start_date)
-        if (covers && rate > companyMinWage) minWageById.set(k.employee_id, Math.max(rate, minWageById.get(k.employee_id) ?? 0))
+    // garantizado de esa persona LOS DÍAS que cubre el contrato (nadie cobra
+    // menos de lo firmado). También los contratos ya terminados: terminar uno el
+    // viernes bajaba al mínimo la semana ya trabajada. Por páginas (con los
+    // terminados se pasa de 1000 filas) y con error si no se pueden leer: antes
+    // se ignoraba y todos cobraban el mínimo sin avisar.
+    const contractsById = new Map<string, ContractRate[]>()
+    try {
+        const contractRows = await fetchAllRows<ContractRate & { employee_id: string }>((from, to) => supabase
+            .from('contracts')
+            .select('employee_id, hourly_rate, start_date, end_date, status, updated_at')
+            // Un contrato borrado no sube el mínimo de nadie
+            .is('deleted_at', null)
+            .in('status', [...PAY_CONTRACT_STATUSES])
+            .order('id').range(from, to))
+        for (const k of contractRows) contractsById.set(k.employee_id, [...(contractsById.get(k.employee_id) ?? []), k])
+    } catch (e) {
+        throw new Error(`Contracts: ${(e as { message?: string } | null)?.message ?? 'could not be read'}`)
     }
-    const minWageOf = (id: string) => minWageById.get(id) ?? companyMinWage
+    const minWageOf = (id: string, date: string) => Math.max(companyMinWage, contractRateOn(contractsById.get(id) ?? [], date))
 
-    // Un cálculo por cada mínimo distinto (casi todos usan el general)
-    const groups = new Map<number, Set<string>>()
-    for (const id of new Set([...attRows.map(a => a.pickerId), ...bucketRows.map(b => b.pickerId)])) {
-        const w = minWageOf(id)
-        const set = groups.get(w) ?? new Set<string>()
-        set.add(id)
-        groups.set(w, set)
-    }
-    const allRows = restrictToRange([...groups.entries()].flatMap(([minWage, ids]) => payForRange({
-        attendance: attRows.filter(a => ids.has(a.pickerId)),
-        buckets: bucketRows.filter(b => ids.has(b.pickerId)),
+    const allRows = restrictToRange(payForRange({
+        attendance: attRows,
+        buckets: bucketRows,
         pieceRate: companyBucketRate,
-        minWage,
+        minWage: minWageOf,
         isPublicHoliday,
-    })), start_date, end_date)
+    }), start_date, end_date)
     // Huerto pedido: la parte de ese huerto de cada día (horas con su mitad de
     // trayectos, sus cubetas y su parte del complemento), igual que el coste por huerto
     const rows = (orchard_id ? onlyOrchardShare(allRows, orchard_id) : allRows).sort((a, b) => b.buckets - a.buckets)
@@ -351,7 +348,7 @@ export async function computePayroll(
             hourly_rate: r.hours > 0 ? r2(r.pieceEarnings / r.hours) : 0,
             // Con el mínimo legal de cada día (un 1 de abril a mitad de semana cuenta)
             minimum_required: r2(r.dayDetails.reduce((s, d) => s + share(d).hours
-                * Math.max(minWageOf(r.pickerId), minWageFloorOn(d.date))
+                * Math.max(minWageOf(r.pickerId, d.date), minWageFloorOn(d.date))
                 * (d.isPublicHoliday ? PAY_RULES.publicHolidayMultiplier : 1), 0)),
             top_up_required: r.topUp,
             total_earnings: r.total,

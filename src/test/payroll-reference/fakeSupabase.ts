@@ -16,7 +16,7 @@ class Query implements PromiseLike<{ data: Row[]; error: null }> {
     private filters: Array<(r: Row) => boolean> = [];
     private from = 0;
     private to = Infinity;
-    constructor(private rows: Row[], private columns: string[] | null) {}
+    constructor(private rows: Row[], private columns: string[] | null, private maxRows = Infinity) {}
 
     select(cols?: string): this {
         this.columns = cols && cols !== '*' ? cols.split(',').map(c => c.trim()) : null;
@@ -33,7 +33,7 @@ class Query implements PromiseLike<{ data: Row[]; error: null }> {
     range(from: number, to: number): this { this.from = from; this.to = to; return this; }
 
     private result(): Row[] {
-        const out = this.rows.filter(r => this.filters.every(f => f(r))).slice(this.from, this.to + 1);
+        const out = this.rows.filter(r => this.filters.every(f => f(r))).slice(this.from, Math.min(this.to + 1, this.from + this.maxRows));
         const cols = this.columns;
         return cols ? out.map(r => Object.fromEntries(cols.map(c => [c, r[c] ?? null]))) : out;
     }
@@ -59,10 +59,21 @@ function pieceRatesAsOf(rows: Row[], date: string, orchardIds: string[] | null):
     return [...best.values()];
 }
 
-export function fakeSupabase(tables: Record<string, Row[]>) {
+/** Consulta que el servidor rechaza (RLS, red): cualquier filtro y al final { error } */
+export function fakeSupabaseError(message: string): unknown {
+    const query: unknown = new Proxy({}, {
+        get: (_t, key) => key === 'then'
+            ? (ok: (v: { data: null; error: { message: string } }) => unknown) => Promise.resolve({ data: null, error: { message } }).then(ok)
+            : () => query,
+    });
+    return query;
+}
+
+/** maxRows: tope de filas por petición, como el max_rows de PostgREST */
+export function fakeSupabase(tables: Record<string, Row[]>, opts: { maxRows?: number } = {}) {
     return {
         from(table: string) {
-            return new Query(tables[table] ?? [], null);
+            return new Query(tables[table] ?? [], null, opts.maxRows);
         },
         async rpc(name: string, args: Record<string, unknown>) {
             if (name !== 'piece_rates_as_of') return { data: null, error: { message: `unknown rpc ${name}` } };

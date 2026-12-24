@@ -64,6 +64,8 @@ export interface AttendanceForTimesheet {
   check_in: string | null;
   check_out: string | null;
   break_start?: string | null;
+  /** null con el turno cerrado = nadie marcó el fin del descanso */
+  break_end?: string | null;
   break_minutes?: number | null;
   verified_by: string | null;
   /** Rechazada por nómina/manager (vuelve a pendiente al corregirla) */
@@ -80,6 +82,7 @@ export interface AttendanceForTimesheet {
  * cálculo del día, las del propio tramo. Turno sin salida → 0 h hasta que se
  * cierre. Revisar: turno abierto de un día pasado, o más de 14 h. Más de 14 h
  * sin corregir (abierto o cerrado) = long_shift: no se aprueba y se pagan 14 h.
+ * Descanso sin fin en un turno cerrado = break_unfinished: a revisar, se puede aprobar.
  */
 export function buildTimesheetEntry(
   a: AttendanceForTimesheet,
@@ -96,6 +99,7 @@ export function buildTimesheetEntry(
   const longShift = shiftNeedsReview({ checkIn: a.check_in, checkOut: a.check_out, corrected }, now);
   const hoursWorked = a.check_out ? (hoursFromDay ?? shift?.hours ?? 0) : 0;
   const staleOpen = !!a.check_in && !a.check_out && a.date < todayNZ;
+  const breakUnfinished = !!a.check_out && !!a.break_start && a.break_end === null;
   return {
     id: a.id,
     picker_id: a.picker_id,
@@ -112,8 +116,9 @@ export function buildTimesheetEntry(
     rejection_reason: a.rejection_reason ?? null,
     orchard_id: a.orchard_id,
     updated_at: a.updated_at,
-    requires_review: staleOpen || longShift || hoursWorked > REVIEW_HOURS_THRESHOLD,
+    requires_review: staleOpen || longShift || breakUnfinished || hoursWorked > REVIEW_HOURS_THRESHOLD,
     ...(longShift ? { long_shift: true } : {}),
+    ...(breakUnfinished ? { break_unfinished: true } : {}),
   };
 }
 

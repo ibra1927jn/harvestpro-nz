@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { computePayroll } from '../../../supabase/functions/_shared/payroll-calc.ts';
-import { fakeSupabase } from './fakeSupabase';
+import { fakeSupabase, fakeSupabaseError } from './fakeSupabase';
 
 const nz = (date: string, hhmm: string) => new Date(`${date}T${hhmm}:00+13:00`).toISOString();
 
@@ -53,6 +53,71 @@ describe('computePayroll — tarifa de contrato', () => {
     it('un contrato BORRADO (deleted_at) ya no cuenta: 4 h × 23.95 = 95.80 (antes 120)', async () => {
         const r = await computePayroll(fakeSupabase(tables({ attendance, buckets: [], contracts: [{ ...contract, deleted_at: '2026-10-01T00:00:00Z' }] })), { start_date: '2026-10-12', end_date: '2026-10-18' });
         expect(r.picker_breakdown[0].total_earnings).toBe(95.8);
+    });
+});
+
+// money-1: la tarifa del contrato es de los días que cubre, no de todo el rango
+describe('computePayroll — tarifa de contrato por día', () => {
+    // Lun 7 → vie 11 de septiembre de 2026 (NZST, +12), 8 h al día sin cubetas
+    const at = (date: string, hhmm: string) => new Date(`${date}T${hhmm}:00+12:00`).toISOString();
+    const DAYS = ['2026-09-07', '2026-09-08', '2026-09-09', '2026-09-10', '2026-09-11'];
+    const attendance = DAYS.map(date => ({ picker_id: 'p1', date, check_in: at(date, '08:00'), check_out: at(date, '16:00') }));
+    const base = { id: 'k1', employee_id: 'p1', hourly_rate: 30, start_date: '2026-01-01', end_date: null as string | null, status: 'active', deleted_at: null, updated_at: '2026-01-01T00:00:00Z' };
+    const pay = async (...contracts: Array<Partial<typeof base>>) => {
+        const db = fakeSupabase(tables({ attendance, buckets: [], contracts: contracts.map((c, i) => ({ ...base, id: `k${i}`, ...c })) }));
+        const r = await computePayroll(db, { start_date: '2026-09-07', end_date: '2026-09-13' });
+        const [p] = r.picker_breakdown;
+        return { total: p.total_earnings, minimum: p.minimum_required, perDay: p.days.map(d => d.total) };
+    };
+    const MIN = 191.6; // 8 h × 23.95
+    const K = 240; // 8 h × 30
+
+    it('contrato activo toda la semana: 5 × 240', async () => {
+        expect(await pay({})).toEqual({ total: 1200, minimum: 1200, perDay: [K, K, K, K, K] });
+    });
+
+    it('terminado el viernes con fecha de fin: la semana trabajada sigue a 30 $/h (antes 958)', async () => {
+        expect((await pay({ status: 'terminated', end_date: '2026-09-11', updated_at: at('2026-09-11', '16:30') })).perDay).toEqual([K, K, K, K, K]);
+    });
+
+    it('terminado antes de este cambio, sin fecha de fin: vale hasta el día NZ de updated_at', async () => {
+        // Jueves 10 a las 09:00 NZ = miércoles 9 a las 21:00 UTC
+        expect((await pay({ status: 'terminated', updated_at: at('2026-09-10', '09:00') })).perDay).toEqual([K, K, K, K, MIN]);
+    });
+
+    it('empieza el jueves: lun–mié al mínimo (1054.80, antes 1200)', async () => {
+        const r = await pay({ start_date: '2026-09-10' });
+        expect(r).toEqual({ total: 1054.8, minimum: 1054.8, perDay: [MIN, MIN, MIN, K, K] });
+    });
+
+    it('acabó el lunes: mar–vie al mínimo (1006.40, antes 1200)', async () => {
+        expect(await pay({ end_date: '2026-09-07' })).toEqual({ total: 1006.4, minimum: 1006.4, perDay: [K, MIN, MIN, MIN, MIN] });
+    });
+
+    it('un contrato nuevo manda sobre el terminado desde el día en que empieza', async () => {
+        const old = { status: 'terminated', end_date: '2027-04-30', updated_at: at('2026-09-09', '10:00') };
+        expect((await pay(old, { hourly_rate: 26, start_date: '2026-09-10' })).perDay).toEqual([K, K, K, 208, 208]);
+    });
+
+    it('un borrador no paga; uno caducado paga los días que cubrió', async () => {
+        expect((await pay({ status: 'draft' })).total).toBe(958);
+        expect((await pay({ status: 'expired', end_date: '2026-09-08' })).perDay).toEqual([K, K, MIN, MIN, MIN]);
+    });
+
+    it('si no se pueden leer los contratos, falla: no paga a todos el mínimo sin avisar', async () => {
+        const db = fakeSupabase(tables({ attendance, buckets: [], contracts: [base] }));
+        const failing = {
+            ...db,
+            from: (t: string) => t === 'contracts' ? fakeSupabaseError('permission denied') : db.from(t),
+        };
+        await expect(computePayroll(failing, { start_date: '2026-09-07', end_date: '2026-09-13' })).rejects.toThrow(/Contracts: permission denied/);
+    });
+
+    it('más de 1000 contratos (PostgREST corta en 1000): cuenta el que está en la segunda página', async () => {
+        const others = Array.from({ length: 1000 }, (_, i) => ({ employee_id: `x${i}`, status: 'terminated', end_date: '2025-12-31' }));
+        const db = fakeSupabase(tables({ attendance, buckets: [], contracts: [...others, {}].map((c, i) => ({ ...base, id: `k${i}`, ...c })) }), { maxRows: 1000 });
+        const r = await computePayroll(db, { start_date: '2026-09-07', end_date: '2026-09-13' });
+        expect(r.picker_breakdown[0].total_earnings).toBe(1200);
     });
 });
 

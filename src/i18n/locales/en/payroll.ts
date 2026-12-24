@@ -75,6 +75,8 @@ const payroll: TranslationDict = {
     'pay.exp.estimated_one': '{n} picker with estimated hours',
     'pay.exp.estimated_other': '{n} pickers with estimated hours',
     'pay.exp.estimated_body': 'These shifts were never closed, so their hours are estimated from check-in to the last bucket. Ask the team leader to fix the timesheets before paying: {names}',
+    'pay.exp.no_code': 'Employee code not found for {n} person(s)',
+    'pay.exp.no_code_body': 'The payroll program will not recognise them: the file says "NO EMPLOYEE CODE". Check the connection and their record in HR before paying: {names}',
     'pay.exp.downloaded': 'Downloaded {file}',
     'pay.exp.empty': 'No hours or buckets recorded in this pay week.',
     'pay.ts.approved_for': 'Timesheet approved for {name}',
@@ -129,6 +131,7 @@ const payroll: TranslationDict = {
     'pay.hist.delete_failed': 'Not deleted. Try again.',
     'pay.ts.long_shift_no_approve': 'Over 14 h and not corrected: only 14 h are paid. Fix the check-out time in Timesheet before approving it',
     'pay.ts.long_open_shift': 'Open for more than 14 h (forgotten check-out?): only 14 h are paid until it is fixed',
+    'pay.ts.break_unfinished': 'The end of the meal break was not recorded: {n} min are deducted. Fix it in Timesheet if it was longer or shorter',
 };
 
 export default payroll;

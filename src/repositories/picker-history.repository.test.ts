@@ -10,6 +10,8 @@ function mockChain(result: { data?: unknown; error?: unknown }) {
         select: vi.fn(() => chain),
         eq: vi.fn(() => chain),
         gte: vi.fn(() => chain),
+        is: vi.fn(() => chain),
+        in: vi.fn(() => chain),
         order: vi.fn(() => chain),
         range: vi.fn(() => chain),
         single: vi.fn(() => chain),
@@ -105,5 +107,19 @@ describe('pickerHistoryRepository.getDaySetupsSince', () => {
         );
         const res = await pickerHistoryRepository.getDaySetupsSince('o1', '2026-04-10');
         expect((res as Array<{ variety: string }>)[0].variety).toBe('Hayward');
+    });
+});
+
+describe('pickerHistoryRepository.getContracts', () => {
+    it('contratos de la persona con los datos de su tarifa', async () => {
+        const row = { hourly_rate: 30, start_date: '2026-01-01', end_date: null, status: 'active', updated_at: null };
+        fromSpy.mockReturnValue(mockChain({ data: [row], error: null }) as never);
+        expect(await pickerHistoryRepository.getContracts('p1')).toEqual([row]);
+        expect(fromSpy).toHaveBeenCalledWith('contracts');
+    });
+
+    it('lanza si no se pueden leer', async () => {
+        fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'denied' } }) as never);
+        await expect(pickerHistoryRepository.getContracts('p1')).rejects.toMatchObject({ message: 'denied' });
     });
 });

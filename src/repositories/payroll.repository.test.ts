@@ -188,3 +188,23 @@ describe('payrollRepository.fetchPickerNames', () => {
         expect(result).toEqual({});
     });
 });
+
+// money-4: la exportación necesita el código también de quien ya no está activo
+describe('payrollRepository.fetchPickerCodes', () => {
+    it('id → código de empleado, sin filtrar por estado; sin ids no pregunta', async () => {
+        mockSupabase.from.mockReset();
+        const builder = makeQueryBuilder({ data: [{ id: 'p1', picker_id: 'EMP-1' }, { id: 'p2', picker_id: null }], error: null });
+        mockSupabase.from.mockReturnValue(builder);
+        expect(await payrollRepository.fetchPickerCodes(['p1', 'p2'])).toEqual({ p1: 'EMP-1' });
+        expect(builder.in).toHaveBeenCalledWith('id', ['p1', 'p2']);
+        expect(builder.eq).not.toHaveBeenCalled();
+        mockSupabase.from.mockClear();
+        expect(await payrollRepository.fetchPickerCodes([])).toEqual({});
+        expect(mockSupabase.from).not.toHaveBeenCalled();
+    });
+
+    it('un fallo de lectura se propaga (la pantalla avisa)', async () => {
+        mockSupabase.from.mockReturnValue(makeQueryBuilder({ data: null, error: { message: 'offline' } }));
+        await expect(payrollRepository.fetchPickerCodes(['p1'])).rejects.toMatchObject({ message: 'offline' });
+    });
+});

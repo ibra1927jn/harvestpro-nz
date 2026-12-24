@@ -61,6 +61,15 @@ Deno.test('AttendanceInputSchema accepts a correct_batch with optional fields pe
   assert(parsed.items[2].check_in === undefined, 'untouched fields stay undefined');
 });
 
+Deno.test('AttendanceInputSchema keeps break_minutes in single and batch corrections (0-120, whole minutes)', () => {
+  const single = (break_minutes: number) => AttendanceInputSchema.safeParse({ action: 'correct', attendance_id: uuid(1), reason: 'Break length', break_minutes });
+  const parsed = single(45);
+  assert(parsed.success && parsed.data.action === 'correct' && parsed.data.break_minutes === 45, 'break_minutes is not dropped');
+  assert(!single(121).success && !single(-1).success && !single(30.5).success, 'out of range or not whole must fail');
+  const batch = AttendanceInputSchema.parse({ action: 'correct_batch', reason: 'Break length', items: [{ attendance_id: uuid(1), break_minutes: 20 }] });
+  assert(batch.action === 'correct_batch' && batch.items[0].break_minutes === 20, 'kept in a batch too');
+});
+
 Deno.test('AttendanceInputSchema rejects an empty batch, a short or oversized reason and bad ids/dates', () => {
   const base = { action: 'correct_batch', reason: 'Everyone left at 16:30' };
   assert(!AttendanceInputSchema.safeParse({ ...base, items: [] }).success, 'empty batch must fail');

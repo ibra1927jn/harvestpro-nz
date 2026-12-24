@@ -160,6 +160,18 @@ describe('TimesheetsTab (Payroll screen)', () => {
     expect(screen.getByRole('button', { name: 'Approve all (2)' })).toBeDefined();
   });
 
+  it('a break without a recorded end is pointed out, and can still be approved', async () => {
+    vi.spyOn(payrollService, 'fetchTimesheets').mockResolvedValue([
+      entry({ id: 'att-1', picker_name: 'Aroha' }),
+      entry({ id: 'att-6', picker_name: 'Rewi', break_unfinished: true, requires_review: true }),
+    ]);
+    render(<TimesheetsTab orchardId="o1" />);
+    await screen.findByText('2 Pending');
+    expect(within(pendingCard('Rewi')).getByTestId('ts-break-unfinished').textContent).toContain('30 min');
+    expect(within(pendingCard('Aroha')).queryByTestId('ts-break-unfinished')).toBeNull();
+    expect((within(pendingCard('Rewi')).getByRole('button', { name: /Approve/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('error toasts show an error icon (not the success tick)', async () => {
     invoke.mockResolvedValue({ data: null, error: { message: 'boom' } });
     render(<TimesheetsTab orchardId="o1" />);

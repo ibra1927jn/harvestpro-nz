@@ -206,6 +206,11 @@ export const TimesheetsTab: React.FC<{ orchardId?: string }> = ({ orchardId }) =
                                 ) : ts.long_shift ? (
                                     <p id={`open-shift-${ts.id}`} data-testid="ts-long-shift" className="mb-3 text-[11px] font-medium text-red-700">{t('pay.ts.long_shift_no_approve')}</p>
                                 ) : null}
+                                {ts.break_unfinished && (
+                                    <p data-testid="ts-break-unfinished" className="mb-3 text-[11px] font-medium text-amber-700">
+                                        {t('pay.ts.break_unfinished', { n: ts.break_minutes ?? 30 })}
+                                    </p>
+                                )}
                                 {rejecting?.id === ts.id ? (
                                     <RejectReasonForm
                                         id={ts.id}

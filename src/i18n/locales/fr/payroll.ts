@@ -75,6 +75,8 @@ const payroll: TranslationDict = {
     'pay.exp.estimated_one': '{n} cueilleur avec des heures estimées',
     'pay.exp.estimated_other': '{n} cueilleurs avec des heures estimées',
     'pay.exp.estimated_body': 'Ces postes n’ont jamais été clôturés : leurs heures sont estimées de l’arrivée au dernier seau. Demandez au chef d’équipe de corriger les feuilles d’heures avant de payer : {names}',
+    'pay.exp.no_code': 'Code employé introuvable pour {n} personne(s)',
+    'pay.exp.no_code_body': 'Le logiciel de paie ne les reconnaîtra pas : le fichier indique "NO EMPLOYEE CODE". Vérifiez la connexion et leur fiche dans les RH avant de payer : {names}',
     'pay.exp.downloaded': '{file} téléchargé',
     'pay.exp.empty': 'Aucune heure ni aucun seau enregistré sur cette semaine de paie.',
     'pay.ts.approved_for': 'Feuille d’heures de {name} approuvée',
@@ -129,6 +131,7 @@ const payroll: TranslationDict = {
     'pay.hist.delete_failed': 'Non supprimé. Réessayez.',
     'pay.ts.long_shift_no_approve': 'Plus de 14 h sans correction : seules 14 h sont payées. Corrigez l’heure de départ dans la feuille d’heures avant de l’approuver',
     'pay.ts.long_open_shift': 'Ouvert depuis plus de 14 h (départ oublié ?) : seules 14 h sont payées jusqu’à la correction',
+    'pay.ts.break_unfinished': 'La fin de la pause repas n’a pas été enregistrée : {n} min sont déduites. Corrigez-la dans la feuille d’heures si elle a duré plus ou moins',
 };
 
 export default payroll;

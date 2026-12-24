@@ -75,6 +75,8 @@ const payroll: TranslationDict = {
     'pay.exp.estimated_one': '{n} recolector con horas estimadas',
     'pay.exp.estimated_other': '{n} recolectores con horas estimadas',
     'pay.exp.estimated_body': 'Estos turnos nunca se cerraron, así que sus horas se estiman desde la entrada hasta la última cubeta. Pide al jefe de equipo que corrija las planillas antes de pagar: {names}',
+    'pay.exp.no_code': 'Falta el código de empleado de {n} persona(s)',
+    'pay.exp.no_code_body': 'El programa de nómina no las reconocerá: el fichero pone "NO EMPLOYEE CODE". Comprueba la conexión y su ficha en RR. HH. antes de pagar: {names}',
     'pay.exp.downloaded': 'Descargado {file}',
     'pay.exp.empty': 'No hay horas ni cubetas registradas esta semana de pago.',
     'pay.ts.approved_for': 'Planilla de {name} aprobada',
@@ -129,6 +131,7 @@ const payroll: TranslationDict = {
     'pay.hist.delete_failed': 'No se borró. Inténtalo otra vez.',
     'pay.ts.long_shift_no_approve': 'Más de 14 h sin corregir: solo se pagan 14 h. Corrige la hora de salida en la hoja de horas antes de aprobarla',
     'pay.ts.long_open_shift': 'Abierto desde hace más de 14 h (¿salida olvidada?): solo se pagan 14 h hasta corregirlo',
+    'pay.ts.break_unfinished': 'No se anotó el fin del descanso de comida: se descuentan {n} min. Corrígelo en la hoja de horas si duró más o menos',
 };
 
 export default payroll;
