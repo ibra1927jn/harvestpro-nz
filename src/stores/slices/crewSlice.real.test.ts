@@ -125,4 +125,12 @@ describe('crewSlice', () => {
         insert.mockRejectedValueOnce({ code: '23505', message: 'duplicate key value' });
         await expect(slice.addPicker({ name: 'Bob', picker_id: 'LOC-900' })).rejects.toThrow(/already used/);
     });
+
+    it('addPicker refuses an ID that differs from another only in capitals or spaces, also offline', async () => {
+        const insert = vi.spyOn(pickerCrudRepository, 'insert').mockClear();
+        const { slice, setSpy } = makeSlice({ crew: [{ id: 'p1', name: 'Alice', picker_id: 'a12' }] });
+        await expect(slice.addPicker({ name: 'Bob', picker_id: ' A12 ' })).rejects.toMatchObject({ name: 'BadgeTakenError', holder: 'Alice' });
+        expect(insert).not.toHaveBeenCalled();
+        expect(setSpy).not.toHaveBeenCalled();
+    });
 });
