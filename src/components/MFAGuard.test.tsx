@@ -8,6 +8,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 vi.mock('../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../hooks/useMFA', () => ({ useMFA: vi.fn() }));
+vi.mock('../services/notification.service', () => ({ notificationService: { resume: vi.fn() } }));
 vi.mock('./MFASetup', () => ({
   MFASetup: ({ onComplete }: { onComplete: () => void }) => (
     <div data-testid="mfa-setup-modal">
@@ -28,6 +29,7 @@ import { useAuth } from '../context/AuthContext';
 import { useMFA } from '../hooks/useMFA';
 import { supabase } from '../services/supabase';
 import { MFAGuard } from './MFAGuard';
+import { notificationService } from '../services/notification.service';
 
 const mockUseAuth = useAuth as ReturnType<typeof vi.fn>;
 const mockUseMFA = useMFA as ReturnType<typeof vi.fn>;
@@ -106,6 +108,24 @@ describe('MFAGuard', () => {
     } as never);
     fireEvent.click(screen.getByText('Code ok'));
     expect(await screen.findByTestId('protected-content')).toBeTruthy();
+  });
+
+  // El servidor no registra el dispositivo de un rol privilegiado hasta el 2FA:
+  // el intento de AuthContext al entrar llega antes que el código
+  it('turns push notifications back on once the code is verified, not before', async () => {
+    const aal = setAal('aal1', 'aal2');
+    setup('manager');
+    vi.mocked(notificationService.resume).mockClear();
+    renderGuard();
+    await screen.findByTestId('mfa-verify');
+    expect(notificationService.resume).not.toHaveBeenCalled();
+    aal.mockResolvedValue({
+      data: { currentLevel: 'aal2', nextLevel: 'aal2', currentAuthenticationMethods: [] },
+      error: null,
+    } as never);
+    fireEvent.click(screen.getByText('Code ok'));
+    await screen.findByTestId('protected-content');
+    expect(notificationService.resume).toHaveBeenCalledTimes(1);
   });
 
   it('going back from the code screen signs out', async () => {
