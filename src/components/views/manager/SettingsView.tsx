@@ -91,7 +91,7 @@ const SettingsView: React.FC = () => {
             {/* ── Harvest Configuration (sin leer serían los valores por defecto, no los del huerto) ── */}
             {!s.settingsNeverRead && <SettingsSection icon="tune" iconBg="bg-indigo-50" iconColor="text-indigo-600" title={t('settings.harvest.title')} subtitle={t('settings.harvest.subtitle')} accentColor="border-l-indigo-500" stagger={2}>
                 {/* Precio por cubeta de HOY por huerto y variedad (piece_rates): no reescribe días pasados */}
-                <DailyPieceRatesEditor orchardId={s.orchard?.id} onGeneralRateChange={s.setGeneralRate} />
+                <DailyPieceRatesEditor key={s.orchard?.id} orchardId={s.orchard?.id} onGeneralRateChange={s.setGeneralRate} />
                 {s.canEditMinWage
                     ? <FormField label={t('settings.harvest.min_wage')} value={s.formData.min_wage_rate} onChange={(v) => s.handleChange('min_wage_rate', v)} prefix="$" suffix="NZD" type="number" step="0.05" />
                     : <LockedField label={t('settings.harvest.min_wage')} value={`$${s.formData.min_wage_rate} NZD`} tooltip={t('settings.locked_by_hr')} />

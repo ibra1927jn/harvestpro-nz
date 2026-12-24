@@ -65,7 +65,11 @@ vi.mock('@/i18n', async (importOriginal) => {
 });
 
 vi.mock('./settings/DailyPieceRatesEditor', () => ({
-    DailyPieceRatesEditor: ({ orchardId }: { orchardId?: string }) => <div data-testid="daily-piece-rates-editor">{orchardId}</div>,
+    // Como el de verdad, guarda estado al abrirse (precio de reserva, historial, variedades)
+    DailyPieceRatesEditor: ({ orchardId }: { orchardId?: string }) => {
+        const [openedFor] = React.useState(orchardId);
+        return <div data-testid="daily-piece-rates-editor" data-opened-for={openedFor}>{orchardId}</div>;
+    },
 }));
 
 vi.mock('./DayClosureButton', () => ({
@@ -134,6 +138,17 @@ describe('SettingsView', () => {
         render(<SettingsView />);
         expect(screen.getByTestId('daily-piece-rates-editor').textContent).toBe('o1');
         expect(screen.queryByTestId('field-Piece Rate (per bucket)')).toBeNull();
+    });
+
+    it('si pasan a la persona a otro huerto, el editor de precios empieza de cero (no guarda allí con la lista del anterior)', () => {
+        const { rerender } = render(<SettingsView />);
+        over.orchard = { id: 'o2', name: 'Other Orchard', total_rows: 10 };
+        try {
+            rerender(<SettingsView />);
+            expect(screen.getByTestId('daily-piece-rates-editor').dataset.openedFor).toBe('o2');
+        } finally {
+            delete over.orchard;
+        }
     });
 
     it('renders user profile card with initials', () => {
