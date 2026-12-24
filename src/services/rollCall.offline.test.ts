@@ -18,7 +18,8 @@ vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error
 
 import { db } from './db';
 import { syncService } from './sync.service';
-import { rollCallService, applyQueuedRollCall, correctedNow, isOfflineFailure } from './rollCall.service';
+import { rollCallService, applyQueuedRollCall, isOfflineFailure } from './rollCall.service';
+import { correctedNow } from '@/utils/phoneClock';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 
 const ORCH = 'o-1';

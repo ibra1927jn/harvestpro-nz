@@ -1,4 +1,5 @@
 import { nowNZST } from '@/utils/nzst';
+import { binIdFor } from '@/utils/binId';
 import { MAX_BUCKETS_PER_BIN, type Bin } from '@/types/app.types';
 import { binRepository } from '@/repositories/bin.repository';
 import { logger } from '@/utils/logger';
@@ -11,16 +12,26 @@ const toApp = (s: string): Bin['status'] =>
     s === 'partial' ? 'in-progress' : (['empty', 'in-progress', 'full', 'collected'].includes(s) ? s as Bin['status'] : 'empty');
 const toDb = (s: Bin['status']): DbBinStatus => (s === 'in-progress' ? 'partial' : s);
 
-/** Cubetas metidas en un bin: las del móvil (aún sin subir) + las ya guardadas, sin contar dos veces */
+type BucketInBin = { id: string; bin_id?: string | null; timestamp?: string; scanned_at?: string };
+
+/**
+ * Cubetas metidas en un bin: las del móvil (aún sin subir) + las ya guardadas, sin
+ * contar dos veces. `since`: inicio del llenado en curso; las de antes de vaciarlo no cuentan.
+ */
 export function bucketsInBin(
     binId: string | undefined,
-    localBuckets: Array<{ id: string; bin_id?: string | null }>,
-    records: Array<{ id: string; bin_id?: string | null }>
+    localBuckets: ReadonlyArray<BucketInBin>,
+    records: ReadonlyArray<BucketInBin>,
+    since?: number
 ): number {
     if (!binId) return 0;
+    const inThisFill = (b: BucketInBin) => {
+        const at = Date.parse(b.scanned_at ?? b.timestamp ?? '');
+        return !since || Number.isNaN(at) || at >= since;
+    };
     const ids = new Set<string>();
-    for (const b of localBuckets) if (b.bin_id === binId) ids.add(b.id);
-    for (const r of records) if (r.bin_id === binId) ids.add(r.id);
+    for (const b of localBuckets) if (b.bin_id === binId && inThisFill(b)) ids.add(b.id);
+    for (const r of records) if (r.bin_id === binId && inThisFill(r)) ids.add(r.id);
     return ids.size;
 }
 
@@ -39,6 +50,7 @@ export const binService = {
                 sunExposureStart: (b as Record<string, unknown>).filled_at
                     ? new Date((b as Record<string, unknown>).filled_at as string).getTime()
                     : undefined,
+                ...(b.fill_started_at ? { fillStartedAt: Date.parse(b.fill_started_at) } : {}),
             }));
     },
 
@@ -47,24 +59,27 @@ export const binService = {
      * sin cobertura no se pierde y sale al volver la red, con la hora en que se
      * hizo (filled_at). Antes iba directo y sin red se perdía.
      */
-    async updateBinStatus(binId: string, status: Bin['status']): Promise<void> {
+    async updateBinStatus(binId: string, status: Bin['status'], at: string = nowNZST()): Promise<void> {
         await syncService.addToQueue('BIN', {
             action: 'status',
             bin_id: binId,
             status: toDb(status),
-            filled_at: status === 'full' ? nowNZST() : null,
+            filled_at: status === 'full' ? at : null,
+            at,
         });
     },
 
     /**
      * Bin escaneado que aún no está en el sistema: se da de alta ya en uso.
-     * El id se crea en el móvil, así que las cubetas pueden apuntar a él aunque
+     * El id sale de la pegatina, así que las cubetas pueden apuntar a él aunque
      * no haya conexión (bucket_records.bin_id no exige que exista), y el alta va
-     * por la cola offline: reintentarla no crea otro bin.
+     * por la cola offline: ni reintentarla ni escanearla en otro móvil crea otro bin.
      */
-    async registerBin(orchardId: string, binCode: string): Promise<Bin> {
+    async registerBin(orchardId: string, scannedCode: string, at: string = nowNZST()): Promise<Bin> {
+        const binCode = scannedCode.trim();
         const bin: Bin = {
-            id: crypto.randomUUID(),
+            id: await binIdFor(orchardId, binCode),
+            fillStartedAt: Date.parse(at),
             status: 'in-progress',
             fillPercentage: 0,
             type: 'Standard',
@@ -77,6 +92,7 @@ export const binService = {
                 orchard_id: orchardId,
                 bin_code: binCode,
                 status: 'partial',
+                at,
             });
         } catch (e) {
             logger.warn('[Bins] Could not queue the new bin (stays on screen only):', e);

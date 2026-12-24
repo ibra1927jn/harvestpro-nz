@@ -4,6 +4,8 @@
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import { nzMidnight, todayNZST } from '@/utils/nzst';
+import { binIdFor } from '@/utils/binId';
+import { binRepository } from '@/repositories/bin.repository';
 
 /** Columnas de fleet_vehicles que se pueden dar de alta o editar desde Flota */
 export interface VehicleWrite {
@@ -56,13 +58,26 @@ export const logisticsRepository = {
         requireRows(data, 'Bin');
     },
 
+    /** Alta desde la oficina. Un código repetido no crea otro bin; el de uno dado de baja lo recupera */
     async insertBin(bin: { orchard_id: string; bin_code: string; zone?: string | null }): Promise<void> {
+        const { data: inUse, error: readError } = await supabase.from('bins').select('id')
+            .eq('orchard_id', bin.orchard_id).eq('bin_code', bin.bin_code).is('deleted_at', null).limit(1);
+        if (readError) throw readError;
+        const alreadyExists = () => new Error(`Bin ${bin.bin_code} already exists`);
+        if (inUse && inUse.length > 0) throw alreadyExists();
+
+        const id = await binIdFor(bin.orchard_id, bin.bin_code);
         const { error } = await supabase.from('bins').insert([{
+            id,
             orchard_id: bin.orchard_id,
             bin_code: bin.bin_code,
             status: 'empty',
             ...(bin.zone ? { location: { zone: bin.zone } } : {}),
         }]);
+        if (error?.code === '23505') {
+            if (!(await binRepository.reviveRetired(id, 'empty'))) throw alreadyExists();
+            return;
+        }
         if (error) throw error;
     },
 

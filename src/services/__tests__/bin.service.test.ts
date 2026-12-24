@@ -78,7 +78,7 @@ describe('binService', () => {
 
     await binService.updateBinStatus('b1', 'full');
 
-    expect(mockUpdateStatus).toHaveBeenCalledWith('b1', 'full', '2026-02-14T10:00:00+13:00');
+    expect(mockUpdateStatus).toHaveBeenCalledWith('b1', 'full', '2026-02-14T10:00:00+13:00', '2026-02-14T10:00:00+13:00');
   });
 
   it('updateBinStatus sends filled_at as null for non-full status', async () => {
@@ -86,7 +86,7 @@ describe('binService', () => {
 
     await binService.updateBinStatus('b1', 'empty');
 
-    expect(mockUpdateStatus).toHaveBeenCalledWith('b1', 'empty', null);
+    expect(mockUpdateStatus).toHaveBeenCalledWith('b1', 'empty', null, '2026-02-14T10:00:00+13:00');
   });
 
   it('updateBinStatus throws on error', async () => {

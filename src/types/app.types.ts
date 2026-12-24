@@ -93,6 +93,8 @@ export interface Bin {
   assignedRunner?: string;
   row?: string;
   sunExposureStart?: number; // Timestamp
+  /** Inicio del llenado en curso (ms): solo cuentan las cubetas desde entonces */
+  fillStartedAt?: number;
   bin_code?: string;
 }
 

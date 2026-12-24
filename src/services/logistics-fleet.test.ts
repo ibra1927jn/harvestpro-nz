@@ -5,11 +5,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { supabase } from '@/services/supabase';
 import { toVehicleWrite, updateVehicle, addVehicle, retireVehicle, setBinStatus, addBin, retireBin, fetchFleet } from './logistics-dept.service';
+import { binIdFor } from '@/utils/binId';
 
 function mockChain(result: { data?: unknown; error?: unknown }) {
     const chain: Record<string, unknown> = {
         select: vi.fn(() => chain), insert: vi.fn(() => chain), update: vi.fn(() => chain),
-        eq: vi.fn(() => chain), is: vi.fn(() => chain), order: vi.fn(() => chain), range: vi.fn(() => chain),
+        eq: vi.fn(() => chain), is: vi.fn(() => chain), not: vi.fn(() => chain), limit: vi.fn(() => chain), order: vi.fn(() => chain), range: vi.fn(() => chain),
         then: (onF?: (v: unknown) => unknown, onR?: (r: unknown) => unknown) => Promise.resolve(result).then(onF, onR),
     };
     return chain;
@@ -63,12 +64,35 @@ describe('bin writes', () => {
         expect(chain.update).toHaveBeenLastCalledWith({ status: 'collected' });
     });
 
-    it('adds an empty bin with its zone and retires with deleted_at', async () => {
+    it('adds an empty bin with its zone, with the same id a phone would give that sticker', async () => {
+        const free = mockChain({ data: [], error: null });
+        vi.spyOn(supabase, 'from').mockReturnValue(free as never);
+        await addBin('o1', ' B-9 ', 'A2');
+        expect((free.insert as ReturnType<typeof vi.fn>).mock.calls[0][0]).toEqual([
+            { id: await binIdFor('o1', 'B-9'), orchard_id: 'o1', bin_code: 'B-9', status: 'empty', location: { zone: 'A2' } },
+        ]);
+        await expect(addBin('o1', '  ')).rejects.toThrow(/code/);
+    });
+
+    it('does not add a second bin with a code already in use', async () => {
+        const taken = mockChain({ data: [{ id: 'b1' }], error: null });
+        vi.spyOn(supabase, 'from').mockReturnValue(taken as never);
+        await expect(addBin('o1', 'B-9')).rejects.toThrow('Bin B-9 already exists');
+        expect(taken.insert).not.toHaveBeenCalled();
+    });
+
+    it('adding the code of a retired bin brings that bin back, empty', async () => {
+        const free = mockChain({ data: [], error: null });
+        const duplicate = mockChain({ data: null, error: { code: '23505', message: 'bins_pkey' } });
+        const back = mockChain({ data: [{ id: 'b1' }], error: null });
+        vi.spyOn(supabase, 'from').mockReturnValueOnce(free as never).mockReturnValueOnce(duplicate as never).mockReturnValueOnce(back as never);
+        await addBin('o1', 'B-9');
+        expect(back.update).toHaveBeenCalledWith({ deleted_at: null, status: 'empty', filled_at: null });
+    });
+
+    it('retires a bin with deleted_at', async () => {
         const chain = mockChain({ data: [{ id: 'b1' }], error: null });
         vi.spyOn(supabase, 'from').mockReturnValue(chain as never);
-        await addBin('o1', ' B-9 ', 'A2');
-        expect((chain.insert as ReturnType<typeof vi.fn>).mock.calls[0][0]).toEqual([{ orchard_id: 'o1', bin_code: 'B-9', status: 'empty', location: { zone: 'A2' } }]);
-        await expect(addBin('o1', '  ')).rejects.toThrow(/code/);
         await retireBin('b1');
         expect((chain.update as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0]).toHaveProperty('deleted_at');
     });
