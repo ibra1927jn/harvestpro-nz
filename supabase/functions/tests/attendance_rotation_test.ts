@@ -218,6 +218,23 @@ Deno.test({ name: 'manage-attendance: rotation between orchards and late phones'
             // En un turno normal la corrección se sigue marcando
             assertEquals((await row(normal.id)).corrected_by, tB.id)
 
+            // El editor de una fila manda también la entrada y la salida que enseña: si
+            // solo cambia el descanso, tampoco las ha confirmado nadie
+            const [shownIn, shownOut] = [nzTime(day, '07:00'), nzTime(addDays(day, 1), '06:30')]
+            const oneRow = await send(tB.token, {
+                action: 'correct', attendance_id: forgot.id, check_in: shownIn, check_out: shownOut,
+                break_start: nzTime(day, '12:15'), reason: 'lunch was at 12:15',
+            })
+            assertEquals(oneRow.status, 200, show(oneRow))
+            assertEquals([await paid(), (await row(forgot.id)).corrected_at], [13.5, null])
+            // Ni una entrada en lote («todos a las 7:10»): la salida olvidada sigue sin mirar
+            const starts = await send<{ succeeded: number }>(tB.token, {
+                action: 'correct_batch', reason: 'Crew started at 7:10', items: [{ attendance_id: forgot.id, check_in: nzTime(day, '07:10') }],
+            })
+            assertEquals(starts.json.succeeded, 1, show(starts))
+            assertEquals([await paid(), (await row(forgot.id)).corrected_at], [13.5, null])
+            await send(tB.token, { action: 'correct_batch', reason: 'Crew started at 7', items: [{ attendance_id: forgot.id, check_in: shownIn }] })
+
             // Quien confirma la salida sí da por buenas las horas
             const confirm = await send(mB.token, { action: 'correct', attendance_id: forgot.id, check_out: nzTime(addDays(day, 1), '06:30'), reason: 'night frost watch, confirmed' })
             assertEquals(confirm.status, 200, show(confirm))

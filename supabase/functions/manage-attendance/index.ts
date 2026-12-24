@@ -118,7 +118,7 @@ async function applyCorrection(
     }
     Object.assign(updatePayload, mealBreak.update)
 
-    // Solo el descanso en un tramo largo o sin cerrar: nadie ha mirado la salida
+    // Tramo largo o sin cerrar y nadie ha mirado la salida (solo descanso, solo entrada)
     if (!reviewsHours(item, existing)) {
         for (const column of ['corrected_at', 'corrected_by', 'correction_reason']) delete updatePayload[column]
     }

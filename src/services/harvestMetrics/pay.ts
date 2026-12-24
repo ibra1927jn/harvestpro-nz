@@ -185,9 +185,9 @@ export function mealBreakMissing(
  * ¿La corrección a mano (corrected_at) cubre este tramo? Solo si se hizo
  * DESPUÉS de la salida: corregir la entrada por la mañana y olvidar la salida
  * no da por revisado un tramo que luego se cierra con 20 h. Igual que
- * public.shift_needs_review en la BD. corrected_at solo lo mueve quien corrige
- * la entrada o la salida: anotar el descanso de un tramo largo no lo confirma
- * (reviewsHours en _shared/attendance-shifts.ts).
+ * public.shift_needs_review en la BD. En un tramo largo corrected_at solo lo
+ * mueve quien corrige o confirma la salida, no quien anota el descanso o cambia
+ * la entrada en lote (reviewsHours en _shared/attendance-shifts.ts).
  */
 export function correctionCovers(correctedAt: string | null | undefined, checkOut: string | null | undefined): boolean {
     const c = toMs(correctedAt);
