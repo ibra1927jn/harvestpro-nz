@@ -124,6 +124,26 @@ describe('useRunnerData', () => {
         expect(result.current.toast?.message).toMatch(/1 .*NOT saved/);
     });
 
+    it('names the stickers of a batch that belong to nobody on this phone: they are not saved', async () => {
+        // Antes: 3 escaneadas, «Saved 2» en verde, y la cubeta de esa persona se perdía sin aviso
+        mockAddBuckets.mockResolvedValueOnce([true, true]);
+        const { result } = renderHook(() => useRunnerData());
+        await act(async () => { result.current.handleScanComplete(['101', '999', '102']); await Promise.resolve(); await Promise.resolve(); });
+        expect(mockAddBuckets.mock.calls[0][0]).toHaveLength(2);
+        expect(result.current.toast).toEqual({
+            message: '1 bucket(s) NOT saved — nobody here has ID 999. Tell the Team Leader (2 saved)',
+            type: 'error',
+        });
+    });
+
+    it('a batch with unknown stickers and others the phone could not store says both', async () => {
+        mockAddBuckets.mockResolvedValueOnce([true, false]);
+        const { result } = renderHook(() => useRunnerData());
+        await act(async () => { result.current.handleScanComplete(['101', '102', 'A', 'B', 'C', 'D']); await Promise.resolve(); await Promise.resolve(); });
+        expect(result.current.toast?.type).toBe('error');
+        expect(result.current.toast?.message).toMatch(/^1 bucket\(s\) NOT saved — scan again \(1 saved\)\. 4 bucket\(s\) NOT saved — nobody here has ID A, B, C…/);
+    });
+
     it('if saving breaks altogether the runner is told, not left on "Saving…"', async () => {
         mockAddBuckets.mockRejectedValueOnce(new Error('db closed'));
         const { result } = renderHook(() => useRunnerData());

@@ -195,7 +195,7 @@ export function useRunnerData(): UseRunnerDataResult {
    * "Saving…" al momento y "Saved" solo cuando las cubetas ya están en el
    * móvil (IndexedDB). Si la app se cierra antes, el runner no vio "Saved".
    */
-  const confirmSaved = useCallback((saving: Promise<boolean[]>, names: string[]) => {
+  const confirmSaved = useCallback((saving: Promise<boolean[]>, names: string[], unknown: string[]) => {
     setToast({ message: t('runner.toast.saving', { n: names.length }), type: 'info' });
     // Si el guardado se rompe del todo, ninguna está guardada y hay que decirlo
     void Promise.resolve(saving).catch(() => names.map(() => false)).then(results => {
@@ -203,19 +203,25 @@ export function useRunnerData(): UseRunnerDataResult {
       const savedFor = names.filter((_, i) => results[i] === true);
       const notSaved = results.length - ok;
       if (ok > 0) feedbackService.triggerSuccess();
-      if (notSaved === 0) {
+      if (notSaved === 0 && unknown.length === 0) {
         setToast({
           message: t('runner.toast.saved', { n: ok }),
           type: 'success',
           announcement: bucketSavedAnnouncement(savedFor, isOnlineNow(), t),
         });
       } else {
-        setToast({
-          message: ok > 0
+        const problems: string[] = [];
+        if (notSaved > 0) {
+          problems.push(ok > 0
             ? t('runner.toast.not_saved_some', { n: notSaved, ok })
-            : t('runner.toast.not_saved', { n: notSaved }),
-          type: 'error',
-        });
+            : t('runner.toast.not_saved', { n: notSaved }));
+        }
+        // Pegatinas de nadie que conozca este móvil: volver a escanear no lo arregla
+        if (unknown.length > 0) {
+          const ids = unknown.slice(0, 3).join(', ') + (unknown.length > 3 ? '…' : '');
+          problems.push(t('runner.toast.not_saved_unknown', { n: unknown.length, ids, ok }));
+        }
+        setToast({ message: problems.join('. '), type: 'error' });
       }
     });
   }, [t]);
@@ -270,11 +276,13 @@ export function useRunnerData(): UseRunnerDataResult {
       // BATCH MODO O MODO ESTÁNDAR: Procesar todos los tickets en memoria (Buckets)
       const batch: NewScan[] = [];
       const savedFor: string[] = [];
+      const unknown: string[] = [];
       codes.forEach(code => {
         const picker = crew.find(p => p.id === code || p.picker_id === code);
         if (!picker) {
           logger.warn(`Picker ${code} not checked in.`);
-          return; // ignora los que no están checked in
+          unknown.push(code); // no se guarda, y el runner tiene que saberlo
+          return;
         }
 
         // La nota de calidad la da QC (inspecciones de qc_inspections), no el runner:
@@ -292,7 +300,7 @@ export function useRunnerData(): UseRunnerDataResult {
       });
 
       if (batch.length > 0) {
-        confirmSaved(addBuckets(batch), savedFor);
+        confirmSaved(addBuckets(batch), savedFor, unknown);
       } else if (codes.length > 0) {
         setToast({
           message: `⚠️ ${t('runner.toast.not_checked_in')}`,

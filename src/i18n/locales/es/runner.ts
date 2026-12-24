@@ -46,6 +46,7 @@ const runner: TranslationDict = {
     'runner.toast.saved': '{n} cubeta(s) guardada(s) (sin conexión OK)',
     'runner.toast.not_saved': '{n} cubeta(s) NO guardada(s) — vuelve a escanear',
     'runner.toast.not_saved_some': '{n} cubeta(s) NO guardada(s) — vuelve a escanear ({ok} guardadas)',
+    'runner.toast.not_saved_unknown': '{n} cubeta(s) NO guardada(s) — aquí nadie tiene el ID {ids}. Avisa al jefe de equipo ({ok} guardadas)',
     'runner.toast.bin_is_full': 'El bin {code} está lleno — escanea uno vacío',
     'runner.toast.bin_is_collected': 'El bin {code} ya se recogió — escanea uno vacío',
     'runner.toast.bin_active': 'Bin {code} activo',
