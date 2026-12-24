@@ -7,6 +7,7 @@ import { RUN, call, cleanupAll, onCleanup, seededId, seededToken, service, show,
 
 Deno.test({ name: 'submit-audit-log records the caller, not the body', ...testOpts, fn: async () => {
     onCleanup(() => service.from('audit_logs').delete().eq('new_values->details->>run', RUN))
+    onCleanup(() => service.from('audit_logs').delete().eq('new_values->>event', 'eft_huge'))
     try {
         const runnerId = await seededId('runner')
         const adminId = await seededId('admin')
@@ -40,6 +41,22 @@ Deno.test({ name: 'submit-audit-log records the caller, not the body', ...testOp
         assertEquals(row.new_values.event, 'eft_forged')
         assertEquals(row.new_values.details.nested, { ok: true })
         assert(Date.now() - new Date(row.created_at).getTime() < 10 * 60_000, `created_at was not server time: ${row.created_at}`)
+
+        // Una entrada que la BD no admite no tira el lote: el móvil lo reenvía
+        // entero y ya no se auditaba nada más de esa sesión
+        const event = (name: string, details: Record<string, unknown>) => ({ event_type: 'eft.test', severity: 'info', action: name, details: { run: RUN, ...details } })
+        const odd = await call('submit-audit-log', { token: await seededToken('runner'), body: { entries: [
+            event('eft_cut_emoji', { name: 'Ana \ud83d', code: 'A\u00001' }),
+            { ...event('eft_no_email', {}), user_email: 'ana@localhost' },
+            { ...event('eft_huge', {}), details: { run: RUN, dump: 'x'.repeat(300_000) } },
+        ] } })
+        assertEquals(odd.status, 200, show(odd))
+        const { data: rows } = await service.from('audit_logs').select('new_values').like('new_values->>event', 'eft_%').gte('created_at', row.created_at)
+        const details = (name: string) => rows!.find(x => x.new_values.event === name)?.new_values.details
+        assertEquals(details('eft_cut_emoji'), { run: RUN, name: 'Ana \ufffd', code: 'A1' })
+        assertEquals(details('eft_no_email'), { run: RUN })
+        assertEquals(details('eft_huge').truncated, true)
+        assert(JSON.stringify(details('eft_huge')).length < 30_000)
     } finally {
         await cleanupAll()
     }

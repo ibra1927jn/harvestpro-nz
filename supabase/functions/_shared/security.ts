@@ -422,13 +422,14 @@ export const AuditLogEntrySchema = z.object({
   event_type: z.string().min(1),
   severity: z.enum(['info', 'warning', 'error', 'critical']),
   action: z.string().min(1),
-  user_id: z.string().uuid().optional(),
-  user_email: z.string().email().optional(),
+  // Quién y cuándo los pone el servidor: uno raro no tira el lote
+  user_id: z.unknown().optional(),
+  user_email: z.unknown().optional(),
   orchard_id: z.string().uuid().optional(),
   entity_type: z.string().optional(),
   entity_id: z.string().optional(),
   details: z.record(z.string(), z.unknown()).optional(),
-  created_at: z.string().optional(),
+  created_at: z.unknown().optional(),
 });
 
 export const AuditLogBatchSchema = z.object({
