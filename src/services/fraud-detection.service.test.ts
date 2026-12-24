@@ -62,7 +62,7 @@ describe('fraudDetectionService.fetchAnomalies', () => {
             .spyOn(edgeFunctionsRepository, 'invoke')
             .mockResolvedValue({ data: validResponse, error: null });
         await fraudDetectionService.fetchAnomalies('orchard-xyz');
-        expect(spy).toHaveBeenCalledWith('detect-anomalies', { orchard_id: 'orchard-xyz' });
+        expect(spy).toHaveBeenCalledWith('detect-anomalies', { orchard_id: 'orchard-xyz' }, { timeoutMs: 45_000, maxRetries: 1 });
     });
 });
 

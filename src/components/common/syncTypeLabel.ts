@@ -15,6 +15,7 @@ export function syncTypeLabel(t: TFunction, type: string): string {
 export function syncFailureReason(t: TFunction, reason: string | undefined): string {
     const r = reason ?? '';
     if (r.includes('DAY_CLOSED')) return t('sync.reason.day_closed');
+    if (r.includes('BADGE_TAKEN')) return t('sync.reason.badge_taken');
     if (r.includes('PAY_WEEK_CLOSED')) return t('sync.reason.pay_week_closed');
     return r;
 }

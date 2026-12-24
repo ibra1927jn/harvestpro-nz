@@ -24,6 +24,8 @@ const SyncStatusMonitor: React.FC = () => {
     // Antes no se enseñaban en ninguna pantalla (la vista DLQ no está montada).
     const [deadLetters, setDeadLetters] = useState<Awaited<ReturnType<typeof syncService.getDeadLetters>>>([]);
     const [showDeadLetters, setShowDeadLetters] = useState(false);
+    const userId = useHarvestStore(s => s.currentUser?.id);
+    const [held, setHeld] = useState<Awaited<ReturnType<typeof syncService.getHeldForOthers>>>(null);
 
     const { isOnline, wasOffline, clearWasOffline } = useNetworkStatus();
 
@@ -53,6 +55,8 @@ const SyncStatusMonitor: React.FC = () => {
                     prev.length === dead.length && prev.every((d, i) => d.id === dead[i].id) ? prev : dead
                 );
 
+                setHeld(await syncService.getHeldForOthers(userId));
+
                 // Update "last synced" relative time (now async — Dexie)
                 const lastSync = await syncService.getLastSyncTime();
                 // Se guarda la antigüedad en segundos; el texto se traduce al pintar
@@ -64,7 +68,7 @@ const SyncStatusMonitor: React.FC = () => {
 
         checkStatus();
         return onLocalDbChange(checkStatus);
-    }, []);
+    }, [userId]);
 
     // Show success toast when items finish syncing
     const displayCount = Math.max(storePending, vaultPending);
@@ -266,6 +270,18 @@ const SyncStatusMonitor: React.FC = () => {
                     <span aria-hidden="true" className="material-symbols-outlined text-xs">sync</span>
                     {isSyncing ? t('sync.syncing') : t('sync.sync_now')}
                 </button>
+            </div>
+        );
+    }
+
+    // 4b. Cambios que dejó otra persona en este móvil: no se envían con esta cuenta
+    if (held && held.count >= displayCount) {
+        return (
+            <div className="bg-amber-50 border-b border-amber-100 px-4 py-2 shrink-0 z-50" role="status" data-testid="held-banner">
+                <p className="flex items-center gap-2 text-amber-800 text-xs font-bold">
+                    <span className="material-symbols-outlined text-amber-600 text-lg" aria-hidden="true">lock_clock</span>
+                    {t('sync.held_other_user', { n: held.count, name: held.name })}
+                </p>
             </div>
         );
     }

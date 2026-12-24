@@ -37,7 +37,8 @@ export const payrollRepository = {
             ...(orchardId ? { orchard_id: orchardId } : {}),
             start_date: startDate,
             end_date: endDate,
-        });
+            // Toda la empresa y dos semanas puede tardar más que el plazo normal
+        }, { timeoutMs: 60_000, maxRetries: 1 });
         if (error) throw new Error(error.message);
         return data;
     },

@@ -24,7 +24,13 @@ export function isZodError(error: unknown): boolean {
 const NETWORK_WORDS = ['fetch', 'network', 'timeout', 'aborted'];
 const VALIDATION_WORDS = ['constraint', 'violat', 'unique', 'foreign key', 'conflict', 'optimistic lock'];
 
-/** Categoría según el texto de un Error (null si el texto no dice nada) */
+/** Texto del error: los de supabase-js (sin red incluido) son objetos sueltos, no Error */
+function messageOf(error: unknown): string | null {
+  const message = (error as { message?: unknown } | null | undefined)?.message;
+  return typeof message === 'string' ? message : null;
+}
+
+/** Categoría según el texto (null si no dice nada) */
 function categorizeMessage(message: string): SyncErrorCategory | null {
   const msg = message.toLowerCase();
   if (NETWORK_WORDS.some(w => msg.includes(w))) return 'network';
@@ -50,6 +56,7 @@ export function categorizeError(error: unknown, online: boolean): SyncErrorCateg
   // Payload que no pasa el esquema: no se arregla reintentando.
   // Comprobación estructural: zod se carga bajo demanda (sync.schemas.ts)
   if (isZodError(error)) return 'validation';
-  const byMessage = error instanceof Error ? categorizeMessage(error.message) : null;
+  const message = messageOf(error);
+  const byMessage = message ? categorizeMessage(message) : null;
   return byMessage ?? categorizeCode(error) ?? 'unknown';
 }

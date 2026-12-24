@@ -1,6 +1,7 @@
 import { logger } from '@/utils/logger';
 import { useEffect, useState } from 'react';
 import { useHarvestStore } from '@/stores/useHarvestStore';
+import { isDayClosed } from '@/stores/dayClosed';
 import { todayNZST } from '@/utils/nzst';
 import { dayClosureRepository } from '@/repositories/day-closure.repository';
 import { logAudit } from '@/services/audit.service';
@@ -109,7 +110,7 @@ export const DayClosureButton = () => {
     const orchard = useHarvestStore(state => state.orchard);
     const currentUser = useHarvestStore(state => state.currentUser);
     const fetchGlobalData = useHarvestStore(state => state.fetchGlobalData);
-    const dayClosed = useHarvestStore(state => state.dayClosed);
+    const dayClosed = useHarvestStore(isDayClosed);
     const setDayClosed = useHarvestStore(state => state.setDayClosed);
 
     // El estado sale de day_closures (no solo de memoria): tras recargar no se

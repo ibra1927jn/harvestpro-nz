@@ -4,7 +4,7 @@
  *
  * Entrada, salida, inicio y fin de descanso:
  *   · con red se envían ya a manage-attendance;
- *   · sin red (o si la llamada falla por red) se guardan en la cola del móvil
+ *   · sin red (o si la llamada falla por red o no contesta a tiempo) se guardan en la cola del móvil
  *     (ATTENDANCE, formato con `action`) con un id de tramo hecho en el móvil y
  *     la hora del móvil, y se envían solos y en orden al volver la cobertura;
  *   · si ya hay algo de esa persona esperando en la cola, lo nuevo va detrás
@@ -19,6 +19,7 @@
 import { attendanceService } from './attendance.service';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { logger } from '@/utils/logger';
+import { orderGroupOf, personGroup } from './sync-queue/orderGroup';
 import type { AttendancePayload } from './sync-processors/types';
 import type { AttendanceRecord } from '@/types';
 
@@ -53,12 +54,21 @@ export function correctedNow(skewMs: number, nowMs = Date.now()): string {
     return new Date(nowMs + appliedSkew(skewMs)).toISOString();
 }
 
-/** ¿No se envió por falta de red? (entonces va a la cola) */
+/**
+ * Con el móvil en la mano no se espera más de esto: si el servidor no contesta,
+ * el fichaje va a la cola (con el mismo id, así que no se duplica si llegó).
+ */
+const LIVE_REQUEST = { timeoutMs: 10_000, maxRetries: 0 };
+
+/** Fallos pasajeros: sin red, sin respuesta a tiempo o servidor caído (502/503/504/429) */
+const TRANSIENT_GATEWAY_ERRORS = new Set(['GatewayError:network', 'GatewayError:timeout', 'GatewayError:server', 'TypeError']);
+
+/** ¿No se guardó por un fallo pasajero? (entonces va a la cola) */
 export function isOfflineFailure(error: unknown, online: boolean): boolean {
     if (!online) return true;
     const err = error as { name?: unknown; message?: unknown } | null;
     const name = typeof err?.name === 'string' ? err.name : '';
-    if (name === 'GatewayError:network' || name === 'GatewayError:timeout' || name === 'TypeError') return true;
+    if (TRANSIENT_GATEWAY_ERRORS.has(name)) return true;
     const msg = typeof err?.message === 'string' ? err.message : '';
     return /failed to fetch|network|load failed|fetch failed|timed out/i.test(msg);
 }
@@ -78,6 +88,13 @@ async function queuedItems(): Promise<QueuedRollCall[]> {
     return out;
 }
 
+/** ¿Queda algo de esta persona por enviar (su alta o un fichaje)? Lo nuevo va detrás */
+async function hasUnsent(pickerId: string): Promise<boolean> {
+    const { syncService } = await import('./sync.service');
+    const queue = await syncService.getQueue();
+    return queue.some(item => orderGroupOf(item) === personGroup(pickerId));
+}
+
 async function enqueue(payload: AttendancePayload): Promise<void> {
     const { syncService } = await import('./sync.service');
     await syncService.addToQueue('ATTENDANCE', payload);
@@ -85,10 +102,10 @@ async function enqueue(payload: AttendancePayload): Promise<void> {
 
 /** Con red: sin hora del móvil, la pone el servidor */
 async function sendLive(action: RollCallAction, payload: Required<Pick<AttendancePayload, 'picker_id' | 'orchard_id' | 'attendance_id'>> & { verifiedBy?: string }): Promise<string> {
-    const timing = { pickerId: payload.picker_id };
+    const timing = { pickerId: payload.picker_id, request: LIVE_REQUEST };
     if (action === 'check_in') {
         const res = await attendanceService.checkInPicker(payload.picker_id, payload.orchard_id, payload.verifiedBy, {
-            clientId: payload.attendance_id,
+            clientId: payload.attendance_id, request: LIVE_REQUEST,
         });
         return res.id;
     }
@@ -123,8 +140,7 @@ export const rollCallService = {
         };
 
         const online = isOnline();
-        // Algo de esta persona sigue en la cola: esto va detrás, en orden
-        const waiting = online && (await queuedItems()).some(q => q.picker_id === params.pickerId);
+        const waiting = online && (await hasUnsent(params.pickerId));
         if (online && !waiting) {
             try {
                 return { state: 'saved', attendanceId: await sendLive(action, payload) };

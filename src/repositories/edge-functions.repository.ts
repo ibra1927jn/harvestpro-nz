@@ -12,7 +12,15 @@ import { gatewayService, GatewayOptions } from '@/services/gateway.service';
  * del genérico "Edge Function returned a non-2xx status code". Los errores de
  * servidor (5xx) conservan su código para que se reintenten.
  */
-export async function readableError(error: { message?: string; context?: unknown }, functionName: string): Promise<Error> {
+export async function readableError(
+    error: { name?: string; message?: string; context?: unknown },
+    functionName: string
+): Promise<Error> {
+    // No llegó al servidor. El texto de supabase-js («Failed to send a request…») no se
+    // reconocía como fallo de red: ni se reintentaba ni se guardaba el fichaje en el móvil
+    if (error.name === 'FunctionsFetchError') return new Error('Network error: the server could not be reached');
+    // El intermediario de Supabase no alcanzó la función: pasajero
+    if (error.name === 'FunctionsRelayError') return new Error(`Edge Function gateway error (${functionName})`);
     const fallback = error.message || `Edge Function ${functionName} failed`;
     const ctx = error.context;
     if (!(ctx instanceof Response)) return new Error(fallback);
@@ -33,8 +41,8 @@ export const edgeFunctionsRepository = {
         options?: Partial<GatewayOptions>
     ): Promise<{ data: T | null; error: { message: string } | null }> {
         return gatewayService.withResilience(
-            async () => {
-                const { data, error } = await supabase.functions.invoke(functionName, { body });
+            async signal => {
+                const { data, error } = await supabase.functions.invoke(functionName, { body, signal });
                 if (error) throw await readableError(error, functionName);
                 return { data: data as T | null, error: null };
             },

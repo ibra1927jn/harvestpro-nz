@@ -413,7 +413,7 @@ async function fetchComplianceFromServer(orchardId: string, pickerIds: string[])
     }>('check-compliance', {
       orchard_id: orchardId,
       picker_ids: pickerIds,
-    });
+    }, { timeoutMs: 45_000, maxRetries: 1 });
 
     if (error) throw new Error(error.message);
     return data;

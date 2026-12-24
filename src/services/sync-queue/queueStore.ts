@@ -6,6 +6,7 @@ import { logger } from '@/utils/logger';
 import { safeUUID } from '@/utils/uuid';
 import { db } from '../db';
 import type { QueuedSyncItem } from '../db';
+import { currentOwner } from './queueOwner';
 
 export interface QueueSummary {
   total: number;
@@ -38,6 +39,7 @@ export async function enqueueItem(
     timestamp: Math.max(Date.now(), (last?.timestamp ?? 0) + 1),
     retryCount: 0,
     ...(updated_at ? { updated_at } : {}),
+    ...(await currentOwner()),
   };
   await db.sync_queue.put(newItem);
   return newItem.id;

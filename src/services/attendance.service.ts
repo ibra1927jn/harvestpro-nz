@@ -4,6 +4,7 @@ import type { SupabasePicker } from '../types/database.types';
 import { attendanceRepository } from '@/repositories/attendance.repository';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { analytics } from '@/config/analytics';
+import type { GatewayOptions } from '@/services/gateway.service';
 import type { CorrectBatchResponse } from '@/schemas/api.schemas';
 
 /** Pase de lista sin red: id del tramo hecho en el móvil y hora del móvil */
@@ -16,6 +17,8 @@ export interface RollCallTiming {
   skewApplied?: number;
   /** check_out / descanso: si el tramo del móvil no existe, el abierto de esta persona */
   pickerId?: string;
+  /** Plazo y reintentos de la llamada (por defecto, los de gateway.service) */
+  request?: Pick<GatewayOptions, 'timeoutMs' | 'maxRetries'>;
 }
 
 export type BreakAction = 'break_start' | 'break_end';
@@ -35,9 +38,11 @@ function deviceTime(timing: RollCallTiming): Record<string, string | number> {
 }
 
 /** Llama a manage-attendance midiendo el desfase del reloj del móvil */
-async function invokeAttendance(body: Record<string, unknown>): Promise<unknown> {
+async function invokeAttendance(body: Record<string, unknown>, request?: RollCallTiming['request']): Promise<unknown> {
   const sentAt = Date.now();
-  const { data, error } = await edgeFunctionsRepository.invoke('manage-attendance', body);
+  const { data, error } = request
+    ? await edgeFunctionsRepository.invoke('manage-attendance', body, request)
+    : await edgeFunctionsRepository.invoke('manage-attendance', body);
   if (error) throw error instanceof Error ? error : new Error(error.message);
   const receivedAt = Date.now();
   const serverTime = (data as { server_time?: unknown } | null)?.server_time;
@@ -82,7 +87,7 @@ export const attendanceService = {
         verified_by: verifiedBy,
         ...(timing.clientId ? { client_id: timing.clientId } : {}),
         ...deviceTime(timing),
-      });
+      }, timing.request);
       // Esquemas (zod) bajo demanda: no van en el bundle inicial
       const { CheckInResponseSchema, validateResponse } = await import('@/schemas/api.schemas');
       const result = validateResponse(CheckInResponseSchema, data, 'checkInPicker');
@@ -105,7 +110,7 @@ export const attendanceService = {
         attendance_id: attendanceId,
         ...deviceTime(timing),
         ...(timing.pickerId ? { picker_id: timing.pickerId } : {}),
-      });
+      }, timing.request);
       const { CheckOutResponseSchema, validateResponse } = await import('@/schemas/api.schemas');
       return validateResponse(CheckOutResponseSchema, data, 'checkOutPicker');
     } catch (err) {
@@ -122,7 +127,7 @@ export const attendanceService = {
         attendance_id: attendanceId,
         ...deviceTime(timing),
         ...(timing.pickerId ? { picker_id: timing.pickerId } : {}),
-      });
+      }, timing.request);
       const { BreakResponseSchema, validateResponse } = await import('@/schemas/api.schemas');
       return validateResponse(BreakResponseSchema, data, 'recordBreak');
     } catch (err) {
@@ -237,7 +242,7 @@ export const attendanceService = {
         })),
         reason,
         admin_id: adminId,
-      });
+      }, { timeoutMs: 60_000, maxRetries: 1 });
 
       if (error) throw new Error(error.message);
       const { CorrectBatchResponseSchema, validateResponse } = await import('@/schemas/api.schemas');

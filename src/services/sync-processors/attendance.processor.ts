@@ -26,7 +26,11 @@ async function processRollCall(payload: RollCallPayload): Promise<void> {
     // Hora del móvil + lo que ya se corrigió (sin dato en elementos de una
     // versión anterior: el servidor no la vuelve a corregir); client_now lo
     // pone attendance.service al enviar
-    const device = { at: payload.at, skewApplied: payload.clock_skew_ms, pickerId: payload.picker_id };
+    const device = {
+        at: payload.at, skewApplied: payload.clock_skew_ms, pickerId: payload.picker_id,
+        // La cola ya reintenta: un fichaje colgado no puede parar a los demás más de lo justo
+        request: { timeoutMs: 20_000, maxRetries: 1 },
+    };
     try {
         if (payload.action === 'check_in') {
             await attendanceService.checkInPicker(payload.picker_id, payload.orchard_id, payload.verifiedBy, {

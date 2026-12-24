@@ -15,6 +15,7 @@ import { categorizeError as categorize } from './sync-queue/categorizeError';
 import type { SyncErrorCategory } from './sync-queue/categorizeError';
 import { runQueuePass } from './sync-queue/runQueuePass';
 import { scheduleRetry } from './sync-queue/retryScheduler';
+import { isHeldForOwner } from './sync-queue/queueOwner';
 import {
   enqueueItem,
   readQueue,
@@ -107,6 +108,12 @@ export const syncService = {
   // 4. Pendientes (para los badges de la UI)
   async getPendingCount(): Promise<number> {
     return await db.sync_queue.count();
+  },
+
+  /** Cambios de otra persona que esperan en este móvil a que vuelva a entrar */
+  async getHeldForOthers(userId: string | undefined): Promise<{ count: number; name: string } | null> {
+    const held = (await this.getQueue()).filter(item => isHeldForOwner(item, userId));
+    return held.length > 0 ? { count: held.length, name: held[0].owner_name ?? '?' } : null;
   },
 
   // 5. Última sincronización (IndexedDB)

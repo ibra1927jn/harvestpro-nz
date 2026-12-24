@@ -132,7 +132,8 @@ describe('Payroll Service', () => {
                     orchard_id: 'orchard-001',
                     start_date: '2026-02-10',
                     end_date: '2026-02-13',
-                }
+                },
+                { timeoutMs: 60_000, maxRetries: 1 }
             );
         });
 
@@ -230,7 +231,8 @@ describe('Payroll Service', () => {
                     orchard_id: 'orchard-001',
                     start_date: '2026-02-13',
                     end_date: '2026-02-13',
-                }
+                },
+                { timeoutMs: 60_000, maxRetries: 1 }
             );
         });
     });

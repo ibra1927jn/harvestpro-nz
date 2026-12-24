@@ -13,6 +13,8 @@ import { dispatchSyncItem } from './dispatchItem';
 import { maxRetriesFor } from './categorizeError';
 import type { SyncErrorCategory } from './categorizeError';
 import { isSyncRejected } from './rejectedError';
+import { orderGroupOf } from './orderGroup';
+import { isHeldForOwner, sessionUserId } from './queueOwner';
 
 /** Lo que la pasada usa del servicio (por `this`, para que se pueda espiar/sustituir) */
 export interface QueuePassDeps {
@@ -31,17 +33,6 @@ interface PassState {
   consecutiveNetworkErrors: number;
   /** Grupos con un elemento sin enviar en esta pasada: los de detrás esperan */
   blockedGroups: Set<string>;
-}
-
-/**
- * Elementos que deben llegar en orden (entrada → descanso → salida de la misma
- * persona): si uno no se pudo enviar, los siguientes del grupo esperan a la
- * próxima pasada en vez de llegar antes que él.
- */
-export function orderGroupOf(item: QueuedSyncItem): string | null {
-  if (item.type !== 'ATTENDANCE') return null;
-  const pickerId = (item.payload as { picker_id?: unknown }).picker_id;
-  return typeof pickerId === 'string' ? `ATTENDANCE:${pickerId}` : null;
 }
 
 /** Tipo que esta versión no sabe procesar: a la dead letter queue con el motivo */
@@ -124,7 +115,11 @@ async function handleFailure(
 
 export async function runQueuePass(deps: QueuePassDeps): Promise<void> {
   const syncStartTime = Date.now(); // M-3: hora real de inicio para analytics
-  const queue = await deps.getQueue();
+  const pending = await deps.getQueue();
+  if (pending.length === 0) return;
+  // Lo que dejó otra persona en este móvil espera a que vuelva a entrar
+  const userId = pending.some(i => i.owner_id) ? await sessionUserId() : undefined;
+  const queue = pending.filter(i => !isHeldForOwner(i, userId));
   if (queue.length === 0) return;
   // Zod (~45 KB gzip) solo se carga cuando hay algo que sincronizar, no en el arranque
   const schemas = await import('../sync.schemas');

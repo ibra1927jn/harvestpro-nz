@@ -7,7 +7,7 @@
 import { useEffect, type MutableRefObject } from 'react';
 import { logger } from '@/utils/logger';
 import { supabase } from '@/services/supabase';
-import { syncService } from '@/services/sync.service';
+import { countUnsentWork } from '@/services/pendingWork.service';
 import type { AuthState } from '../auth.types';
 import { decideAuthChange } from './authLogic';
 
@@ -15,16 +15,16 @@ interface AuthLifecycleDeps {
   /** Ref al valor actual de isAuthenticated (BUG-1: evita el closure obsoleto) */
   isAuthenticatedRef: MutableRefObject<boolean>;
   loadUserData: (userId: string) => Promise<unknown>;
-  signOut: () => Promise<void>;
+  signOut: () => Promise<boolean>;
   updateAuthState: (updates: Partial<AuthState>) => void;
 }
 
 /** Sesión perdida: si hay pendientes se intenta refrescar o se pide re-auth, nunca signOut */
 async function handleSessionLost(deps: AuthLifecycleDeps): Promise<void> {
   // R8-Fix2: signOut() con pendientes provocaba el bloqueo guard V27 + borrado de Dexie
-  const pendingCount = await syncService.getPendingCount();
+  const pendingCount = await countUnsentWork();
   if (pendingCount === 0) {
-    deps.signOut();
+    await deps.signOut();
     return;
   }
   // R9-Fix11: intentar refreshSession() primero

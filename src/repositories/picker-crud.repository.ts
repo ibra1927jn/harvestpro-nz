@@ -20,6 +20,13 @@ export const pickerCrudRepository = {
         return data || [];
     },
 
+    /** ¿Ya está dada de alta esta persona (por id)? */
+    async existsById(id: string): Promise<boolean> {
+        const { data, error } = await supabase.from('pickers').select('id').eq('id', id).maybeSingle();
+        if (error) throw error;
+        return !!data;
+    },
+
     /** Get total picker count (diagnostic) */
     async getTotalCount() {
         const { count } = await supabase.from('pickers').select('*', { count: 'exact', head: true });

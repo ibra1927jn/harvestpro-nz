@@ -18,6 +18,7 @@ import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { dayClosureRepository } from '@/repositories/day-closure.repository';
 import { pieceRateOn } from '@/services/harvestMetrics/pay';
 import {
+  applyAttendanceChanges,
   applyAttendanceRecord,
   applyHarvestSettingsChange,
   applyElsewhere,
@@ -137,9 +138,14 @@ export async function fetchOrchardData(
   if (light) {
     activeOrchard = state.orchard as ActiveOrchard;
   } else {
-    activeOrchard = await loadActiveOrchard(orchardId ?? state.orchard?.id);
+    activeOrchard = await loadActiveOrchard(orchardId ?? state.orchard?.id, state.orchard);
     const settings = activeOrchard ? await storeSyncRepository.getSettings(activeOrchard.id) : null;
-    set({ orchard: activeOrchard, settings: settings || state.settings });
+    set({
+      orchard: activeOrchard,
+      settings: settings || state.settings,
+      // Cuadrilla y cubetas en memoria son de otro huerto: fuera aunque la carga de abajo falle
+      ...(state.orchard?.id && state.orchard.id !== activeOrchard?.id ? { crew: [], bucketRecords: [], lastSyncAt: null } : {}),
+    });
   }
 
   // Medianoche NZ real (desfase vigente a medianoche: el día del cambio de
@@ -152,17 +158,7 @@ export async function fetchOrchardData(
     bucketsLoadedKey = `${orchardKey}|${today}`;
   } catch (syncError) {
     logger.warn('[Sync] Delta/full sync failed — falling back to simple fetch:', syncError);
-    const [pickersRes, bucketsData] = await Promise.all([
-      storeSyncRepository.getPickersQuery(orchardKey, today),
-      fetchAllRows<BucketRecord>((from, to) =>
-        storeSyncRepository.getBucketRecordsQuery(orchardKey, startOfDayNZ).order('id').range(from, to)
-      ).catch(() => [] as BucketRecord[]),
-    ]);
-    const crewWithAttendance = pickersRes.data?.map(mapPickerWithAttendance) || [];
-    set({ crew: crewWithAttendance, bucketRecords: bucketsData, lastSyncAt: null });
-    logger.info(
-      `[Sync] Fallback load: ${crewWithAttendance.length} pickers, ${bucketsData.length} buckets`
-    );
+    await loadSimple(set, orchardKey, today, startOfDayNZ);
   }
 
   if (activeOrchard?.id) {
@@ -185,19 +181,56 @@ export async function fetchOrchardData(
   return activeOrchard;
 }
 
+/**
+ * Carga simple cuando la normal falla. Lo que tampoco se pueda leer se queda
+ * como estaba: antes, bloquear y desbloquear el móvil sin cobertura vaciaba la
+ * cuadrilla y el runner ya no podía apuntar cubetas («not checked in»).
+ */
+async function loadSimple(set: StoreSetter, orchardKey: string, today: string, startOfDayNZ: string): Promise<void> {
+  const [pickersRes, bucketsData] = await Promise.all([
+    storeSyncRepository.getPickersQuery(orchardKey, today),
+    fetchAllRows<BucketRecord>((from, to) =>
+      storeSyncRepository.getBucketRecordsQuery(orchardKey, startOfDayNZ).order('id').range(from, to)
+    ).catch(() => null),
+  ]);
+  const crew = pickersRes.error || !pickersRes.data ? null : pickersRes.data.map(mapPickerWithAttendance);
+  if (!crew && !bucketsData) {
+    // Sin red: lastSyncAt tampoco cambia, así el próximo delta trae todo lo de este hueco
+    logger.warn('[Sync] Nothing could be read — keeping the data already on this device');
+    return;
+  }
+  set({
+    ...(crew ? { crew } : {}),
+    ...(bucketsData ? { bucketRecords: bucketsData } : {}),
+    lastSyncAt: null,
+  });
+  logger.info(`[Sync] Fallback load: ${crew?.length ?? 'kept'} pickers, ${bucketsData?.length ?? 'kept'} buckets`);
+}
+
 type ActiveOrchard = { id: string; name?: string; total_rows?: number } | null;
+
+/** PostgREST: la petición llegó y no hay ninguna fila (no existe o no es visible) */
+const NO_ROWS = 'PGRST116';
 
 /**
  * Huerto pedido (el del usuario, desde OrchardDataBootstrap); si no se pasa,
  * el que ya está cargado (refrescos tras una acción); solo en último caso el primero.
+ * Si la lectura falla (sin red) se queda el que está en el móvil si es el mismo;
+ * nunca se cambia a otro huerto en silencio: las cubetas irían con ese huerto y
+ * la base de datos las rechaza.
  */
-async function loadActiveOrchard(targetOrchardId: string | undefined | null): Promise<ActiveOrchard> {
-  let activeOrchard: ActiveOrchard = null;
-  if (targetOrchardId) {
-    const { data } = await supabase.from('orchards').select('*').eq('id', targetOrchardId).single();
-    activeOrchard = data;
+async function loadActiveOrchard(
+  targetOrchardId: string | undefined | null,
+  current: ActiveOrchard
+): Promise<ActiveOrchard> {
+  if (!targetOrchardId) return storeSyncRepository.getFirstOrchard();
+  const { data, error } = await supabase.from('orchards').select('*').eq('id', targetOrchardId).single();
+  if (data) return data;
+  if (error && error.code !== NO_ROWS) {
+    if (current?.id === targetOrchardId) return current;
+    throw error;
   }
-  return activeOrchard ?? (await storeSyncRepository.getFirstOrchard());
+  return storeSyncRepository.getFirstOrchard();
 }
 
 /** Pickers con sus fichajes de hoy + cubetas de hoy, por delta o carga completa */
@@ -243,13 +276,21 @@ async function loadCrewAndBuckets(p: {
           .order('id')
           .range(from, to)
       ).then(data => ({ data, error: null }));
-  const [pickersRes, bucketsRes] = await Promise.all([pickersQuery, bucketsPromise]);
+  // Fichar no cambia updated_at de la persona: sin esto, quien tenía el móvil
+  // bloqueado no veía las entradas y salidas de ese rato
+  const attendancePromise = useDelta
+    ? storeSyncRepository.getAttendanceChanges(orchardKey, today, deltaSinceISO(lastSync!))
+    : Promise.resolve([] as AttendanceRecord[]);
+  const [pickersRes, bucketsRes, attendanceChanges] = await Promise.all([pickersQuery, bucketsPromise, attendancePromise]);
   if (pickersRes.error) throw pickersRes.error;
   if (bucketsRes.error) throw bucketsRes.error;
 
   if (useDelta) {
     set({
-      crew: mergeCrewDelta(state.crew, pickersRes.data as PickerWithAttendance[]),
+      crew: applyAttendanceChanges(
+        mergeCrewDelta(state.crew, pickersRes.data as PickerWithAttendance[]),
+        attendanceChanges
+      ),
       bucketRecords: mergeBucketDelta(state.bucketRecords, bucketsRes.data as BucketRecord[]),
       lastSyncAt: now,
     });
@@ -272,9 +313,12 @@ async function loadCrewAndBuckets(p: {
 async function loadDayClosure(set: StoreSetter, orchardId: string, today: string): Promise<void> {
   try {
     const closure = await dayClosureRepository.getForDate(orchardId, today);
-    set({ dayClosed: closure?.status === 'closed' });
+    set({ dayClosed: closure?.status === 'closed', dayClosedOn: today });
   } catch (e) {
     logger.warn('[Sync] Could not read the day closure:', e);
+    // Sin red vale lo último que se supo, pero solo si era de hoy: el cierre de
+    // ayer bloqueaba los escaneos de la mañana siguiente
+    set(s => (s.dayClosed && s.dayClosedOn !== today ? { dayClosed: false } : s));
   }
 }
 
@@ -584,7 +628,7 @@ export function setupRealtimeSubscriptions(
         const row = payload.new as { date?: string; status?: string } | null;
         if (!row?.date || row.date !== todayNZST()) return;
         logger.info(`[Store] Realtime day closure: ${row.status}`);
-        set({ dayClosed: row.status === 'closed' });
+        set({ dayClosed: row.status === 'closed', dayClosedOn: row.date });
       }
     )
     .on(

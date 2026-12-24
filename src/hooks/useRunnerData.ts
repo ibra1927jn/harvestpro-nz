@@ -6,6 +6,7 @@
  */
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useHarvestStore } from '@/stores/useHarvestStore';
+import { isDayClosed } from '@/stores/dayClosed';
 import { useMessaging } from '@/context/MessagingContext';
 import { useAuth } from '@/context/AuthContext';
 import { offlineService } from '@/services/offline.service';
@@ -65,6 +66,7 @@ export function useRunnerData(): UseRunnerDataResult {
   const crew = useHarvestStore(state => state.crew);
   const addBucket = useHarvestStore(state => state.addBucket);
   const dayClosed = useHarvestStore(state => state.dayClosed);
+  const dayClosedOn = useHarvestStore(state => state.dayClosedOn);
   const { sendBroadcast } = useMessaging();
   const setGlobalState = useHarvestStore(state => state.setGlobalState);
 
@@ -257,7 +259,7 @@ export function useRunnerData(): UseRunnerDataResult {
 
       // Día cerrado por el manager: la BD rechazaría las cubetas. Se avisa claro
       // («El día está cerrado») en vez de «guardada» y luego «escaneo rechazado»
-      if (dayClosed) {
+      if (isDayClosed({ dayClosed, dayClosedOn })) {
         feedbackService.triggerError();
         setToast({ message: t('close.scan_blocked'), type: 'error' });
         return;
@@ -296,7 +298,7 @@ export function useRunnerData(): UseRunnerDataResult {
         });
       }
     },
-    [scanType, rawInventory, crew, addBucket, orchard?.id, rowOf, selectedBinId, setBinStatus, setGlobalState, confirmSaved, t, dayClosed]
+    [scanType, rawInventory, crew, addBucket, orchard?.id, rowOf, selectedBinId, setBinStatus, setGlobalState, confirmSaved, t, dayClosed, dayClosedOn]
   );
 
 

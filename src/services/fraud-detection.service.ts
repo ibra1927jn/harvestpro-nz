@@ -73,7 +73,7 @@ export const fraudDetectionService = {
         try {
             const { data, error } = await edgeFunctionsRepository.invoke('detect-anomalies', {
                 orchard_id: orchardId,
-            });
+            }, { timeoutMs: 45_000, maxRetries: 1 });
 
             if (error) {
                 logger.warn('[FraudDetection] Edge Function error:', error.message);

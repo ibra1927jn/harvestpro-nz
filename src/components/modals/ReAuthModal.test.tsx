@@ -23,8 +23,8 @@ vi.mock('@/services/supabase', () => ({
         },
     },
 }));
-vi.mock('@/services/sync.service', () => ({
-    syncService: { getPendingCount: mocks.getPendingCount },
+vi.mock('@/services/pendingWork.service', () => ({
+    countUnsentWork: mocks.getPendingCount,
 }));
 vi.mock('@/utils/logger', () => ({
     logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },

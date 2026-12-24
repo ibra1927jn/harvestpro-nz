@@ -126,16 +126,25 @@ export const gatewayService = {
         return classifyGatewayError(error, online);
     },
 
-    /** @internal Execute with AbortController timeout */
+    /**
+     * @internal Rechaza al pasar el plazo, responda o no la operación. Antes solo se
+     * avisaba con la señal, que nadie escuchaba: una llamada colgada no acababa nunca.
+     */
     async _executeWithTimeout<T>(
         operation: (signal: AbortSignal) => Promise<T>,
         timeoutMs: number
     ): Promise<T> {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const deadline = new Promise<never>((_, reject) => {
+            timer = setTimeout(() => {
+                controller.abort();
+                reject(new DOMException('Request timed out', 'AbortError'));
+            }, timeoutMs);
+        });
 
         try {
-            return await operation(controller.signal);
+            return await Promise.race([operation(controller.signal), deadline]);
         } finally {
             clearTimeout(timer);
         }

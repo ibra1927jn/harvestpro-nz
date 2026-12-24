@@ -97,10 +97,21 @@ describe('rollCallService without signal', () => {
         const saved = await rollCallService.record('check_in', { pickerId: 'p1', orchardId: ORCH });
         expect(saved.state).toBe('saved');
         // Con red la hora la pone el servidor: no se manda la del móvil
-        expect(api.checkIn.mock.calls[0][3]).toEqual({ clientId: saved.attendanceId });
+        expect(api.checkIn.mock.calls[0][3]).toEqual({
+            clientId: saved.attendanceId, request: { timeoutMs: 10_000, maxRetries: 0 },
+        });
         api.checkIn.mockImplementationOnce(async () => { throw new TypeError('Failed to fetch'); });
         const queued = await rollCallService.record('check_in', { pickerId: 'p2', orchardId: ORCH });
         expect(queued.state).toBe('queued');
+    });
+
+    it.each(['timeout', 'server'])('online but the server is down or does not answer (%s): kept in the queue', async type => {
+        setOnline(true);
+        vi.spyOn(syncService, 'processQueue').mockResolvedValue(undefined);
+        api.checkIn.mockImplementationOnce(async () => { throw Object.assign(new Error('x'), { name: `GatewayError:${type}` }); });
+        const res = await rollCallService.record('check_in', { pickerId: 'p1', orchardId: ORCH });
+        expect(res.state).toBe('queued');
+        expect(await db.sync_queue.count()).toBe(1);
     });
 
     it('something of that person still queued: the new action waits behind it', async () => {

@@ -242,7 +242,7 @@ describe('attendanceService', () => {
                 ],
                 reason: 'Everyone forgot to check out',
                 admin_id: 'tl-1',
-            });
+            }, { timeoutMs: 60_000, maxRetries: 1 });
             // Resultados por fichaje: el que falla no tira el lote
             expect(result.succeeded).toBe(1);
             expect(result.failed).toBe(1);

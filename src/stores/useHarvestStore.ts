@@ -12,6 +12,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { supabase } from '@/services/supabase';
 import { logger } from '@/utils/logger';
+import { todayNZST } from '@/utils/nzst';
 import { initCrypto } from '@/services/dbCrypto';
 
 // Domain modules
@@ -21,6 +22,8 @@ import {
   hydrateFromDexie,
   fetchOrchardData,
   setupRealtimeSubscriptions,
+  type StoreGetter,
+  type StoreSetter,
 } from './storeSync';
 
 // Slice imports
@@ -39,6 +42,63 @@ import type { HarvestStoreState } from './storeTypes';
 // Module-level ref for visibility cleanup
 let _visibilityHandler: (() => void) | null = null;
 let _onlineHandler: (() => void) | null = null;
+
+/** Carga del huerto del usuario: `done` cuando ya salió bien una vez */
+interface OrchardLoad { orchardId?: string; done: boolean }
+
+/**
+ * Ponerse al día al desbloquear el móvil y al volver la red. Mientras el huerto
+ * del usuario no se haya cargado nunca se vuelve a pedir ese (el que quedó
+ * guardado en el móvil puede ser otro); después, el que esté en el store.
+ */
+function registerCatchUpHandlers(get: StoreGetter, set: StoreSetter, load: OrchardLoad): void {
+  const catchUp = async (light: boolean): Promise<void> => {
+    try {
+      const active = await fetchOrchardData(get, set, load.done ? undefined : load.orchardId, { catchUp: light });
+      get().recalculateIntelligence();
+      if (load.done || !active?.id) return;
+      // Primera carga que sale bien (la inicial falló): ahora sí, tiempo real
+      load.done = true;
+      if (!document.hidden) setupRealtimeSubscriptions(active.id, get, set);
+    } catch (e) {
+      logger.warn('[Store] Catch-up failed, will retry on the next unlock or reconnection:', e);
+    }
+  };
+
+  if (_visibilityHandler) document.removeEventListener('visibilitychange', _visibilityHandler);
+  _visibilityHandler = () => {
+    const id = get().orchard?.id;
+    if (document.hidden) {
+      if (!id) return;
+      // Solo el canal del huerto (el que trae cada cubeta). Antes
+      // removeAllChannels() cortaba también avisos, chat y logística,
+      // y al volver solo se recuperaba este: tras el primer bloqueo de
+      // pantalla el móvil dejaba de recibir avisos y mensajes en vivo.
+      logger.info('[Store] Tab hidden — pausing orchard realtime');
+      supabase
+        .getChannels()
+        .filter(ch => ch.topic.includes(`harvest-live-${id}`))
+        .forEach(ch => supabase.removeChannel(ch));
+    } else {
+      logger.info('[Store] Tab visible — reconnecting realtime');
+      if (id) setupRealtimeSubscriptions(id, get, set);
+      // Ponerse al día solo con lo que cambia (cubetas, fichajes, filas, bins)
+      void catchUp(true);
+    }
+  };
+  document.addEventListener('visibilitychange', _visibilityHandler);
+
+  // Vuelve la conexión: lo que llegó mientras no había red (cubetas
+  // subidas por otros móviles, fichajes) no entró por tiempo real.
+  if (_onlineHandler) window.removeEventListener('online', _onlineHandler);
+  _onlineHandler = () => {
+    logger.info('[Store] Back online — catching up');
+    const id = get().orchard?.id;
+    if (id && !document.hidden) setupRealtimeSubscriptions(id, get, set);
+    void catchUp(false);
+  };
+  window.addEventListener('online', _onlineHandler);
+}
 
 export const useHarvestStore = create<HarvestStoreState>()(
   persist(
@@ -60,6 +120,7 @@ export const useHarvestStore = create<HarvestStoreState>()(
       clockSkew: 0,
       simulationMode: false,
       dayClosed: false,
+      dayClosedOn: null,
       lastSyncAt: null,
       recentQcInspections: [],
       recentTimesheetUpdates: [],
@@ -67,7 +128,7 @@ export const useHarvestStore = create<HarvestStoreState>()(
 
       // === ORCHESTRATOR ACTIONS ===
       setGlobalState: data => set(data),
-      setDayClosed: closed => set({ dayClosed: closed }),
+      setDayClosed: closed => set({ dayClosed: closed, dayClosedOn: todayNZST() }),
       reset: () => set({ buckets: [], lastScanTime: null }),
       setSimulationMode: enabled => {
         set({ simulationMode: enabled });
@@ -81,46 +142,17 @@ export const useHarvestStore = create<HarvestStoreState>()(
         void initCrypto();
         hydrateFromRecovery(set);
         await hydrateFromDexie(set);
+        // Antes de cargar: si esta primera carga falla (app abierta sin cobertura),
+        // al volver la red o desbloquear el móvil se intenta otra vez. Antes solo se
+        // registraban con la carga hecha y había que cerrar y abrir la app.
+        const load: OrchardLoad = { orchardId, done: false };
+        registerCatchUpHandlers(get, set, load);
         try {
           const activeOrchard = await fetchOrchardData(get, set, orchardId);
           get().recalculateIntelligence();
           if (activeOrchard?.id) {
+            load.done = true;
             setupRealtimeSubscriptions(activeOrchard.id, get, set);
-            if (_visibilityHandler)
-              document.removeEventListener('visibilitychange', _visibilityHandler);
-            _visibilityHandler = () => {
-              if (document.hidden) {
-                // Solo el canal del huerto (el que trae cada cubeta). Antes
-                // removeAllChannels() cortaba también avisos, chat y logística,
-                // y al volver solo se recuperaba este: tras el primer bloqueo de
-                // pantalla el móvil dejaba de recibir avisos y mensajes en vivo.
-                logger.info('[Store] Tab hidden — pausing orchard realtime');
-                supabase
-                  .getChannels()
-                  .filter(ch => ch.topic.includes(`harvest-live-${activeOrchard.id}`))
-                  .forEach(ch => supabase.removeChannel(ch));
-              } else {
-                logger.info('[Store] Tab visible — reconnecting realtime');
-                setupRealtimeSubscriptions(activeOrchard.id, get, set);
-                // Ponerse al día solo con lo que cambia (cubetas, fichajes, filas, bins)
-                fetchOrchardData(get, set, undefined, { catchUp: true })
-                  .then(() => get().recalculateIntelligence())
-                  .catch(() => {});
-              }
-            };
-            document.addEventListener('visibilitychange', _visibilityHandler);
-
-            // Vuelve la conexión: lo que llegó mientras no había red (cubetas
-            // subidas por otros móviles, fichajes) no entró por tiempo real.
-            if (_onlineHandler) window.removeEventListener('online', _onlineHandler);
-            _onlineHandler = () => {
-              logger.info('[Store] Back online — catching up');
-              if (!document.hidden) setupRealtimeSubscriptions(activeOrchard.id, get, set);
-              fetchOrchardData(get, set)
-                .then(() => get().recalculateIntelligence())
-                .catch(() => {});
-            };
-            window.addEventListener('online', _onlineHandler);
           }
         } catch (error) {
           logger.error('[Store] Error fetching global data:', error);

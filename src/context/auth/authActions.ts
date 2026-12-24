@@ -8,7 +8,7 @@
 import { logger } from '@/utils/logger';
 import { supabase } from '@/services/supabase';
 import { db } from '@/services/db';
-import { syncService } from '@/services/sync.service';
+import { countUnsentWork } from '@/services/pendingWork.service';
 import { notificationService } from '@/services/notification.service';
 import { clearSentryUser } from '@/config/sentry';
 import { analytics } from '@/config/analytics';
@@ -71,7 +71,7 @@ export async function sendPasswordReset(email: string): Promise<void> {
  * Devuelve false si el usuario cancela el cierre de sesión.
  */
 export async function confirmSignOutWithPendingData(): Promise<boolean> {
-  const pendingCount = await syncService.getPendingCount();
+  const pendingCount = await countUnsentWork();
   if (pendingCount === 0) return true;
   if (!window.confirm(pendingSignOutMessage(pendingCount))) return false;
   logger.warn(`[Auth] User forced sign-out with ${pendingCount} pending items — DATA WILL BE LOST`);

@@ -28,11 +28,17 @@ export const createCrewSlice: StateCreator<
         const orchardId = get().orchard?.id;
         if (!orchardId) return;
 
+        // El distintivo es único: si ya lo lleva alguien de aquí se dice al momento,
+        // también sin red (antes no se sabía hasta que el servidor lo rechazaba)
+        const badge = (picker.picker_id ?? '').trim();
+        const taken = badge ? get().crew.find(p => p.picker_id === badge) : undefined;
+        if (taken) throw new Error(`ID ${badge} is already used by ${taken.name}`);
+
         // 🔧 V20: Generate UUID on frontend (not Supabase) to prevent zombie picker race
         const stableId = safeUUID();
         const newPicker: Picker = {
             id: stableId,
-            picker_id: picker.picker_id || '',
+            picker_id: badge,
             name: picker.name || 'Unknown',
             avatar: picker.avatar || (picker.name || 'U').charAt(0).toUpperCase(),
             current_row: picker.current_row || 0,

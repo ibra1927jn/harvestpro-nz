@@ -7,10 +7,11 @@
  */
 import React from 'react';
 import { useHarvestStore } from '@/stores/useHarvestStore';
+import { isDayClosed } from '@/stores/dayClosed';
 import { useTranslation } from '@/i18n';
 
 const DayClosedBanner: React.FC = () => {
-    const dayClosed = useHarvestStore(s => s.dayClosed);
+    const dayClosed = useHarvestStore(isDayClosed);
     const { t } = useTranslation();
     if (!dayClosed) return null;
     return (

@@ -42,7 +42,7 @@ describe('harness number ↔ pickers.harness_number', () => {
     });
 
     it('a picker created offline keeps the harness number when it syncs', async () => {
-        vi.spyOn(pickerCrudRepository, 'query').mockResolvedValue([] as never);
+        vi.spyOn(pickerCrudRepository, 'existsById').mockResolvedValue(false);
         const insertSpy = vi.spyOn(pickerCrudRepository, 'insert').mockResolvedValue({ id: 'p9' } as never);
 
         await processPicker({ id: 'p9', picker_id: 'PK009', name: 'Cara', orchard_id: 'o1', harness_id: 'H-09' });

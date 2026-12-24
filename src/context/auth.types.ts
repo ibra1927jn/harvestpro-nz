@@ -71,9 +71,10 @@ export interface AuthContextType extends AuthState {
   /** Send password reset email */
   resetPassword: (email: string) => Promise<void>;
   /** Sign out current user (clears session) */
-  signOut: () => Promise<void>;
+  /** Resuelve a false si no se cerró (la persona canceló por tener datos sin subir) */
+  signOut: () => Promise<boolean>;
   /** Alias for signOut */
-  logout: () => Promise<void>;
+  logout: () => Promise<boolean>;
   /** Switch to a different orchard */
   switchOrchard: (orchardId: string) => Promise<void>;
   /** Manually update auth state (advanced use only) */

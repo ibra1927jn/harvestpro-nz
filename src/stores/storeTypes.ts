@@ -106,6 +106,8 @@ export interface OrchestratorSlice {
     clockSkew: number;
     simulationMode: boolean;
     dayClosed: boolean;
+    /** Día (NZ) al que se refiere dayClosed; null = aún no se sabe */
+    dayClosedOn: string | null;
     /** ISO timestamp of last successful data sync from Supabase */
     lastSyncAt: string | null;
     // 🔧 U9: Changed from scalar to list to prevent event squashing

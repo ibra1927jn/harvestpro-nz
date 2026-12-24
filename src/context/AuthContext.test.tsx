@@ -64,6 +64,7 @@ vi.mock('@/services/db', () => ({
 vi.mock('@/services/sync.service', () => ({
   syncService: { getPendingCount: mocks.getPendingCount, processQueue: mocks.processQueue },
 }));
+vi.mock('@/services/pendingWork.service', () => ({ countUnsentWork: mocks.getPendingCount }));
 vi.mock('@/services/notification.service', () => ({
   notificationService: { stopChecking: mocks.stopChecking },
 }));

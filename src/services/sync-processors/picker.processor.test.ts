@@ -19,9 +19,7 @@ describe('processPicker', () => {
     } as never;
 
     it('updates cuando existe match por id', async () => {
-        vi.spyOn(pickerCrudRepository, 'query').mockResolvedValue([
-            { id: 'p1', picker_id: 'X999', name: 'old' },
-        ] as never);
+        vi.spyOn(pickerCrudRepository, 'existsById').mockResolvedValue(true);
         const updateSpy = vi.spyOn(pickerCrudRepository, 'updateById').mockResolvedValue(undefined);
 
         await processPicker(basePayload);
@@ -34,18 +32,29 @@ describe('processPicker', () => {
         }));
     });
 
-    it('updates cuando existe match por picker_id', async () => {
-        vi.spyOn(pickerCrudRepository, 'query').mockResolvedValue([
-            { id: 'different-id', picker_id: 'P001', name: 'old' },
-        ] as never);
+    it('un distintivo que ya es de otra persona no la toca: se rechaza con el motivo', async () => {
+        vi.spyOn(pickerCrudRepository, 'existsById').mockResolvedValue(false);
+        vi.spyOn(pickerCrudRepository, 'insert').mockRejectedValue({
+            code: '23505', message: 'duplicate key value violates unique constraint "pickers_picker_id_key"',
+        });
         const updateSpy = vi.spyOn(pickerCrudRepository, 'updateById').mockResolvedValue(undefined);
 
-        await processPicker(basePayload);
-        expect(updateSpy).toHaveBeenCalledWith('different-id', expect.anything());
+        await expect(processPicker(basePayload)).rejects.toMatchObject({
+            name: 'SyncRejectedError', message: expect.stringContaining('BADGE_TAKEN: ID P001'),
+        });
+        expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('el alta que ya había llegado en un envío anterior no es un fallo', async () => {
+        vi.spyOn(pickerCrudRepository, 'existsById').mockResolvedValue(false);
+        vi.spyOn(pickerCrudRepository, 'insert').mockRejectedValue({
+            code: '23505', message: 'duplicate key value violates unique constraint "pickers_pkey"',
+        });
+        await expect(processPicker(basePayload)).resolves.toBeUndefined();
     });
 
     it('insert cuando no existe match', async () => {
-        vi.spyOn(pickerCrudRepository, 'query').mockResolvedValue([] as never);
+        vi.spyOn(pickerCrudRepository, 'existsById').mockResolvedValue(false);
         const insertSpy = vi.spyOn(pickerCrudRepository, 'insert').mockResolvedValue({ id: 'p1' } as never);
 
         await processPicker(basePayload);
@@ -58,7 +67,7 @@ describe('processPicker', () => {
     });
 
     it('insert con defaults status="active" + role="picker" cuando undefined', async () => {
-        vi.spyOn(pickerCrudRepository, 'query').mockResolvedValue([] as never);
+        vi.spyOn(pickerCrudRepository, 'existsById').mockResolvedValue(false);
         const insertSpy = vi.spyOn(pickerCrudRepository, 'insert').mockResolvedValue({ id: 'p1' } as never);
 
         await processPicker({
@@ -72,9 +81,7 @@ describe('processPicker', () => {
     });
 
     it('update NO incluye status/role/team_leader_id si eran undefined en payload', async () => {
-        vi.spyOn(pickerCrudRepository, 'query').mockResolvedValue([
-            { id: 'p1', picker_id: 'P001', name: 'old' },
-        ] as never);
+        vi.spyOn(pickerCrudRepository, 'existsById').mockResolvedValue(true);
         const updateSpy = vi.spyOn(pickerCrudRepository, 'updateById').mockResolvedValue(undefined);
 
         await processPicker({

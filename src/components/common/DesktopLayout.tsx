@@ -76,7 +76,7 @@ const DesktopLayout: React.FC<DesktopLayoutProps> = ({
     const displayName = appUser?.full_name || t('shell.user');
 
     const handleSignOut = async () => {
-        await signOut();
+        if ((await signOut()) === false) return;
         navigate('/login', { replace: true });
     };
 

@@ -12,7 +12,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { supabase } from '@/services/supabase';
-import { syncService } from '@/services/sync.service';
+import { countUnsentWork } from '@/services/pendingWork.service';
 import { logger } from '@/utils/logger';
 import { useTranslation } from '@/i18n';
 import { authErrorText } from '@/i18n/authErrorText';
@@ -35,7 +35,7 @@ const ReAuthModal: React.FC<ReAuthModalProps> = ({ email, onReAuthenticated }) =
     const [pendingCount, setPendingCount] = useState(0);
 
     useEffect(() => {
-        syncService.getPendingCount().then(setPendingCount);
+        void countUnsentWork().then(setPendingCount);
     }, []);
 
     const handleReAuth = useCallback(async (e: React.FormEvent) => {

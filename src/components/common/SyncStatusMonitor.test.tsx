@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
     getMaxRetryCount: vi.fn().mockResolvedValue(0),
     getLastSyncTime: vi.fn().mockResolvedValue(null),
     processQueue: vi.fn(),
+    getHeldForOthers: vi.fn(),
     getDeadLetters: vi.fn().mockResolvedValue([]),
 }));
 
@@ -36,6 +37,7 @@ vi.mock('../../services/sync.service', () => ({
         getMaxRetryCount: mocks.getMaxRetryCount,
         getLastSyncTime: mocks.getLastSyncTime,
         getDeadLetters: mocks.getDeadLetters,
+        getHeldForOthers: mocks.getHeldForOthers,
     },
 }));
 vi.mock('../../hooks/useNetworkStatus', () => ({
@@ -57,6 +59,7 @@ describe('SyncStatusMonitor', () => {
         mocks.buckets = [];
         mocks.getPendingCount.mockResolvedValue(0);
         mocks.getDeadLetters.mockResolvedValue([]);
+        mocks.getHeldForOthers.mockResolvedValue(null);
     });
 
     it('shows changes that could not be sent (dead letter queue) with type and reason', async () => {
@@ -148,5 +151,14 @@ describe('SyncStatusMonitor', () => {
             off();
             setCurrentLocale('en');
         }
+    });
+
+    it('says whose changes are waiting on this phone instead of "syncing" for ever', async () => {
+        mocks.getPendingCount.mockResolvedValue(2);
+        mocks.getHeldForOthers.mockResolvedValue({ count: 2, name: 'TEST Leader' });
+        render(<SyncStatusMonitor />);
+        const banner = await screen.findByTestId('held-banner');
+        expect(banner.textContent).toContain('2 change(s) made by TEST Leader');
+        expect(screen.queryByText(/syncing/i)).toBeNull();
     });
 });

@@ -69,6 +69,8 @@ const sync: TranslationDict = {
     'dlq.none': 'Aucun élément en échec.',
     'sync.reason.day_closed': 'la journée était déjà clôturée lors de l’envoi. Demandez au responsable ou à un admin de l’ajouter dans la feuille d’heures',
     'sync.reason.pay_week_closed': 'la semaine de paie était déjà clôturée lors de l’envoi. Demandez à la paie de la rouvrir ou de l’ajouter à la main',
+    'sync.reason.badge_taken': 'ce numéro d’ID appartient déjà à une autre personne. Ajoutez-la à nouveau avec un autre numéro',
+    'sync.held_other_user': '{n} modification(s) de {name} attendent sur ce téléphone. Elles partiront quand {name} se reconnectera ici.',
 };
 
 export default sync;

@@ -60,7 +60,7 @@ describe('payrollRepository.invokeCalculatePayroll', () => {
             orchard_id: 'orchard-1',
             start_date: '2026-04-01',
             end_date: '2026-04-07',
-        });
+        }, { timeoutMs: 60_000, maxRetries: 1 });
     });
 
     it('devuelve los datos de la Edge Function si no hay error', async () => {

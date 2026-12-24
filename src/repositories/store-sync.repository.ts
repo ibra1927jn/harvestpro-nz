@@ -6,12 +6,14 @@ import { fetchAllRows } from '@/utils/fetchAllRows';
 import { todayNZST } from '@/utils/nzst';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { pieceRateOn, type DailyPieceRate } from '@/services/harvestMetrics/pay';
-import type { PresenceRow } from '@/stores/storeSyncLogic';
+import type { AttendanceRecord, PresenceRow } from '@/stores/storeSyncLogic';
 
 export const storeSyncRepository = {
     /** Get first orchard */
     async getFirstOrchard() {
-        const { data } = await supabase.from('orchards').select('*').limit(1);
+        // Con orden fijo: sin él, cada carga podía devolver un huerto distinto
+        const { data, error } = await supabase.from('orchards').select('*').order('created_at').limit(1);
+        if (error) throw error;
         return data?.[0] || null;
     },
 
@@ -52,6 +54,23 @@ export const storeSyncRepository = {
             .eq('daily_attendance.date', today)
             .eq('daily_attendance.orchard_id', orchardId);
         return opts.onlyStaff ? q.eq('status', 'active').is('deleted_at', null) : q;
+    },
+
+    /**
+     * Fichajes de hoy de este huerto cambiados desde `since`, también los
+     * borrados (la RLS decide de quién se ven).
+     */
+    async getAttendanceChanges(orchardId: string, today: string, since: string): Promise<AttendanceRecord[]> {
+        return fetchAllRows<AttendanceRecord>((from, to) =>
+            supabase
+                .from('daily_attendance')
+                .select('id, picker_id, date, orchard_id, check_in, check_out, break_start, break_minutes, corrected_at, deleted_at')
+                .eq('orchard_id', orchardId)
+                .eq('date', today)
+                .gte('updated_at', since)
+                .order('id')
+                .range(from, to)
+        );
     },
 
     /**

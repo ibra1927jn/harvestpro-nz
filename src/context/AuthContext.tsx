@@ -144,15 +144,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const signOut = async () => {
-    if (isSigningOutRef.current) return;
+  /** false = la persona canceló (tiene datos sin subir) o ya se está cerrando */
+  const signOut = async (): Promise<boolean> => {
+    if (isSigningOutRef.current) return false;
     isSigningOutRef.current = true;
     let aborted = false;
     try {
       // V27: bloquear si hay registros sin sincronizar y el usuario cancela
       if (!(await confirmSignOutWithPendingData())) {
         aborted = true;
-        return;
+        return false;
       }
       await teardownSession(userIdRef.current);
     } catch (error) {
@@ -167,6 +168,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         window.location.reload();
       }
     }
+    return true;
   };
 
   /** Cambia de huerto: persiste la preferencia y recarga el store */

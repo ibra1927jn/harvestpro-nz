@@ -6,6 +6,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { supabase } from '../supabase';
 import { attendanceService } from '../attendance.service';
 
+/** Plazo corto desde la cola: ella misma reintenta */
+const QUEUE_REQUEST = { timeoutMs: 20_000, maxRetries: 1 };
+
 describe('processAttendance — roll call queued without signal', () => {
   beforeEach(() => vi.restoreAllMocks());
 
@@ -14,7 +17,7 @@ describe('processAttendance — roll call queued without signal', () => {
     const { processAttendance } = await import('./attendance.processor');
     await processAttendance({ action: 'check_in', picker_id: 'p-1', orchard_id: 'o-1', attendance_id: 'c-1', at: '2026-10-23T08:00:00.000Z', clock_skew_ms: 180_000 });
     expect(spy).toHaveBeenCalledWith('p-1', 'o-1', undefined, {
-      clientId: 'c-1', at: '2026-10-23T08:00:00.000Z', skewApplied: 180_000, pickerId: 'p-1',
+      clientId: 'c-1', at: '2026-10-23T08:00:00.000Z', skewApplied: 180_000, pickerId: 'p-1', request: QUEUE_REQUEST,
     });
   });
 
@@ -25,8 +28,8 @@ describe('processAttendance — roll call queued without signal', () => {
     await processAttendance({ action: 'break_end', picker_id: 'p-1', orchard_id: 'o-1', attendance_id: 'c-1', at: 'T' });
     await processAttendance({ action: 'check_out', picker_id: 'p-1', orchard_id: 'o-1', attendance_id: 'c-1', at: 'T' });
     // Elementos de una versión anterior (sin clock_skew_ms): sin corrección conocida
-    expect(brk).toHaveBeenCalledWith('break_end', 'c-1', { at: 'T', pickerId: 'p-1', skewApplied: undefined });
-    expect(out).toHaveBeenCalledWith('c-1', { at: 'T', pickerId: 'p-1', skewApplied: undefined });
+    expect(brk).toHaveBeenCalledWith('break_end', 'c-1', { at: 'T', pickerId: 'p-1', skewApplied: undefined, request: QUEUE_REQUEST });
+    expect(out).toHaveBeenCalledWith('c-1', { at: 'T', pickerId: 'p-1', skewApplied: undefined, request: QUEUE_REQUEST });
   });
 
   it('a server refusal (4xx) becomes a rejection; a 503 stays retryable', async () => {
@@ -49,7 +52,7 @@ describe('processAttendance — old format (no action) goes through manage-atten
     const from = vi.spyOn(supabase, 'from');
     const { processAttendance } = await import('./attendance.processor');
     await processAttendance({ picker_id: 'p-1', orchard_id: 'o-1', attendanceId: 'a-1', check_out: '2026-10-23T05:00:00.000Z' }, '2026-10-23T04:00:00Z');
-    expect(out).toHaveBeenCalledWith('a-1', { at: '2026-10-23T05:00:00.000Z', pickerId: 'p-1', skewApplied: undefined });
+    expect(out).toHaveBeenCalledWith('a-1', { at: '2026-10-23T05:00:00.000Z', pickerId: 'p-1', skewApplied: undefined, request: QUEUE_REQUEST });
     expect(from).not.toHaveBeenCalled();
   });
 

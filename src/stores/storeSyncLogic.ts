@@ -349,6 +349,14 @@ export function applyAttendanceRecord(p: Picker, record: AttendanceRecord): Pick
   return { ...p, ...fields, on_break_now: undefined, ...(here ? { elsewhere: null } : {}) };
 }
 
+/** Aplica varios cambios de fichajes (los que llegaron con el móvil bloqueado) */
+export function applyAttendanceChanges(crew: Picker[], records: ReadonlyArray<AttendanceRecord>): Picker[] {
+  if (records.length === 0) return crew;
+  const byPicker = new Map<string, AttendanceRecord[]>();
+  for (const r of records) byPicker.set(r.picker_id, [...(byPicker.get(r.picker_id) ?? []), r]);
+  return crew.map(p => (byPicker.get(p.id) ?? []).reduce(applyAttendanceRecord, p));
+}
+
 /* ── Bins ─────────────────────────────────── */
 
 /** Bins del servidor + los dados de alta en el móvil que aún no están allí */

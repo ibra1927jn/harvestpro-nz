@@ -12,7 +12,6 @@ import { LazyAccountSheet as AccountSheet } from './account/lazyAccountSheet';
 import { logger } from '@/utils/logger';
 import { useNotificationBadge } from '@/hooks/useNotificationBadge';
 import { useNavigate } from 'react-router-dom';
-import { offlineService } from '@/services/offline.service';
 import NotificationPanel from './NotificationPanel';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import OrchardSwitcher from './OrchardSwitcher';
@@ -51,23 +50,17 @@ export const Header: React.FC<HeaderProps> = ({
     setSigningOut(true);
 
     try {
-      // Offline guard: check for pending sync items
-      const pendingCount = await offlineService.getPendingCount();
-      if (pendingCount > 0) {
-        const confirmed = window.confirm(`⚠️ ${t('header.unsynced_confirm', { n: pendingCount })}`);
-        if (!confirmed) {
-          setSigningOut(false);
-          return;
-        }
+      // signOut avisa si queda algo sin subir (el mismo aviso en todas las pantallas)
+      if ((await signOut()) === false) {
+        setSigningOut(false);
+        return;
       }
-
-      await signOut();
       navigate('/login', { replace: true });
     } catch (err) {
       logger.error('[Header] Sign-out failed:', err);
       setSigningOut(false);
     }
-  }, [signingOut, signOut, navigate, t]);
+  }, [signingOut, signOut, navigate]);
 
   return (
     <header className="sticky top-0 z-30 glass-header">

@@ -261,7 +261,7 @@ export const payrollService = {
         results: { attendance_id: string; status: 'approved' | 'conflict' | 'error'; updated_at?: string; reason?: string }[];
       }>('approve-timesheet', {
         items: chunk.map(it => ({ attendance_id: it.id, current_updated_at: it.updated_at })),
-      });
+      }, { timeoutMs: 60_000, maxRetries: 1 });
       if (error || !data) {
         failed.push(...chunk.map(it => ({ id: it.id, reason: error?.message ?? 'no response' })));
         continue;

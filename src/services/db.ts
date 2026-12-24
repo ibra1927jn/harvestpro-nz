@@ -121,6 +121,9 @@ export interface QueuedSyncItem {
   timestamp: number;
   retryCount: number;
   updated_at?: string;
+  /** Quién lo hizo: solo se envía con su sesión (sin dato en elementos de versiones anteriores) */
+  owner_id?: string;
+  owner_name?: string;
 }
 
 /** Metadata for sync state (last sync time, crypto salt, etc.) */

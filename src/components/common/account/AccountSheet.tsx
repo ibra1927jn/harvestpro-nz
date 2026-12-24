@@ -183,7 +183,10 @@ const AccountSheet: React.FC<AccountSheetProps> = ({ onClose }) => {
         if (signingOut) return;
         setSigningOut(true);
         try {
-            await signOut();
+            if ((await signOut()) === false) {
+                setSigningOut(false);
+                return;
+            }
             navigate('/login', { replace: true });
         } catch (err) {
             logger.error('[Account] Sign-out failed:', err);
