@@ -61,9 +61,20 @@ export const TimesheetsTab: React.FC<{ orchardId?: string }> = ({ orchardId }) =
     // En vivo: un fichaje nuevo o corregido (realtime de daily_attendance) o volver a la pestaña
     useAttendanceLiveRefresh(() => { void loadTimesheets(true); }, { enabled: !!orchardId });
 
-    /** Semana de pago cerrada o cerrándose: mensaje propio (si no, el genérico) */
+    /**
+     * Las horas cambiaron después de cargar la lista (no se decide nada sobre ellas).
+     * Se recarga para verlas: si no, volver a pulsar mandaba siempre la versión vieja.
+     */
+    const reloadIfChanged = (reason: string): boolean => {
+        const changed = /modified[ _]since/i.test(reason);
+        if (changed) void loadTimesheets(true);
+        return changed;
+    };
+
+    /** Semana de pago cerrada o cerrándose, u horas cambiadas: mensaje propio (si no, el genérico) */
     const failureMessage = (err: unknown, fallbackKey: 'pay.ts.approve_failed' | 'pay.ts.reject_failed', name: string) => {
         if (isPayWeekClosing(err)) return t('pay.week_closing');
+        if (err instanceof Error && reloadIfChanged(err.message)) return t('tse.changed_meanwhile');
         return err instanceof Error && err.message.includes('PAY_WEEK_CLOSED')
             ? t('pay.ts.week_closed', { name })
             : t(fallbackKey, { name });
@@ -125,8 +136,9 @@ export const TimesheetsTab: React.FC<{ orchardId?: string }> = ({ orchardId }) =
                 showToast(t('pay.ts.approved_all', { count: approved.length }) + skipped);
             }
             if (failed.length > 0) {
-                const closing = failed.some(f => isPayWeekClosing(f.reason)) ? `. ${t('pay.week_closing')}` : '';
-                showToast(t('pay.ts.approve_all_failed', { count: failed.length }) + closing, 'error');
+                const why = failed.some(f => isPayWeekClosing(f.reason)) ? `. ${t('pay.week_closing')}`
+                    : reloadIfChanged(failed.map(f => f.reason).join(' ')) ? `. ${t('tse.changed_meanwhile')}` : '';
+                showToast(t('pay.ts.approve_all_failed', { count: failed.length }) + why, 'error');
             }
         } catch (err) {
             logger.error('[Payroll] Failed to approve all timesheets:', err);

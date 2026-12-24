@@ -331,6 +331,20 @@ Deno.test({ name: 'manage-attendance and approve-timesheet', ...testOpts, fn: as
                 const won = both[0].status === 200 ? [nzTime(day, `05:1${i}`), nzTime(day, '15:00')] : [nzTime(day, '07:00'), nzTime(day, `16:1${i}`)]
                 assertEquals((await times()).times, won)
             }
+            // En lote, igual: la que otra persona cambió se queda como está y las demás se corrigen
+            const other = await makePicker(orchardT)
+            const { data: s2 } = must(await service.from('daily_attendance').insert({
+                picker_id: other.id, orchard_id: orchardT, date: day, check_in: nzTime(day, '07:00'), check_out: nzTime(day, '15:00'), status: 'present',
+            }).select('id, updated_at').single(), 'shift')
+            const before = await times()
+            const batch = await call('manage-attendance', { token: managerT.token, body: {
+                action: 'correct_batch', reason: 'everyone left at two',
+                items: [s!, s2!].map(x => ({ attendance_id: x.id, check_out: nzTime(day, '14:00'), current_updated_at: x.updated_at })),
+            } })
+            const results = (batch.json as { results: { success: boolean; error?: string }[] }).results
+            assertEquals(results.map(r => r.success), [false, true], show(batch))
+            assert(results[0].error?.includes('TIMESHEET_CHANGED'), show(batch))
+            assertEquals(await times(), before)
         })
 
         await t.step('correct_batch: validation (empty batch, short reason) → 400 without touching anything', async () => {

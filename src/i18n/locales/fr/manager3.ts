@@ -27,7 +27,7 @@ const manager3: TranslationDict = {
     'tse.overnight_too_long': 'Ce poste se termine le lendemain et dépasse 14 h (départ oublié ?). Corrigez d’abord l’heure de départ.',
     'tse.time_in_future': 'Cette heure n’est pas encore arrivée.',
     'tse.break_outside_shift': 'La pause doit être pendant le poste.',
-    'tse.changed_meanwhile': 'Quelqu’un a modifié cette feuille entre-temps. Vérifiez-la et corrigez-la de nouveau.',
+    'tse.changed_meanwhile': 'Quelqu’un a modifié cette feuille entre-temps. Vérifiez-la et réessayez.',
     'tse.break_start': 'Début de la pause',
     'tse.break_minutes': 'Durée de la pause (minutes)',
     'tse.break_length': '{n} min',

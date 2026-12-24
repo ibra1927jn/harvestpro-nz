@@ -27,7 +27,7 @@ const manager3: TranslationDict = {
     'tse.overnight_too_long': 'This shift ends the next day and is over 14 h (forgotten check-out?). Fix the check-out time first.',
     'tse.time_in_future': 'That time has not arrived yet.',
     'tse.break_outside_shift': 'The break must be inside the shift.',
-    'tse.changed_meanwhile': 'Someone changed this timesheet meanwhile. Check it and correct it again.',
+    'tse.changed_meanwhile': 'Someone changed this timesheet meanwhile. Check it and try again.',
     'tse.break_start': 'Break start time',
     'tse.break_minutes': 'Break length (minutes)',
     'tse.break_length': '{n} min',

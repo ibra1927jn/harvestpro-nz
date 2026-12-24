@@ -265,6 +265,9 @@ describe('shift that ends after midnight', () => {
             { id: 'day', date: '2026-10-13', check_in: '2026-10-12T18:00:00Z', check_out: null },
         ], { checkIn: '', checkOut: '00:30', breakStart: '' });
         expect(items.map(i => i.check_out)).toEqual(['2026-10-13T11:30:00.000Z', '2026-10-13T11:30:00.000Z', '2026-10-12T11:30:00.000Z']);
+        // La versión que se ve en la lista: si otra persona la corrigió después, no se pisa
+        expect(buildBatchItems([{ id: 'v', date: '2026-10-13', updated_at: '2026-10-13T03:00:00.123456+00:00' }], { checkIn: '16:00', checkOut: '', breakStart: '' })[0].current_updated_at)
+            .toBe('2026-10-13T03:00:00.123456+00:00');
         const both = buildBatchItems([{ id: 'x', date: '2026-10-13' }], { checkIn: '16:00', checkOut: '00:30', breakStart: '20:00' });
         expect(both).toEqual([{ attendance_id: 'x', check_in: '2026-10-13T03:00:00.000Z', check_out: '2026-10-13T11:30:00.000Z', break_start: '2026-10-13T07:00:00.000Z' }]);
     });

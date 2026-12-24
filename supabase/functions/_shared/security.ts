@@ -318,6 +318,7 @@ export const AttendanceBatchItemSchema = z.object({
   check_out: z.string().datetime({ offset: true }).optional(),
   break_start: z.string().datetime({ offset: true }).nullable().optional(),
   break_minutes: z.number().int().min(0).max(120).optional(),
+  current_updated_at: z.string().datetime({ offset: true }).optional(),
 });
 
 /** Máximo de fichajes por lote (un día de un huerto grande cabe de sobra) */

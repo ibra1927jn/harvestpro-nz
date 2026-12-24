@@ -305,7 +305,7 @@ export function isFlagged(
  * Solo van los campos con valor (vacío = no tocar).
  */
 export function buildBatchItems(
-    records: Array<Pick<AttendanceRow, 'id' | 'date'> & Partial<Pick<AttendanceRow, 'check_in' | 'check_out'>>>,
+    records: Array<Pick<AttendanceRow, 'id' | 'date'> & Partial<Pick<AttendanceRow, 'check_in' | 'check_out' | 'updated_at'>>>,
     form: CorrectionTimes,
 ): AttendanceCorrectionItem[] {
     return records.map(record => {
@@ -318,6 +318,7 @@ export function buildBatchItems(
             ...(newCheckOut ? { check_out: newCheckOut } : {}),
             ...(form.breakStart ? { break_start: breakStartIso(record.date, form.breakStart, checkIn, newCheckOut ?? record.check_out) } : {}),
             ...(form.breakMinutes ? { break_minutes: Number(form.breakMinutes) } : {}),
+            ...(record.updated_at ? { current_updated_at: record.updated_at } : {}),
         };
     });
 }

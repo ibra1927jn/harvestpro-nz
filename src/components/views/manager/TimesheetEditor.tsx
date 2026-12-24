@@ -13,7 +13,7 @@
 import { logger } from '@/utils/logger';
 import { useToast } from '@/hooks/useToast';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
 import { attendanceService } from '@/services/attendance.service';
 import { payrollService, DailyTimesheetRecord } from '@/services/payroll.service';
@@ -61,6 +61,9 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<CorrectionForm>(EMPTY_CORRECTION);
+  // Versión de la hoja con la que se rellenó el formulario: la lista se recarga sola
+  // mientras se edita, y con la versión nueva las horas viejas desharían lo que cambió otro
+  const seenAt = useRef<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   // Selección múltiple y formulario del lote
@@ -176,7 +179,8 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
         // Los que fallaron se quedan seleccionados para reintentar o corregir a mano
         const failedIds = new Set(result.results.filter(r => !r.success).map(r => r.attendance_id));
         setSelectedIds(failedIds);
-        showToast(t('tse.batch.partial', { ok: result.succeeded, failed: result.failed }), 'warning');
+        const changed = result.results.some(r => r.error?.includes('TIMESHEET_CHANGED')) ? `. ${t('tse.changed_meanwhile')}` : '';
+        showToast(t('tse.batch.partial', { ok: result.succeeded, failed: result.failed }) + changed, 'warning');
       }
       await loadRecords();
     } catch (err) {
@@ -191,6 +195,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   // ========================================
 
   const startEdit = (record: AttendanceRow) => {
+    seenAt.current = record.updated_at;
     setEditingId(record.id);
     setEditValues(correctionFormFor(record));
   };
@@ -239,7 +244,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
         updates,
         editValues.reason.trim(),
         appUser.id,
-        record.updated_at
+        seenAt.current
       );
 
       setEditingId(null);

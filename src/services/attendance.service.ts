@@ -64,6 +64,8 @@ export interface AttendanceCorrectionItem {
   break_start?: string | null;
   /** Duración del descanso anotado (0–120 min) */
   break_minutes?: number;
+  /** En un lote: updated_at de la hoja que se vio (si cambió después, no se pisa) */
+  current_updated_at?: string;
 }
 
 /** Máximo de fichajes por lote (el mismo que la Edge Function) */
@@ -246,6 +248,7 @@ export const attendanceService = {
           ...(item.check_out ? { check_out: item.check_out } : {}),
           ...(item.break_start !== undefined ? { break_start: item.break_start } : {}),
           ...(item.break_minutes !== undefined ? { break_minutes: item.break_minutes } : {}),
+          ...(item.current_updated_at ? { current_updated_at: item.current_updated_at } : {}),
         })),
         reason,
         admin_id: adminId,
