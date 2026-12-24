@@ -7,10 +7,11 @@
  * - Descanso: inicio y fin desde el pase de lista, idempotentes; uno por tramo.
  * - check_out repetido no cambia la salida; si el tramo del móvil no existe se
  *   usa el abierto de esa persona.
+ * - Un turno borrado no admite nada más: 404, no un 200 que se pierde.
  * - Las mismas reglas de alcance que el resto (otro equipo → 403).
  */
-import { assert, assertEquals } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
-import { call, cleanupAll, makeOrchard, makePicker, makeUser, must, service, show, testOpts } from './_helpers.ts'
+import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
+import { call, cleanupAll, makeOrchard, makePicker, makeUser, must, nzToday, service, show, testOpts } from './_helpers.ts'
 
 type Shift = { id: string; already_checked_in?: boolean; already_checked_out?: boolean; already?: boolean; server_time?: string; break_minutes?: number }
 
@@ -168,6 +169,33 @@ Deno.test({ name: 'manage-attendance offline roll call and breaks', ...testOpts,
             })
             assertEquals(out.status, 200, show(out))
             assertEquals(Number(out.json.hours_worked), 14)
+        })
+
+        await t.step('a deleted shift takes nothing more: refused, not a silent 200', async () => {
+            const sixth = await makePicker(orchard)
+            must(await service.from('pickers').update({ team_leader_id: leader.id }).eq('id', sixth.id), 'team')
+            const { data: gone } = must(await service.from('daily_attendance').insert({
+                picker_id: sixth.id, orchard_id: orchard, date: nzToday(), check_in: minutesAgo(9), status: 'present', deleted_at: minutesAgo(1),
+            }).select('id').single(), 'deleted shift')
+            const id = gone!.id as string
+            const send = (body: Record<string, unknown>) => call<Shift>('manage-attendance', { token: leader.token, body })
+            for (const body of [
+                { action: 'check_out', attendance_id: id, picker_id: sixth.id },
+                { action: 'break_start', attendance_id: id, picker_id: sixth.id },
+                { action: 'correct', attendance_id: id, check_out: minutesAgo(2), reason: 'left early' },
+                { action: 'check_in', picker_id: sixth.id, orchard_id: orchard, client_id: id, at: minutesAgo(9) },
+            ]) {
+                const r = await send(body)
+                assertEquals(r.status, 404, `${body.action}: ${show(r)}`)
+                assertStringIncludes(r.text, 'SHIFT_NOT_FOUND')
+            }
+            const { data } = must(await service.from('daily_attendance').select('check_out, break_start, corrected_at').eq('id', id).single(), 'row')
+            assertEquals(data, { check_out: null, break_start: null, corrected_at: null })
+
+            // Borrado por duplicado: la salida va al turno que sigue abierto
+            const good = await send({ action: 'check_in', picker_id: sixth.id, orchard_id: orchard })
+            const out = await send({ action: 'check_out', attendance_id: id, picker_id: sixth.id })
+            assertEquals([out.status, out.json.id], [200, good.json.id], show(out))
         })
 
         await t.step('another team: breaks are out of scope (403)', async () => {

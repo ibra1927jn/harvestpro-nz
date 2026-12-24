@@ -19,7 +19,7 @@ import {
     lockedPeriodError,
 } from '../_shared/attendance-access.ts'
 import { dbFailure } from '../_shared/errors.ts'
-import { checkIn, confirmedCheckOut, findShift, insideProvisional, reviewsHours } from '../_shared/attendance-shifts.ts'
+import { checkIn, confirmedCheckOut, findShift, insideProvisional, reviewsHours, shiftNotFound } from '../_shared/attendance-shifts.ts'
 import { DeviceTimeError, resolveDeviceTime, type ResolvedTime } from '../_shared/device-time.ts'
 
 /**
@@ -105,9 +105,11 @@ async function applyCorrection(
         .from('daily_attendance')
         .select('picker_id, orchard_id, check_in, check_out, break_start, break_end, break_minutes, corrected_at')
         .eq('id', attendance_id)
-        .single()
+        .is('deleted_at', null)
+        .maybeSingle()
 
     if (fetchExistingErr) throw dbFailure('Failed to fetch existing attendance for hours recalculation', fetchExistingErr)
+    if (!existing) throw shiftNotFound()
 
     await assertCanTouchPicker(serviceDb, caller, { pickerId: existing.picker_id, orchardId: existing.orchard_id })
 
