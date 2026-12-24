@@ -308,8 +308,10 @@ BEGIN
     PERFORM sec_test.m_allow('harvest_settings', ARRAY['read_a'], ARRAY['A.*', 'B.admin', 'B.hr_admin', 'B.payroll_admin']);
     PERFORM sec_test.m_allow('harvest_settings', ARRAY['read_b'], ARRAY['B.*', 'A.admin', 'A.hr_admin', 'A.payroll_admin']);
     PERFORM sec_test.m_allow('harvest_settings', ARRAY['insert'], ARRAY['A.admin', 'B.admin']);
-    PERFORM sec_test.m_allow('harvest_settings', ARRAY['update_a', 'delete_a'], ARRAY['A.admin', 'A.manager', 'B.admin']);
-    PERFORM sec_test.m_allow('harvest_settings', ARRAY['update_b', 'delete_b'], ARRAY['A.admin', 'B.admin', 'B.manager']);
+    PERFORM sec_test.m_allow('harvest_settings', ARRAY['update_a'], ARRAY['A.admin', 'A.manager', 'B.admin']);
+    PERFORM sec_test.m_allow('harvest_settings', ARRAY['update_b'], ARRAY['A.admin', 'B.admin', 'B.manager']);
+    -- Borrarla es solo de admin (guarda el mínimo de la empresa y los anteriores): 20261224092000
+    PERFORM sec_test.m_allow('harvest_settings', ARRAY['delete_a', 'delete_b'], ARRAY['A.admin', 'B.admin']);
 
     -- Documentos de RRHH (del runner): los gestiona RRHH y admin; el manager ve la lista
     -- (avisos de visados, 90_hardening_2) y la persona los suyos

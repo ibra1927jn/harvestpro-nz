@@ -121,6 +121,15 @@ vi.mock('@/repositories/contract.repository', () => ({
   },
 }));
 
+// Lo que cobra cada contrato (también los terminados): lo lee el cálculo local de la nómina
+const mockGetContractRates = vi.fn().mockResolvedValue([
+  { employee_id: 'u1', status: 'active', start_date: '2025-01-01', end_date: '2026-12-31', hourly_rate: 25 },
+]);
+vi.mock('@/repositories/pay-rates.repository', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  getContractRates: () => mockGetContractRates(),
+}));
+
 const mockGetHoursSummary = vi.fn().mockResolvedValue([
   {
     picker_id: 'u1',
@@ -200,9 +209,9 @@ describe('hhrr.service — E2E deep tests', () => {
 
     it('calculates payroll with the unified rules (unpaid break, daily top-up)', async () => {
       const summary = await fetchHRSummary('o1');
-      // u1: 8 h − 0.5 descanso = 7.5 h → 179.63 (10 cubetas × 7 = 70 + complemento)
-      // u2: 6 h − 0.5 = 5.5 h → 131.73 (sin cubetas)
-      expect(summary.payrollThisWeek).toBe(311.36);
+      // u1: 8 h − 0.5 descanso = 7.5 h × 25 de su contrato → 187.50 (10 cubetas × 7 = 70 + complemento)
+      // u2: 6 h − 0.5 = 5.5 h × 23.50, el mínimo legal de ese día → 129.25 (sin cubetas ni contrato)
+      expect(summary.payrollThisWeek).toBe(316.75);
     });
 
     it('reads the week from Monday 00:00 NZ time, not 00:00 UTC', async () => {
@@ -225,7 +234,7 @@ describe('hhrr.service — E2E deep tests', () => {
       mockGetActiveCount.mockRejectedValueOnce(new Error('DB error'));
       const summary = await fetchHRSummary('o1');
       expect(summary.activeWorkers).toBeNull();
-      expect(summary.payrollThisWeek).toBe(311.36);
+      expect(summary.payrollThisWeek).toBe(316.75);
     });
   });
 
@@ -312,16 +321,19 @@ describe('hhrr.service — E2E deep tests', () => {
     });
 
     it('server down: the contract rate counts only on the days the contract covers', async () => {
-      const contract = { id: 'c1', employee_id: 'u1', type: 'seasonal', end_date: '2026-12-31', hourly_rate: 25 };
-      mockGetByEmployeeIds.mockResolvedValueOnce([{ ...contract, start_date: '2026-03-11' }]); // empieza mañana
+      const contract = { employee_id: 'u1', status: 'active', end_date: '2026-12-31', hourly_rate: 25 };
+      mockGetContractRates.mockResolvedValueOnce([{ ...contract, start_date: '2026-03-11' }]); // empieza mañana
       expect((await fetchPayroll('o1'))[0].total_pay).toBe(176.25); // 7.5 × 23.50, el mínimo legal de ese día
-      mockGetByEmployeeIds.mockResolvedValueOnce([{ ...contract, start_date: '2026-03-10' }]);
+      mockGetContractRates.mockResolvedValueOnce([{ ...contract, start_date: '2026-03-10' }]);
+      expect((await fetchPayroll('o1'))[0].total_pay).toBe(187.5);
+      // Bajada a 24 días después: el martes ya trabajado conserva los 25
+      mockGetContractRates.mockResolvedValueOnce([{ ...contract, hourly_rate: 24, hourly_rate_history: [{ rate: 25, until: '2026-03-12' }], start_date: '2026-03-10' }]);
       expect((await fetchPayroll('o1'))[0].total_pay).toBe(187.5);
     });
 
     it('server down: the company minimum counts too', async () => {
       const spy = vi.spyOn(pieceRatesRepository, 'loadForPay')
-        .mockResolvedValueOnce({ rates: [], orchardFallbacks: {}, companyMinWage: 26 });
+        .mockResolvedValueOnce({ rates: [], orchardFallbacks: {}, companyMinWage: () => 26 });
       expect((await fetchPayroll('o1'))[0].total_pay).toBe(195); // 7.5 × 26, más que los 25 del contrato
       spy.mockRestore();
     });

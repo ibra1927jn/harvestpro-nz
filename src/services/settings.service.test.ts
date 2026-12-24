@@ -18,6 +18,29 @@ import { settingsService } from './settings.service';
 import { settingsRepository } from '@/repositories/settings.repository';
 import { logger } from '@/utils/logger';
 
+describe('settingsService.updateHarvestSettings: the typed minimum wage', () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    it('refuses an impossible one (2395 for 23.95) before writing it, and says the range', async () => {
+        const res = await settingsService.updateHarvestSettings('o1', { min_wage_rate: 2395 });
+        expect(res).toEqual({ ok: false, reason: expect.stringMatching(/\$23\.95.*\$200/) });
+        expect(settingsRepository.upsert).not.toHaveBeenCalled();
+    });
+
+    it('says the same range when the database refuses one below the legal minimum', async () => {
+        (settingsRepository.upsert as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('violates check constraint "harvest_settings_min_wage_floor"'));
+        const res = await settingsService.updateHarvestSettings('o1', { min_wage_rate: 20 });
+        expect(res).toEqual({ ok: false, reason: expect.stringMatching(/\$23\.95.*\$200/) });
+    });
+
+    it('an orchard with an impossible price from before the limit says which value to correct, not to try again', async () => {
+        (settingsRepository.upsert as ReturnType<typeof vi.fn>).mockRejectedValue(
+            { code: '23514', message: 'new row for relation "harvest_settings" violates check constraint "harvest_settings_piece_rate_range"' });
+        const res = await settingsService.updateHarvestSettings('o1', { target_tons: 12 });
+        expect(res).toEqual({ ok: false, reason: expect.stringMatching(/price.*\$100/i) });
+    });
+});
+
 describe('settingsService.getHarvestSettings', () => {
     beforeEach(() => vi.clearAllMocks());
 

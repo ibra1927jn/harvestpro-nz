@@ -202,7 +202,7 @@ function SeasonsSection({ orchardId, seasons, season, busy, onSelect, run }: {
                 </ul>
             )}
 
-            {season && <SeasonEditor key={season.id} season={season} busy={busy} run={run} />}
+            {season && <SeasonEditor key={`${season.id}:${season.name}:${season.start_date}:${season.end_date ?? ''}`} season={season} busy={busy} run={run} />}
 
             {creating && (
                 <form onSubmit={create} className="rounded-xl border border-border-light p-3 space-y-3" data-testid="ostruct-season-form">
@@ -253,14 +253,21 @@ function SeasonEditor({ season, busy, run }: { season: SeasonRow; busy: boolean;
     const [name, setName] = useState(season.name);
     const [start, setStart] = useState(season.start_date);
     const [end, setEnd] = useState(season.end_date ?? '');
-    const dirty = name.trim() !== season.name || start !== season.start_date || (end || null) !== season.end_date;
+    // Solo lo que se cambia aquí: la pantalla no se refresca sola, y mandar todo
+    // borraría la fecha que otra persona puso mientras tanto
+    const changes: { name?: string; start_date?: string; end_date?: string | null } = {
+        ...(name.trim() !== season.name && { name: name.trim() }),
+        ...(start !== season.start_date && { start_date: start }),
+        ...((end || null) !== season.end_date && { end_date: end || null }),
+    };
+    const dirty = Object.keys(changes).length > 0;
     const [localError, setLocalError] = useState<string | null>(null);
 
     const save = async () => {
         setLocalError(null);
         if (!name.trim() || !start) { setLocalError(t('ostruct.err.season_fields')); return; }
         if (end && end < start) { setLocalError(t('ostruct.err.dates')); return; }
-        await run(() => repo.updateSeason(season.id, { name: name.trim(), start_date: start, end_date: end || null }));
+        await run(() => repo.updateSeason(season.id, changes));
     };
 
     return (
@@ -296,7 +303,7 @@ function SeasonEditor({ season, busy, run }: { season: SeasonRow; busy: boolean;
                 )}
                 {season.status === 'active' && (
                     <button type="button" className={ghostBtn} disabled={busy}
-                        onClick={() => { if (window.confirm(t('ostruct.close_confirm', { name: season.name }))) void run(() => repo.closeSeason(season.id, end || null)); }}>
+                        onClick={() => { if (window.confirm(t('ostruct.close_confirm', { name: season.name }))) void run(() => repo.closeSeason(season.id, changes.end_date ?? null)); }}>
                         <span aria-hidden="true" className="material-symbols-outlined text-base">event_busy</span>
                         {t('ostruct.close_season')}
                     </button>
@@ -573,14 +580,19 @@ function RowLine({ row, busy, run }: { row: OrchardRowRecord; busy: boolean; run
     const [variety, setVariety] = useState(row.variety ?? '');
     const [target, setTarget] = useState(row.target_buckets == null ? '' : String(row.target_buckets));
     const [bad, setBad] = useState(false);
-    const dirty = (cleanVariety(variety) ?? null) !== (row.variety ?? null)
-        || (target.trim() === '' ? null : Number(target)) !== row.target_buckets;
+    const varietyChanged = (cleanVariety(variety) ?? null) !== (row.variety ?? null);
+    const targetChanged = (target.trim() === '' ? null : Number(target)) !== row.target_buckets;
 
     const save = async () => {
         const tgt = parseTarget(target);
         if (!tgt.ok) { setBad(true); return; }
         setBad(false);
-        await run(() => repo.updateRow(row.id, { variety: cleanVariety(variety), target_buckets: tgt.value }));
+        // Solo lo cambiado: la variedad decide el precio de la cubeta, y la de esta
+        // pantalla puede ser la de antes de que otra persona la corrigiera
+        await run(() => repo.updateRow(row.id, {
+            ...(varietyChanged && { variety: cleanVariety(variety) }),
+            ...(targetChanged && { target_buckets: tgt.value }),
+        }));
     };
 
     return (
@@ -595,7 +607,7 @@ function RowLine({ row, busy, run }: { row: OrchardRowRecord; busy: boolean; run
                     aria-label={t('ostruct.target_of_row', { n: row.row_number })} aria-invalid={bad} onChange={e => setTarget(e.target.value)} />
             </td>
             <td className="py-1 text-right whitespace-nowrap">
-                {dirty && (
+                {(varietyChanged || targetChanged) && (
                     <button type="button" className={primaryBtn} disabled={busy} onClick={save} aria-label={t('ostruct.save_row', { n: row.row_number })}>
                         <span aria-hidden="true" className="material-symbols-outlined text-base">save</span>
                     </button>

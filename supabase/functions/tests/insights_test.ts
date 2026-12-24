@@ -71,6 +71,20 @@ Deno.test({ name: 'check-compliance and detect-anomalies', ...testOpts, fn: asyn
             assertEquals(kinds, ['break_overdue/high', 'break_overdue/medium', 'wage_below_minimum/high'])
         })
 
+        await t.step('check-compliance: the rate of the contract is the minimum, for whoever can read it', async () => {
+            must(await service.from('contracts').insert({
+                employee_id: worker.id, orchard_id: orchard, type: 'seasonal', status: 'active', start_date: '2026-01-01', hourly_rate: 30,
+            }), 'contracts.insert')
+            const boss = await makeUser('manager', { orchardId: orchard })
+            const minimum = async (token: string) => (await call<{ pickers: PickerCompliance[] }>('check-compliance', {
+                token, body: { orchard_id: orchard, picker_ids: [worker.id] },
+            })).json.pickers[0].metrics.minimum_wage
+            assert([30, 45].includes(await minimum(boss.token)), 'the manager checks against the signed rate, as payroll does')
+            // El team leader no lee contratos: no se le enseña la tarifa
+            assert([23.95, 35.93].includes(await minimum(leader.token)), 'a team leader does not see the rate')
+            must(await service.from('contracts').delete().eq('employee_id', worker.id), 'contracts.delete')
+        })
+
         await t.step('check-compliance: a team leader or manager of another orchard is refused (403)', async () => {
             for (const role of ['team_leader', 'manager'] as const) {
                 const r = await call<{ pickers: PickerCompliance[] }>('check-compliance', {

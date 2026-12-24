@@ -62,7 +62,7 @@ describe('computePayroll — tarifa de contrato por día', () => {
     const at = (date: string, hhmm: string) => new Date(`${date}T${hhmm}:00+12:00`).toISOString();
     const DAYS = ['2026-09-07', '2026-09-08', '2026-09-09', '2026-09-10', '2026-09-11'];
     const attendance = DAYS.map(date => ({ picker_id: 'p1', date, check_in: at(date, '08:00'), check_out: at(date, '16:00') }));
-    const base = { id: 'k1', employee_id: 'p1', hourly_rate: 30, start_date: '2026-01-01', end_date: null as string | null, status: 'active', deleted_at: null, updated_at: '2026-01-01T00:00:00Z' };
+    const base = { id: 'k1', employee_id: 'p1', hourly_rate: 30, start_date: '2026-01-01', end_date: null as string | null, status: 'active', deleted_at: null, updated_at: '2026-01-01T00:00:00Z', hourly_rate_history: null as { rate: number; until: string }[] | null };
     const pay = async (...contracts: Array<Partial<typeof base>>) => {
         const db = fakeSupabase(tables({ attendance, buckets: [], contracts: contracts.map((c, i) => ({ ...base, id: `k${i}`, ...c })) }));
         const r = await computePayroll(db, { start_date: '2026-09-07', end_date: '2026-09-13' });
@@ -101,6 +101,15 @@ describe('computePayroll — tarifa de contrato por día', () => {
 
     it('acabó el lunes: mar–vie al mínimo (1006.40, antes 1200)', async () => {
         expect(await pay({ end_date: '2026-09-07' })).toEqual({ total: 1006.4, minimum: 1006.4, perDay: [K, MIN, MIN, MIN, MIN] });
+    });
+
+    it('tarifa bajada de 30 a 26 el miércoles: lo trabajado hasta ese día sigue a 30 (antes toda la semana a 26)', async () => {
+        const lowered = { hourly_rate: 26, hourly_rate_history: [{ rate: 30, until: '2026-09-09' }] };
+        expect((await pay(lowered)).perDay).toEqual([K, K, K, 208, 208]);
+    });
+
+    it('tarifa subida el miércoles: vale toda la semana, puede ser la corrección de una escrita de menos', async () => {
+        expect((await pay({ hourly_rate_history: [{ rate: 23.95, until: '2026-09-09' }] })).perDay).toEqual([K, K, K, K, K]);
     });
 
     it('un contrato nuevo manda sobre el terminado desde el día en que empieza', async () => {
@@ -184,5 +193,34 @@ describe('computePayroll — precio por cubeta por día, huerto y variedad', () 
     it('sin precios por día: harvest_settings.piece_rate', async () => {
         const r = await computePayroll(fakeSupabase(tables({ attendance: [], buckets: day('2026-10-19', 10) })), { start_date: '2026-10-19', end_date: '2026-10-25' });
         expect(r.picker_breakdown[0].piece_rate_earnings).toBe(65);
+    });
+});
+
+// calendar-5: el mínimo de la empresa de cada día, no el de hoy
+describe('computePayroll — mínimo por hora de la empresa por día', () => {
+    // Lun 29 de marzo → vie 2 de abril de 2027 (NZDT, +13), 8 h al día sin cubetas
+    const DAYS = ['2027-03-29', '2027-03-30', '2027-03-31', '2027-04-01', '2027-04-02'];
+    const attendance = DAYS.map(date => ({ picker_id: 'p1', date, check_in: nz(date, '08:00'), check_out: nz(date, '16:00') }));
+    const perDay = async (min_wage_rate: number, min_wage_history: { rate: number; until: string }[] | null) => {
+        const db = fakeSupabase({ ...tables({ attendance, buckets: [] }), harvest_settings: [{ orchard_id: 'o1', piece_rate: 6.5, min_wage_rate, min_wage_history }] });
+        const r = await computePayroll(db, { start_date: '2027-03-29', end_date: '2027-04-04' });
+        // El lunes 29 es festivo (Lunes de Pascua): fuera de la comparación
+        return r.picker_breakdown[0].days.slice(1).map(d => d.total);
+    };
+
+    it('subido a 24.50 el 1 de abril: marzo sigue a 23.95 (antes 196 también el martes 30)', async () => {
+        expect(await perDay(24.5, [{ rate: 23.95, until: '2027-04-01' }])).toEqual([191.6, 191.6, 196, 196]);
+    });
+
+    it('subido tarde, el 2 de abril: el jueves 1 también cobra el nuevo', async () => {
+        expect(await perDay(24.5, [{ rate: 23.95, until: '2027-04-02' }])).toEqual([191.6, 191.6, 196, 196]);
+    });
+
+    it('bajado el 1 de abril: lo trabajado hasta ese día conserva el que había', async () => {
+        expect(await perDay(24.5, [{ rate: 26, until: '2027-04-01' }])).toEqual([208, 208, 208, 196]);
+    });
+
+    it('sin cambios: el de siempre', async () => {
+        expect(await perDay(24.5, null)).toEqual([196, 196, 196, 196]);
     });
 });

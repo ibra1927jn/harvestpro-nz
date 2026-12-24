@@ -8,7 +8,8 @@ import {
     ComplianceCheckSchema,
     AuthError,
 } from '../_shared/security.ts'
-import { attendanceRowOf, payForRange, pieceRateOn, nzDateOf, isNZPublicHoliday, round2, PAY_RULES } from '../_shared/pay-rules.ts'
+import { attendanceRowOf, payForRange, pieceRateOn, minWageFloorOn, nzDateOf, isNZPublicHoliday, round2, PAY_RULES, type MinWageSetting } from '../_shared/pay-rules.ts'
+import { minWageReader } from '../_shared/min-wage.ts'
 import { dbFailure } from '../_shared/errors.ts'
 import { fetchAllRows } from '../_shared/fetch-all-rows.ts'
 import { afterScan, fetchAllAfter } from '../_shared/fetch-after.ts'
@@ -22,7 +23,7 @@ import { orchardDayView } from '../_shared/payroll-orchard.ts'
  * Implements NZ labor law requirements:
  * - Rest breaks: 10min paid break every 2 hours
  * - Meal breaks: 30min paid break every 4 hours
- * - Minimum wage: $23.95/hr (piece-rate workers must earn at least this, 2026-2027)
+ * - Minimum wage: the legal one of the day, the company's or the rate of the person's contract, whichever is higher (as in payroll)
  * - Max consecutive hours before mandatory break
  *
  * Security: Requires admin/manager/team_leader role
@@ -30,7 +31,6 @@ import { orchardDayView } from '../_shared/payroll-orchard.ts'
 
 // ── NZ Employment Law Constants ──────────────────────
 const NZ_CONSTANTS = {
-    MINIMUM_WAGE: 23.95,       // NZD per hour (2026-2027, Minimum Wage Order 2026)
     REST_BREAK_INTERVAL: 120,  // minutes (10min break every 2 hours)
     REST_BREAK_DURATION: 10,   // minutes
     MEAL_BREAK_INTERVAL: 240,  // minutes (30min break every 4 hours)
@@ -99,13 +99,12 @@ serve(async (req) => {
         // Tarifas del huerto (harvest_settings; la tabla orchards no tiene estas columnas)
         const { data: settings, error: settingsErr } = await supabase
             .from('harvest_settings')
-            .select('piece_rate, min_wage_rate')
+            .select('piece_rate')
             .eq('orchard_id', orchard_id)
             .maybeSingle()
         if (settingsErr) throw dbFailure('Harvest settings', settingsErr)
 
         const pieceRate = settings?.piece_rate || NZ_CONSTANTS.PIECE_RATE
-        const minWage = Math.max(settings?.min_wage_rate || NZ_CONSTANTS.MINIMUM_WAGE, PAY_RULES.minWageFloor)
 
         // Hoy en hora NZ
         const today = nzDateOf(new Date())
@@ -146,15 +145,19 @@ serve(async (req) => {
 
         // Precio de cada cubeta: el de hoy de su variedad en su huerto (piece_rates);
         // sin él, el general del huerto de hoy; si no, harvest_settings.piece_rate
+        // De todos los huertos también el mínimo: el de la empresa es el más alto
         const [dailyRates, { data: settingsRows, error: ratesErr }] = await Promise.all([
             loadDailyPieceRates(rates, today, today),
-            rates.from('harvest_settings').select('orchard_id, piece_rate'),
+            rates.from('harvest_settings').select('orchard_id, piece_rate, min_wage_rate, min_wage_history'),
         ])
         if (ratesErr) throw dbFailure('Harvest settings', ratesErr)
         const orchardRates: Record<string, number> = {}
-        for (const s of (settingsRows ?? []) as { orchard_id: string; piece_rate: number | null }[]) {
+        const settingsList = (settingsRows ?? []) as (MinWageSetting & { orchard_id: string; piece_rate: number | null })[]
+        for (const s of settingsList) {
             if (s.piece_rate != null) orchardRates[s.orchard_id] = Number(s.piece_rate)
         }
+        // Los contratos, con los permisos de quien pregunta: no se le enseña una tarifa que no puede leer
+        const minWageOf = await minWageReader(settingsList, supabase, picker_ids)
 
         // Manager y TL: solo quien ha trabajado hoy en su huerto (fichaje o cubeta
         // aquí); de los demás no se mira nada de otro huerto
@@ -183,6 +186,7 @@ serve(async (req) => {
         for (const pickerId of picker_ids) {
             const violations: ComplianceViolation[] = []
             const shifts = attRows.filter(a => a.picker_id === pickerId)
+            const minWage = Math.max(minWageOf(pickerId, today), minWageFloorOn(today))
             const [range] = payForRange({
                 // Igual que nómina (tope de 14 h salvo corrección posterior a la salida)
                 attendance: shifts.map(a => ({ ...attendanceRowOf(a), pickerId, date: today })),

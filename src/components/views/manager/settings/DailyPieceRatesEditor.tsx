@@ -19,6 +19,7 @@ import { pieceRateOn, type DailyPieceRate } from '@/services/harvestMetrics/pay'
 import { addDaysYMD, todayNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
 import { formatNZD } from '@/utils/nzFormat';
+import { MAX_PIECE_RATE, parseMoney } from '@/utils/money';
 import { useTranslation } from '@/i18n';
 import { isPayWeekClosing } from '@/utils/payWeekClosing';
 import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
@@ -118,7 +119,6 @@ export const DailyPieceRatesEditor: React.FC<{
                 settings: { ...s.settings, piece_rate: general, piece_rates: daily.filter(r => r.effectiveDate <= day) },
             } : {});
             onGeneralRateChange?.(general);
-            setDrafts({});
         } catch (e) {
             logger.warn('[PieceRates] load failed', e);
             setFailed(true);
@@ -127,22 +127,37 @@ export const DailyPieceRatesEditor: React.FC<{
 
     useEffect(() => { void load(); }, [load]);
 
+    // La pantalla abierta de un día para otro: «hoy» es el día en que se mira, no el
+    // día en que se abrió
+    useEffect(() => {
+        const check = () => {
+            if (document.visibilityState === 'visible' && todayNZST() !== today) void load();
+        };
+        document.addEventListener('visibilitychange', check);
+        const timer = setInterval(check, 60_000);
+        return () => {
+            document.removeEventListener('visibilitychange', check);
+            clearInterval(timer);
+        };
+    }, [today, load]);
+
     const nameOf = (line: RateLine) => line.variety ?? t('pieceRates.general');
 
     const save = async (line: RateLine) => {
         if (!orchardId) return;
-        const raw = (drafts[line.key] ?? '').trim();
-        const value = Number(raw);
-        if (raw === '' || !Number.isFinite(value) || value < 0) {
-            setMessage({ text: t('pieceRates.invalid', { name: nameOf(line) }), ok: false });
+        const value = parseMoney(drafts[line.key] ?? '');
+        if (value === null || value > MAX_PIECE_RATE) {
+            setMessage({ text: t('pieceRates.invalid', { name: nameOf(line), max: MAX_PIECE_RATE }), ok: false });
             return;
         }
         setSaving(line.key);
         try {
-            await pieceRatesRepository.setForDay(orchardId, line.variety, value, today);
+            await pieceRatesRepository.setForDay(orchardId, line.variety, value, todayNZST());
             // Compatibilidad: harvest_settings.piece_rate = precio general de hoy
             if (line.variety === null) await settingsRepository.upsert(orchardId, { piece_rate: value });
             setMessage({ text: t('pieceRates.saved', { name: nameOf(line), price: formatNZD(value) }), ok: true });
+            // Solo lo de esta línea: lo escrito en otra sigue sin guardar
+            setDrafts(({ [line.key]: _saved, ...rest }) => rest);
             await load();
         } catch (e) {
             logger.warn('[PieceRates] save failed', e);
@@ -154,6 +169,8 @@ export const DailyPieceRatesEditor: React.FC<{
 
     const clear = async (line: RateLine) => {
         if (!orchardId || line.variety === null) return;
+        // Se abrió ayer: hoy no hay cambio que deshacer (y el de ayer ya se pagó)
+        if (todayNZST() !== today) { await load(); return; }
         setSaving(line.key);
         try {
             await pieceRatesRepository.clearForDay(orchardId, line.variety, today);
@@ -200,9 +217,7 @@ export const DailyPieceRatesEditor: React.FC<{
                 <div className="flex items-center gap-1.5 ml-auto">
                     <span className="text-sm text-text-muted">$</span>
                     <input
-                        type="number"
-                        min="0"
-                        step="0.10"
+                        type="text"
                         inputMode="decimal"
                         aria-label={t('pieceRates.price_aria', { name: nameOf(line) })}
                         placeholder={line.today.toFixed(2)}

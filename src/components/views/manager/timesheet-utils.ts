@@ -243,36 +243,49 @@ export function isOvernightTooLong(
 }
 
 /**
- * Cambios a guardar: horas NZ de ese día → instante UTC. Entrada y salida se
- * envían si tienen valor (una hora sin cambiar conserva su instante y su día);
- * el descanso solo si cambió (vacío = quitarlo). Su
- * duración, si cambió o si nadie marcó el fin (guardar la confirma).
+ * Cambios a guardar: solo lo que cambió respecto a la hoja con la que se abrió
+ * el formulario (horas NZ de ese día → instante UTC). Mandar también lo que no se
+ * tocó deshacía lo que otra persona hubiera corregido mientras tanto.
+ * - Descanso vacío = quitarlo; su duración, si cambió o si nadie marcó el fin
+ *   (guardar la confirma).
+ * - Sin cambiar nada: van las dos horas (guardar la hoja tal cual las confirma).
+ * - Turno que se queda en más de 14 h: con la entrada va también la salida que se
+ *   enseñaba; sin ella el servidor no da el turno por revisado (reviewsHours).
  */
 export function buildCorrectionUpdates(
-    record: Pick<AttendanceRow, 'date' | 'break_start' | 'break_end' | 'break_minutes'> & Partial<Pick<AttendanceRow, 'check_in' | 'check_out'>>,
+    opened: Pick<AttendanceRow, 'date' | 'break_start' | 'break_end' | 'break_minutes'> & Partial<Pick<AttendanceRow, 'check_in' | 'check_out'>>,
     form: CorrectionTimes,
 ): Omit<AttendanceCorrectionItem, 'attendance_id'> {
     const updates: Omit<AttendanceCorrectionItem, 'attendance_id'> = {};
+    // Una hora sin cambiar conserva su instante (los segundos y el día)
     const unchanged = (value: string, iso: string | null | undefined) =>
         iso && value === formatTimeForInput(iso) ? new Date(iso).toISOString() : null;
-    if (form.checkIn) updates.check_in = unchanged(form.checkIn, record.check_in) ?? nzTimeToIso(record.date, form.checkIn);
-    const checkIn = updates.check_in ?? record.check_in;
-    if (form.checkOut) {
-        const same = unchanged(form.checkOut, record.check_out);
-        updates.check_out = same && (!checkIn || hoursFrom(checkIn, same) > 0) ? same : checkOutIso(record.date, form.checkOut, checkIn);
-    }
-    const previousBreak = record.break_start ? formatTimeForInput(record.break_start) : '';
+    const seenIn = form.checkIn ? unchanged(form.checkIn, opened.check_in) ?? nzTimeToIso(opened.date, form.checkIn) : undefined;
+    const checkIn = seenIn ?? opened.check_in;
+    const sameOut = unchanged(form.checkOut, opened.check_out);
+    const seenOut = !form.checkOut ? undefined
+        : sameOut && (!checkIn || hoursFrom(checkIn, sameOut) > 0) ? sameOut : checkOutIso(opened.date, form.checkOut, checkIn);
+    const checkOut = seenOut ?? opened.check_out;
+    const changed = (iso: string | undefined, before: string | null | undefined) =>
+        !!iso && (!before || Date.parse(iso) !== Date.parse(before));
+
+    if (changed(seenIn, opened.check_in)) updates.check_in = seenIn;
+    if (changed(seenOut, opened.check_out)) updates.check_out = seenOut;
+    const previousBreak = opened.break_start ? formatTimeForInput(opened.break_start) : '';
     if (form.breakStart !== previousBreak) {
-        updates.break_start = form.breakStart
-            ? breakStartIso(record.date, form.breakStart, checkIn, updates.check_out ?? record.check_out)
-            : null;
+        updates.break_start = form.breakStart ? breakStartIso(opened.date, form.breakStart, checkIn, checkOut) : null;
     }
     if (form.breakStart && form.breakMinutes) {
         const minutes = Number(form.breakMinutes);
-        const previous = record.break_start ? record.break_minutes ?? PAY_RULES.mealBreakMinutes : null;
-        const unfinished = isBreakUnfinished({ ...record, check_out: record.check_out ?? updates.check_out ?? null });
+        const previous = opened.break_start ? opened.break_minutes ?? PAY_RULES.mealBreakMinutes : null;
+        const unfinished = isBreakUnfinished({ ...opened, check_out: checkOut ?? null });
         if (minutes !== previous || unfinished) updates.break_minutes = minutes;
     }
+
+    const confirming = Object.keys(updates).length === 0;
+    if (confirming && seenIn) updates.check_in = seenIn;
+    const staysLong = !!checkIn && !!checkOut && hoursFrom(checkIn, checkOut) > PAY_RULES.maxUnreviewedShiftHours;
+    if ((confirming || (updates.check_in && staysLong)) && seenOut) updates.check_out = seenOut;
     return updates;
 }
 

@@ -122,10 +122,48 @@ describe('OrchardStructureView', () => {
         fireEvent.click(await screen.findByTestId('ostruct-open-Block A'));
         fireEvent.change(await screen.findByLabelText('Target of row 1'), { target: { value: '120' } });
         fireEvent.click(screen.getByLabelText('Save row 1'));
-        await waitFor(() => expect(repo.updateRow).toHaveBeenCalledWith('r1', { variety: 'Gala', target_buckets: 120 }));
+        await waitFor(() => expect(repo.updateRow).toHaveBeenCalledWith('r1', { target_buckets: 120 }));
         fireEvent.click(screen.getByLabelText('Archive row 2'));
         await waitFor(() => expect(repo.archiveRow).toHaveBeenCalledWith('r2'));
         await waitFor(() => expect(screen.queryByTestId('ostruct-row-2')).toBeNull());
+    });
+
+    // offices-6: esta pantalla no se refresca sola; mandar la fila entera devolvía la
+    // variedad (y con ella el precio de la cubeta) que otra persona acababa de corregir
+    it('a row sends only what changed: the variety a colleague corrected stays', async () => {
+        db.seasons = [{ id: 's1', orchard_id: 'o1', name: 'S', start_date: '2026-10-01', end_date: null, status: 'active' }];
+        db.blocks = [{ id: 'b1', orchard_id: 'o1', season_id: 's1', name: 'Block A', total_rows: 1, start_row: 1, color_code: null, deleted_at: null }];
+        db.rows = [{ id: 'r1', block_id: 'b1', row_number: 1, variety: 'Lapins', target_buckets: 100 }];
+        render(<OrchardStructureView orchardId="o1" />);
+        fireEvent.click(await screen.findByTestId('ostruct-open-Block A'));
+        const target = await screen.findByLabelText('Target of row 1');
+        db.rows = [{ ...db.rows[0], variety: 'Sweetheart' }]; // otra persona, en otra pantalla
+        fireEvent.change(target, { target: { value: '120' } });
+        fireEvent.click(screen.getByLabelText('Save row 1'));
+        await waitFor(() => expect(repo.updateRow).toHaveBeenCalledWith('r1', { target_buckets: 120 }));
+        expect(db.rows[0]).toMatchObject({ variety: 'Sweetheart', target_buckets: 120 });
+        await waitFor(() => expect((screen.getByLabelText('Variety of row 1') as HTMLInputElement).value).toBe('Sweetheart'));
+        fireEvent.change(screen.getByLabelText('Variety of row 1'), { target: { value: 'Rainier' } });
+        fireEvent.click(screen.getByLabelText('Save row 1'));
+        await waitFor(() => expect(repo.updateRow).toHaveBeenLastCalledWith('r1', { variety: 'Rainier' }));
+    });
+
+    it('a season sends only what changed, and closing it does not send the end date of an old screen', async () => {
+        db.seasons = [{ id: 's1', orchard_id: 'o1', name: 'S', start_date: '2026-10-01', end_date: '2027-03-31', status: 'active' }];
+        render(<OrchardStructureView orchardId="o1" />);
+        const editor = await screen.findByTestId('ostruct-season-editor');
+        fireEvent.click(within(editor).getByText('Close season'));
+        await waitFor(() => expect(repo.closeSeason).toHaveBeenCalledWith('s1', null));
+
+        db.seasons = [{ ...db.seasons[0], end_date: '2027-02-28' }]; // otra persona puso otro fin
+        fireEvent.change(within(screen.getByTestId('ostruct-season-editor')).getByLabelText('Season name'), { target: { value: 'Cherries' } });
+        fireEvent.click(await within(screen.getByTestId('ostruct-season-editor')).findByText('Save'));
+        await waitFor(() => expect(repo.updateSeason).toHaveBeenCalledWith('s1', { name: 'Cherries' }));
+        await waitFor(() => expect(within(screen.getByTestId('ostruct-season-editor')).getByLabelText(/End date/)).toHaveProperty('value', '2027-02-28'));
+
+        fireEvent.change(within(screen.getByTestId('ostruct-season-editor')).getByLabelText(/End date/), { target: { value: '2027-02-20' } });
+        fireEvent.click(screen.getByText('Close season'));
+        await waitFor(() => expect(repo.closeSeason).toHaveBeenLastCalledWith('s1', '2027-02-20'));
     });
 
     it('validates ranges before calling the database and shows DB errors clearly', async () => {

@@ -30,6 +30,7 @@ const shared: TranslationDict = {
     'unclosed.summary_other': '{n} turnos de días pasados sin salida ({people}). Las horas son estimadas hasta corregirlo.',
     'unclosed.people_one': '{n} persona',
     'unclosed.people_other': '{n} personas',
+    'unclosed.failed': 'No se ha podido comprobar si hay turnos sin salida.',
     'unclosed.hint_default': 'Corrige la hora de salida en las hojas de horas.',
     'unclosed.row': '{name} — {date} (entrada {time}, {orchard})',
     'heatmap.title': 'Mapa de calor',

@@ -17,6 +17,7 @@ import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { orchardMapRepository } from '@/repositories/orchard-map.repository';
 import { useTranslation } from '@/i18n';
 import { logger } from '@/utils/logger';
+import { MAX_PIECE_RATE, parseMoney } from '@/utils/money';
 import { isPayWeekClosing } from '@/utils/payWeekClosing';
 import { changedVarieties, dominantVariety, validateSetup, type ManagerSetupForm } from './managerSetupLogic';
 
@@ -52,7 +53,7 @@ const ManagerSetupWizard: React.FC<ManagerSetupWizardProps> = ({ onComplete, onC
         setError(null);
         const invalid = validateSetup(form);
         if (invalid) {
-            setError(t(invalid === 'target' ? 'msetup.err.target' : 'msetup.err.rate'));
+            setError(invalid === 'target' ? t('msetup.err.target') : t('msetup.err.rate', { max: MAX_PIECE_RATE }));
             return;
         }
         if (!orchard?.id) {
@@ -62,14 +63,15 @@ const ManagerSetupWizard: React.FC<ManagerSetupWizardProps> = ({ onComplete, onC
         setSaving(true);
         try {
             const target = Number(form.targetTons);
+            const rate = parseMoney(form.pieceRate) as number; // validateSetup ya lo leyó
             const res = await settingsService.updateHarvestSettings(orchard.id, { target_tons: target });
             if (!res.ok) throw new Error(res.reason);
-            await pieceRatesRepository.setForDay(orchard.id, null, Number(form.pieceRate));
+            await pieceRatesRepository.setForDay(orchard.id, null, rate);
             for (const { blockId, variety } of changedVarieties(form.varieties, originalVarieties)) {
                 await orchardMapRepository.setBlockVariety(blockId, variety);
             }
             useHarvestStore.setState(state => ({
-                settings: { ...state.settings, target_tons: target, piece_rate: Number(form.pieceRate) },
+                settings: { ...state.settings, target_tons: target, piece_rate: rate },
             }));
             onComplete();
         } catch (err) {
@@ -104,7 +106,7 @@ const ManagerSetupWizard: React.FC<ManagerSetupWizardProps> = ({ onComplete, onC
                     <label className="block text-sm font-semibold text-text-primary">
                         {t('msetup.rate')}
                         <span className="block text-xs font-normal text-text-secondary mb-1">{t('msetup.rate_hint')}</span>
-                        <input type="number" min="0.01" step="0.01" inputMode="decimal" value={form.pieceRate}
+                        <input type="text" inputMode="decimal" value={form.pieceRate}
                             onChange={e => setForm(f => ({ ...f, pieceRate: e.target.value }))} className={field} />
                     </label>
                     <fieldset className="space-y-2">

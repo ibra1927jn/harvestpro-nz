@@ -24,14 +24,20 @@ describe('RatesStep', () => {
         expect(onUpdate).toHaveBeenCalledWith('variety', 'Royal Gala');
     });
 
-    it('piece rate: number, 0 when not a number', () => {
+    it('piece rate: a decimal comma counts, 0 (cannot go on) and a message when it is not a possible price', () => {
         const onUpdate = vi.fn();
         render(<RatesStep data={sampleWizardData} onUpdate={onUpdate} />);
-        const rate = screen.getByLabelText('Piece Rate ($/bucket)');
-        fireEvent.change(rate, { target: { value: '2.35' } });
-        expect(onUpdate).toHaveBeenCalledWith('piece_rate', 2.35);
-        fireEvent.change(rate, { target: { value: 'abc' } });
-        expect(onUpdate).toHaveBeenCalledWith('piece_rate', 0);
+        const rate = screen.getByLabelText('Piece Rate ($/bucket)') as HTMLInputElement;
+        expect(rate.type).toBe('text');
+        fireEvent.change(rate, { target: { value: '2,35' } });
+        expect(onUpdate).toHaveBeenLastCalledWith('piece_rate', 2.35);
+        expect(rate.value).toBe('2,35');
+        expect(screen.queryByRole('alert')).toBeNull();
+        for (const typed of ['abc', '650', '0', '']) {
+            fireEvent.change(rate, { target: { value: typed } });
+            expect(onUpdate).toHaveBeenLastCalledWith('piece_rate', 0);
+            expect(screen.getByRole('alert').textContent).toMatch(/\$100/);
+        }
         fireEvent.change(screen.getByLabelText('Default Start Time'), { target: { value: '07:15' } });
         expect(onUpdate).toHaveBeenCalledWith('start_time', '07:15');
     });

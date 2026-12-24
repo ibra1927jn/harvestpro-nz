@@ -52,7 +52,7 @@ describe('NZ Law Constants — Minimum Wage Orders', () => {
 });
 
 describe('NZ Law Constants — Piece Rate', () => {
-  it('default piece rate is $6.50 per bin', () => {
+  it('default piece rate is $6.50 per bucket', () => {
     expect(NZ_DEFAULT_PIECE_RATE).toBe(6.5);
   });
 
@@ -193,9 +193,24 @@ describe('NZ Public Holidays — Holidays Act 2003', () => {
   });
 
   it('isPublicHoliday returns false for years outside known list', () => {
-    // No hay data de 2025 ni 2028+; caller debe extender la lista cuando haya datos
+    // No hay datos de 2025 ni de después de 2032
     expect(isPublicHoliday('2025-12-25')).toBe(false);
-    expect(isPublicHoliday('2028-01-01')).toBe(false);
+    expect(isPublicHoliday('2033-02-07')).toBe(false);
+  });
+
+  it('knows 2028 to 2032, eleven a year', () => {
+    // Año Nuevo 2028 cae en sábado y domingo: lunes 3 y martes 4 (Holidays Act s.45)
+    for (const d of ['2028-01-03', '2028-01-04', '2028-02-07', '2028-07-14', '2029-07-06', '2030-06-21', '2031-07-11', '2032-07-02', '2032-12-28']) {
+      expect(isPublicHoliday(d), d).toBe(true);
+    }
+    for (const y of ['2028', '2029', '2030', '2031', '2032']) {
+      expect(NZ_PUBLIC_HOLIDAYS.filter(d => d.startsWith(y)), y).toHaveLength(11);
+    }
+  });
+
+  it('the list never runs out: it always covers next year', () => {
+    const lastYear = Math.max(...NZ_PUBLIC_HOLIDAYS.map(d => Number(d.slice(0, 4))));
+    expect(lastYear).toBeGreaterThanOrEqual(new Date().getFullYear() + 1);
   });
 
   it('ANZAC Day 2026 is Monday-ised (25 Apr = Sat → 27 Apr observed)', () => {

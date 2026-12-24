@@ -28,8 +28,8 @@ export const NZ_STARTING_OUT_WAGE_2025 = 18.8; // $/hr
 /** @deprecated Usa NZ_STARTING_OUT_WAGE_2026. Desde el 1 de abril de 2024 (histórico) */
 export const NZ_STARTING_OUT_WAGE_2024 = 18.52;
 
-/** Default piece rate per bin — used only as fallback when DB settings are unavailable offline */
-export const NZ_DEFAULT_PIECE_RATE = 6.5; // $/bin
+/** Default piece rate per bucket — used only as fallback when DB settings are unavailable offline */
+export const NZ_DEFAULT_PIECE_RATE = 6.5; // $/bucket
 
 /** Maximum daily work hours before mandatory rest (NZ H&S Act) */
 export const NZ_MAX_DAILY_HOURS = 12;
@@ -133,10 +133,85 @@ export const NZ_PUBLIC_HOLIDAYS_2027: ReadonlyArray<string> = [
   '2027-12-28', // Boxing Day observed
 ];
 
+export const NZ_PUBLIC_HOLIDAYS_2028: ReadonlyArray<string> = [
+  '2028-01-03', // New Year's Day observed (1 Jan = Sat, Mon-ised)
+  '2028-01-04', // Day after New Year observed (2 Jan = Sun, Tue)
+  '2028-02-07', // Waitangi Day observed (6 Feb = Sun, Mon-ised)
+  '2028-04-14', // Good Friday
+  '2028-04-17', // Easter Monday
+  '2028-04-25', // ANZAC Day
+  '2028-06-05', // King's Birthday
+  '2028-07-14', // Matariki (Matariki Act 2022)
+  '2028-10-23', // Labour Day
+  '2028-12-25', // Christmas Day
+  '2028-12-26', // Boxing Day
+];
+
+export const NZ_PUBLIC_HOLIDAYS_2029: ReadonlyArray<string> = [
+  '2029-01-01', // New Year's Day
+  '2029-01-02', // Day after New Year
+  '2029-02-06', // Waitangi Day
+  '2029-03-30', // Good Friday
+  '2029-04-02', // Easter Monday
+  '2029-04-25', // ANZAC Day
+  '2029-06-04', // King's Birthday
+  '2029-07-06', // Matariki (Matariki Act 2022)
+  '2029-10-22', // Labour Day
+  '2029-12-25', // Christmas Day
+  '2029-12-26', // Boxing Day
+];
+
+export const NZ_PUBLIC_HOLIDAYS_2030: ReadonlyArray<string> = [
+  '2030-01-01', // New Year's Day
+  '2030-01-02', // Day after New Year
+  '2030-02-06', // Waitangi Day
+  '2030-04-19', // Good Friday
+  '2030-04-22', // Easter Monday
+  '2030-04-25', // ANZAC Day
+  '2030-06-03', // King's Birthday
+  '2030-06-21', // Matariki (Matariki Act 2022)
+  '2030-10-28', // Labour Day
+  '2030-12-25', // Christmas Day
+  '2030-12-26', // Boxing Day
+];
+
+export const NZ_PUBLIC_HOLIDAYS_2031: ReadonlyArray<string> = [
+  '2031-01-01', // New Year's Day
+  '2031-01-02', // Day after New Year
+  '2031-02-06', // Waitangi Day
+  '2031-04-11', // Good Friday
+  '2031-04-14', // Easter Monday
+  '2031-04-25', // ANZAC Day
+  '2031-06-02', // King's Birthday
+  '2031-07-11', // Matariki (Matariki Act 2022)
+  '2031-10-27', // Labour Day
+  '2031-12-25', // Christmas Day
+  '2031-12-26', // Boxing Day
+];
+
+export const NZ_PUBLIC_HOLIDAYS_2032: ReadonlyArray<string> = [
+  '2032-01-01', // New Year's Day
+  '2032-01-02', // Day after New Year
+  '2032-02-06', // Waitangi Day
+  '2032-03-26', // Good Friday
+  '2032-03-29', // Easter Monday
+  '2032-04-26', // ANZAC Day observed (25 Apr = Sun, Mon-ised)
+  '2032-06-07', // King's Birthday
+  '2032-07-02', // Matariki (Matariki Act 2022)
+  '2032-10-25', // Labour Day
+  '2032-12-27', // Christmas observed (25 = Sat, Mon-ised)
+  '2032-12-28', // Boxing Day observed (26 = Sun, Tue)
+];
+
 /** Concatenación de holidays conocidos — extender con futuros años cuando se publiquen. */
 export const NZ_PUBLIC_HOLIDAYS: ReadonlyArray<string> = [
   ...NZ_PUBLIC_HOLIDAYS_2026,
   ...NZ_PUBLIC_HOLIDAYS_2027,
+  ...NZ_PUBLIC_HOLIDAYS_2028,
+  ...NZ_PUBLIC_HOLIDAYS_2029,
+  ...NZ_PUBLIC_HOLIDAYS_2030,
+  ...NZ_PUBLIC_HOLIDAYS_2031,
+  ...NZ_PUBLIC_HOLIDAYS_2032,
 ];
 
 /** Set para lookup O(1). */
@@ -154,6 +229,12 @@ export const NZ_WEEKEND_HOLIDAYS: ReadonlyArray<{ actual: string; observed: stri
   { actual: '2027-04-25', observed: '2027-04-26' }, // ANZAC Day
   { actual: '2027-12-25', observed: '2027-12-27' }, // Christmas Day
   { actual: '2027-12-26', observed: '2027-12-28' }, // Boxing Day
+  { actual: '2028-01-01', observed: '2028-01-03' }, // New Year's Day
+  { actual: '2028-01-02', observed: '2028-01-04' }, // Day after New Year
+  { actual: '2028-02-06', observed: '2028-02-07' }, // Waitangi Day
+  { actual: '2032-04-25', observed: '2032-04-26' }, // ANZAC Day
+  { actual: '2032-12-25', observed: '2032-12-27' }, // Christmas Day
+  { actual: '2032-12-26', observed: '2032-12-28' }, // Boxing Day
 ];
 
 /** Los que tocan la semana [start, end] por su fecha real o por la observada */

@@ -4,9 +4,9 @@
  * close-pay-week (foto de lo que se paga al cerrar la semana), así ambos dan
  * exactamente las mismas cifras.
  */
-import { payForRange, pieceRateOn, nzDateOf, isNZPublicHoliday, minWageFloorOn, PAY_RULES, correctionCovers, contractRateOn, PAY_CONTRACT_STATUSES, type ContractRate, type PayDay, type PickerRangePay } from './pay-rules.ts'
+import { payForRange, pieceRateOn, nzDateOf, isNZPublicHoliday, minWageFloorOn, PAY_RULES, correctionCovers, companyMinWageOn, type MinWageSetting, type PayDay, type PickerRangePay } from './pay-rules.ts'
+import { minWageReader } from './min-wage.ts'
 import { loadDailyPieceRates } from './piece-rates.ts'
-import { fetchAllRows } from './fetch-all-rows.ts'
 import { afterScan, fetchAllAfter } from './fetch-after.ts'
 import { fetchInChunks } from './fetch-in-chunks.ts'
 import { orchardDayView } from './payroll-orchard.ts'
@@ -179,9 +179,9 @@ export async function computePayroll(
     //    si el huerto no tiene ninguno, harvest_settings.piece_rate.
     const { data: settingsRows, error: settingsError } = await ratesClient
         .from('harvest_settings')
-        .select('orchard_id, piece_rate, min_wage_rate')
+        .select('orchard_id, piece_rate, min_wage_rate, min_wage_history')
     if (settingsError) throw dbFailure('Harvest settings', settingsError)
-    const settingsList = (settingsRows ?? []) as { orchard_id: string; piece_rate: number | null; min_wage_rate: number | null }[]
+    const settingsList = (settingsRows ?? []) as (MinWageSetting & { orchard_id: string; piece_rate: number | null })[]
     const own = orchard_id ? settingsList.find(s => s.orchard_id === orchard_id) : undefined
     if (orchard_id && !own) throw new Error(`Harvest settings not found for orchard ${orchard_id}`)
 
@@ -193,11 +193,11 @@ export async function computePayroll(
     const companyBucketRate = Number(settingsList.find(s => s.piece_rate != null)?.piece_rate ?? 6.5)
     const bucket_rate = own?.piece_rate != null ? Number(own.piece_rate) : companyBucketRate
 
-    // Mínimo de la empresa: el más alto configurado. El legal de CADA día lo
-    // pone dayPay (minWageFloorOn(fecha)): aquí no se mete el legal de hoy, o un
-    // Minimum Wage Order nuevo (1 de abril) subiría también los días de marzo de
-    // esa semana y cambiaría semanas ya pagadas al recalcularlas (Fase 2).
-    const companyMinWage = Math.max(0, ...settingsList.map(s => Number(s.min_wage_rate ?? 0)))
+    // Mínimo de la empresa HOY, para enseñarlo: el más alto configurado. El de
+    // cada día (minWageOf) es el que valía entonces, y el legal de CADA día lo
+    // pone dayPay (minWageFloorOn(fecha)): un mínimo nuevo (1 de abril) no sube
+    // los días de marzo de esa semana ni cambia semanas ya pagadas (Fase 2).
+    const companyMinWage = companyMinWageOn(settingsList, nzDateOf(new Date()))
     const stored_min_wage = own?.min_wage_rate != null ? Number(own.min_wage_rate) : companyMinWage
     // Lo que se enseña como «mínimo vigente»: el configurado o, si es menor, el legal de hoy
     const min_wage_rate = Math.max(companyMinWage, PAY_RULES.minWageFloor)
@@ -275,26 +275,8 @@ export async function computePayroll(
         pieceRate: pieceRateOn(dailyRates, e.orchard_id, e.variety, nzDateOf(e.scanned_at), (e.orchard_id ? orchardRates[e.orchard_id] : undefined) ?? companyBucketRate),
     }))
 
-    // Tarifa por hora del contrato: si es mayor que el mínimo, es el mínimo
-    // garantizado de esa persona LOS DÍAS que cubre el contrato (nadie cobra
-    // menos de lo firmado). También los contratos ya terminados: terminar uno el
-    // viernes bajaba al mínimo la semana ya trabajada. Por páginas (con los
-    // terminados se pasa de 1000 filas) y con error si no se pueden leer: antes
-    // se ignoraba y todos cobraban el mínimo sin avisar.
-    const contractsById = new Map<string, ContractRate[]>()
-    try {
-        const contractRows = await fetchAllRows<ContractRate & { employee_id: string }>((from, to) => supabase
-            .from('contracts')
-            .select('employee_id, hourly_rate, start_date, end_date, status, updated_at')
-            // Un contrato borrado no sube el mínimo de nadie
-            .is('deleted_at', null)
-            .in('status', [...PAY_CONTRACT_STATUSES])
-            .order('id').range(from, to))
-        for (const k of contractRows) contractsById.set(k.employee_id, [...(contractsById.get(k.employee_id) ?? []), k])
-    } catch (e) {
-        throw dbFailure('Contracts', e as { message: string; code?: string })
-    }
-    const minWageOf = (id: string, date: string) => Math.max(companyMinWage, contractRateOn(contractsById.get(id) ?? [], date))
+    // Mínimo de cada persona cada día: el de la empresa o la tarifa de su contrato
+    const minWageOf = await minWageReader(settingsList, supabase)
 
     const allRows = restrictToRange(payForRange({
         attendance: attRows,

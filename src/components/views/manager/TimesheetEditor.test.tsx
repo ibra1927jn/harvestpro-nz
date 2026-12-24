@@ -308,6 +308,8 @@ describe('TimesheetEditor', () => {
             await waitFor(() => expect(mockCorrectAttendance).toHaveBeenCalled());
             // El formulario sigue con las 07:00 de antes: con la versión nueva desharía la corrección
             expect(mockCorrectAttendance.mock.calls[0][4]).toBe(seen);
+            // Y solo va lo que tocó esta persona, comparado con la hoja tal como la abrió
+            expect(mockCorrectAttendance.mock.calls[0][1]).toEqual({ check_out: '2026-03-10T01:00:00.000Z' });
         } finally {
             vi.useRealTimers();
         }

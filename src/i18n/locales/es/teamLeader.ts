@@ -5,7 +5,7 @@ const teamLeader: TranslationDict = {
     'tl.bench': 'Reserva',
     'tl.piece_rate': 'Pago por cubeta',
     'tl.min_wage': 'Salario mínimo',
-    'tl.per_bin': '{amount} / bin',
+    'tl.per_bucket': '{amount} / cubeta',
     'tl.per_hour': '{amount} / h',
     'tl.status.suspended': 'SUSPENDIDO',
     'tl.status.issue': 'PROBLEMA',

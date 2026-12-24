@@ -9,7 +9,7 @@ import { auditRepository, type AuditAction, type AuditExportRow, type AuditFilte
 import { useTranslation } from '@/i18n';
 import { addDaysYMD, todayNZST, toNZST } from '@/utils/nzst';
 import { formatNZDate, formatNZNumber } from '@/utils/nzFormat';
-import { escapeCsvCell } from '@/utils/escape';
+import { CSV_BOM, escapeCsvCell } from '@/utils/escape';
 import { logger } from '@/utils/logger';
 import { saveFile } from '@/utils/saveFile';
 import SaveInBrowser from '@/components/common/SaveInBrowser';
@@ -36,7 +36,7 @@ function downloadCSV(rows: AuditExportRow[]): void {
         ['Date (NZ time)', 'User', 'Action', 'Table', 'Record ID'],
         ...rows.map(r => [nzStamp(r.created_at), r.user_email || 'System', r.action, r.table_name, r.record_id || 'N/A']),
     ];
-    saveFile(lines.map(line => line.map(escapeCsvCell).join(',')).join('\n'), `audit-logs-${todayNZST()}.csv`, 'text/csv');
+    saveFile(CSV_BOM + lines.map(line => line.map(escapeCsvCell).join(',')).join('\n'), `audit-logs-${todayNZST()}.csv`, 'text/csv');
 }
 
 export function AuditLogViewer() {

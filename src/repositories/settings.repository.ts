@@ -26,4 +26,16 @@ export const settingsRepository = {
             );
         if (error) throw error;
     },
+
+    /** Sube el objetivo solo donde está por debajo (la condición la mira la base, no la pantalla) */
+    async raiseBucketsTarget(orchardId: string, floor: number): Promise<boolean> {
+        const { data, error } = await supabase
+            .from('harvest_settings')
+            .update({ min_buckets_per_hour: floor })
+            .eq('orchard_id', orchardId)
+            .lt('min_buckets_per_hour', floor)
+            .select('orchard_id');
+        if (error) throw error;
+        return (data?.length ?? 0) > 0;
+    },
 };

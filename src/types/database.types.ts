@@ -488,6 +488,7 @@ export type Database = {
           employee_id: string
           end_date: string | null
           hourly_rate: number
+          hourly_rate_history: Json | null
           id: string
           notes: string | null
           orchard_id: string
@@ -503,6 +504,7 @@ export type Database = {
           employee_id: string
           end_date?: string | null
           hourly_rate?: number
+          hourly_rate_history?: Json | null
           id?: string
           notes?: string | null
           orchard_id: string
@@ -518,6 +520,7 @@ export type Database = {
           employee_id?: string
           end_date?: string | null
           hourly_rate?: number
+          hourly_rate_history?: Json | null
           id?: string
           notes?: string | null
           orchard_id?: string
@@ -986,6 +989,7 @@ export type Database = {
           mfa_device_trust_ttl_hours: number | null
           min_buckets_per_hour: number | null
           min_wage_rate: number | null
+          min_wage_history: Json | null
           orchard_id: string
           piece_rate: number | null
           shift_end_time: string | null
@@ -999,6 +1003,7 @@ export type Database = {
           mfa_device_trust_ttl_hours?: number | null
           min_buckets_per_hour?: number | null
           min_wage_rate?: number | null
+          min_wage_history?: Json | null
           orchard_id: string
           piece_rate?: number | null
           shift_end_time?: string | null
@@ -1012,6 +1017,7 @@ export type Database = {
           mfa_device_trust_ttl_hours?: number | null
           min_buckets_per_hour?: number | null
           min_wage_rate?: number | null
+          min_wage_history?: Json | null
           orchard_id?: string
           piece_rate?: number | null
           shift_end_time?: string | null

@@ -36,12 +36,11 @@ export const NZ_MIN_WAGE_HISTORY: ReadonlyArray<{ readonly from: string; readonl
 ];
 
 /**
- * Salario mínimo adulto vigente en un día (YYYY-MM-DD). Sin fecha, el más
- * reciente. Antes del primer registro, el primero.
+ * Salario mínimo adulto vigente en un día (YYYY-MM-DD). Sin fecha, el de hoy en
+ * NZ (no el último de la lista: el del año siguiente se añade antes de abril).
+ * Antes del primer registro, el primero.
  */
-export function minWageFloorOn(dateYMD?: string): number {
-    const last = NZ_MIN_WAGE_HISTORY[NZ_MIN_WAGE_HISTORY.length - 1];
-    if (!dateYMD) return last.rate;
+export function minWageFloorOn(dateYMD: string = nzDateOf(new Date())): number {
     const day = dateYMD.slice(0, 10);
     let rate = NZ_MIN_WAGE_HISTORY[0].rate;
     for (const row of NZ_MIN_WAGE_HISTORY) {
@@ -61,10 +60,10 @@ export const PAY_RULES = {
      */
     mealBreakAfterHours: 4,
     /**
-     * Salario mínimo adulto NZ vigente HOY (el último de NZ_MIN_WAGE_HISTORY).
+     * Salario mínimo adulto NZ vigente HOY.
      * Para pagar un día concreto usar minWageFloorOn(fecha): dayPay ya lo hace.
      */
-    minWageFloor: NZ_MIN_WAGE_HISTORY[NZ_MIN_WAGE_HISTORY.length - 1].rate,
+    get minWageFloor(): number { return minWageFloorOn(); },
     /** Multiplicador del mínimo en festivo trabajado */
     publicHolidayMultiplier: 1.5,
     /**
@@ -440,7 +439,8 @@ export function nzDateOf(ts: string | Date): string {
 /**
  * Festivos nacionales NZ (Monday-ised). Misma lista que src/constants/nz-law.ts;
  * vive aquí para que la Edge Function la use sin imports (pay-parity.test.ts
- * comprueba que coinciden). Añadir cada año cuando se publiquen.
+ * comprueba que coinciden). Hasta 2032: las fechas de Matariki están ya fijadas
+ * por ley hasta 2052 y las demás salen del calendario.
  */
 export const NZ_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
     '2026-01-01', '2026-01-02', '2026-02-06', '2026-04-03', '2026-04-06',
@@ -449,7 +449,35 @@ export const NZ_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
     '2027-01-01', '2027-01-04', '2027-02-08', '2027-03-26', '2027-03-29',
     '2027-04-26', '2027-06-07', '2027-06-25', '2027-10-25', '2027-12-27',
     '2027-12-28',
+    '2028-01-03', '2028-01-04', '2028-02-07', '2028-04-14', '2028-04-17',
+    '2028-04-25', '2028-06-05', '2028-07-14', '2028-10-23', '2028-12-25',
+    '2028-12-26',
+    '2029-01-01', '2029-01-02', '2029-02-06', '2029-03-30', '2029-04-02',
+    '2029-04-25', '2029-06-04', '2029-07-06', '2029-10-22', '2029-12-25',
+    '2029-12-26',
+    '2030-01-01', '2030-01-02', '2030-02-06', '2030-04-19', '2030-04-22',
+    '2030-04-25', '2030-06-03', '2030-06-21', '2030-10-28', '2030-12-25',
+    '2030-12-26',
+    '2031-01-01', '2031-01-02', '2031-02-06', '2031-04-11', '2031-04-14',
+    '2031-04-25', '2031-06-02', '2031-07-11', '2031-10-27', '2031-12-25',
+    '2031-12-26',
+    '2032-01-01', '2032-01-02', '2032-02-06', '2032-03-26', '2032-03-29',
+    '2032-04-26', '2032-06-07', '2032-07-02', '2032-10-25', '2032-12-27',
+    '2032-12-28',
 ]);
+
+const LAST_HOLIDAY_YEAR = [...NZ_PUBLIC_HOLIDAYS].reduce((last, d) => (d > last ? d : last)).slice(0, 4);
+
+/** ¿Llega la lista de festivos al año de ese día? Después ninguno se paga como festivo: hay que avisar. */
+export function holidaysKnownOn(dateYMD: string): boolean {
+    return dateYMD.slice(0, 4) <= LAST_HOLIDAY_YEAR;
+}
+
+/** ¿Está en la lista el salario mínimo legal de ese día? Cada uno vale un año, desde el 1 de abril. */
+export function minWageKnownOn(dateYMD: string): boolean {
+    const last = NZ_MIN_WAGE_HISTORY[NZ_MIN_WAGE_HISTORY.length - 1].from;
+    return dateYMD.slice(0, 10) < `${Number(last.slice(0, 4)) + 1}${last.slice(4)}`;
+}
 
 /** ¿Es festivo nacional NZ? Recibe la fecha NZ YYYY-MM-DD. */
 export function isNZPublicHoliday(dateYMD: string): boolean {
@@ -462,9 +490,50 @@ function addDays(dateYMD: string, days: number): string {
     return t.toISOString().slice(0, 10);
 }
 
+/**
+ * Una tarifa anterior, como la guarda la base al cambiarla (migración
+ * 20261224091000): valió hasta `until`, el día NZ del cambio, incluido.
+ */
+export interface PastRate {
+    rate: number | string | null;
+    until: string;
+}
+
+/** Tarifa en vigor un día. El día del cambio valen la de antes y la nueva: cuenta la más alta */
+function rateInForce(current: number | string | null, history: ReadonlyArray<PastRate> | null | undefined, day: string): number {
+    let from = '';
+    let rate = 0;
+    for (const past of history ?? []) {
+        if (from <= day && day <= past.until) rate = Math.max(rate, Number(past.rate ?? 0));
+        from = past.until;
+    }
+    return from <= day ? Math.max(rate, Number(current ?? 0)) : rate;
+}
+
+/** Mínimo por hora de un huerto (harvest_settings), con los que tuvo antes */
+export interface MinWageSetting {
+    min_wage_rate: number | string | null;
+    min_wage_history?: ReadonlyArray<PastRate> | null;
+}
+
+/**
+ * Mínimo por hora de la empresa un día (NZ): el más alto de sus huertos; 0 sin
+ * ninguno. Un mínimo nuevo (1 de abril) no sube los días de marzo; dentro del
+ * mismo año, de abril a marzo, subirlo tarde vale también para los días de antes
+ * y bajarlo no los toca. El legal de cada día lo pone dayPay.
+ */
+export function companyMinWageOn(settings: ReadonlyArray<MinWageSetting>, dateYMD: string): number {
+    const day = dateYMD.slice(0, 10);
+    const year = Number(day.slice(0, 4));
+    const wageYearEnd = `${day.slice(5) <= '03-31' ? year : year + 1}-03-31`;
+    return Math.max(0, ...settings.flatMap(s => [day, wageYearEnd].map(d => rateInForce(s.min_wage_rate, s.min_wage_history, d))));
+}
+
 /** Contrato tal como viene de la BD (contracts): lo justo para saber su tarifa cada día */
 export interface ContractRate {
     hourly_rate: number | string | null;
+    /** Tarifas que tuvo antes este mismo contrato */
+    hourly_rate_history?: ReadonlyArray<PastRate> | null;
     /** Fechas NZ YYYY-MM-DD, las dos incluidas */
     start_date: string | null;
     end_date: string | null;
@@ -485,6 +554,8 @@ export const PAY_CONTRACT_STATUSES = ['active', 'expiring', 'expired', 'terminat
  * solo vale los días que no cubre otro vigente. Uno terminado acaba como tarde
  * el día NZ en que se cambió por última vez: puede no tener fecha de fin (antes
  * no se guardaba) o conservar la pactada, más tarde (de temporada).
+ * Bajar la tarifa de un contrato no baja los días ya trabajados; subirla vale
+ * para todos los que cubre (puede ser la corrección de una escrita de menos).
  */
 export function contractRateOn(contracts: ReadonlyArray<ContractRate>, dateYMD: string): number {
     const day = dateYMD.slice(0, 10);
@@ -500,7 +571,7 @@ export function contractRateOn(contracts: ReadonlyArray<ContractRate>, dateYMD: 
             else if (c.status === 'terminated' && changedOn !== null && changedOn < end) end = changedOn;
         }
         if ((c.start_date && c.start_date.slice(0, 10) > day) || (end !== null && end < day)) continue;
-        const rate = Number(c.hourly_rate ?? 0);
+        const rate = Math.max(Number(c.hourly_rate ?? 0), rateInForce(c.hourly_rate, c.hourly_rate_history, day));
         if (isLive) live = Math.max(live ?? 0, rate);
         else ended = Math.max(ended ?? 0, rate);
     }
@@ -650,6 +721,11 @@ export interface PayDay {
      * solo hasta el tope y hay que revisarlo (solo aparece cuando es true)
      */
     needsReview?: true;
+    /**
+     * Hay cubetas de bastante después de la salida (más de una hora): se pagan
+     * igual, pero conviene revisar las horas (solo aparece cuando es true)
+     */
+    lateBuckets?: true;
 }
 
 export interface PickerRangePay {
@@ -961,6 +1037,22 @@ interface DayContext {
     nowMs: number;
 }
 
+/**
+ * Una hora después de la salida ya no es contar las últimas cubetas: o la salida
+ * está mal puesta (y faltan horas) o son de otra persona. Se pagan y se avisa.
+ */
+const LATE_BUCKET_MS = 60 * 60_000;
+
+/** ¿Alguna cubeta es de bastante después de una salida y no la cubre otro tramo? */
+function hasLateBuckets(rows: ReadonlyArray<AttendanceRow>, scans: ReadonlyArray<ScanForPay>): boolean {
+    const shifts = rows
+        .map(r => ({ start: toMs(r.checkIn), end: toMs(r.checkOut) }))
+        .filter((x): x is { start: number; end: number | null } => x.start !== null);
+    return scans.some(s =>
+        shifts.some(x => x.end !== null && s.ms > x.end)
+        && shifts.every(x => s.ms < x.start || (x.end !== null && s.ms > x.end + LATE_BUCKET_MS)));
+}
+
 /** Detalle de pago de un día de una persona, o null si no hay nada que pagar */
 function payDayOf(date: string, rows: AttendanceRow[], dayScans: ScanForPay[], ctx: DayContext): PayDay | null {
     const h = dayHours(rows, dayScans, date === ctx.today, ctx.nowMs);
@@ -997,6 +1089,7 @@ function payDayOf(date: string, rows: AttendanceRow[], dayScans: ScanForPay[], c
         estimated: h.estimated || hasStaleOpen,
         isPublicHoliday: holiday,
         ...(h.needsReview ? { needsReview: true as const } : {}),
+        ...(hasLateBuckets(rows, dayScans) ? { lateBuckets: true as const } : {}),
     };
 }
 

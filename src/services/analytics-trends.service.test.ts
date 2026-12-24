@@ -162,6 +162,15 @@ describe('getDailyPay — igual que nómina', () => {
         loadRange.mockResolvedValue([]);
     });
 
+    it('un mínimo subido el 1 de abril no sube los días de marzo', async () => {
+        const day = (date: string) => ({ ...shift('p1', date), check_in: `${date}T08:00:00+13:00`, check_out: `${date}T16:00:00+13:00` });
+        repo.getPayInputs.mockResolvedValue({ attendance: [day('2027-03-30'), day('2027-04-01')], buckets: [] });
+        const pay = await new AnalyticsTrendsService().getDailyPay('o1', '2027-03-30', '2027-04-01', {
+            piece_rate: 6.5, min_wage_rate: 25, min_wage_history: [{ rate: 24.5, until: '2027-04-01' }],
+        });
+        expect([pay.get('2027-03-30')?.total, pay.get('2027-04-01')?.total]).toEqual([196, 200]);
+    });
+
     it('un turno de noche se paga entero el día en que empezó', async () => {
         // 18:00 a 02:00: 8 h. 40 cubetas, 20 de ellas después de medianoche
         repo.getPayInputs.mockResolvedValue({

@@ -53,6 +53,7 @@ export const PayWeekDetail: React.FC<{ picker: PickerBreakdown; onClose: () => v
                                         {nzDay(d.date)}
                                         {d.isPublicHoliday && <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-600">{t('pay.public_holiday')}</span>}
                                         {d.estimated && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700">{t('pay.estimated_review')}</span>}
+                                        {d.lateBuckets && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700">{t('pay.late_buckets_day')}</span>}
                                     </p>
                                     <p className="text-sm font-black text-slate-800">{money(d.total)}</p>
                                 </div>

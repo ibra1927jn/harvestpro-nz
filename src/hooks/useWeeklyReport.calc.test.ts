@@ -47,6 +47,16 @@ describe('buildWeekBreakdown', () => {
         expect(row.days?.map(d => d.date)).toEqual(['2026-10-06']);
     });
 
+    it('cada día con el mínimo que valía: uno subido el 1 de abril no sube el 30 de marzo', () => {
+        const attendance = ['2027-03-30', '2027-04-01'].map(date => ({ picker_id: 'p1', date, check_in: t(date, '08:00'), check_out: t(date, '16:00') }));
+        const week = { attendance, buckets: [], crew: [{ id: 'p1', name: 'Ana' }], pieceRate: 6.5 };
+        const [row] = buildWeekBreakdown({ ...week, minWage: 25, minWageHistory: [{ rate: 24.5, until: '2027-04-01' }] });
+        expect(row).toMatchObject({ minimum_required: 396, total_earnings: 396 });
+        // El legal también es el de cada día: en marzo de 2026 eran 23.50
+        const [march] = buildWeekBreakdown({ ...week, attendance: attendance.slice(0, 1).map(a => ({ ...a, date: '2026-03-30', check_in: t('2026-03-30', '08:00'), check_out: t('2026-03-30', '16:00') })), minWage: 0 });
+        expect(march).toMatchObject({ minimum_required: 188, total_earnings: 188 });
+    });
+
     it('la tarifa del contrato de ese día es su mínimo, como en nómina', () => {
         const [row] = buildWeekBreakdown({
             attendance: [{ picker_id: 'p1', date: '2026-10-05', check_in: t('2026-10-05', '08:00'), check_out: t('2026-10-05', '16:00') }],

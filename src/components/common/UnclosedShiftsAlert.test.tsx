@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 const getUnclosed = vi.fn();
 vi.mock('@/repositories/attendance.repository', () => ({
@@ -37,5 +37,28 @@ describe('UnclosedShiftsAlert', () => {
         expect(await screen.findByText(/open for more than 14 h \(1 person\)\. At most 14 h are paid/)).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button'));
         expect(screen.getByText('Bo — open since 06:00 (A), more than 14 h')).toBeInTheDocument();
+    });
+
+    // Sin respuesta no enseñaba nada, igual que cuando no hay ninguno
+    it('says so when they could not be read, and Retry reads them again', async () => {
+        getUnclosed.mockRejectedValueOnce(new Error('no signal')).mockResolvedValueOnce([
+            { id: 'a', pickerId: 'p1', pickerName: 'Ana', orchardName: 'A', date: '2026-10-10', checkIn: '2026-10-09T18:00:00Z' },
+        ]);
+        render(<UnclosedShiftsAlert />);
+        expect(await screen.findByText('Shifts with no check-out could not be checked.')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(await screen.findByTestId('unclosed-shifts-alert')).toBeInTheDocument();
+        expect(screen.queryByText(/could not be checked/)).toBeNull();
+    });
+
+    it('a failed read for another orchard does not leave the previous orchard on screen', async () => {
+        getUnclosed.mockResolvedValueOnce([
+            { id: 'a', pickerId: 'p1', pickerName: 'Ana', orchardName: 'A', date: '2026-10-10', checkIn: '2026-10-09T18:00:00Z' },
+        ]).mockRejectedValueOnce(new Error('no signal'));
+        const { rerender } = render(<UnclosedShiftsAlert orchardId="o1" />);
+        await screen.findByTestId('unclosed-shifts-alert');
+        rerender(<UnclosedShiftsAlert orchardId="o2" />);
+        await waitFor(() => expect(screen.queryByTestId('unclosed-shifts-alert')).toBeNull());
+        expect(screen.getByText(/could not be checked/)).toBeInTheDocument();
     });
 });

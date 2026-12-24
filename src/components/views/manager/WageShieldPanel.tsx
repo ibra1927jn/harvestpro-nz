@@ -23,7 +23,7 @@ interface WageShieldPanelProps {
     crew: Picker[];
     teamLeaders: Picker[];
     /** piece_rates: precios de hoy por variedad, tal cual están en el store (array estable) */
-    settings: Pick<HarvestSettings, 'piece_rate' | 'min_wage_rate' | 'piece_rates'>;
+    settings: Pick<HarvestSettings, 'piece_rate' | 'min_wage_rate' | 'min_wage_history' | 'piece_rates'>;
     onUserSelect?: (user: Picker) => void;
 }
 
@@ -34,7 +34,7 @@ const WageShieldPanel: React.FC<WageShieldPanelProps> = ({
     onUserSelect: _onUserSelect
 }) => {
     const { t, locale } = useTranslation();
-    const { piece_rate, min_wage_rate, piece_rates } = settings;
+    const { piece_rate, min_wage_rate, min_wage_history, piece_rates } = settings;
     const orchardId = useHarvestStore(state => state.orchard?.id);
     const openPickerProfile = useHarvestStore(state => state.openPickerProfile);
     const contractRates = useHarvestStore(state => state.contractRates);
@@ -49,7 +49,7 @@ const WageShieldPanel: React.FC<WageShieldPanelProps> = ({
         if (contractsPending) return;
         let cancelled = false;
         const bcp47 = locale === 'es' ? 'es-NZ' : locale === 'fr' ? 'fr-NZ' : 'en-NZ';
-        analyticsService.getDailyBleed(orchardId, 7, bcp47, { piece_rate, min_wage_rate, contracts: contractRates }).then(data => {
+        analyticsService.getDailyBleed(orchardId, 7, bcp47, { piece_rate, min_wage_rate, min_wage_history, contracts: contractRates }).then(data => {
             if (cancelled) return;
             setTrendFailed(false);
             setBleedTrend(data.map(d => d.label === 'Today' ? { ...d, label: t('dashboard.wage.today') } : d));
@@ -58,15 +58,15 @@ const WageShieldPanel: React.FC<WageShieldPanelProps> = ({
             if (!cancelled) setTrendFailed(true);
         });
         return () => { cancelled = true; };
-    }, [orchardId, locale, t, piece_rate, min_wage_rate, contractRates, contractsPending, attempt]);
+    }, [orchardId, locale, t, piece_rate, min_wage_rate, min_wage_history, contractRates, contractsPending, attempt]);
 
     // Estado salarial de cada picker: MISMO cálculo que Análisis, Informe y Payroll
     // (harvestMetrics/pay.ts). Antes usaba p.hours, que nadie rellena, y por eso
     // siempre daba "0 perdido, 100% cumple".
     const bucketRecords = useHarvestStore(state => state.bucketRecords);
     const perPicker = useMemo(
-        () => computePerPicker(crew, bucketRecords ?? [], { piece_rate, min_wage_rate, piece_rates, shift_start_time: undefined }, new Date(), contractRates),
-        [crew, bucketRecords, piece_rate, min_wage_rate, piece_rates, contractRates],
+        () => computePerPicker(crew, bucketRecords ?? [], { piece_rate, min_wage_rate, min_wage_history, piece_rates, shift_start_time: undefined }, new Date(), contractRates),
+        [crew, bucketRecords, piece_rate, min_wage_rate, min_wage_history, piece_rates, contractRates],
     );
     // Con precios por variedad, el de la cabecera es solo el general
     const hasVarietyPrices = piece_rates?.some(r => r.variety !== null && r.pieceRate !== piece_rate) ?? false;

@@ -5,7 +5,7 @@ import type { PickerBreakdown } from '@/services/payroll.service';
 import { generateXeroCSV, generatePaySauceCSV } from './export-payroll-formats.service';
 import { generatePDFContent } from './export-pdf-template.service';
 import { analytics } from '@/config/analytics';
-import { escapeCsvCell as escCsv } from '@/utils/escape';
+import { CSV_BOM, escapeCsvCell as escCsv } from '@/utils/escape';
 import { round2 } from '@/services/harvestMetrics/pay';
 import { saveFile } from '@/utils/saveFile';
 
@@ -295,7 +295,7 @@ export const exportService = {
     switch (format) {
       case 'csv':
         filename = `payroll-${data.date}${tag}.csv`;
-        this.downloadFile(this.generateCSV(data), filename, 'text/csv;charset=utf-8');
+        this.downloadFile(CSV_BOM + this.generateCSV(data), filename, 'text/csv;charset=utf-8');
         break;
       case 'xero':
         filename = `xero-payroll-${data.date}${tag}.csv`;

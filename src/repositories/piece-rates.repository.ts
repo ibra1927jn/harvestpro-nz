@@ -12,7 +12,7 @@
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import { addDaysYMD, todayNZST } from '@/utils/nzst';
-import type { DailyPieceRate } from '@/services/harvestMetrics/pay';
+import { companyMinWageOn, type DailyPieceRate, type MinWageSetting } from '@/services/harvestMetrics/pay';
 
 export interface PieceRateRow {
     id: string;
@@ -37,6 +37,11 @@ export function toDailyPieceRate(r: PieceRateRow): DailyPieceRate {
 
 const sameVariety = (a: string | null | undefined, b: string | null | undefined) =>
     (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+
+/** La RLS que no deja tocar un día pasado no da error: cambia 0 filas y parecía guardado */
+function assertChanged(rows: unknown): void {
+    if (!Array.isArray(rows) || rows.length === 0) throw new Error('PIECE_RATE_NOT_CHANGED');
+}
 
 /** Filas de piece_rates que deciden el precio de cada día del rango */
 async function loadRows(from: string, to: string, orchardId?: string): Promise<PieceRateRow[]> {
@@ -65,11 +70,11 @@ export interface PieceRatesForRange {
     /** harvest_settings.piece_rate de cada huerto: el fallback si un huerto no tiene ninguno */
     orchardFallbacks: Record<string, number>;
     /**
-     * Mínimo por hora de la empresa: el más alto configurado, como
-     * calculate-payroll (0 si no hay ninguno; el legal lo pone pay.ts). Solo
+     * Mínimo por hora de la empresa un día (YYYY-MM-DD): el más alto configurado,
+     * como calculate-payroll (0 si no hay ninguno; el legal lo pone pay.ts). Solo
      * de los huertos cuya configuración lee esta cuenta.
      */
-    companyMinWage: number;
+    companyMinWage: (dateYMD: string) => number;
 }
 
 export const pieceRatesRepository = {
@@ -82,16 +87,14 @@ export const pieceRatesRepository = {
     async loadForPay(from: string, to: string): Promise<PieceRatesForRange> {
         const [rates, { data: settings, error }] = await Promise.all([
             this.loadRange(from, to),
-            supabase.from('harvest_settings').select('orchard_id, piece_rate, min_wage_rate'),
+            supabase.from('harvest_settings').select('orchard_id, piece_rate, min_wage_rate, min_wage_history'),
         ]);
         // Sin los ajustes saldría el precio de reserva y sin el mínimo de la empresa
         if (error) throw error;
         const orchardFallbacks: Record<string, number> = {};
-        let companyMinWage = 0;
-        for (const s of (settings ?? []) as { orchard_id: string; piece_rate: number | null; min_wage_rate: number | null }[]) {
-            if (s.piece_rate != null) orchardFallbacks[s.orchard_id] = Number(s.piece_rate);
-            companyMinWage = Math.max(companyMinWage, Number(s.min_wage_rate ?? 0));
-        }
+        const rows = (settings ?? []) as unknown as (MinWageSetting & { orchard_id: string; piece_rate: number | null })[];
+        for (const s of rows) if (s.piece_rate != null) orchardFallbacks[s.orchard_id] = Number(s.piece_rate);
+        const companyMinWage = (dateYMD: string) => companyMinWageOn(rows, dateYMD);
         return { rates, orchardFallbacks, companyMinWage, ...(error ? { settingsUnread: true as const } : {}) };
     },
 
@@ -111,10 +114,14 @@ export const pieceRatesRepository = {
         const { data: existing, error: findErr } = await q;
         if (findErr) throw new Error(findErr.message);
         const id = ((existing ?? []) as { id: string; variety: string | null }[]).find(r => sameVariety(r.variety, v))?.id;
-        const { error } = id
-            ? await supabase.from('piece_rates').update({ piece_rate: pieceRate }).eq('id', id)
-            : await supabase.from('piece_rates').insert({ orchard_id: orchardId, variety: v, effective_date: day, piece_rate: pieceRate });
+        if (!id) {
+            const { error } = await supabase.from('piece_rates').insert({ orchard_id: orchardId, variety: v, effective_date: day, piece_rate: pieceRate });
+            if (error) throw new Error(error.message);
+            return;
+        }
+        const { data: changed, error } = await supabase.from('piece_rates').update({ piece_rate: pieceRate }).eq('id', id).select('id');
         if (error) throw new Error(error.message);
+        assertChanged(changed);
     },
 
     /** Quita el precio fijado HOY para una variedad: vuelve a valer el anterior (o el general) */
@@ -130,8 +137,9 @@ export const pieceRatesRepository = {
             .filter(r => sameVariety(r.variety, variety))
             .map(r => r.id);
         if (ids.length === 0) return;
-        const { error } = await supabase.from('piece_rates').delete().in('id', ids);
+        const { data: removed, error } = await supabase.from('piece_rates').delete().in('id', ids).select('id');
         if (error) throw new Error(error.message);
+        assertChanged(removed);
     },
 
     /**

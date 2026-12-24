@@ -104,8 +104,9 @@ const DashboardView: React.FC<DashboardViewProps> = ({
   const paySettings = useMemo(() => ({
     piece_rate: settings.piece_rate || 6.5,
     min_wage_rate: settings.min_wage_rate || PAY_RULES.minWageFloor,
+    min_wage_history: settings.min_wage_history,
     piece_rates: settings.piece_rates,
-  }), [settings.piece_rate, settings.min_wage_rate, settings.piece_rates]);
+  }), [settings.piece_rate, settings.min_wage_rate, settings.min_wage_history, settings.piece_rates]);
 
   // 6. Export Handler
   const handleExport = useCallback(() => {

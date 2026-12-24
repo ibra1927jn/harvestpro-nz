@@ -139,7 +139,7 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
                                 {t('tl.home.bkt_per_hr', { n: settings?.min_buckets_per_hour || 3.6 })}
                             </p>
                             <p className="text-[11px] font-semibold text-slate-500" data-testid="tl-price-today">
-                                {t('tl.piece_rate')}: {t('tl.per_bin', { amount: priceKnown ? formatNZD(pieceRateToday) : '—' })}{rateVariety ? ` · ${rateVariety}` : ''}
+                                {t('tl.piece_rate')}: {t('tl.per_bucket', { amount: priceKnown ? formatNZD(pieceRateToday) : '—' })}{rateVariety ? ` · ${rateVariety}` : ''}
                             </p>
                         </div>
                     </div>

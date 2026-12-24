@@ -3,6 +3,8 @@
  * @module components/manager/managerSetupLogic
  */
 
+import { MAX_PIECE_RATE, parseMoney } from '@/utils/money';
+
 /** Variedad más repetida de las filas de un bloque ('' si no hay ninguna conocida) */
 export function dominantVariety(rowVarieties: Record<number, string>): string {
     const counts = new Map<string, number>();
@@ -32,8 +34,8 @@ export type SetupError = 'target' | 'rate' | null;
 export function validateSetup(form: ManagerSetupForm): SetupError {
     const target = Number(form.targetTons);
     if (!form.targetTons.trim() || !Number.isFinite(target) || target <= 0) return 'target';
-    const rate = Number(form.pieceRate);
-    if (!form.pieceRate.trim() || !Number.isFinite(rate) || rate <= 0 || rate > 100) return 'rate';
+    const rate = parseMoney(form.pieceRate);
+    if (rate === null || rate <= 0 || rate > MAX_PIECE_RATE) return 'rate';
     return null;
 }
 

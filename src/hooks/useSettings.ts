@@ -1,15 +1,19 @@
 /**
  * useSettings — State management and handlers for SettingsView
  */
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { settingsService } from '@/services/settings.service';
 import { notificationService } from '@/services/notification.service';
 import { logger } from '@/utils/logger';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
+import type { HarvestSettings } from '@/types';
 
-/** Roles que pueden editar el salario mínimo (valor regulado por ley NZ) */
-const WAGE_EDIT_ROLES = new Set(['admin', 'hr_admin']);
+/** Roles que pueden editar el salario mínimo (valor regulado por ley NZ). Igual en la BD (20261224090000) */
+const WAGE_EDIT_ROLES = new Set(['admin', 'hr_admin', 'payroll_admin']);
+
+/** Lo que se edita aquí. El precio va aparte («Precio por cubeta — hoy») */
+type EditableField = 'min_wage_rate' | 'min_buckets_per_hour' | 'target_tons' | 'shift_start_time';
 
 export interface SettingsFormData {
     /**
@@ -41,6 +45,9 @@ export function varietiesOfRows(blocks: ReadonlyArray<{ rowVarieties: Record<num
     }
     return [...names].sort((a, b) => a.localeCompare(b));
 }
+
+/** Un picker necesita al menos estos baldes/hora para no caer bajo el salario mínimo */
+const bucketsFloor = (wage: number, pieceRate: number) => (pieceRate > 0 ? Math.ceil(wage / pieceRate) : 1);
 
 export function useSettings() {
     const { orchard, settings, currentUser } = useHarvestStore();
@@ -79,32 +86,42 @@ export function useSettings() {
     const [saveStatus, setSaveStatus] = useState<'idle' | 'saved' | 'error'>('idle');
     const [saveError, setSaveError] = useState<string | null>(null);
     const [hasChanges, setHasChanges] = useState(false);
+    // Campos tocados y aún sin guardar: solo esos se envían, y lo que llega de otra
+    // persona no los pisa. Antes se mandaba la pantalla entera y volvía lo viejo
+    const edited = useRef(new Set<EditableField>());
+    const latestForm = useRef(formData);
+    latestForm.current = formData;
 
-    // Permiso de edición del salario mínimo: sólo admin y hr_admin
+    // Permiso de edición del salario mínimo: admin, RRHH y nómina
     const canEditMinWage = WAGE_EDIT_ROLES.has(currentUser?.role ?? '');
 
-    // Floor de compliance: ceil(minWage / pieceRate)
-    // Un picker necesita al menos este número de baldes/hora para no caer bajo el salario mínimo
-    const complianceFloor = useMemo(() => {
-        const rate = Number(formData.piece_rate);
-        const wage = Number(formData.min_wage_rate);
-        if (!rate || rate <= 0) return 1;
-        return Math.ceil(wage / rate);
-    }, [formData.piece_rate, formData.min_wage_rate]);
+    const complianceFloor = bucketsFloor(Number(formData.min_wage_rate), Number(formData.piece_rate));
 
     // Sync from store
+    const editedOrchard = useRef(orchardId);
     useEffect(() => {
+        if (editedOrchard.current !== orchardId) {
+            // Otro huerto: lo escrito era para el anterior
+            editedOrchard.current = orchardId;
+            edited.current.clear();
+            setHasChanges(false);
+        }
         if (settings) {
-            setFormData({
-                piece_rate: settings.piece_rate,
-                min_wage_rate: settings.min_wage_rate,
-                min_buckets_per_hour: Math.max(settings.min_buckets_per_hour, Math.ceil(settings.min_wage_rate / settings.piece_rate)),
-                target_tons: settings.target_tons,
-                variety: settings.variety ?? '',
-                shift_start_time: settings.shift_start_time ?? '07:00',
+            setFormData(prev => {
+                const keep = <F extends EditableField>(field: F, stored: SettingsFormData[F]) =>
+                    (edited.current.has(field) ? prev[field] : stored);
+                const wage = keep('min_wage_rate', settings.min_wage_rate);
+                return {
+                    piece_rate: settings.piece_rate,
+                    min_wage_rate: wage,
+                    min_buckets_per_hour: Math.max(keep('min_buckets_per_hour', settings.min_buckets_per_hour), bucketsFloor(wage, settings.piece_rate)),
+                    target_tons: keep('target_tons', settings.target_tons),
+                    variety: settings.variety ?? '',
+                    shift_start_time: keep('shift_start_time', settings.shift_start_time ?? '07:00'),
+                };
             });
         }
-    }, [settings]);
+    }, [settings, orchardId]);
 
     // Auto-sync min_buckets_per_hour al floor de compliance cuando cambia piece_rate o min_wage_rate.
     // Si el valor actual ya es mayor al nuevo floor (override manual), se respeta.
@@ -118,28 +135,22 @@ export function useSettings() {
         });
     }, [complianceFloor]);
 
-    const handleChange = useCallback((field: keyof SettingsFormData, value: string | number) => {
+    const handleChange = useCallback((field: EditableField, value: string | number) => {
+        edited.current.add(field);
         setFormData(prev => {
             const next = { ...prev, [field]: value };
 
-            // Cuando cambia piece_rate o min_wage_rate, recalcular el floor y
-            // actualizar min_buckets_per_hour si estaba en el floor anterior (no era override manual)
-            if (field === 'piece_rate' || field === 'min_wage_rate') {
-                const oldFloor = Number(prev.piece_rate) > 0
-                    ? Math.ceil(Number(prev.min_wage_rate) / Number(prev.piece_rate))
-                    : 1;
-                const newRate = field === 'piece_rate' ? Number(value) : Number(prev.piece_rate);
-                const newWage = field === 'min_wage_rate' ? Number(value) : Number(prev.min_wage_rate);
-                const newFloor = newRate > 0 ? Math.ceil(newWage / newRate) : 1;
-                if (prev.min_buckets_per_hour <= oldFloor) {
-                    next.min_buckets_per_hour = newFloor;
+            // Cuando cambia min_wage_rate, recalcular el floor y actualizar
+            // min_buckets_per_hour si estaba en el floor anterior (no era override manual)
+            if (field === 'min_wage_rate') {
+                if (prev.min_buckets_per_hour <= bucketsFloor(Number(prev.min_wage_rate), Number(prev.piece_rate))) {
+                    next.min_buckets_per_hour = bucketsFloor(Number(value), Number(prev.piece_rate));
                 }
             }
 
             // Asegurar que min_buckets_per_hour nunca baje del floor de compliance
             if (field === 'min_buckets_per_hour') {
-                const floor = Math.ceil(Number(next.min_wage_rate) / Number(next.piece_rate));
-                next.min_buckets_per_hour = Math.max(Number(value), floor);
+                next.min_buckets_per_hour = Math.max(Number(value), bucketsFloor(Number(next.min_wage_rate), Number(next.piece_rate)));
             }
             return next;
         });
@@ -155,12 +166,11 @@ export function useSettings() {
     const setGeneralRate = useCallback((rate: number) => {
         setFormData(prev => {
             if (Number(prev.piece_rate) === rate) return prev;
-            const oldFloor = Number(prev.piece_rate) > 0 ? Math.ceil(Number(prev.min_wage_rate) / Number(prev.piece_rate)) : 1;
-            const newFloor = rate > 0 ? Math.ceil(Number(prev.min_wage_rate) / rate) : 1;
+            const wage = Number(prev.min_wage_rate);
             return {
                 ...prev,
                 piece_rate: rate,
-                min_buckets_per_hour: prev.min_buckets_per_hour <= oldFloor ? newFloor : prev.min_buckets_per_hour,
+                min_buckets_per_hour: prev.min_buckets_per_hour <= bucketsFloor(wage, Number(prev.piece_rate)) ? bucketsFloor(wage, rate) : prev.min_buckets_per_hour,
             };
         });
     }, []);
@@ -174,12 +184,13 @@ export function useSettings() {
             // Sin piece_rate (el precio de hoy se guarda en «Precio por cubeta — hoy»,
             // tabla piece_rates) y sin variety: antes escribía «Cherry» por defecto
             // en huertos de manzanas (auditoría 23-10, B5)
-            const payload = {
-                min_wage_rate: Number(formData.min_wage_rate),
-                min_buckets_per_hour: Number(formData.min_buckets_per_hour),
-                target_tons: Number(formData.target_tons),
-                shift_start_time: formData.shift_start_time,
-            };
+            const touched = edited.current;
+            const payload: Partial<Pick<HarvestSettings, EditableField>> = {};
+            if (touched.has('min_wage_rate') && canEditMinWage) payload.min_wage_rate = Number(formData.min_wage_rate);
+            const buckets = Number(formData.min_buckets_per_hour);
+            if (touched.has('min_buckets_per_hour')) payload.min_buckets_per_hour = buckets;
+            if (touched.has('target_tons')) payload.target_tons = Number(formData.target_tons);
+            if (touched.has('shift_start_time')) payload.shift_start_time = formData.shift_start_time;
             const result = await settingsService.updateHarvestSettings(orchardId, payload);
             if (!result.ok) {
                 // Antes salía "guardado" aunque la BD lo rechazara
@@ -187,10 +198,18 @@ export function useSettings() {
                 setSaveStatus('error');
                 return;
             }
+            // Lo escrito mientras se guardaba sigue pendiente
+            for (const field of Object.keys(payload) as EditableField[]) {
+                if (latestForm.current[field] === formData[field]) touched.delete(field);
+            }
+            // Lo que la pantalla subió sola al mínimo legal va aparte y solo hacia arriba:
+            // mandado junto, bajaba el objetivo que otra persona acababa de poner
+            const raised = payload.min_buckets_per_hour === undefined && buckets > (settings?.min_buckets_per_hour ?? 0)
+                && await settingsService.raiseBucketsTarget(orchardId, buckets);
             // Ya está guardado: solo actualizar la pantalla (sin volver a escribir)
-            useHarvestStore.setState(state => ({ settings: { ...state.settings, ...payload } }));
+            useHarvestStore.setState(state => ({ settings: { ...state.settings, ...payload, ...(raised && { min_buckets_per_hour: buckets }) } }));
             setSaveStatus('saved');
-            setHasChanges(false);
+            setHasChanges(touched.size > 0);
         } catch (e) {
             logger.error('[SettingsView] Failed to save settings:', e);
             setSaveStatus('error');

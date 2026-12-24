@@ -73,9 +73,9 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   const orchard = useOrchardLoad('team');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<CorrectionForm>(EMPTY_CORRECTION);
-  // Versión de la hoja con la que se rellenó el formulario: la lista se recarga sola
-  // mientras se edita, y con la versión nueva las horas viejas desharían lo que cambió otro
-  const seenAt = useRef<string | undefined>(undefined);
+  // La hoja con la que se rellenó el formulario: la lista se recarga sola mientras se
+  // edita, y comparadas con la versión nueva las horas viejas desharían lo que cambió otro
+  const opened = useRef<AttendanceRow | null>(null);
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   // Selección múltiple y formulario del lote
@@ -219,7 +219,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   // ========================================
 
   const startEdit = (record: AttendanceRow) => {
-    seenAt.current = record.updated_at;
+    opened.current = record;
     setEditingId(record.id);
     setEditValues(correctionFormFor(record));
   };
@@ -243,12 +243,13 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
     if (!appUser?.id) return;
 
     // Horas NZ de ese día → instante UTC (desfase correcto en verano e invierno)
-    const updates = buildCorrectionUpdates(record, editValues);
-    if (isCheckOutBeforeCheckIn(record, updates)) {
+    const seen = opened.current ?? record;
+    const updates = buildCorrectionUpdates(seen, editValues);
+    if (isCheckOutBeforeCheckIn(seen, updates)) {
       showToast(t('tse.check_out_before_check_in'), 'warning');
       return;
     }
-    if (isOvernightTooLong(record, updates)) {
+    if (isOvernightTooLong(seen, updates)) {
       showToast(t('tse.overnight_too_long'), 'warning');
       return;
     }
@@ -256,7 +257,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
       showToast(t('tse.time_in_future'), 'warning');
       return;
     }
-    if (isBreakOutsideShift(record, updates)) {
+    if (isBreakOutsideShift(seen, updates)) {
       showToast(t('tse.break_outside_shift'), 'warning');
       return;
     }
@@ -268,7 +269,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
         updates,
         editValues.reason.trim(),
         appUser.id,
-        seenAt.current
+        seen.updated_at
       );
 
       setEditingId(null);

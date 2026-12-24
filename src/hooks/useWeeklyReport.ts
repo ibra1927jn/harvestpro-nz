@@ -20,7 +20,7 @@ import { logger } from '@/utils/logger';
 import { Picker } from '@/types';
 import { supabase } from '@/services/supabase';
 import { attendanceRowOf, payForRange, pieceRateOn, nzDateOf, PAY_RULES, type ContractRates, type DailyPieceRate } from '@/services/harvestMetrics';
-import { contractRateOn, round2, type PayDay } from '@/services/harvestMetrics/pay';
+import { companyMinWageOn, contractRateOn, minWageFloorOn, round2, type PastRate, type PayDay } from '@/services/harvestMetrics/pay';
 import { tonsToBuckets } from '@/services/harvestMetrics/buckets';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { contractRatesByPerson, getContractRates } from '@/repositories/pay-rates.repository';
@@ -102,6 +102,8 @@ export function buildWeekBreakdown(params: {
     crew: ReadonlyArray<Pick<Picker, 'id' | 'name'>>;
     pieceRate: number;
     minWage: number;
+    /** Mínimos anteriores: cada día, el que valía */
+    minWageHistory?: ReadonlyArray<PastRate> | null;
     /** Precios por día (piece_rates) del rango; sin ellos, pieceRate */
     dailyRates?: ReadonlyArray<DailyPieceRate>;
     contracts?: ContractRates;
@@ -110,8 +112,8 @@ export function buildWeekBreakdown(params: {
     now?: Date;
 }): PickerBreakdown[] {
     const dailyRates = params.dailyRates ?? [];
-    const companyMin = Math.max(params.minWage, PAY_RULES.minWageFloor);
-    const minWage = (pickerId: string, date: string) => Math.max(companyMin, contractRateOn(params.contracts?.get(pickerId) ?? [], date));
+    const company = [{ min_wage_rate: params.minWage, min_wage_history: params.minWageHistory }];
+    const minWage = (pickerId: string, date: string) => Math.max(companyMinWageOn(company, date), minWageFloorOn(date), contractRateOn(params.contracts?.get(pickerId) ?? [], date));
     const rows = payForRange({
         // Igual que nómina (tope de 14 h salvo corrección posterior a la salida)
         attendance: params.attendance.map(attendanceRowOf),
@@ -270,7 +272,8 @@ export function useWeeklyReport(): WeeklyReportData {
                             buckets: bucketRows,
                             crew,
                             pieceRate: settings?.piece_rate ?? 6.5,
-                            minWage: settings?.min_wage_rate ?? PAY_RULES.minWageFloor,
+                            minWage: settings?.min_wage_rate ?? 0,
+                            minWageHistory: settings?.min_wage_history,
                             dailyRates,
                             contracts: contractRatesByPerson(contracts),
                             range,

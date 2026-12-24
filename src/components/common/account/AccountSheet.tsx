@@ -345,7 +345,7 @@ const AccountSheet: React.FC<AccountSheetProps> = ({ onClose }) => {
                         {pickerRecord && <WorkItem label={t('account.work.picker_id')} value={pickerRecord.picker_id} mono />}
                         {showsBucketPay && settings && (
                             <>
-                                <WorkItem label={t('tl.piece_rate')} value={t('tl.per_bin', { amount: formatNZD(settings.piece_rate ?? 0) })} mono />
+                                <WorkItem label={t('tl.piece_rate')} value={t('tl.per_bucket', { amount: formatNZD(settings.piece_rate ?? 0) })} mono />
                                 <WorkItem label={t('tl.min_wage')} value={t('tl.per_hour', { amount: formatNZD(settings.min_wage_rate ?? 0) })} mono />
                             </>
                         )}

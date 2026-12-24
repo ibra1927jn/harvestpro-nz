@@ -73,18 +73,20 @@ describe('pieceRatesRepository', () => {
 
     it('loadForPay: precios del rango + harvest_settings.piece_rate de cada huerto', async () => {
         fromSpy.mockImplementation(((table: string) => table === 'harvest_settings'
-            ? chain({ data: [{ orchard_id: 'o1', piece_rate: '6.5', min_wage_rate: '24.5' }, { orchard_id: 'o2', piece_rate: null, min_wage_rate: null }], error: null })
+            ? chain({ data: [{ orchard_id: 'o1', piece_rate: '6.5', min_wage_rate: '24.5', min_wage_history: [{ rate: 24, until: '2027-04-01' }] }, { orchard_id: 'o2', piece_rate: null, min_wage_rate: null }], error: null })
             : chain({ data: [], error: null })) as never);
         const out = await pieceRatesRepository.loadForPay('2026-10-19', '2026-10-25');
-        // companyMinWage: el mínimo configurado más alto, como calculate-payroll
-        expect(out).toEqual({ rates: [], orchardFallbacks: { o1: 6.5 }, companyMinWage: 24.5 });
+        // companyMinWage: el mínimo configurado más alto ese día, como calculate-payroll
+        expect(out).toMatchObject({ rates: [], orchardFallbacks: { o1: 6.5 } });
+        expect(out.companyMinWage('2027-04-01')).toBe(24.5);
+        expect(out.companyMinWage('2027-03-30')).toBe(24);
     });
 
     it('setForDay: actualiza la fila de ese día si existe', async () => {
         const calls: Call[] = [];
         fromSpy
             .mockReturnValueOnce(chain({ data: [{ id: 'today', variety: 'Braeburn' }], error: null }, calls) as never)
-            .mockReturnValueOnce(chain({ data: null, error: null }, calls) as never);
+            .mockReturnValueOnce(chain({ data: [{ id: 'today' }], error: null }, calls) as never);
         await pieceRatesRepository.setForDay('o1', ' Braeburn ', 8.1, '2026-10-23');
         expect(calls).toEqual(expect.arrayContaining([
             { method: 'eq', args: ['effective_date', '2026-10-23'] },
@@ -112,11 +114,23 @@ describe('pieceRatesRepository', () => {
         await expect(pieceRatesRepository.setForDay('o1', null, 7, '2026-10-01')).rejects.toThrow('row-level security');
     });
 
+    // offices-2: la RLS que no deja cambiar un día pasado no da error, solo cambia 0 filas
+    it('setForDay y clearForDay lanzan si no se cambió ninguna fila (nada de «guardado»)', async () => {
+        fromSpy
+            .mockReturnValueOnce(chain({ data: [{ id: 'g', variety: null }], error: null }) as never)
+            .mockReturnValueOnce(chain({ data: [], error: null }) as never);
+        await expect(pieceRatesRepository.setForDay('o1', null, 7, '2026-10-22')).rejects.toThrow('PIECE_RATE_NOT_CHANGED');
+        fromSpy
+            .mockReturnValueOnce(chain({ data: [{ id: 'a', variety: 'Braeburn' }], error: null }) as never)
+            .mockReturnValueOnce(chain({ data: [], error: null }) as never);
+        await expect(pieceRatesRepository.clearForDay('o1', 'Braeburn', '2026-10-22')).rejects.toThrow('PIECE_RATE_NOT_CHANGED');
+    });
+
     it('clearForDay: borra solo la fila de ese día y esa variedad', async () => {
         const calls: Call[] = [];
         fromSpy
             .mockReturnValueOnce(chain({ data: [{ id: 'a', variety: 'Braeburn' }, { id: 'b', variety: 'Braeburn Extra' }], error: null }, calls) as never)
-            .mockReturnValueOnce(chain({ data: null, error: null }, calls) as never);
+            .mockReturnValueOnce(chain({ data: [{ id: 'a' }], error: null }, calls) as never);
         await pieceRatesRepository.clearForDay('o1', 'braeburn', '2026-10-23');
         expect(calls).toEqual(expect.arrayContaining([
             { method: 'delete', args: [] },

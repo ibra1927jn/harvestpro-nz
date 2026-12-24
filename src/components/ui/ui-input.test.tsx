@@ -89,11 +89,26 @@ describe('InlineEdit', () => {
         expect(screen.getByText('/hr')).toBeTruthy();
     });
 
-    it('uses number input type when type=number', () => {
-        render(<InlineEdit value="10" onSave={vi.fn()} type="number" />);
+    // Con type="number" un navegador en inglés se come la coma: «25,50» llegaba como 2550
+    it('number mode is a decimal text field that keeps the comma', () => {
+        const onSave = vi.fn();
+        render(<InlineEdit value="10" onSave={onSave} type="number" />);
         fireEvent.click(screen.getByTitle('Click to edit'));
-        const input = screen.getByRole('spinbutton') as HTMLInputElement;
-        expect(input.type).toBe('number');
+        const input = screen.getByRole('textbox') as HTMLInputElement;
+        expect(input.inputMode).toBe('decimal');
+        fireEvent.change(input, { target: { value: '25,50' } });
+        fireEvent.blur(input);
+        expect(onSave).toHaveBeenCalledWith('25,50');
+    });
+
+    it('number mode: leaving it empty cancels (a tap by mistake), nothing is saved', () => {
+        const onSave = vi.fn();
+        render(<InlineEdit value="10" onSave={onSave} type="number" />);
+        fireEvent.click(screen.getByTitle('Click to edit'));
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: ' ' } });
+        fireEvent.blur(screen.getByRole('textbox'));
+        expect(onSave).not.toHaveBeenCalled();
+        expect(screen.getByText('10')).toBeTruthy();
     });
 });
 

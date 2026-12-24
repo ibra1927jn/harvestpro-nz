@@ -36,6 +36,37 @@ describe('SettingsSection', () => {
 });
 
 describe('FormField', () => {
+    it('shows the number that is saved: a target of 12.5 t is not 13', () => {
+        const Field = () => {
+            const [tons, setTons] = React.useState<string | number>(10);
+            return <><FormField label="Target" value={tons} onChange={setTons} type="number" step="1" /><output>{tons}</output></>;
+        };
+        render(<Field />);
+        const input = screen.getByLabelText('Target');
+        expect(input).toHaveValue('10');
+        fireEvent.change(input, { target: { value: '12,5' } });
+        fireEvent.blur(input);
+        expect(screen.getByRole('status')).toHaveTextContent('12.5');
+        expect(input).toHaveValue('12.5');
+    });
+
+    it('typed key by key, a text that ends up ambiguous goes back to the value there was, not to half of it', () => {
+        const Field = () => {
+            const [wage, setWage] = React.useState<string | number>(40);
+            return <><FormField label="Rate" value={wage} onChange={setWage} type="number" step="1" /><output>{wage}</output></>;
+        };
+        render(<Field />);
+        const input = screen.getByLabelText('Rate');
+        for (const typed of ['1,500', '23.955']) {
+            fireEvent.focus(input);
+            for (let n = 1; n <= typed.length; n++) fireEvent.change(input, { target: { value: typed.slice(0, n) } });
+            expect(input).toHaveValue(typed);
+            fireEvent.blur(input);
+            expect(screen.getByRole('status')).toHaveTextContent(/^40$/);
+            expect(input).toHaveValue('40');
+        }
+    });
+
     it('renders label', () => {
         render(<FormField label="Minimum Wage" value={23.5} onChange={vi.fn()} type="number" />);
         expect(screen.getByText('Minimum Wage')).toBeTruthy();
@@ -58,6 +89,20 @@ describe('FormField', () => {
         const input = screen.getByRole('textbox', { name: 'Rate' });
         fireEvent.change(input, { target: { value: '25' } });
         expect(onChange).toHaveBeenCalledWith(25);
+    });
+
+    it('text that is not a number changes nothing and goes back to the last value on leaving', () => {
+        const onChange = vi.fn();
+        render(<FormField label="Rate" value={23.95} onChange={onChange} type="number" step="0.05" />);
+        const input = screen.getByRole('textbox', { name: 'Rate' }) as HTMLInputElement;
+        for (const typed of ['', 'abc', '2.395.0']) {
+            fireEvent.change(input, { target: { value: typed } });
+            fireEvent.blur(input);
+            expect(input.value).toBe('23.95');
+        }
+        expect(onChange).not.toHaveBeenCalled();
+        fireEvent.change(input, { target: { value: '24,50' } });
+        expect(onChange).toHaveBeenLastCalledWith(24.5);
     });
 
     it('renders select with options', () => {

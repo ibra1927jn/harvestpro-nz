@@ -59,6 +59,13 @@ describe('harvest_settings realtime', () => {
         expect(applyHarvestSettingsChange(settings, null)).toBe(settings);
     });
 
+    it('the past minimum wages arrive with the new one', () => {
+        const min_wage_history = [{ rate: 23.95, until: '2027-04-01' }];
+        const next = applyHarvestSettingsChange(settings, { min_wage_rate: 24.5, min_wage_history });
+        expect(next).toMatchObject({ min_wage_rate: 24.5, min_wage_history });
+        expect(applyHarvestSettingsChange(next, { min_wage_rate: 24.5, min_wage_history: [...min_wage_history] })).toBe(next);
+    });
+
     it('a live attendance change stamps attendanceChangedAt', () => {
         const store = makeStore({ orchard: { id: 'o1' }, settings, attendanceChangedAt: 0 } as Partial<HarvestStoreState>);
         setupRealtimeSubscriptions('o1', store.get, store.set);

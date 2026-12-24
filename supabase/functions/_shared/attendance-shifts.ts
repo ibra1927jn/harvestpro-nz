@@ -125,9 +125,9 @@ const sameMinute = (a: string | null | undefined, b: string | null | undefined) 
  * queda en más de 14 h (salida olvidada) quita el tope y deja aprobarlo, así que
  * solo vale si alguien ha mirado la salida:
  * - tiene que traerla. Un lote que solo anota el descanso o la entrada, no;
- * - el editor de una fila manda siempre las horas que enseña: si llegan igual y
- *   lo que cambia es el descanso, es una corrección del descanso. Guardar la
- *   hoja tal cual sí la confirma.
+ * - los editores de antes mandan siempre las horas que enseñan (el de ahora, solo
+ *   lo que cambia): si llegan igual y lo que cambia es el descanso, es una
+ *   corrección del descanso. Guardar la hoja tal cual sí la confirma.
  * Si no vale, quien corrigió queda en audit_logs y no en la hoja.
  */
 export function reviewsHours(correction: CorrectedTimes, shift: CorrectedTimes): boolean {

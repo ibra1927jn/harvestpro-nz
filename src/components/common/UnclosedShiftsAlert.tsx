@@ -3,6 +3,7 @@
  * desde hace más de 14 h (salida olvidada).
  * Sus horas son estimadas (como mucho 14 h sin corregir) y la semana de pago
  * no se puede cerrar hasta corregirlos en la hoja de horas.
+ * Si no se han podido leer lo dice: callar parecía «no hay ninguno».
  */
 import React, { useEffect, useState } from 'react';
 import { attendanceRepository } from '@/repositories/attendance.repository';
@@ -10,6 +11,7 @@ import { todayNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
 import { useTranslation } from '@/i18n';
 import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
+import { SavedCopyNotice } from './LoadState';
 
 type Row = Awaited<ReturnType<typeof attendanceRepository.getUnclosedPastShifts>>[number];
 
@@ -22,7 +24,9 @@ export const UnclosedShiftsAlert: React.FC<{
     hint?: string;
 }> = ({ orchardId, pickerIds, hint }) => {
     const { t } = useTranslation();
-    const [rows, setRows] = useState<Row[]>([]);
+    /** null = no se han podido leer */
+    const [rows, setRows] = useState<Row[] | null>([]);
+    const [attempt, setAttempt] = useState(0);
     const [open, setOpen] = useState(false);
     const idsKey = pickerIds?.slice().sort().join(',');
 
@@ -30,13 +34,17 @@ export const UnclosedShiftsAlert: React.FC<{
         let cancelled = false;
         attendanceRepository
             .getUnclosedPastShifts(todayNZST(), { orchardId, pickerIds })
-            .then(r => { if (!cancelled) setRows(r); })
-            .catch(err => logger.warn('[UnclosedShifts] load failed', err));
+            .catch((err: unknown) => {
+                logger.warn('[UnclosedShifts] load failed', err);
+                return null;
+            })
+            .then(r => { if (!cancelled) setRows(r); });
         return () => { cancelled = true; };
         // pickerIds se compara por contenido (idsKey)
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [orchardId, idsKey]);
+    }, [orchardId, idsKey, attempt]);
 
+    if (rows === null) return <SavedCopyNotice text={t('unclosed.failed')} onRetry={() => setAttempt(n => n + 1)} />;
     if (rows.length === 0) return null;
     const people = new Set(rows.map(r => r.pickerId)).size;
     const anyLong = rows.some(r => r.long);

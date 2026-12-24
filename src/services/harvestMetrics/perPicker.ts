@@ -13,7 +13,7 @@
  */
 import type { Picker, BucketRecord, HarvestSettings } from '@/types';
 import {
-    contractRateOn, correctionCovers, minWageFloorOn, nzDateOf, payForRange, pieceRateOn, shiftHours,
+    companyMinWageOn, contractRateOn, correctionCovers, minWageFloorOn, nzDateOf, payForRange, pieceRateOn, shiftHours,
     type AttendanceRow, type BucketRow, type ContractRate, type HoursSource,
 } from './pay';
 import { countsAsBucket } from './buckets';
@@ -52,13 +52,13 @@ export interface PickerMetrics {
 export function computePerPicker(
     crew: Picker[],
     bucketRecords: BucketRecord[],
-    settings: Pick<HarvestSettings, 'piece_rate' | 'min_wage_rate' | 'shift_start_time' | 'piece_rates'>,
+    settings: Pick<HarvestSettings, 'piece_rate' | 'min_wage_rate' | 'min_wage_history' | 'shift_start_time' | 'piece_rates'>,
     now: Date = new Date(),
     contracts?: ContractRates,
 ): PickerMetrics[] {
     const pieceRate = settings.piece_rate || 6.5;
     const today = nzDateOf(now);
-    const companyMinWage = Math.max(settings.min_wage_rate || 0, minWageFloorOn(today));
+    const companyMinWage = Math.max(companyMinWageOn([settings], today), minWageFloorOn(today));
     const minWageOf = (pickerId: string, date: string) =>
         Math.max(companyMinWage, contractRateOn(contracts?.get(pickerId) ?? [], date));
     const rates = settings.piece_rates ?? [];
