@@ -45,6 +45,7 @@ vi.mock('@/hooks/useLoginAnimations', () => ({
 }));
 
 import HeroPanel from './HeroPanel';
+import { SUPPORTED_LOCALES } from '@/i18n';
 
 describe('HeroPanel', () => {
     it('renders brand name', () => {
@@ -57,19 +58,17 @@ describe('HeroPanel', () => {
         expect(screen.getByText(/intelligently/)).toBeTruthy();
     });
 
-    it('renders trust badges', () => {
-        render(<HeroPanel />);
-        const rlsBadges = screen.getAllByText('RLS Secured');
-        expect(rlsBadges.length).toBeGreaterThanOrEqual(1);
-        const syncBadges = screen.getAllByText('Real-Time Sync');
-        expect(syncBadges.length).toBeGreaterThanOrEqual(1);
-        const nzBadges = screen.getAllByText('NZ Compliant');
-        expect(nzBadges.length).toBeGreaterThanOrEqual(1);
+    // Decía «100% NZ Compliant» (una cifra que nadie comprueba: el README lista lo que falta) y «RLS Secured»
+    it('says what the app does, not an invented compliance figure', () => {
+        const { container } = render(<HeroPanel />);
+        expect(container.textContent).not.toMatch(/complian|RLS|100\s*%/i);
+        for (const badge of ['Access by role', 'Real-Time Sync', 'Minimum wage top-up']) expect(screen.getByText(badge)).toBeTruthy();
     });
 
     it('renders counter stats', () => {
         render(<HeroPanel />);
         expect(screen.getByText('8')).toBeTruthy();  // roles counter
         expect(screen.getByText('24/7')).toBeTruthy(); // offline-first
+        expect(screen.getByText('Languages').previousElementSibling).toHaveTextContent(String(SUPPORTED_LOCALES.length));
     });
 });
