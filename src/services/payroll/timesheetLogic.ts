@@ -6,6 +6,7 @@
  */
 import { shiftHours, shiftNeedsReview, correctionCovers, dayPay, PAY_RULES, minWageFloorOn, round2, type PayDay } from '@/services/harvestMetrics/pay';
 import type { DailyTimesheetRecord, TimesheetEntry } from './payroll.types';
+import { translate } from '@/i18n';
 
 /** Horas por encima de las cuales una hoja de horas pide revisión */
 const REVIEW_HOURS_THRESHOLD = PAY_RULES.maxUnreviewedShiftHours;
@@ -118,7 +119,7 @@ export function buildTimesheetEntry(
   return {
     id: a.id,
     picker_id: a.picker_id,
-    picker_name: pickerName || 'Unknown',
+    picker_name: pickerName || translate('common.unknown'),
     date: a.date,
     check_in: a.check_in,
     check_out: a.check_out,

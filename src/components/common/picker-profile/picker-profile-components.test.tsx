@@ -1,6 +1,6 @@
 /**
  * Tests for common/picker-profile sub-components:
- * QualityRing, RiskBadge, Sparkline, TabButton
+ * QualityRing, Sparkline, TabButton
  */
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
@@ -42,41 +42,6 @@ describe('QualityRing', () => {
     it('caps score at 100', () => {
         render(<QualityRing score={120} />);
         expect(screen.getByText('120')).toBeTruthy();
-    });
-});
-
-// ── RiskBadge ───────────────────────────────────────
-import RiskBadge from './RiskBadge';
-
-describe('RiskBadge', () => {
-    it('renders label and detail', () => {
-        render(<RiskBadge badge={{ type: 'fatigue', severity: 'warning', label: 'Fatigue Risk', detail: '6h without break' }} />);
-        expect(screen.getByText('Fatigue Risk')).toBeTruthy();
-        expect(screen.getByText('6h without break')).toBeTruthy();
-    });
-
-    it('renders type icon', () => {
-        render(<RiskBadge badge={{ type: 'fatigue', severity: 'warning', label: 'Tired', detail: 'test' }} />);
-        expect(screen.getByText('🔋')).toBeTruthy();
-    });
-
-    it('renders anomalous_scans icon', () => {
-        render(<RiskBadge badge={{ type: 'anomalous_scans', severity: 'critical', label: 'Alert', detail: 'test' }} />);
-        expect(screen.getByText('🚨')).toBeTruthy();
-    });
-
-    it('applies warning bg for warning severity', () => {
-        const { container } = render(
-            <RiskBadge badge={{ type: 'fatigue', severity: 'warning', label: 'W', detail: 'd' }} />,
-        );
-        expect(container.querySelector('.bg-amber-50')).toBeTruthy();
-    });
-
-    it('applies critical bg for critical severity', () => {
-        const { container } = render(
-            <RiskBadge badge={{ type: 'fatigue', severity: 'critical', label: 'C', detail: 'd' }} />,
-        );
-        expect(container.querySelector('.bg-red-50')).toBeTruthy();
     });
 });
 

@@ -8,6 +8,7 @@ import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import { addDaysYMD } from '@/utils/nzst';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
+import { translate } from '@/i18n';
 
 export const attendanceRepository = {
     /**
@@ -154,7 +155,7 @@ export const attendanceRepository = {
         }[]).map(r => ({
             id: r.id,
             pickerId: r.picker_id,
-            pickerName: r.pickers?.name ?? 'Unknown',
+            pickerName: r.pickers?.name ?? translate('common.unknown'),
             orchardName: r.orchards?.name ?? '—',
             date: r.date,
             checkIn: r.check_in,

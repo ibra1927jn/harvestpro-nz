@@ -252,7 +252,7 @@ const UnifiedMessagingView = () => {
         const user = availableUsers.find(p => p.id === userId);
         setSelectedChat({
           id: convId,
-          name: user?.name || 'Direct Chat',
+          name: user?.name || t('common.unknown'),
           members: [appUser?.id || '', userId],
           isGroup: false,
           lastMsg: '',

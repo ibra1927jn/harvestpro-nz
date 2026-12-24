@@ -70,10 +70,10 @@ export interface QualitySummary {
 }
 
 export interface RiskBadge {
-  type: 'fatigue' | 'chronic_topup' | 'quality_drop' | 'anomalous_scans';
+  type: 'fatigue' | 'chronic_topup' | 'quality_drop';
   severity: 'warning' | 'critical';
-  label: string;
-  detail: string;
+  /** Cifras de `panel.risk.<type>_detail`: la frase la escribe la ficha, en el idioma de quien mira */
+  facts: Record<string, number>;
 }
 
 export interface PickerHistory {
@@ -302,8 +302,7 @@ class PickerHistoryService {
       badges.push({
         type: 'fatigue',
         severity: maxConsecutive >= 14 ? 'critical' : 'warning',
-        label: 'Fatigue Risk',
-        detail: `${maxConsecutive} consecutive days worked without rest`,
+        facts: { n: maxConsecutive },
       });
     }
 
@@ -317,8 +316,7 @@ class PickerHistoryService {
         badges.push({
           type: 'chronic_topup',
           severity: topUpRatio > 0.8 ? 'critical' : 'warning',
-          label: 'Chronic Top-Up',
-          detail: `Needed wage subsidy ${Math.round(topUpRatio * 100)}% of days (${topUpDays}/${paidDays.length})`,
+          facts: { some: topUpDays, all: paidDays.length },
         });
       }
     }
@@ -328,8 +326,7 @@ class PickerHistoryService {
       badges.push({
         type: 'quality_drop',
         severity: quality.score < 30 ? 'critical' : 'warning',
-        label: 'Low Quality',
-        detail: `Quality score ${quality.score}/100 (${quality.reject} rejects)`,
+        facts: { score: quality.score, n: quality.reject },
       });
     }
 

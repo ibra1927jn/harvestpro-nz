@@ -155,7 +155,7 @@ export const FR_SAME_AS_EN_WORDS: ReadonlySet<string> = new Set<string>([
     'photo', 'conversation', 'conversations', 'direct', 'production', 'stable', 'type', 'visa',
     'notes', 'total', 'transit', 'zone', 'inactive', 'action', 'date', 'message', 'acceptable',
     'stock', 'transport', 'active', 'notifications', 'avatar', 'menu', 'documents', 'maintenance',
-    'permanent', 'cycles',
+    'permanent', 'cycles', 'format',
 ]);
 
 /** Palabras de un texto (sin placeholders {x}, números ni signos). */

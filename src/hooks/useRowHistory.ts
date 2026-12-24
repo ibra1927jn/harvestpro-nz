@@ -74,9 +74,9 @@ export function useRowHistory(period: RowHistoryPeriod, teamLeaderId?: string) {
 
     const teams = useMemo(() => {
         const nameOf = (id: string | null) =>
-            id ? (crew.find(p => p.id === id)?.name ?? 'Team') : 'No team leader';
+            id ? (crew.find(p => p.id === id)?.name ?? t('panel.picker.team')) : t('mgr.without_leader');
         return groupByTeam(visits, nameOf);
-    }, [visits, crew]);
+    }, [visits, crew, t]);
 
     return { teams, loading, error, fromCopy, reload: load };
 }

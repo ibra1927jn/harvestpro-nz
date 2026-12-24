@@ -6,6 +6,7 @@
  */
 import type { ChatGroup, MessagingState } from './messaging.types';
 import { formatNZTime } from '@/utils/nzFormat';
+import { translate } from '@/i18n';
 
 /** Conversación tal como llega de la tabla conversations */
 export interface ConversationRow {
@@ -94,7 +95,7 @@ export function buildChatGroups(params: {
       const others = (c.participant_ids || []).filter(pid => pid !== me);
       displayName = before && others.some(pid => !profileMap[pid])
         ? before.name
-        : others.map(pid => profileMap[pid] || 'Unknown').join(', ') || 'Direct Chat';
+        : others.map(pid => profileMap[pid] || translate('common.unknown')).join(', ') || translate('common.unknown');
     }
     const lastMsg = lastMsgMap?.[c.id];
     const time = lastMsg ? timeNZ(lastMsg.created_at) : c.updated_at ? timeNZ(c.updated_at) : '';

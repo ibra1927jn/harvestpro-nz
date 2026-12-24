@@ -4,6 +4,7 @@
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import { fetchInChunks } from '@/utils/fetchInChunks';
+import { translate } from '@/i18n';
 
 /** Persona de la empresa para RRHH */
 export interface StaffMember {
@@ -67,8 +68,8 @@ export const userRepository2 = {
             ).catch((e): { id: string; full_name: string | null }[] => keep(e)),
         ]);
         const out: Record<string, string> = {};
-        for (const u of users || []) out[u.id] = u.full_name || 'Unknown';
-        for (const p of staff || []) out[p.id] = p.name || out[p.id] || 'Unknown';
+        for (const u of users || []) out[u.id] = u.full_name || translate('common.unknown');
+        for (const p of staff || []) out[p.id] = p.name || out[p.id] || translate('common.unknown');
         if (failed && ids.some(id => !out[id])) throw failed;
         return out;
     },
@@ -124,7 +125,7 @@ export const userRepository2 = {
             if (inStaff.has(u.id)) continue;
             out.push({
                 id: u.id,
-                full_name: u.full_name || 'Unknown',
+                full_name: u.full_name || translate('common.unknown'),
                 email: u.email || '',
                 role: u.role || 'office',
                 active: !!u.is_active,

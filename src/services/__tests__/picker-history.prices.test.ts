@@ -112,7 +112,7 @@ describe('picker history with prices of the own orchard only', () => {
             { date: d, orchard_id: 'A', status: 'present', check_in: t(d, '12:00'), check_out: t(d, '15:00') },
         ]));
         const h = await pickerHistoryService.getPickerHistory('p1', 'A', 14);
-        expect(h!.riskBadges.find(b => b.type === 'fatigue')?.detail).toContain('11 consecutive days');
+        expect(h!.riskBadges.find(b => b.type === 'fatigue')?.facts).toEqual({ n: 11 });
     });
 
     it('a history that could not be read is a failure, not «no history»', async () => {

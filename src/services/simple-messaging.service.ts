@@ -2,6 +2,7 @@
 import { logger } from '@/utils/logger';
 import { messagingRepository, type ConversationHandlers, type ConversationSubscription } from '@/repositories/messaging.repository';
 import { userRepository2 } from '@/repositories/user.repository';
+import { translate } from '@/i18n';
 
 export interface ChatMessage {
     id: string;
@@ -50,7 +51,7 @@ export const simpleMessagingService = {
                 sender_id: String(m.sender_id),
                 content: String(m.content),
                 created_at: String(m.created_at),
-                sender_name: (m.sender as Record<string, unknown>)?.full_name as string || 'Unknown'
+                sender_name: (m.sender as Record<string, unknown>)?.full_name as string || translate('common.unknown')
             } as ChatMessage;
         });
     },
@@ -94,10 +95,10 @@ export const simpleMessagingService = {
     }> {
         const data = await userRepository2.getAll();
         const names: Record<string, string> = {};
-        for (const u of data) names[u.id] = u.full_name || 'Unknown';
+        for (const u of data) names[u.id] = u.full_name || translate('common.unknown');
         const contacts = data
             .filter(u => u.is_active !== false && CHAT_ROLES.has(String(u.role ?? '')))
-            .map(u => ({ id: u.id, name: u.full_name || 'Unknown', role: String(u.role) }));
+            .map(u => ({ id: u.id, name: u.full_name || translate('common.unknown'), role: String(u.role) }));
         return { contacts, names };
     },
 

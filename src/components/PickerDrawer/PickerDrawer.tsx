@@ -50,7 +50,7 @@ const DrawerBody: React.FC<DrawerBodyProps> = ({ data, pickerId, crew, activeTab
             <ProfileHeader
                 theme={theme}
                 userId={pickerId}
-                displayName={profile.displayName}
+                displayName={profile.displayName ?? t('common.unknown')}
                 displayPickerId={profile.displayPickerId}
                 currentStatus={profile.currentStatus}
                 statusLabel={t(statusLabelKey(profile.currentStatus))}
@@ -139,7 +139,7 @@ const PickerDrawer: React.FC = () => {
             />
 
             {/* Drawer */}
-            <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={displayName} className="fixed right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl z-50 overflow-y-auto animate-slide-in-right">
+            <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={displayName ?? t('common.unknown')} className="fixed right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl z-50 overflow-y-auto animate-slide-in-right">
                 {/* Botón de cierre */}
                 <button aria-label={t('common.close')}
                     onClick={closeDrawer}
