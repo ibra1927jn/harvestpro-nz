@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Las tarifas por hora recuerdan las anteriores
--- (migración 20261224091000_keep_past_pay_rates)
+-- (migraciones 20261224091000_keep_past_pay_rates y 20261224092000_past_rates_repair)
 -- Al cambiar el mínimo de la empresa o la tarifa de un contrato, la que había queda
 -- guardada con el día NZ del cambio. Nadie la escribe a mano desde una sesión.
 -- =============================================================================
@@ -58,6 +58,35 @@ ALTER TABLE public.contracts ENABLE TRIGGER trg_contract_rate_history;
 SELECT sec_test.returns('A.hr_admin', 'later changes are added in order',
     $$UPDATE contracts SET hourly_rate = 30 WHERE notes = 'SecTest rate'
       RETURNING hourly_rate || ' ' || (hourly_rate_history -> 0 ->> 'rate') || ' ' || (hourly_rate_history -> 1 ->> 'rate')$$, '30.00 28 26.00');
+
+-- Una tarifa imposible de antes del tope (2550 por 25.50) no se queda como «la que valía»:
+-- corregirla pagaba a 2550 la hora los días ya trabajados de la semana abierta
+UPDATE public.contracts SET status = 'terminated' WHERE employee_id = sec_test.id_of('A.runner') AND status = 'active';
+ALTER TABLE public.contracts DROP CONSTRAINT contracts_hourly_rate_range;
+INSERT INTO public.contracts (employee_id, orchard_id, type, start_date, hourly_rate, status, notes, created_at)
+VALUES (sec_test.id_of('A.runner'), sec_test.id_of('A'), 'seasonal', current_date - 30, 2550, 'active', 'SecTest typo', now() - interval '20 days');
+ALTER TABLE public.contracts ADD CONSTRAINT contracts_hourly_rate_range CHECK (hourly_rate BETWEEN 0 AND 200) NOT VALID;
+SELECT sec_test.returns('A.hr_admin', 'correcting an impossible rate from before the cap leaves no trace',
+    $$UPDATE contracts SET hourly_rate = 25.5 WHERE notes = 'SecTest typo' RETURNING hourly_rate || ' ' || COALESCE(hourly_rate_history::text, 'none')$$, '25.50 none');
+
+-- Una errata que sí cabía (32.95 por 23.95) y se corrigió otro día: se arregla desde la base,
+-- nunca desde una sesión. Y una copia cargada fila a fila conserva lo que traía
+UPDATE public.harvest_settings SET min_wage_history = NULL WHERE orchard_id = sec_test.id_of('A');
+SELECT sec_test.record((SELECT min_wage_history IS NULL FROM public.harvest_settings WHERE orchard_id = sec_test.id_of('A')),
+    'without a session a wrong past minimum wage can be removed', NULL);
+UPDATE public.contracts SET hourly_rate_history = '[{"rate": 27, "until": "2026-11-30"}]' WHERE notes = 'SecTest rate';
+SELECT sec_test.record((SELECT hourly_rate_history = '[{"rate": 27, "until": "2026-11-30"}]' FROM public.contracts WHERE notes = 'SecTest rate'),
+    'without a session a wrong past rate can be corrected', NULL);
+UPDATE public.contracts SET hourly_rate = hourly_rate + 1 WHERE notes = 'SecTest rate';
+SELECT sec_test.record((SELECT jsonb_array_length(hourly_rate_history) = 2 FROM public.contracts WHERE notes = 'SecTest rate'),
+    'without a session a normal rate change still leaves its trace', NULL);
+INSERT INTO public.contracts (employee_id, orchard_id, type, start_date, hourly_rate, status, notes, hourly_rate_history)
+VALUES (sec_test.id_of('A.runner'), sec_test.id_of('A'), 'seasonal', current_date - 30, 27, 'terminated', 'SecTest copy', '[{"rate": 28, "until": "2026-11-30"}]');
+SELECT sec_test.record((SELECT hourly_rate_history IS NOT NULL FROM public.contracts WHERE notes = 'SecTest copy'),
+    'a restored row keeps its past rates', NULL);
+SELECT sec_test.returns('A.hr_admin', 'a new contract cannot bring invented past rates',
+    $$INSERT INTO contracts (employee_id, orchard_id, type, start_date, hourly_rate, status, hourly_rate_history)
+      VALUES ({A.runner}, {A}, 'seasonal', current_date, 27, 'draft', '[{"rate": 99, "until": "2027-01-01"}]') RETURNING COALESCE(hourly_rate_history::text, 'none')$$, 'none');
 
 -- Quien no lee el contrato no lee sus tarifas anteriores
 SELECT sec_test.sees('A.team_leader', 'a team leader sees no past rate',

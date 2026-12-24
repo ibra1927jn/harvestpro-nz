@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Importes imposibles y salario mínimo de la empresa
--- (migración 20261224090000_money_limits_and_min_wage_roles)
+-- (migraciones 20261224090000_money_limits_and_min_wage_roles y 20261224092000_past_rates_repair)
 -- El mínimo por hora solo lo cambian admin, RRHH y nómina: el guardado de un
 -- manager deja el que había y guarda el resto. Topes: 100 por cubeta, 200 por hora.
 -- =============================================================================
@@ -23,6 +23,12 @@ SELECT sec_test.returns('A.manager', 'same through an upsert, as the app saves',
       RETURNING target_tons || ' / ' || min_wage_rate$$, '60.00 / 25.00');
 SELECT sec_test.returns('A.admin', 'changes the minimum wage',
     $$UPDATE harvest_settings SET min_wage_rate = 26 WHERE orchard_id = {A} RETURNING min_wage_rate::text$$, '26.00');
+
+-- Borrar la fila y volver a darla de alta cambiaba el mínimo (y perdía los anteriores)
+SELECT sec_test.returns('A.manager', 'cannot delete the settings row to write the minimum wage again',
+    $$WITH d AS (DELETE FROM harvest_settings WHERE orchard_id = {A} RETURNING 1) SELECT count(*)::text FROM d$$, '0');
+SELECT sec_test.returns('A.admin', 'an admin can delete it',
+    $$WITH d AS (DELETE FROM harvest_settings WHERE orchard_id = {A} RETURNING 1) SELECT count(*)::text FROM d$$, '1');
 
 -- ── Topes ───────────────────────────────────────────────────────────────────
 SELECT sec_test.deny('A.manager', 'cannot set 650 per bucket',
