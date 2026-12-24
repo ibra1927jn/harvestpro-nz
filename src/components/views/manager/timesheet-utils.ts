@@ -187,12 +187,16 @@ function checkOutIso(dateYMD: string, hhmm: string, checkIn: string | null | und
     return hoursFrom(checkIn, nextDay) <= PAY_RULES.maxUnreviewedShiftHours ? nextDay : sameDay;
 }
 
-/** Hora del descanso → instante: del día siguiente si solo así cae dentro del turno */
+/**
+ * Hora del descanso → instante: del día siguiente si solo así cae dentro del
+ * turno. Aún abierto, si así queda a 14 h o menos de la entrada (como la salida).
+ */
 function breakStartIso(dateYMD: string, hhmm: string, checkIn: string | null | undefined, checkOut: string | null | undefined): string {
     const sameDay = nzTimeToIso(dateYMD, hhmm);
-    if (!checkIn || !checkOut || hoursFrom(checkIn, sameDay) >= 0) return sameDay;
+    if (!checkIn || hoursFrom(checkIn, sameDay) >= 0) return sameDay;
     const nextDay = nzTimeToIso(addDaysYMD(dateYMD, 1), hhmm);
-    return hoursFrom(nextDay, checkOut) > 0 ? nextDay : sameDay;
+    const inside = checkOut ? hoursFrom(nextDay, checkOut) > 0 : hoursFrom(checkIn, nextDay) <= PAY_RULES.maxUnreviewedShiftHours;
+    return inside ? nextDay : sameDay;
 }
 
 /** Con esta corrección, ¿la salida quedaría antes (o a la vez) que la entrada? */

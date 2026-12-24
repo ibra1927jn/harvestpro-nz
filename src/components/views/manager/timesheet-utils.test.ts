@@ -216,6 +216,15 @@ describe('shift that ends after midnight', () => {
         expect(buildCorrectionUpdates(day, { ...correctionFormFor(day), breakStart: '07:00' }).break_start).toBe('2026-10-12T18:00:00.000Z');
     });
 
+    it('still open: a break after midnight is on the next day; one before a morning check-in is not', () => {
+        const late = { ...night, check_in: '2026-10-13T08:00:00Z', check_out: null, break_start: null }; // 21:00
+        const f = { ...correctionFormFor(late), breakStart: '01:00' };
+        expect(buildCorrectionUpdates(late, f).break_start).toBe('2026-10-13T12:00:00.000Z');
+        expect(buildBatchItems([{ id: 'a', ...late }], { checkIn: '', checkOut: '', breakStart: '01:00' })[0].break_start).toBe('2026-10-13T12:00:00.000Z');
+        const day = { ...late, check_in: '2026-10-12T19:00:00Z' }; // 08:00
+        expect(buildCorrectionUpdates(day, { ...correctionFormFor(day), breakStart: '07:00' }).break_start).toBe('2026-10-12T18:00:00.000Z');
+    });
+
     it('closing a forgotten night shift: check-out typed, none before', () => {
         const open = { ...night, check_out: null };
         expect(buildCorrectionUpdates(open, { ...correctionFormFor(open), checkOut: '00:15' }).check_out).toBe('2026-10-13T11:15:00.000Z');
