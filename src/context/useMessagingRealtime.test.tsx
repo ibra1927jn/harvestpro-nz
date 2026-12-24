@@ -30,7 +30,7 @@ const SECRET = 'TEST Sione is sick, his pay is $612.40';
 
 const start = () => renderHook(() => useMessagingRealtime({
   setState: vi.fn(),
-  userIdRef: { current: 'me' },
+  userId: 'me',
   orchardIdRef: { current: 'o1' },
   chatGroupsRef: { current: [
     { id: 'c1', name: 'TEST Manager', isGroup: false },

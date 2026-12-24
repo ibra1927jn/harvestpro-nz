@@ -214,6 +214,32 @@ describe('MessagingContext', () => {
         });
     });
 
+    describe('signing in and out', () => {
+        it('nobody signed in: no live channel. It opens with the person and closes when they leave', async () => {
+            const { supabase } = await import('@/services/supabase');
+            const { result } = renderHook(() => useMessaging(), { wrapper });
+            expect(supabase.channel).not.toHaveBeenCalled();
+            act(() => result.current.setUserId('u1'));
+            expect(vi.mocked(supabase.channel).mock.calls.map(c => c[0])).toEqual(['my-chat-messages']);
+            act(() => result.current.setUserId(null));
+            expect(supabase.removeChannel).toHaveBeenCalledTimes(1);
+        });
+
+        it('what was left unsent goes on signing in, however long the entry screen was open', async () => {
+            vi.useFakeTimers();
+            try {
+                const { result } = renderHook(() => useMessaging(), { wrapper });
+                await act(() => vi.advanceTimersByTimeAsync(60_000));
+                expect(mocks.flush).not.toHaveBeenCalled();
+                act(() => result.current.setUserId('u1'));
+                await act(() => vi.advanceTimersByTimeAsync(3_000));
+                expect(mocks.flush).toHaveBeenCalledTimes(1);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+    });
+
     // ── sendMessage ──────────────────────────────────
     describe('sendMessage', () => {
         it('returns null when no userId set', async () => {
@@ -540,8 +566,8 @@ describe('MessagingContext', () => {
         const { supabase } = await import('@/services/supabase');
         const spread = vi.spyOn(Math, 'random').mockReturnValue(0);
         const { result } = renderHook(() => useMessaging(), { wrapper });
-        const channel = vi.mocked(supabase.channel).mock.results[0].value as { subscribe: ReturnType<typeof vi.fn> };
         act(() => { result.current.setUserId('u1'); result.current.setOrchardId('o1'); });
+        const channel = vi.mocked(supabase.channel).mock.results[0].value as { subscribe: ReturnType<typeof vi.fn> };
         const onStatus = channel.subscribe.mock.calls.map(c => c[0] as ((s: string) => void) | undefined).filter(Boolean);
         mocks.getBroadcasts.mockClear();
         await act(async () => { onStatus.forEach(s => { s?.('SUBSCRIBED'); s?.('CHANNEL_ERROR'); s?.('SUBSCRIBED'); }); await new Promise(r => setTimeout(r, 20)); });

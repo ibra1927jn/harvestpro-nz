@@ -49,9 +49,7 @@ const SyncContexts: React.FC = () => {
   const { setUserId, setOrchardId, refreshMessages } = useMessaging();
 
   useEffect(() => {
-    if (appUser?.id) {
-      setUserId(appUser.id);
-    }
+    setUserId(appUser?.id ?? null);
     if (orchardId) {
       setOrchardId(orchardId);
       // También tras el código 2FA: con aal1 la BD no daba los mensajes

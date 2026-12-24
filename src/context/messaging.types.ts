@@ -145,6 +145,6 @@ export interface MessagingContextType extends MessagingState {
     refreshMessages: () => Promise<void>;
     /** Set active orchard ID for filtering */
     setOrchardId: (id: string) => void;
-    /** Set current user ID for messaging context */
-    setUserId: (id: string) => void;
+    /** Set current user ID for messaging context (null: nobody signed in) */
+    setUserId: (id: string | null) => void;
 }

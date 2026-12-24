@@ -87,10 +87,12 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
   });
 
   const userIdRef = useRef<string | null>(null);
+  const [userId, setSignedIn] = useState<string | null>(null);
   const orchardIdRef = useRef<string | null>(null);
 
-  const setUserId = useCallback((id: string) => {
+  const setUserId = useCallback((id: string | null) => {
     userIdRef.current = id;
+    setSignedIn(id);
   }, []);
 
   const setOrchardId = useCallback((id: string) => {
@@ -475,7 +477,7 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
   // refs son estables — no necesita deps
   }, []);
 
-  useMessagingRealtime({ setState, userIdRef, orchardIdRef, chatGroupsRef, refresh: refreshMessages });
+  useMessagingRealtime({ setState, userId, orchardIdRef, chatGroupsRef, refresh: refreshMessages });
 
   // =============================================
   // CONTEXT VALUE
