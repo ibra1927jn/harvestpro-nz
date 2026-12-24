@@ -202,6 +202,16 @@ describe('DayClosureButton', () => {
         expect(mockLogAudit).not.toHaveBeenCalled();
     });
 
+    it('says why the day was not closed in plain words, not with the text of the database', async () => {
+        mockClose.mockRejectedValueOnce(new Error('new row violates row-level security policy for table "day_closures"'));
+        render(<DayClosureButton />);
+        await user.click(screen.getByRole('button'));
+        await confirmClosure();
+        const toast = await screen.findByTestId('toast');
+        expect(toast.textContent).toMatch(/Error closing day.*permission/);
+        expect(toast.textContent).not.toMatch(/row-level|day_closures/);
+    });
+
     it('the confirmation is a real dialog on the screen, with Cancel well apart from Confirm', async () => {
         const { container } = render(<DayClosureButton />);
         await user.click(screen.getByRole('button'));

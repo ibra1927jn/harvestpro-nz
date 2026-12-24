@@ -11,6 +11,7 @@ import ModalOverlay from '@/components/ui/ModalOverlay';
 import { useTranslation } from '@/i18n';
 import { formatNZD } from '@/utils/nzFormat';
 import { withBold } from '@/i18n/withBold';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { round2 } from '@/services/harvestMetrics/pay';
 
 interface ClosureConfirmModalProps {
@@ -182,7 +183,7 @@ export const DayClosureButton = () => {
 
             logger.error('Error closing day:', error);
             setToast({
-                message: t('close.failed', { error: error instanceof Error ? error.message : t('common.unknown_error') }),
+                message: t('close.failed', { error: serverErrorText(t, error) }),
                 type: 'error'
             });
         } finally {

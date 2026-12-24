@@ -17,10 +17,14 @@ const KNOWN: [RegExp, string][] = [
     [/(CHECK_OUT|BREAK)_BEFORE_CHECK_IN/, 'srverr.out_before_in'],
     [/PERSON_(LEFT|ARCHIVED)/, 'srverr.person_left'],
     [/CHECK_IN_CONFLICT/, 'srverr.elsewhere'],
+    [/TIME_OUT_OF_RANGE/, 'srverr.clock'],
+    [/TIME_IN_FUTURE/, 'tse.time_in_future'],
+    [/^Two-factor/, 'mfa.required_title'],
+    [/already exists$/, 'srverr.exists'],
     [/BREAK_(ALREADY_RECORDED|NOT_STARTED|NOT_RECORDED)|SHIFT_(CLOSED|CHANGED|NOT_FOUND)|_CHANGED:|conflict: record|modified since/i, 'srverr.changed'],
     [/QuotaExceeded/i, 'srverr.phone_full'],
     [/no orchard/i, 'logi.no_orchard'],
-    [/not allowed|no permission|insufficient permission|permission denied|row-level security|only rows the manager/i, 'srverr.not_allowed'],
+    [/not allowed|no permission|insufficient permission|permission denied|row-level security|only rows the manager|^only an admin/i, 'srverr.not_allowed'],
     [/failed to (fetch|send a request)|network|load failed|fetch failed|timed out|check your connection|^offline$/i, 'login.err.network'],
 ];
 

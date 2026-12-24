@@ -50,6 +50,11 @@ const SERVER = [
     'Request timed out',
     'QuotaExceededError',
     'Row assignment not saved — check your connection and try again',
+    'TIME_OUT_OF_RANGE: the phone time is too far from the server time. Check the phone clock and correct it in Timesheet.',
+    'TIME_IN_FUTURE: that time has not arrived yet.',
+    'Two-factor authentication required: verify your 2FA code and try again',
+    'Only an admin can activate or deactivate an admin',
+    'Bin B-9 already exists',
 ];
 
 describe('server errors in the language of the person', () => {
@@ -69,6 +74,16 @@ describe('server errors in the language of the person', () => {
         expect(serverErrorText(fr, { message: 'column z does not exist', code: '42703' })).toBe(fr('srverr.unknown'));
         expect(serverErrorText(fr, undefined)).toBe(fr('srverr.unknown'));
         expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).toContain('column z does not exist');
+    });
+
+    // Salían como «el servidor no lo ha aceptado, prueba otra vez»: repetir no arregla nada
+    it('keeps what the person has to do', () => {
+        const en = (message: string) => serverErrorText((k, p) => translate(k, p, 'en'), message);
+        expect(en('Bin B-9 already exists')).toMatch(/already exists/);
+        expect(en('TIME_OUT_OF_RANGE: the phone time is too far from the server time.')).toMatch(/clock.*Timesheet/);
+        expect(en('Two-factor authentication required: verify your 2FA code and try again')).toMatch(/two-factor/i);
+        // La misma frase vale para un bin, un contrato o un fichaje
+        expect(en('Conflict: record modified by another user (expected v1, got v2)')).not.toMatch(/shift/);
     });
 
     it('the list of failed changes also knows the roll call errors', () => {
