@@ -28,6 +28,13 @@ describe('scrubText', () => {
     expect(scrubValue({ access_token: 'x', apikey: 'y' })).toEqual({ access_token: REDACTED, apikey: REDACTED });
   });
 
+  it('quita el token de un enlace de invitación (sirve para darse de alta con ella)', () => {
+    const token = 'ab'.repeat(32);
+    expect(scrubText(`GET /login?invite=${token}&x=1`)).toBe('GET /login?invite=[redacted]&x=1');
+    expect(scrubText(`https://app.nz/login?invite=${token}`)).toBe('https://app.nz/login');
+    expect(scrubValue({ invite: token, data: { invite_token: token } })).toEqual({ invite: REDACTED, data: { invite_token: REDACTED } });
+  });
+
   it('quita teléfonos NZ', () => {
     for (const phone of ['021 555 0147', '0215550147', '+64 21 555 0147', '+6421 555 0147', '03-555-0147'])
       expect(scrubText(`call ${phone} now`)).toBe('call [redacted-phone] now');
