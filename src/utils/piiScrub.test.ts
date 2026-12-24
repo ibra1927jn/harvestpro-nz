@@ -17,6 +17,22 @@ describe('scrubText', () => {
     expect(scrubText('acct 01 0001 0000001 000')).toBe('acct [redacted-bank]');
   });
 
+  it('quita la @ codificada de las direcciones y todo lo que va tras ? o #', () => {
+    expect(scrubText('GET /login?invite=ana%40farm.nz')).not.toMatch(/ana|farm/);
+    expect(scrubText('at https://app.nz/login?a=Sione#b=1 (x)')).toBe('at https://app.nz/login (x)');
+  });
+
+  it('quita claves de sesión aunque no vayan en una dirección completa', () => {
+    expect(scrubText('refresh_token=RT-1&type=recovery')).toBe('refresh_token=[redacted]&type=recovery');
+    expect(scrubText('Bearer eyJhbGciOi.eyJzdWIiOi.abc-_1 rejected')).toBe('Bearer [redacted-token] rejected');
+    expect(scrubValue({ access_token: 'x', apikey: 'y' })).toEqual({ access_token: REDACTED, apikey: REDACTED });
+  });
+
+  it('quita teléfonos NZ', () => {
+    for (const phone of ['021 555 0147', '0215550147', '+64 21 555 0147', '+6421 555 0147', '03-555-0147'])
+      expect(scrubText(`call ${phone} now`)).toBe('call [redacted-phone] now');
+  });
+
   it('no rompe UUIDs, ficheros con hash ni números cortos', () => {
     const uuid = '12345678-1234-4abc-8def-123456789012';
     expect(scrubText(`row ${uuid}`)).toBe(`row ${uuid}`);

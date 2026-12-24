@@ -126,7 +126,7 @@ for (const locale of LOCALES) {
     // Barra inferior traducida y sin cortar
     await expect((await nav(page)).locator(`button[aria-label^="${t['nav.warehouse']}"]`)).toBeVisible();
 
-    await openTab(page, t['nav.runners']);
+    await openTab(page, t['nav.runners_now']);
     await checkScreen(page, test.info(), locale, 'runner-crew', ['runner.crew.title']);
 
     await openTab(page, t['nav.warehouse']);

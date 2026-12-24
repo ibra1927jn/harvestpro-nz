@@ -9,6 +9,7 @@ import { pickerCrudRepository } from '@/repositories/picker-crud.repository';
 import { syncService } from '@/services/sync.service';
 import type { PickerPayload } from '@/services/sync-processors/types';
 import { auditService } from '@/services/audit.service';
+import { BadgeTakenError } from '@/utils/badgeTakenError';
 import { logger } from '@/utils/logger';
 import { safeUUID } from '@/utils/uuid';
 import { Picker } from '@/types';
@@ -32,7 +33,7 @@ export const createCrewSlice: StateCreator<
         // también sin red (antes no se sabía hasta que el servidor lo rechazaba)
         const badge = (picker.picker_id ?? '').trim();
         const taken = badge ? get().crew.find(p => p.picker_id === badge) : undefined;
-        if (taken) throw new Error(`ID ${badge} is already used by ${taken.name}`);
+        if (taken) throw new BadgeTakenError(badge, taken.name);
 
         // 🔧 V20: Generate UUID on frontend (not Supabase) to prevent zombie picker race
         const stableId = safeUUID();

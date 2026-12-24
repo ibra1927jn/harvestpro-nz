@@ -5,6 +5,8 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AddPickerModal from './AddPickerModal';
+import { BadgeTakenError } from '@/utils/badgeTakenError';
+import { logger } from '@/utils/logger';
 
 // Mock dependencies
 vi.mock('../../context/AuthContext', () => ({
@@ -16,9 +18,8 @@ vi.mock('@/stores/useHarvestStore', () => ({
 vi.mock('@/utils/logger', () => ({
     logger: { debug: vi.fn(), error: vi.fn() },
 }));
-vi.mock('@/hooks/useToast', () => ({
-    useToast: () => ({ showToast: vi.fn() }),
-}));
+const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
+vi.mock('@/hooks/useToast', () => ({ useToast: () => toast }));
 vi.mock('@/components/ui/ModalOverlay', () => ({
     default: ({ children, onClose }: { children: React.ReactNode; onClose: () => void }) => (
         <div data-testid="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -129,6 +130,22 @@ describe('AddPickerModal', () => {
 
         fireEvent.click(screen.getByText('Add Picker to Team'));
         await waitFor(() => expect(onClose).toHaveBeenCalled());
+    });
+
+    // logger.error acaba en Sentry: el nombre de quien lleva el distintivo no puede ir ahí
+    it('badge already in use: says whose on screen, and the name never reaches the error log', async () => {
+        const taken = new BadgeTakenError('402', 'Sione Test');
+        expect(JSON.stringify([taken.message, String(taken.stack), { ...taken }])).not.toContain('Sione');
+        onAdd.mockRejectedValue(taken);
+        render(<AddPickerModal onClose={onClose} onAdd={onAdd} />);
+        fireEvent.change(screen.getByPlaceholderText("e.g. Liam O'Connor"), { target: { value: 'Test' } });
+        fireEvent.change(screen.getByPlaceholderText('e.g. 402'), { target: { value: '402' } });
+        fireEvent.change(screen.getByPlaceholderText('HN-402'), { target: { value: 'HN' } });
+        fireEvent.click(screen.getByText(/Safety Induction Completed/).closest('label')!.querySelector('input[type="checkbox"]')!);
+        fireEvent.click(screen.getByText('Add Picker to Team'));
+        await waitFor(() => expect(toast.showToast).toHaveBeenCalledWith(expect.stringMatching(/402.*Sione Test/), 'error'));
+        expect(logger.error).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
     });
 
     it('calls onClose when close button clicked', () => {

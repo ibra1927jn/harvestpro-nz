@@ -83,7 +83,7 @@ export const pickerService = {
         if (updates.picker_id) {
             const duplicate = await pickerCrudRepository.findDuplicate(updates.picker_id, pickerId);
             if (duplicate) {
-                throw new Error(`Picker ID ${updates.picker_id} is already assigned to ${duplicate.name}`);
+                throw new Error('This picker ID is already assigned to another person');
             }
         }
 

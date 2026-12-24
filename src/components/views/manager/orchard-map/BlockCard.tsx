@@ -92,15 +92,15 @@ const BlockCard: React.FC<BlockCardProps> = ({ block, stats, varieties, index, o
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 {[
                     { value: block.totalRows, label: t('orchardMap.block.rows') },
                     { value: stats.activePickers, label: t('orchardMap.block.pickers') },
                     { value: `🍒 ${stats.buckets}`, label: t('orchardMap.block.buckets') },
                 ].map(stat => (
-                    <div key={stat.label} className="bg-white/30 backdrop-blur-sm rounded-xl px-3 py-2 text-center">
+                    <div key={stat.label} className="bg-white/30 backdrop-blur-sm rounded-xl px-1 sm:px-3 py-2 text-center">
                         <div className="text-lg font-black dynamic-text-color">{stat.value}</div>
-                        <div className="text-[10px] font-semibold uppercase tracking-wider dynamic-text-color opacity-70">{stat.label}</div>
+                        <div className="text-[10px] font-semibold uppercase tracking-tight sm:tracking-wider dynamic-text-color opacity-70">{stat.label}</div>
                     </div>
                 ))}
             </div>

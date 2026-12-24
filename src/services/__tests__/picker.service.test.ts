@@ -239,7 +239,7 @@ describe('pickerService', () => {
 
             await expect(
                 pickerService.updatePicker('p-1', { picker_id: 'PK-DUPLICATE' })
-            ).rejects.toThrow('already assigned to Bob');
+            ).rejects.toThrow('already assigned to another person');
         });
 
         it('throws on update error', async () => {

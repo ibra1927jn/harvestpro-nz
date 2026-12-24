@@ -1,6 +1,6 @@
 import { nowNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
-import { scrubProperties } from '@/utils/piiScrub';
+import { scrubProperties, scrubValue } from '@/utils/piiScrub';
 
 /**
  * PostHog diferido: posthog-js solo se descarga en initPostHog() (tras la primera
@@ -15,9 +15,16 @@ let posthogLoading: Promise<void> | null = null;
 const pending: PendingCall[] = [];
 export const MAX_PENDING_ANALYTICS_CALLS = 100;
 
-/** Analítica activa en este build (hay clave y no es desarrollo). */
+/**
+ * Analítica activa en este build: hay clave, no es desarrollo y se ha encendido a
+ * propósito (VITE_ENABLE_ANALYTICS=true; antes ese interruptor no hacía nada).
+ */
 export function isAnalyticsEnabled(): boolean {
-  return import.meta.env.MODE !== 'development' && Boolean(import.meta.env.VITE_POSTHOG_KEY);
+  return (
+    import.meta.env.MODE !== 'development' &&
+    import.meta.env.VITE_ENABLE_ANALYTICS === 'true' &&
+    Boolean(import.meta.env.VITE_POSTHOG_KEY)
+  );
 }
 
 function withPostHog(call: PendingCall): void {
@@ -60,9 +67,9 @@ export async function initPostHog() {
   const apiKey = import.meta.env.VITE_POSTHOG_KEY;
   const host = import.meta.env.VITE_POSTHOG_HOST || 'https://app.posthog.com';
 
-  if (!apiKey) {
+  if (!apiKey || !isAnalyticsEnabled()) {
     pending.length = 0;
-    logger.warn('⚠️ VITE_POSTHOG_KEY not configured. Analytics will not track events.');
+    logger.warn('⚠️ Analytics off (VITE_ENABLE_ANALYTICS or VITE_POSTHOG_KEY not set).');
     return;
   }
 
@@ -76,6 +83,20 @@ export async function initPostHog() {
           autocapture: false,
           capture_pageview: true,
           capture_pageleave: true,
+          // La app no usa feature flags, y esa petición lleva la dirección sin limpiar
+          advanced_disable_flags: true,
+          // PostHog añade solo la dirección de la página ($current_url, $initial_…)
+          before_send: event => {
+            if (!event) return event;
+            // token es la clave del proyecto en PostHog, no la sesión de nadie
+            event.properties = {
+              ...(scrubValue(event.properties) as typeof event.properties),
+              token: event.properties.token,
+            };
+            if (event.$set) event.$set = scrubValue(event.$set) as typeof event.$set;
+            if (event.$set_once) event.$set_once = scrubValue(event.$set_once) as typeof event.$set_once;
+            return event;
+          },
           loaded: ph => {
             if (import.meta.env.MODE === 'development') {
               ph.opt_out_capturing();

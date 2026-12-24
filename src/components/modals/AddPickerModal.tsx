@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { logger } from '@/utils/logger';
+import { BadgeTakenError } from '@/utils/badgeTakenError';
 import { useToast } from '@/hooks/useToast';
 import Toast from '@/components/ui/Toast';
 import ModalOverlay from '@/components/ui/ModalOverlay';
@@ -89,6 +90,10 @@ const AddPickerModal: React.FC<AddPickerModalProps> = ({ onClose, onAdd }) => {
             await onAdd(newPicker);
             onClose();
         } catch (error: unknown) {
+            if (error instanceof BadgeTakenError) {
+                showToast(t('addPicker.badge_taken', { badge: error.badge, name: error.holder }), 'error');
+                return;
+            }
             const errorMessage = error instanceof Error ? error.message : t('common.unknown_error');
             logger.error('Error adding picker:', error);
             showToast(t('addPicker.failed', { error: errorMessage }), 'error');

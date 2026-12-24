@@ -5,12 +5,21 @@
  * trabajador no pueden salir hacia un servicio de monitorización. Se borran:
  *  - por clave (email, ird_number, bank_account, picker_id, nombres...), y
  *  - por patrón dentro de cualquier texto (mensajes de error, URLs, breadcrumbs).
+ * También las claves de sesión: el enlace de «cambiar contraseña» las lleva en la
+ * dirección, y con ellas cualquiera entra como esa persona.
  * Se prefiere borrar de más a dejar escapar un dato.
  */
 
 export const REDACTED = '[redacted]';
 
-const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+// %40 es la @ dentro de una dirección web (/login?invite=ana%40farm.nz)
+const EMAIL_RE = /[A-Za-z0-9._%+-]+?(?:@|%40)[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gi;
+// De una dirección web solo sale la ruta: lo que va tras ? o # puede llevar de todo
+const URL_TAIL_RE = /(\b[a-z]+:\/\/[^\s?#"'<>]+)[?#][^\s"'<>)]*/gi;
+const TOKEN_PARAM_RE = /\b(access_token|refresh_token|provider_token|token_hash|token|apikey)=[^&\s"'#]+/gi;
+const JWT_RE = /\beyJ[\w-]+\.[\w-]+(?:\.[\w-]*)?/g;
+// Teléfono NZ: 021 555 0147, +64 21 555 0147, 03-555-0147
+const NZ_PHONE_RE = /(^|[^\w+-])(?:\+64[- ]?|0)(?:2\d|[34679])[- ]?\d{3}[- ]?\d{3,5}(?![\w-])/g;
 // Cuenta bancaria NZ: banco-sucursal-cuenta-sufijo, p. ej. 12-3456-7890123-00 (o con espacios)
 // (Sin lookbehind: Safari < 16.4 no lo entiende y el módulo no cargaría; el borde
 // izquierdo va en el grupo 1 y se repone al sustituir.)
@@ -44,17 +53,26 @@ const PII_KEYS = new Set([
   'dob',
   'picker_id',
   'password',
+  'access_token',
+  'refresh_token',
+  'token',
+  'authorization',
+  'apikey',
 ]);
 
 export function isPiiKey(key: string): boolean {
   return PII_KEYS.has(key.toLowerCase());
 }
 
-/** Quita emails, cuentas bancarias NZ e IRD de un texto. */
+/** Quita claves de sesión, emails, teléfonos, cuentas bancarias NZ e IRD de un texto. */
 export function scrubText(text: string): string {
   return text
+    .replace(URL_TAIL_RE, '$1')
+    .replace(TOKEN_PARAM_RE, '$1=[redacted]')
+    .replace(JWT_RE, '[redacted-token]')
     .replace(EMAIL_RE, '[redacted-email]')
     .replace(NZ_BANK_RE, '$1[redacted-bank]')
+    .replace(NZ_PHONE_RE, '$1[redacted-phone]')
     .replace(IRD_RE, '$1[redacted-ird]');
 }
 

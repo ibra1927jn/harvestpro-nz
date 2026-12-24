@@ -104,6 +104,7 @@ describe('cola de PostHog diferido', () => {
   it('con clave encola antes de init y envía al inicializar', async () => {
     vi.resetModules();
     vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test');
+    vi.stubEnv('VITE_ENABLE_ANALYTICS', 'true');
     const ph = (await import('posthog-js')).default;
     vi.mocked(ph.capture).mockClear();
     const m = await import('./analytics');
@@ -133,8 +134,46 @@ describe('cola de PostHog diferido', () => {
 });
 
 describe('datos personales (NZ Privacy Act)', () => {
+  it('limpia la dirección que PostHog añade solo, sin tocar la clave del proyecto', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_ENABLE_ANALYTICS', 'true');
+    vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test');
+    const ph = (await import('posthog-js')).default;
+    vi.mocked(ph.init).mockClear();
+    const m = await import('./analytics');
+    await m.initPostHog();
+    const beforeSend = vi.mocked(ph.init).mock.calls[0][1]?.before_send as (e: object) => object;
+    const url = 'https://app.example.nz/login?invite=sione%40example.nz';
+    const out = beforeSend({
+      event: '$pageview',
+      properties: { token: 'phc_test', $current_url: url },
+      $set_once: { $initial_current_url: url },
+    });
+    expect(out).toEqual({
+      event: '$pageview',
+      properties: { token: 'phc_test', $current_url: 'https://app.example.nz/login' },
+      $set_once: { $initial_current_url: 'https://app.example.nz/login' },
+    });
+    vi.unstubAllEnvs();
+  });
+
+  it('con clave pero sin encenderla (VITE_ENABLE_ANALYTICS) no sale nada', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_ENABLE_ANALYTICS', 'false');
+    vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test');
+    const ph = (await import('posthog-js')).default;
+    vi.mocked(ph.init).mockClear();
+    const m = await import('./analytics');
+    m.analytics.trackLogin('runner');
+    await m.initPostHog();
+    expect(ph.init).not.toHaveBeenCalled();
+    expect(m.pendingAnalyticsCalls()).toBe(0);
+    vi.unstubAllEnvs();
+  });
+
   it('no manda email, picker_id ni IRD a PostHog', async () => {
     vi.resetModules();
+    vi.stubEnv('VITE_ENABLE_ANALYTICS', 'true');
     vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test');
     const ph = (await import('posthog-js')).default;
     vi.mocked(ph.capture).mockClear();

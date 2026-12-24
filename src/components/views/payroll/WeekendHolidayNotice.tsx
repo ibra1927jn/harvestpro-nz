@@ -13,7 +13,7 @@ export const WeekendHolidayNotice: React.FC<{ start: string; end: string }> = ({
     const holidays = weekendHolidaysIn(start, end);
     if (holidays.length === 0) return null;
     return (
-        <div role="note" data-testid="weekend-holiday-notice" className="mb-4 rounded-2xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-sm text-indigo-900">
+        <div role="note" data-testid="moved-holiday-notice" className="mb-4 rounded-2xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-sm text-indigo-900">
             {holidays.map(h => (
                 <p key={h.actual} className="font-semibold">
                     {t('pay.weekend_holiday', { actual: formatNZDate(h.actual, 'weekdayShort'), observed: formatNZDate(h.observed, 'weekdayShort') })}

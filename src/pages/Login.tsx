@@ -55,6 +55,12 @@ const Login: React.FC = () => {
   const [shakeKey, setShakeKey] = useState(0);
   const [tabKey, setTabKey] = useState(0);
 
+  // El email ya está en el formulario: fuera de la dirección, que la copian el
+  // historial del navegador y las herramientas de errores
+  useEffect(() => {
+    if (inviteEmail) window.history.replaceState(window.history.state, '', window.location.pathname);
+  }, [inviteEmail]);
+
   useEffect(() => {
     if (isAuthenticated && currentRole) {
       navigate(DASHBOARD_ROUTES[currentRole], { replace: true });

@@ -86,6 +86,15 @@ interface SentryEventLike {
   tags?: unknown;
   request?: { cookies?: unknown; url?: string; query_string?: unknown; data?: unknown; headers?: unknown };
   user?: { id?: string | number; role?: unknown } & Record<string, unknown>;
+  /** Trazas de velocidad: cada paso lleva direcciones enteras */
+  spans?: SentrySpanLike[];
+  /** Grabaciones: páginas por las que pasó */
+  urls?: string[];
+}
+
+interface SentrySpanLike {
+  description?: string;
+  data?: unknown;
 }
 
 interface SentryBreadcrumbLike {
@@ -103,6 +112,13 @@ export function scrubSentryBreadcrumb<T extends SentryBreadcrumbLike>(breadcrumb
   return breadcrumb;
 }
 
+/** Lo mismo para un paso de una traza (dirección cargada, script que tardó…). */
+export function scrubSentrySpan<T extends SentrySpanLike>(span: T): T {
+  if (typeof span.description === 'string') span.description = scrubText(span.description);
+  if (span.data !== undefined) span.data = scrubValue(span.data);
+  return span;
+}
+
 /**
  * NZ Privacy Act: ningún evento sale hacia Sentry con email, IRD, cuenta bancaria
  * o ids de picker. Se limpian mensaje, excepciones, breadcrumbs, extra, contextos,
@@ -116,6 +132,8 @@ export function scrubSentryEvent<T extends SentryEventLike>(event: T): T {
     if (typeof ex.value === 'string') ex.value = scrubText(ex.value);
   }
   for (const b of event.breadcrumbs ?? []) scrubSentryBreadcrumb(b);
+  for (const span of event.spans ?? []) scrubSentrySpan(span);
+  if (event.urls) event.urls = event.urls.map(scrubText);
   if (event.extra !== undefined) event.extra = scrubValue(event.extra);
   if (event.contexts !== undefined) event.contexts = scrubValue(event.contexts);
   if (event.tags !== undefined) event.tags = scrubValue(event.tags);
@@ -176,6 +194,9 @@ async function loadAndInit(): Promise<void> {
       if (event.contexts?.storage) delete event.contexts.storage;
       return scrubSentryEvent(event);
     },
+    beforeSendSpan(span) {
+      return scrubSentrySpan(span);
+    },
     beforeBreadcrumb(breadcrumb) {
       return scrubSentryBreadcrumb(breadcrumb);
     },
@@ -190,6 +211,9 @@ async function loadAndInit(): Promise<void> {
       'User not found',
     ],
   });
+  // beforeSend solo ve los errores: las trazas y las grabaciones salían sin limpiar,
+  // con la sesión entera si la app se abrió desde el enlace de cambiar contraseña
+  S.addEventProcessor(event => scrubSentryEvent(event));
   Sentry = S;
   removeEarlyErrorCapture();
   // Reenviar lo que se acumuló antes de cargar el SDK (errores de arranque incluidos)

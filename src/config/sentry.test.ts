@@ -15,6 +15,7 @@ const sdk = vi.hoisted(() => ({
   setContext: vi.fn(),
   captureException: vi.fn(),
   addBreadcrumb: vi.fn(),
+  addEventProcessor: vi.fn(),
 }));
 
 vi.mock('@sentry/react', () => {
@@ -25,6 +26,7 @@ vi.mock('@sentry/react', () => {
     setContext: sdk.setContext,
     captureException: sdk.captureException,
     addBreadcrumb: sdk.addBreadcrumb,
+    addEventProcessor: sdk.addEventProcessor,
     browserTracingIntegration: vi.fn(() => ({})),
     replayIntegration: vi.fn(() => ({})),
   };
@@ -199,6 +201,24 @@ describe('datos personales (NZ Privacy Act)', () => {
       expect(json).not.toContain(secreto);
     }
     expect(out?.user).toEqual({ id: 'u1' });
+  });
+
+  // Trazas y grabaciones no pasan por beforeSend: con el enlace de cambiar la
+  // contraseña salía la sesión entera, 9 veces en un solo envío (24 dic 2026)
+  it('las trazas y las grabaciones salen sin la sesión ni el email de la dirección', async () => {
+    const link =
+      'https://app.example.nz/login?invite=sione%40example.nz#access_token=eyJhbGciOi.eyJzdWIiOi.SIGSECRET&refresh_token=RT-SECRET&type=recovery';
+    const options = (await initOptions()) as unknown as { beforeSendSpan: (s: object) => object };
+    const processor = sdk.addEventProcessor.mock.calls[0][0] as (e: object) => object;
+    const span = () => ({ description: link, data: { 'code.filepath': link, 'browser.script.invoker': `load ${link}` } });
+    const sent = [
+      processor({ type: 'transaction', transaction: '/login', request: { url: link }, contexts: { trace: { data: { url: link } } }, spans: [span()] }),
+      processor({ type: 'replay_event', urls: [link] }),
+      options.beforeSendSpan(span()),
+    ];
+    const json = JSON.stringify(sent);
+    for (const secret of ['SIGSECRET', 'RT-SECRET', 'sione']) expect(json).not.toContain(secret);
+    expect(json).toContain('https://app.example.nz/login');
   });
 
   it('beforeBreadcrumb limpia mensaje y datos', async () => {
