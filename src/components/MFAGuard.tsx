@@ -15,6 +15,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useMFA } from '../hooks/useMFA';
 import { supabase } from '../services/supabase';
+import { isTokenExpired, readStoredSession } from '../services/storedSession';
 import { notificationService } from '../services/notification.service';
 import { useTranslation } from '@/i18n';
 import { mfaRequiredFor } from '@/config/mfa';
@@ -55,6 +56,16 @@ export function MFAGuard({ children }: MFAGuardProps) {
     }
     setState({ kind: 'checking' });
     try {
+      // App abierta sin señal con el token caducado: supabase-js espera a renovarlo
+      // y contesta con error; el nivel lo dice el token guardado
+      const stored = readStoredSession();
+      if (stored && isTokenExpired(stored)) {
+        if (stored.claims.aal === 'aal2') {
+          setState({ kind: 'ok' });
+          return;
+        }
+        if (!navigator.onLine) throw new Error('No signal to ask for the 2FA code');
+      }
       // Se lee del token de sesión local: funciona sin conexión
       const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (error) throw error;
@@ -80,6 +91,14 @@ export function MFAGuard({ children }: MFAGuardProps) {
   useEffect(() => {
     void evaluate();
   }, [evaluate]);
+
+  // Vuelve la señal con la comprobación fallida: se repite sola
+  useEffect(() => {
+    if (state.kind !== 'error') return;
+    const retry = () => void evaluate();
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [state.kind, evaluate]);
 
   // Recién verificado: ahora el servidor ya deja registrar este dispositivo para
   // los avisos (el intento de AuthContext al entrar llegó antes que el código)

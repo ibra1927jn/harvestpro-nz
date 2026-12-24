@@ -101,6 +101,19 @@ describe('wipeLocalData', () => {
 });
 
 describe('teardownSession', () => {
+  it('sin señal no se queda esperando a que supabase-js renueve el token', async () => {
+    vi.useFakeTimers();
+    try {
+      h.signOut.mockReturnValueOnce(new Promise(() => undefined));
+      let done = false;
+      void teardownSession(undefined).then(() => { done = true; });
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(done).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('cierra solo la sesión de este dispositivo (scope local) tras cerrar los canales', async () => {
     await teardownSession(undefined);
     expect(h.signOut).toHaveBeenCalledWith({ scope: 'local' });

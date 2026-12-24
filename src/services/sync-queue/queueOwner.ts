@@ -4,6 +4,7 @@
  * fichajes a nombre de otro, o rechazados por no ser de su equipo.
  */
 import { supabase } from '../supabase';
+import { isTokenExpired, readStoredSession } from '../storedSession';
 import { MFA_ENFORCED, mfaRequiredFor } from '@/config/mfa';
 import type { QueuedSyncItem } from '../db';
 
@@ -30,6 +31,15 @@ export async function sessionUserId(): Promise<string | null | undefined> {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * La persona sigue dentro, pero su token caducó y aún no se ha podido renovar
+ * (app reabierta sin señal): nada llegaría, así que se espera sin gastar reintentos.
+ */
+export async function isWaitingForToken(): Promise<boolean> {
+  const stored = readStoredSession();
+  return !!stored && isTokenExpired(stored) && !(await sessionUserId());
 }
 
 /** ¿Es de otra persona? Espera en el móvil hasta que vuelva a entrar */

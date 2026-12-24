@@ -88,12 +88,12 @@ describe('sign-out with bucket scans that were not uploaded (sync_queue empty)',
   });
 
   it('a session lost by itself keeps the scans and asks to sign in again', async () => {
-    h.refresh.mockResolvedValue({ data: { session: null } });
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await signedInWithBuckets(3);
     await act(async () => { await h.onChange?.('SIGNED_OUT', null); });
-    expect(h.refresh).toHaveBeenCalledOnce();
-    expect(auth.needsReAuth).toBe(true);
+    // No se intenta renovar: SIGNED_OUT llega cuando la sesión ya no está guardada
+    await waitFor(() => expect(auth.needsReAuth).toBe(true));
+    expect(h.refresh).not.toHaveBeenCalled();
     expect(confirm).not.toHaveBeenCalled();
     expect(await bucketsOnPhone()).toBe(3);
   });

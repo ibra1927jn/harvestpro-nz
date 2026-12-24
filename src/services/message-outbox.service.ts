@@ -111,8 +111,9 @@ export const messageOutbox = {
         try {
             const pending = await db.message_queue.where('synced').equals(0).toArray();
             if (pending.length === 0) return 0;
-            // Solo lo de quien ha entrado, y con su 2FA puesto si su rol lo pide: el
-            // servidor rechaza el resto y un rechazo lo dejaba como «no enviado»
+            // Solo lo de quien ha entrado (null: sin sesión o con el token por renovar)
+            // y con su 2FA puesto si su rol lo pide: el servidor rechaza el resto y un
+            // rechazo lo dejaba como «no enviado»
             const userId = await sessionUserId();
             const rows = pending.filter(m => !isHeldForOwner({ owner_id: m.sender_id }, userId));
             if (rows.length === 0 || (await isWaitingFor2FA())) return 0;

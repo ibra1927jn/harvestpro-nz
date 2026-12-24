@@ -11,6 +11,7 @@ import { getConfig } from './config.service';
 import { AUTH_KEY_PREFIX, resolveAuthTabId } from './authStorageKey';
 import { pushAwareFetch } from './pushKick';
 import { fetchWithTimeout } from './fetchTimeout';
+import { holdWithoutToken, patientGetSession } from './sessionGate';
 
 // Get configuration (will throw in production if env vars missing)
 const config = getConfig();
@@ -41,11 +42,17 @@ export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON
   // Tras escribir un evento que avisa a otros, despierta send-push (pushKick.ts)
   global: {
     // y corta lo que se quede colgado (fetchTimeout.ts)
-    fetch: fetchWithTimeout(
-      pushAwareFetch(() => supabase.functions.invoke('send-push', { body: { action: 'flush' } }))
+    fetch: holdWithoutToken(
+      fetchWithTimeout(
+        pushAwareFetch(() => supabase.functions.invoke('send-push', { body: { action: 'flush' } }))
+      ),
+      SUPABASE_ANON_KEY
     ),
   },
 });
+
+// Con el token caducado y sin señal, preguntar por la sesión no espera a la red (sessionGate.ts)
+supabase.auth.getSession = patientGetSession(supabase.auth.getSession.bind(supabase.auth));
 
 // Export URL and KEY in case they're needed elsewhere
 export { SUPABASE_URL, SUPABASE_ANON_KEY };

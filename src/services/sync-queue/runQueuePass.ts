@@ -14,7 +14,7 @@ import { maxRetriesFor } from './categorizeError';
 import type { SyncErrorCategory } from './categorizeError';
 import { isSyncRejected } from './rejectedError';
 import { orderGroupOf } from './orderGroup';
-import { isHeldForOwner, isMissing2FA, isWaitingFor2FA, sessionUserId } from './queueOwner';
+import { isHeldForOwner, isMissing2FA, isWaitingFor2FA, isWaitingForToken, sessionUserId } from './queueOwner';
 
 /** Lo que la pasada usa del servicio (por `this`, para que se pueda espiar/sustituir) */
 export interface QueuePassDeps {
@@ -119,7 +119,7 @@ async function handleFailure(
 export async function runQueuePass(deps: QueuePassDeps): Promise<void> {
   const syncStartTime = Date.now(); // M-3: hora real de inicio para analytics
   const pending = await deps.getQueue();
-  if (pending.length === 0) return;
+  if (pending.length === 0 || (await isWaitingForToken())) return;
   // Lo que dejó otra persona en este móvil espera a que vuelva a entrar
   const userId = pending.some(i => i.owner_id) ? await sessionUserId() : undefined;
   const queue = pending.filter(i => !isHeldForOwner(i, userId));

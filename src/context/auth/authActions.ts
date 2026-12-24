@@ -100,8 +100,12 @@ export async function teardownSession(userId: string | undefined): Promise<void>
   // (authStorageKey.ts) y 'global' cerraría también los otros móviles de la persona,
   // que pueden tener fichajes o cubetas sin subir y quedarse sin poder entrar sin
   // cobertura; MFAGuard además llama a signOut al cancelar el 2FA. Lo que queda en
-  // ESTE dispositivo lo borra wipeLocalData.
-  await supabase.auth.signOut({ scope: 'local' });
+  // ESTE dispositivo lo borra wipeLocalData. Sin señal y con el token caducado,
+  // supabase-js espera a renovarlo antes de cerrar: 5 s y se borra igual.
+  await Promise.race([
+    supabase.auth.signOut({ scope: 'local' }),
+    new Promise(resolve => setTimeout(resolve, 5000)),
+  ]);
 }
 
 /**

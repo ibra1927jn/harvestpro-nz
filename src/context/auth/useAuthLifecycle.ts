@@ -8,7 +8,9 @@ import { useEffect, type MutableRefObject } from 'react';
 import { logger } from '@/utils/logger';
 import { supabase } from '@/services/supabase';
 import { countUnsentWork } from '@/services/pendingWork.service';
-import { tokenClaims } from '@/services/storedSession';
+import { syncService } from '@/services/sync.service';
+import { messageOutbox } from '@/services/message-outbox.service';
+import { isTokenExpired, readStoredSession, tokenClaims } from '@/services/storedSession';
 import type { AuthState } from '../auth.types';
 import { decideAuthChange } from './authLogic';
 
@@ -17,7 +19,7 @@ interface AuthLifecycleDeps {
   isAuthenticatedRef: MutableRefObject<boolean>;
   /** Ref a true mientras la persona está cerrando sesión (signOut también emite SIGNED_OUT) */
   isSigningOutRef: MutableRefObject<boolean>;
-  loadUserData: (userId: string) => Promise<unknown>;
+  loadUserData: (userId: string, options?: { fromDevice?: boolean }) => Promise<unknown>;
   signOut: () => Promise<boolean>;
   updateAuthState: (updates: Partial<AuthState>) => void;
   /** Apunta con qué sesión del servidor se está (no hace nada si es la misma) */
@@ -39,16 +41,48 @@ async function handleSessionLost(deps: AuthLifecycleDeps): Promise<void> {
   deps.updateAuthState({ needsReAuth: true });
 }
 
+/** Con señal mala, cuánto se espera a renovar el token antes de abrir con lo guardado */
+const RENEW_WAIT_MS = 3000;
+
+/**
+ * Sesión guardada al arrancar. Con el token caducado (dura 1 h) y sin señal,
+ * supabase-js contesta «no hay sesión» tras 30 s: la pantalla se quedaba cargando
+ * o pedía una contraseña que sin señal no sirve. Se abre con la sesión y el perfil
+ * que hay en el móvil (hasta 7 días); nada se envía hasta renovar el token.
+ */
+async function openStoredSession(deps: AuthLifecycleDeps): Promise<void> {
+  const stored = readStoredSession();
+  const fromServer = supabase.auth
+    .getSession()
+    .then(({ data }) => data.session)
+    .catch(() => null);
+  const session = await (stored && isTokenExpired(stored)
+    ? Promise.race([
+        fromServer,
+        new Promise<null>(resolve => setTimeout(() => resolve(null), RENEW_WAIT_MS)),
+      ])
+    : fromServer);
+  if (session?.user) {
+    deps.updateAuthState({ user: session.user });
+    await deps.loadUserData(session.user.id);
+    return;
+  }
+  // Si el servidor hubiera rechazado la sesión, ya no estaría guardada
+  const kept = readStoredSession();
+  if (!kept) {
+    deps.updateAuthState({ isLoading: false });
+    return;
+  }
+  logger.warn('[Auth] No signal to renew the session — opening with what is on this device');
+  if (kept.claims.session_id) deps.noteSession(kept.claims.session_id);
+  deps.updateAuthState({ user: kept.user });
+  await deps.loadUserData(kept.user.id, { fromDevice: true });
+}
+
 export function useAuthLifecycle(deps: AuthLifecycleDeps): void {
   useEffect(() => {
     // 1. Sesión guardada al arrancar
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        deps.loadUserData(session.user.id);
-      } else {
-        deps.updateAuthState({ isLoading: false });
-      }
-    });
+    void openStoredSession(deps);
 
     // 2. Cambios de sesión. El callback es síncrono a propósito: supabase-js lo
     // espera con su cerrojo cogido, así que un await de supabase.auth aquí dentro
@@ -66,6 +100,12 @@ export function useAuthLifecycle(deps: AuthLifecycleDeps): void {
       );
       if (event === 'TOKEN_REFRESHED') {
         logger.info('[Auth] Token refreshed silently in background');
+        // Pudo caducar sin señal: lo que esperaba un token válido ya puede salir
+        setTimeout(() => {
+          Promise.all([syncService.processQueue(), messageOutbox.flush()]).catch(e =>
+            logger.warn('[Auth] Could not send what was waiting for the new token:', e)
+          );
+        }, 0);
       }
       // Entrar otra vez (caja de sesión perdida) abre una sesión nueva solo con
       // contraseña: MFAGuard vuelve a pedir el código cuando esto cambia
