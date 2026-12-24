@@ -57,6 +57,9 @@ export const createOrchardMapSlice: StateCreator<
     fetchBlocks: async (orchardId: string) => {
         // Contestado con la copia del móvil tampoco es «leído»: al volver la señal se pide otra vez
         const done = (ok: boolean, read: Partial<OrchardMapSlice> = {}) => {
+            // Con red lenta, la respuesta del huerto anterior llega cuando ya se está en otro
+            const here = get().orchard?.id;
+            if (here && here !== orchardId) return;
             markLoad(set, ok, 'blocks');
             set({ ...read, blocksStatus: get().loadState.blocks === 'ok' ? 'ok' : 'failed' });
         };

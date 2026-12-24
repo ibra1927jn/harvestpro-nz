@@ -101,6 +101,51 @@ describe('between the load and the live channel', () => {
   });
 });
 
+describe('what changed while the phone was locked', () => {
+  const settings = { piece_rate: 7, piece_rates: [], min_wage_rate: 23.95, shift_start_time: '07:00' };
+  const unlock = async () => {
+    const done = fetchOrchardData(useHarvestStore.getState, set, undefined, { catchUp: true });
+    await vi.advanceTimersByTimeAsync(5000);
+    await done;
+  };
+  beforeEach(() => { useHarvestStore.setState({ settings: settings as never }); });
+
+  it('the price and the settings of today are the new ones', async () => {
+    vi.spyOn(storeSyncRepository, 'getSettings').mockResolvedValue({ ...settings, piece_rate: 8, shift_start_time: '06:30' } as never);
+    await unlock();
+    expect(useHarvestStore.getState().settings).toMatchObject({ piece_rate: 8, shift_start_time: '06:30' });
+  });
+
+  it('with nothing changed the settings are not touched (a manager may be typing in them)', async () => {
+    const before = useHarvestStore.getState().settings;
+    vi.spyOn(storeSyncRepository, 'getSettings').mockResolvedValue({ ...settings } as never);
+    await unlock();
+    expect(useHarvestStore.getState().settings).toBe(before);
+  });
+
+  it('if they cannot be read the last known ones stay; without the prices of today, the known prices', async () => {
+    const read = vi.spyOn(storeSyncRepository, 'getSettings').mockRejectedValue(new Error('offline'));
+    await unlock();
+    expect(useHarvestStore.getState().settings).toEqual(settings);
+    read.mockResolvedValue({ ...settings, piece_rate: 6.5, piece_rates: null, min_wage_rate: 24 } as never);
+    useHarvestStore.setState({ settings: { ...settings, piece_rates: [{ orchardId: 'o1', variety: null, effectiveDate: '2026-04-01', pieceRate: 7 }] } as never });
+    await unlock();
+    expect(useHarvestStore.getState().settings).toMatchObject({ piece_rate: 7, min_wage_rate: 24, piece_rates: [{ pieceRate: 7 }] });
+  });
+
+  it('what the manager saves meanwhile is not undone by the answer', async () => {
+    let reply: (v: unknown) => void = () => undefined;
+    vi.spyOn(storeSyncRepository, 'getSettings').mockReturnValue(new Promise(r => { reply = r; }) as never);
+    const done = fetchOrchardData(useHarvestStore.getState, set, undefined, { catchUp: true });
+    await vi.advanceTimersByTimeAsync(10);
+    useHarvestStore.setState({ settings: { ...settings, piece_rate: 9 } as never });
+    reply({ ...settings, piece_rate: 8 });
+    await vi.advanceTimersByTimeAsync(5000);
+    await done;
+    expect(useHarvestStore.getState().settings).toMatchObject({ piece_rate: 9 });
+  });
+});
+
 describe('phone or PC with the clock ahead', () => {
   it('asks from the time of the server: from its own, what the others sent never came in', async () => {
     // Una hora adelantado: el token dice las 02:00 + 1 h y aquí se guardó una hora más tarde
