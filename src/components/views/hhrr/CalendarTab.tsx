@@ -167,7 +167,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
     };
 
     const title = view === 'month'
-        ? formatNZDate(firstOfMonth(monthOf(cursor)), 'monthYear')
+        ? formatNZDate(firstOfMonth(monthOf(cursor)), 'monthYear', locale)
         : `${formatNZDate(range.from, 'dayMonth', locale)} – ${formatNZDate(range.to, 'medium', locale)}`;
 
     return (

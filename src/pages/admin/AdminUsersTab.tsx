@@ -125,7 +125,7 @@ const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                                     </p>
                                     <p className="text-xs text-text-secondary truncate">{user.email}</p>
                                 </div>
-                                <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${roleInfo.color}`}>
+                                <span className={`hidden sm:inline px-2 py-0.5 rounded-full text-xs font-medium ${roleInfo.color}`}>
                                     {roleInfo.label}
                                 </span>
                                 <div className="flex items-center gap-1 ml-auto">
@@ -158,7 +158,7 @@ const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                                         onChange={(e) => askRole(user, e.target.value)}
                                         title={t('admin.change_role', { name: user.full_name ?? '' })}
                                         aria-label={t('admin.change_role', { name: user.full_name ?? '' })}
-                                        className="text-xs border border-border-light rounded-md px-1.5 py-1 min-h-11 sm:min-h-0 bg-background-light"
+                                        className="text-xs border border-border-light rounded-md pl-2 pr-8 py-1 min-h-11 sm:min-h-0 bg-background-light"
                                     >
                                         {ROLE_ORDER.map(r => <option key={r} value={r}>{roleLabel(t, r)}</option>)}
                                     </select>
