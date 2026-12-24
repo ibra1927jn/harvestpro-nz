@@ -3,7 +3,8 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@/test-utils';
+import { act, render, screen, fireEvent } from '@/test-utils';
+import { useHarvestStore } from '@/stores/useHarvestStore';
 
 const mockHandleChange = vi.fn();
 const mockHandleSave = vi.fn();
@@ -213,6 +214,19 @@ describe('SettingsView', () => {
         expect(screen.queryByRole('combobox', { name: /orchard/i })).toBeNull();
         // El registro de auditoría sigue a la vista como «siempre activo»
         expect(screen.getByText('Audit Trail Logging')).toBeTruthy();
+    });
+
+    it('says what is logged (the tables with an audit trigger), not «all actions»', () => {
+        render(<SettingsView />);
+        expect(screen.queryByText(/All actions/)).toBeNull();
+        expect(screen.getByText('Changes to people, attendance, prices, settings and day closures are logged')).toBeTruthy();
+    });
+
+    it('settings that could not be read say so', () => {
+        act(() => useHarvestStore.setState({ dataStatus: 'failed' }));
+        render(<SettingsView />);
+        expect(screen.getByRole('alert')).toHaveTextContent('Could not be read');
+        act(() => useHarvestStore.setState({ dataStatus: 'ok' }));
     });
 
     it('renders language selector', () => {

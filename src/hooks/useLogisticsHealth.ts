@@ -25,7 +25,8 @@ export interface RecentEvent {
 }
 
 export interface LogisticsHealthData {
-  health: 'green' | 'amber' | 'red';
+  /** 'none': hoy no se ha pedido ninguna recogida, no hay nada que juzgar */
+  health: 'green' | 'amber' | 'red' | 'none';
   backlogSeries: BacklogPoint[];
   avgPickup: number;  // segundos desde que se pide hasta que se completa
   runnerLeaderboard: RunnerStats[];
@@ -73,7 +74,7 @@ export function useLogisticsHealth(
     const firstSlot = buildShiftSlotsUntilNow(shiftStart, at)[0];
     return {
       backlogSeries: binBacklogSeries({ runs, shiftStart, now: at }),
-      health: logisticsHealth({ runs, shiftStart: firstSlot ? new Date(firstSlot.slotStartMs) : at, now: at }),
+      health: runs.length === 0 ? 'none' as const : logisticsHealth({ runs, shiftStart: firstSlot ? new Date(firstSlot.slotStartMs) : at, now: at }),
     };
   }, [runs, shiftStart, now]);
 

@@ -4,7 +4,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { logger } from '@/utils/logger';
 import { useTranslation } from '@/i18n';
 import { PresenceBadge } from '@/components/common/PresenceBadge';
-import { presenceOf } from '@/services/presence';
+import { countPresence, presenceOf, type Presence } from '@/services/presence';
 import type { LeaveOnDay } from '@/services/leave.service';
 
 interface RunnersSectionProps {
@@ -34,19 +34,14 @@ const getRunnerColor = (name: string) => {
     return RUNNER_COLORS[Math.abs(hash) % RUNNER_COLORS.length];
 };
 
-// Retorna clave de traduccion en lugar de string hardcodeado
-const getStatusInfo = (runner: Picker) => {
-    const s = runner.status?.toLowerCase() || '';
-    if (s === 'active' || s === 'online') return { dot: 'bg-emerald-400', key: 'teams.status_active' as const };
-    if (s === 'break' || s === 'on_break') return { dot: 'bg-amber-400', key: 'teams.status_break' as const };
-    if (s === 'idle') return { dot: 'bg-slate-300', key: 'teams.status_idle' as const };
-    return { dot: 'bg-emerald-400', key: 'teams.status_active' as const };
-};
+const DOT: Partial<Record<Presence, string>> = { on_shift: 'bg-emerald-400', on_break: 'bg-amber-400' };
 
 const RunnersSection: React.FC<RunnersSectionProps> = ({ runners, onSelectUser, onRemoveUser, leaveToday }) => {
     const { t } = useTranslation();
     const [unlinking, setUnlinking] = useState<string | null>(null);
     const [confirmId, setConfirmId] = useState<string | null>(null);
+    // Quién está sale de los fichajes de hoy, no de estar en la plantilla
+    const count = countPresence(runners.map(r => presenceOf(r, !!leaveToday?.has(r.id))));
 
     const handleUnlink = async (e: React.MouseEvent, userId: string) => {
         e.stopPropagation();
@@ -78,9 +73,7 @@ const RunnersSection: React.FC<RunnersSectionProps> = ({ runners, onSelectUser, 
                     {t('teams.active_runners')}
                 </h3>
                 <span className="text-xs bg-blue-50 text-blue-600 px-3 py-1 rounded-full font-bold">
-                    {runners.length === 1
-                        ? t('teams.active_one').replace('{n}', '1')
-                        : t('teams.active_other').replace('{n}', String(runners.length))}
+                    {t('comms.team_presence', { in: count.on_shift + count.on_break, total: runners.length, brk: count.on_break, leave: count.on_leave })}
                 </span>
             </div>
 
@@ -88,7 +81,7 @@ const RunnersSection: React.FC<RunnersSectionProps> = ({ runners, onSelectUser, 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {runners.map((runner, i) => {
                         const color = getRunnerColor(runner.name || '');
-                        const status = getStatusInfo(runner);
+                        const presence = presenceOf(runner, !!leaveToday?.has(runner.id));
                         return (
                             <div
                                 key={runner.id}
@@ -100,14 +93,14 @@ const RunnersSection: React.FC<RunnersSectionProps> = ({ runners, onSelectUser, 
                                         <div className={`w-10 h-10 rounded-full ${color.bg} flex items-center justify-center ${color.text} font-bold`}>
                                             {runner.avatar || runner.name.substring(0, 2).toUpperCase()}
                                         </div>
-                                        <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 ${status.dot} rounded-full border-2 border-white`} />
+                                        <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 ${DOT[presence] ?? 'bg-slate-300'} rounded-full border-2 border-white`} />
                                     </div>
                                     <div>
                                         <h4 className="font-bold text-text-main text-sm">{runner.name}</h4>
-                                        <p className="text-xs text-slate-400 font-medium">{t(status.key)} · {t('teams.bucket_runner')}</p>
+                                        <p className="text-xs text-slate-400 font-medium">{t('teams.bucket_runner')}</p>
                                         <PresenceBadge
                                             testId={`presence-${runner.id}`}
-                                            presence={presenceOf(runner, !!leaveToday?.has(runner.id))}
+                                            presence={presence}
                                         />
                                     </div>
                                 </div>

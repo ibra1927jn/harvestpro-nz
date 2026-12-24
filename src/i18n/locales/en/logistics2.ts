@@ -23,6 +23,7 @@ const logistics2: TranslationDict = {
     'logi.zone_map': 'Orchard Zone Map',
     'logi.assign_driver': 'Assign driver...',
     'logi.bins_loaded': '{n}/{max} bins',
+    'logi.bins_n': '{n} bins',
     'logi.bins_overview': 'Bin Inventory Overview',
     'logi.no_bins': 'No bin data available',
     'logi.no_bins_desc': 'Bins will appear as they are scanned',

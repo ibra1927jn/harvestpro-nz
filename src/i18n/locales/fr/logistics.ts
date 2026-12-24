@@ -5,6 +5,7 @@ const logistics: TranslationDict = {
   'logistics.health.headline.green': 'La logistique suit le rythme de la récolte',
   'logistics.health.headline.amber': 'La logistique prend un peu de retard — à surveiller',
   'logistics.health.headline.red': 'La logistique est en retard — à faire remonter maintenant',
+    'logistics.health.headline.none': 'Aucune demande de ramassage aujourd’hui',
   'logistics.health.status.green': 'Dans les temps',
   'logistics.health.status.amber': 'En retard',
   'logistics.health.status.red': 'Critique',
@@ -15,13 +16,11 @@ const logistics: TranslationDict = {
   'logistics.backlog.empty': 'Pas encore de données d’attente',
   // SLA card
   'logistics.sla.title': 'Délai moyen de ramassage',
-  'logistics.sla.vs_week': 'vs moyenne sur 7 jours',
   'logistics.sla.no_data': 'Aucun ramassage pour l’instant',
-  'logistics.sla.cycle': 'Cycle moyen',
   // Leaderboard
   'logistics.leaderboard.title': 'Classement des runners',
   'logistics.leaderboard.col.runner': 'Runner',
-  'logistics.leaderboard.col.cycles': 'Cycles',
+    'logistics.leaderboard.col.bins': 'Bins',
   'logistics.leaderboard.col.avg_cycle': 'Cycle moyen',
   'logistics.leaderboard.empty': 'Pas encore de données de runner',
   // Events feed

@@ -3,7 +3,7 @@ import type { TranslationDict } from '../../types';
 const teams: TranslationDict = {
     'teams.header': 'Équipes et hiérarchie',
     'teams.search_placeholder': 'Rechercher chefs d’équipe, runners, cueilleurs…',
-    'teams.active_runners': 'Runners actifs',
+    'teams.active_runners': 'Runners',
     'teams.harvest_teams': 'Équipes de récolte',
     'teams.team_leader': 'Chef d’équipe',
     'teams.members': 'Membres',
@@ -18,8 +18,6 @@ const teams: TranslationDict = {
     'teams.bucket_runner': 'Runner de seaux',
     'teams.leaders_one': '{n} chef d’équipe',
     'teams.leaders_other': '{n} chefs d’équipe',
-    'teams.active_one': '{n} actif',
-    'teams.active_other': '{n} actifs',
     'teams.members_count_one': '{n} membre',
     'teams.members_count_other': '{n} membres',
     'teams.team_leader_role': 'CHEF D’ÉQUIPE',
@@ -32,9 +30,6 @@ const teams: TranslationDict = {
     'teams.assign_leader': 'Désigner un chef d’équipe',
     'teams.no_runners_assigned': 'Aucun runner de seaux attribué',
     'teams.no_runners_sub': 'Les runners transportent les seaux des cueilleurs jusqu’aux bins. Attribuez des runners depuis la sélection du chef d’équipe.',
-    'teams.status_active': 'Actif',
-    'teams.status_break': 'En pause',
-    'teams.status_idle': 'Inactif',
     'teams.confirm_q': 'Confirmer ?',
 };
 

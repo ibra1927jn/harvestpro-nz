@@ -45,6 +45,16 @@ describe('useSettings — handleSave', () => {
         expect(result.current.formData.piece_rate).toBe(7.25);
     });
 
+    it('con los ajustes sin leer no guarda: escribiría los valores por defecto encima de los reales', async () => {
+        act(() => useHarvestStore.setState({ dataStatus: 'failed' }));
+        const { result } = renderHook(() => useSettings());
+        act(() => result.current.handleChange('target_tons', 50));
+        await act(async () => { await result.current.handleSave(); });
+        expect(updateHarvestSettings).not.toHaveBeenCalled();
+        expect(result.current.settingsUnread).toBe(true);
+        act(() => useHarvestStore.setState({ dataStatus: 'ok' }));
+    });
+
     it('guardar no escribe variety ni piece_rate', async () => {
         const { result } = renderHook(() => useSettings());
         act(() => result.current.handleChange('target_tons', 50));

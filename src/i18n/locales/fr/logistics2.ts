@@ -23,6 +23,7 @@ const logistics2: TranslationDict = {
     'logi.zone_map': 'Carte des zones du verger',
     'logi.assign_driver': 'Attribuer un chauffeur…',
     'logi.bins_loaded': '{n}/{max} bins',
+    'logi.bins_n': '{n} bins',
     'logi.bins_overview': 'Aperçu des bins',
     'logi.no_bins': 'Aucune donnée de bins',
     'logi.no_bins_desc': 'Les bins apparaîtront au fur et à mesure des scans',

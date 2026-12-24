@@ -6,7 +6,7 @@ import React from 'react';
 import { useTranslation } from '@/i18n';
 
 interface LogisticsHealthBannerProps {
-  health: 'green' | 'amber' | 'red';
+  health: 'green' | 'amber' | 'red' | 'none';
 }
 
 const HEALTH_STYLES: Record<
@@ -27,6 +27,11 @@ const HEALTH_STYLES: Record<
     banner: 'border-l-4 border-red-500 bg-red-50',
     dot: 'bg-red-500',
     pill: 'bg-red-100 text-red-700',
+  },
+  none: {
+    banner: 'border-l-4 border-slate-300 bg-slate-50',
+    dot: 'bg-slate-300',
+    pill: '',
   },
 };
 
@@ -49,9 +54,11 @@ const LogisticsHealthBanner: React.FC<LogisticsHealthBannerProps> = ({ health })
       </p>
 
       {/* Pill de estado */}
-      <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${styles.pill}`}>
-        {t(`logistics.health.status.${health}`)}
-      </span>
+      {health !== 'none' && (
+        <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${styles.pill}`}>
+          {t(`logistics.health.status.${health}`)}
+        </span>
+      )}
     </div>
   );
 };

@@ -74,7 +74,6 @@ export const CANONICAL_TRANSLATIONS: SmellEntry[] = [
     { section: 'teams', key: 'teams.header',        en: 'Teams & Hierarchy' },
     { section: 'teams', key: 'teams.team_leader',   en: 'Team Leader' },
     { section: 'teams', key: 'teams.harvest_teams', en: 'Harvest Teams' },
-    { section: 'teams', key: 'teams.active_runners',en: 'Active Runners' },
     { section: 'teams', key: 'teams.bins_today',    en: 'bins today' },
 
     // ── Insights ──────────────────────────────────────────────────

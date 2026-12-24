@@ -16,13 +16,13 @@ describe('RunnerLeaderboard', () => {
         expect(container.querySelector('table')).toBeNull();
     });
 
-    it('renderiza tabla con cols Runner/Ciclos/Avg Cycle', () => {
+    it('renderiza tabla con cols Runner/Bins/Avg Cycle (la cifra suma los bins de sus viajes)', () => {
         const { container } = renderWithI18n(
             <RunnerLeaderboard runners={[{ runnerId: 'r1', name: 'Alice Smith', cyclesToday: 5, avgCycleSec: 120 }]} />,
         );
         expect(container.querySelector('table')).not.toBeNull();
         const headers = container.querySelectorAll('thead th');
-        expect(headers).toHaveLength(3);
+        expect([...headers].map(h => h.textContent)).toEqual(['Runner', 'Bins', 'Avg Cycle']);
     });
 
     it('renderiza initials del nombre (2 primeras letras de 2 palabras)', () => {

@@ -23,6 +23,7 @@ import { useSettings } from '@/hooks/useSettings';
 import { useTranslation, SUPPORTED_LOCALES, type Locale } from '@/i18n';
 import { DayClosureButton } from './DayClosureButton';
 import PageHeader from '@/components/ui/PageHeader';
+import OrchardReadNotice from '@/components/common/OrchardReadNotice';
 import { SettingsSection, FormField, ReadonlyField, ToggleRow } from './settings/SettingsFormComponents';
 import { DailyPieceRatesEditor } from './settings/DailyPieceRatesEditor';
 import { LockedField, ComplianceTargetField } from './settings/SettingsFields';
@@ -37,6 +38,8 @@ const SettingsView: React.FC = () => {
     return (
         <div className="p-4 md:p-6 max-w-[1200px] mx-auto pb-24 animate-fade-in">
             <PageHeader icon="settings" title={t('settings.header')} subtitle={t('settings.subtitle').replace('{orchard}', s.orchard?.name || 'Orchard')} />
+
+            <OrchardReadNotice className="mb-5" />
 
             {/* ── Profile Card — full width on all breakpoints ── */}
             <section className="glass-card overflow-hidden section-enter stagger-1 mb-5">
@@ -205,8 +208,8 @@ const SettingsView: React.FC = () => {
             <div className="space-y-3 section-enter stagger-7 mt-5">
                 <button
                     onClick={s.handleSave}
-                    disabled={s.isSaving || !s.hasChanges}
-                    className={`w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl font-bold text-sm transition-all active:scale-[0.97] ${s.hasChanges ? 'gradient-primary glow-primary text-white hover:scale-[1.01]' : 'bg-slate-100 text-text-muted cursor-not-allowed'}`}
+                    disabled={s.isSaving || !s.hasChanges || s.settingsUnread}
+                    className={`w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl font-bold text-sm transition-all active:scale-[0.97] ${s.hasChanges && !s.settingsUnread ? 'gradient-primary glow-primary text-white hover:scale-[1.01]' : 'bg-slate-100 text-text-muted cursor-not-allowed'}`}
                 >
                     <span aria-hidden="true" className={`material-symbols-outlined text-base ${s.isSaving ? 'animate-spin' : ''}`}>
                         {s.isSaving ? 'refresh' : 'save'}

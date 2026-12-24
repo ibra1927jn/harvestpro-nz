@@ -23,6 +23,7 @@ const logistics2: TranslationDict = {
     'logi.zone_map': 'Mapa de zonas',
     'logi.assign_driver': 'Asignar conductor...',
     'logi.bins_loaded': '{n}/{max} bins',
+    'logi.bins_n': '{n} bins',
     'logi.bins_overview': 'Resumen de bins',
     'logi.no_bins': 'No hay datos de bins',
     'logi.no_bins_desc': 'Los bins aparecerán al escanearlos',

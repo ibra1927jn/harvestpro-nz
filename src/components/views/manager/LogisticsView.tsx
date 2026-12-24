@@ -12,6 +12,7 @@ import { useLogistics } from '@/hooks/useLogistics';
 import { useLogisticsHealth } from '@/hooks/useLogisticsHealth';
 import { useTranslation } from '@/i18n';
 import CardSkeleton from '@/components/ui/CardSkeleton';
+import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
 import LogisticsHealthBanner from './logistics/LogisticsHealthBanner';
 import BinBacklogChart from './logistics/BinBacklogChart';
 import PickupSlaCard from './logistics/PickupSlaCard';
@@ -41,6 +42,9 @@ const LogisticsView: React.FC = () => {
           <CardSkeleton lines={2} />
           <CardSkeleton lines={4} />
         </>
+      ) : logistics.requestsFailed ? (
+        // Sin las solicitudes de hoy el resumen diría «va al día» sin saberlo
+        <LoadFailedNotice onRetry={logistics.reload} />
       ) : (
         <>
           <LogisticsHealthBanner health={health} />

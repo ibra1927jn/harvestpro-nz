@@ -1,6 +1,6 @@
 /**
  * RunnerLeaderboard — Tabla de rendimiento de runners logísticos.
- * Muestra ciclos hoy y tiempo promedio por runner, ordenados desc.
+ * Muestra los bins de sus viajes de hoy y el tiempo promedio por viaje, ordenados desc.
  */
 import React from 'react';
 import { useTranslation } from '@/i18n';
@@ -49,7 +49,7 @@ const RunnerLeaderboard: React.FC<RunnerLeaderboardProps> = ({ runners }) => {
           <thead>
             <tr className="text-slate-400 text-left">
               <th className="pb-2 font-semibold">{t('logistics.leaderboard.col.runner')}</th>
-              <th className="pb-2 font-semibold text-right">{t('logistics.leaderboard.col.cycles')}</th>
+              <th className="pb-2 font-semibold text-right">{t('logistics.leaderboard.col.bins')}</th>
               <th className="pb-2 font-semibold text-right">{t('logistics.leaderboard.col.avg_cycle')}</th>
             </tr>
           </thead>

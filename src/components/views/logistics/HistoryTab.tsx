@@ -37,7 +37,7 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ history }) => {
                         <span aria-hidden="true" className="material-symbols-outlined text-xs text-text-muted">arrow_forward</span>
                         <span className="font-medium">{log.to_zone}</span>
                         <span>•</span>
-                        <span>{t('dashboard.velocity.tooltip_bins', { n: log.bins_count })}</span>
+                        <span>{t('logi.bins_n', { n: log.bins_count })}</span>
                         <span>•</span>
                         <span>{t('logi.minutes_n', { n: log.duration_minutes })}</span>
                     </div>

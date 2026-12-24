@@ -163,7 +163,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
                         <div className="flex items-center gap-3 text-xs text-slate-500 font-medium mb-3 relative z-10">
                             <span>{req.requester_name}</span>
                             <span>•</span>
-                            <span>{t('dashboard.velocity.tooltip_bins', { n: req.bins_count })}</span>
+                            <span>{t('logi.bins_n', { n: req.bins_count })}</span>
                             {req.assigned_tractor && (
                                 <>
                                     <span>•</span>

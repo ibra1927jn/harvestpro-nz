@@ -3,7 +3,7 @@ import type { TranslationDict } from '../../types';
 const teams: TranslationDict = {
     'teams.header': 'Teams & Hierarchy',
     'teams.search_placeholder': 'Search team leaders, runners, pickers...',
-    'teams.active_runners': 'Active Runners',
+    'teams.active_runners': 'Runners',
     'teams.harvest_teams': 'Harvest Teams',
     'teams.team_leader': 'Team Leader',
     'teams.members': 'Members',
@@ -18,8 +18,6 @@ const teams: TranslationDict = {
     'teams.bucket_runner': 'Bucket Runner',
     'teams.leaders_one': '{n} leader',
     'teams.leaders_other': '{n} leaders',
-    'teams.active_one': '{n} active',
-    'teams.active_other': '{n} active',
     'teams.members_count_one': '{n} member',
     'teams.members_count_other': '{n} members',
     'teams.team_leader_role': 'TEAM LEADER',
@@ -32,9 +30,6 @@ const teams: TranslationDict = {
     'teams.assign_leader': 'Assign a leader',
     'teams.no_runners_assigned': 'No Bucket Runners Assigned',
     'teams.no_runners_sub': 'Runners help transport buckets from pickers to bins. Assign runners from the team leader selection.',
-    'teams.status_active': 'Active',
-    'teams.status_break': 'On Break',
-    'teams.status_idle': 'Idle',
     'teams.confirm_q': 'Confirm?',
 };
 

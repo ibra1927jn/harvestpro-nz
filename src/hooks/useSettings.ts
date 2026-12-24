@@ -46,6 +46,8 @@ export function useSettings() {
     const { orchard, settings, currentUser } = useHarvestStore();
     const orchardBlocks = useHarvestStore(s => s.orchardBlocks);
     const orchardId = orchard?.id;
+    // Sin leer, el formulario lleva valores por defecto o de otro momento: no se guardan encima de los reales
+    const settingsUnread = useHarvestStore(s => s.dataStatus === 'failed');
 
     // Form data
     const [formData, setFormData] = useState<SettingsFormData>({
@@ -162,7 +164,7 @@ export function useSettings() {
     }, []);
 
     const handleSave = async () => {
-        if (!orchardId) return;
+        if (!orchardId || settingsUnread) return;
         setIsSaving(true);
         setSaveStatus('idle');
         setSaveError(null);
@@ -221,7 +223,7 @@ export function useSettings() {
 
     return {
         // Context
-        orchard, currentUser, initials,
+        orchard, currentUser, initials, settingsUnread,
         // Form
         formData, handleChange, setGeneralRate,
         // Permissions & compliance floor

@@ -34,7 +34,7 @@ const settings: TranslationDict = {
     'settings.compliance.title': 'Paramètres de conformité',
     'settings.compliance.subtitle': 'Réglementation du travail NZ',
     'settings.compliance.audit_trail': 'Journal d’audit',
-    'settings.compliance.audit_trail_desc': 'Toutes les actions sont enregistrées — impossible à désactiver',
+    'settings.compliance.audit_trail_desc': 'Les changements de personnes, présences, prix, réglages et clôtures de journée sont enregistrés',
     'settings.compliance.always_on': 'Toujours actif',
     // Danger Zone
     'settings.danger.title': 'Zone de danger',

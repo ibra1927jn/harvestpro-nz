@@ -101,7 +101,7 @@ describe('RequestsTab', () => {
 
   it('shows bins count', () => {
     render(<RequestsTab {...defaultProps} />);
-    const binsText = screen.getAllByText(/5/);
+    const binsText = screen.getAllByText('5 bins');
     expect(binsText.length).toBeGreaterThanOrEqual(1);
   });
 
