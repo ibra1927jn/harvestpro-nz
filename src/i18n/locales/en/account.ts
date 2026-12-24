@@ -51,6 +51,7 @@ const account: TranslationDict = {
     'account.error.password_same': 'New password must differ from the current one.',
     'account.error.wrong_password': 'Current password is not correct.',
     'account.error.password_failed': 'Could not change the password.',
+    'account.error.code_needed': 'This account has 2FA. Type the code to change the password.',
 };
 
 export default account;

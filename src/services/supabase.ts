@@ -12,6 +12,7 @@ import { AUTH_KEY_PREFIX, resolveAuthTabId } from './authStorageKey';
 import { pushAwareFetch } from './pushKick';
 import { fetchWithTimeout } from './fetchTimeout';
 import { holdWithoutToken, patientGetSession } from './sessionGate';
+import { noteRecoveryLink } from './passwordRecovery';
 
 // Get configuration (will throw in production if env vars missing)
 const config = getConfig();
@@ -24,6 +25,9 @@ const tabId = resolveAuthTabId(
   typeof sessionStorage !== 'undefined' ? sessionStorage : null,
   typeof localStorage !== 'undefined' ? localStorage : null
 );
+
+// Enlace de «he olvidado mi contraseña»: createClient quita sus datos de la dirección
+if (typeof window !== 'undefined') noteRecoveryLink(window.location.hash ?? '');
 
 // Single client — do NOT create additional instances in other files
 // Uses localStorage so sessions survive tab close/reopen (critical for field workers in low-signal zones)

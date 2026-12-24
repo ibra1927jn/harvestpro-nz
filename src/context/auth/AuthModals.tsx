@@ -42,8 +42,9 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
         />
       )}
       {/* Ley de Privacidad NZ 2020: consentimiento en el primer login. Sin señal no
-          se puede guardar: no tapa la app y vuelve a salir al recuperarla */}
-      {state.needsPrivacyConsent && isOnline && state.appUser && (
+          se puede guardar: no tapa la app y vuelve a salir al recuperarla. Con el enlace
+          de contraseña olvidada, primero la contraseña */}
+      {state.needsPrivacyConsent && !state.needsNewPassword && isOnline && state.appUser && (
         <PrivacyConsentModal
           userId={state.appUser.id}
           onConsentGiven={onConsentGiven}

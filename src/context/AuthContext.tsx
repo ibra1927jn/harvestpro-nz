@@ -32,6 +32,7 @@ import { loadUserProfile, type LoadUserResult } from '@/hooks/useAuthSession';
 import { claimDevice } from '../services/deviceOwner';
 import { edgeFunctionWarmupService } from '../services/edgeFunctionWarmup.service';
 import { notificationService } from '../services/notification.service';
+import { isRecoverySession } from '../services/passwordRecovery';
 import type { AuthState, AuthContextType } from './auth.types';
 import {
   FAILED_PROFILE_LOAD_STATE,
@@ -64,7 +65,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const noteSession = useCallback((sessionId: string) => {
     // La misma sesión: ni un render de más (llega en cada desbloqueo del móvil)
-    setState(prev => (prev.sessionId === sessionId ? prev : { ...prev, sessionId }));
+    setState(prev =>
+      prev.sessionId === sessionId ? prev : { ...prev, sessionId, needsNewPassword: isRecoverySession(sessionId) }
+    );
   }, []);
 
   // BUG-1: ref para que el listener de onAuthStateChange no lea un estado obsoleto

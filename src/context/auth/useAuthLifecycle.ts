@@ -11,6 +11,7 @@ import { countUnsentWork } from '@/services/pendingWork.service';
 import { syncService } from '@/services/sync.service';
 import { messageOutbox } from '@/services/message-outbox.service';
 import { releaseDevice } from '@/services/deviceOwner';
+import { notePasswordRecovery } from '@/services/passwordRecovery';
 import { isTokenExpired, readStoredSession, tokenClaims } from '@/services/storedSession';
 import type { AuthState } from '../auth.types';
 import { decideAuthChange } from './authLogic';
@@ -66,6 +67,8 @@ async function openStoredSession(deps: AuthLifecycleDeps): Promise<void> {
       ])
     : fromServer);
   if (session?.user) {
+    const sessionId = tokenClaims(session.access_token).session_id;
+    if (sessionId) deps.noteSession(sessionId);
     deps.updateAuthState({ user: session.user });
     await deps.loadUserData(session.user.id);
     return;
@@ -112,6 +115,7 @@ export function useAuthLifecycle(deps: AuthLifecycleDeps): void {
           );
         }, 0);
       }
+      if (event === 'PASSWORD_RECOVERY') notePasswordRecovery(session?.access_token);
       // Entrar otra vez (caja de sesión perdida) abre una sesión nueva solo con
       // contraseña: MFAGuard vuelve a pedir el código cuando esto cambia
       const sessionId = tokenClaims(session?.access_token).session_id;

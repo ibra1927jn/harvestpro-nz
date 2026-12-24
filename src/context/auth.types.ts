@@ -49,6 +49,8 @@ export interface AuthState {
   mfaVerifiedAt?: number;
   /** Sesión del servidor (session_id del token): cambia al volver a poner la contraseña, no al renovar */
   sessionId?: string;
+  /** Entró con el enlace de «he olvidado mi contraseña» y aún no ha elegido una nueva */
+  needsNewPassword?: boolean;
 }
 
 // =============================================

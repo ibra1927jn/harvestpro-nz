@@ -4,6 +4,7 @@ import { RouterProvider } from 'react-router-dom';
 import { AppProvider } from './context';
 import { router } from './routes';
 import { MFAGuard } from './components/MFAGuard';
+import { NewPasswordGate } from './components/auth/NewPasswordGate';
 import { I18nProvider, prepareInitialLocale } from './i18n';
 import LiveAnnouncer from './components/ui/LiveAnnouncer';
 import { addSentryBreadcrumb, installEarlyErrorCapture } from './config/sentry';
@@ -95,13 +96,15 @@ if (container) {
     <I18nProvider>
       <AppProvider>
         <MFAGuard>
-          <React.Suspense fallback={null}>
-            <SyncStatusMonitor />
-          </React.Suspense>
-          <RouterProvider router={router} />
-          <React.Suspense fallback={null}>
-            <PwaInstallBanner />
-          </React.Suspense>
+          <NewPasswordGate>
+            <React.Suspense fallback={null}>
+              <SyncStatusMonitor />
+            </React.Suspense>
+            <RouterProvider router={router} />
+            <React.Suspense fallback={null}>
+              <PwaInstallBanner />
+            </React.Suspense>
+          </NewPasswordGate>
         </MFAGuard>
       </AppProvider>
       {/* Regiones aria-live persistentes para announce() */}

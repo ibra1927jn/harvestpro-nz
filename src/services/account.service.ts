@@ -59,7 +59,8 @@ export type AccountErrorCode =
     | 'PASSWORD_MISMATCH'
     | 'PASSWORD_SAME'
     | 'WRONG_PASSWORD'
-    | 'PASSWORD_FAILED';
+    | 'PASSWORD_FAILED'
+    | 'CODE_NEEDED';
 
 function isOffline(): boolean {
     return typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -210,6 +211,28 @@ export async function changePassword(
     return Ok(null);
 }
 
+/**
+ * Contraseña nueva sin saber la anterior (sesión abierta con el enlace del correo).
+ * Después se cierran las demás sesiones: quien la olvidó puede haberla perdido.
+ */
+export async function setNewPassword(next: string, repeat: string): Promise<Result<null>> {
+    if (isOffline()) return Err('OFFLINE', 'No connection');
+    if (next.length < PASSWORD_MIN) return Err('PASSWORD_TOO_SHORT', `min ${PASSWORD_MIN}`);
+    if (next !== repeat) return Err('PASSWORD_MISMATCH', 'repeat differs');
+    try {
+        await accountRepository.updatePassword(next);
+    } catch (e) {
+        const code = (e as { code?: string } | null)?.code;
+        if (code === 'same_password') return Err('PASSWORD_SAME', errorMessage(e), e);
+        if (code === 'insufficient_aal') return Err('CODE_NEEDED', errorMessage(e), e);
+        return Err('PASSWORD_FAILED', errorMessage(e), e);
+    }
+    // La contraseña ya está cambiada: si esto falla no se deja a la persona fuera
+    await accountRepository.signOutOtherDevices().catch(e =>
+        logger.warn('[Account] Could not sign out the other devices:', errorMessage(e)));
+    return Ok(null);
+}
+
 export const accountService = {
     getMyProfile,
     updateMyDetails,
@@ -217,6 +240,7 @@ export const accountService = {
     uploadAvatar,
     removeAvatar,
     changePassword,
+    setNewPassword,
     getAvatarSignedUrl,
     getAvatarPathFor,
     peekAvatarPath,

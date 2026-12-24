@@ -62,6 +62,11 @@ const login: TranslationDict = {
     'reauth.keep_open': 'Do not close this window. Your data is safe on this device.',
     'reauth.other_account': 'Sign in with another account',
     'reauth.other_account_hint': 'Nothing is deleted: the records stay on this phone and are sent later.',
+
+    'recovery.title': 'Choose a new password',
+    'recovery.desc': 'You opened the link from the email. Choose the password you will use from now on.',
+    'recovery.save': 'Save and continue',
+    'recovery.other_devices': 'Your other devices will ask for the new password.',
 };
 
 export default login;

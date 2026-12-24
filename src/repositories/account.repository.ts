@@ -120,4 +120,10 @@ export const accountRepository = {
         const { error } = await supabase.auth.updateUser({ password });
         if (error) throw error;
     },
+
+    /** Cierra la sesión de esta persona en los demás dispositivos (aquí sigue dentro) */
+    async signOutOtherDevices(): Promise<void> {
+        const { error } = await supabase.auth.signOut({ scope: 'others' });
+        if (error) throw error;
+    },
 };
