@@ -13,8 +13,6 @@ interface RunnersSectionProps {
     onRemoveUser?: (userId: string) => Promise<void>;
     /** Ausencia aprobada de hoy por persona */
     leaveToday?: ReadonlyMap<string, LeaveOnDay>;
-    /** Hay una búsqueda puesta: qué decir si nadie coincide (no es «sin runners») */
-    noResults?: string;
 }
 
 const RUNNER_COLORS = [
@@ -38,7 +36,7 @@ const getRunnerColor = (name: string) => {
 
 const DOT: Partial<Record<Presence, string>> = { on_shift: 'bg-emerald-400', on_break: 'bg-amber-400' };
 
-const RunnersSection: React.FC<RunnersSectionProps> = ({ runners, onSelectUser, onRemoveUser, leaveToday, noResults }) => {
+const RunnersSection: React.FC<RunnersSectionProps> = ({ runners, onSelectUser, onRemoveUser, leaveToday }) => {
     const { t } = useTranslation();
     const [unlinking, setUnlinking] = useState<string | null>(null);
     const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -133,8 +131,6 @@ const RunnersSection: React.FC<RunnersSectionProps> = ({ runners, onSelectUser, 
                         );
                     })}
                 </div>
-            ) : noResults ? (
-                <p className="text-sm text-text-muted">{noResults}</p>
             ) : (
                 <EmptyState
                     icon="local_shipping"

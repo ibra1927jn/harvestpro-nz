@@ -81,7 +81,10 @@ const TeamsView: React.FC<TeamsViewProps> = ({
     const filteredLeaders = leaders.filter(l => foundIn(l)?.length !== 0);
     const filteredRunners = runners.filter(matches);
     const filteredUnassigned = unassigned.filter(matches);
-    const noResults = searching ? t('staff.no_results', { q: search.trim() }) : undefined;
+    // Al buscar solo salen los apartados con alguien; si no hay nadie en ninguno, se dice una vez
+    const noResults = searching && filteredLeaders.length + filteredRunners.length + filteredUnassigned.length === 0
+        ? t('staff.no_results', { q: search.trim() })
+        : null;
 
     // Estado vacio global: sin equipo completo
     const isCrewEmpty = crew.length === 0;
@@ -118,17 +121,17 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                     />
                 ) : (
                     <>
-                        <div className="section-enter stagger-1">
+                        {noResults && <p className="text-sm text-text-muted">{noResults}</p>}
+                        {(!searching || filteredRunners.length > 0) && <div className="section-enter stagger-1">
                             <RunnersSection
                                 runners={filteredRunners}
                                 onSelectUser={setSelectedUser}
                                 onRemoveUser={removeUser}
                                 leaveToday={leaveToday}
-                                noResults={noResults}
                             />
-                        </div>
+                        </div>}
 
-                        <section className="glass-card p-5 section-enter stagger-3">
+                        {(!searching || filteredLeaders.length > 0) && <section className="glass-card p-5 section-enter stagger-3">
                             <div className="flex items-center justify-between mb-4">
                                 <h3 className="text-lg font-black flex items-center gap-2">
                                     <span aria-hidden="true" className="material-symbols-outlined text-orange-500">groups</span>
@@ -156,8 +159,6 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                                         />
                                     ))}
                                 </div>
-                            ) : noResults ? (
-                                <p className="text-sm text-text-muted">{noResults}</p>
                             ) : (
                                 <EmptyState
                                     icon="group_off"
@@ -171,7 +172,7 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                                     }}
                                 />
                             )}
-                        </section>
+                        </section>}
 
                         {/* Pickers sin team leader: antes no salían en ninguna parte */}
                         {filteredUnassigned.length > 0 && (

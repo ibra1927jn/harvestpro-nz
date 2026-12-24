@@ -61,12 +61,14 @@ describe('TeamsView search', () => {
         type('sol');
         expect(within(screen.getByTestId('unassigned-pickers')).getByText('Sol Ito')).toBeInTheDocument();
         expect(leaders()).toEqual([]);
+        // Sin decir «sin resultados» encima de quien sí se ha encontrado
+        expect(screen.queryByText('No results for "sol"')).toBeNull();
     });
 
     it('nobody matches is not an orchard without teams', () => {
         show();
         type('zzz');
-        expect(screen.getAllByText('No results for "zzz"')).toHaveLength(2);
+        expect(screen.getAllByText('No results for "zzz"')).toHaveLength(1);
         expect(screen.queryByText('No Harvest Teams')).toBeNull();
         expect(screen.queryByText('Assign a leader')).toBeNull();
         expect(screen.queryByText('No Bucket Runners Assigned')).toBeNull();
