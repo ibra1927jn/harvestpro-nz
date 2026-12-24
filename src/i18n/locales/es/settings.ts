@@ -40,10 +40,10 @@ const settings: TranslationDict = {
     'settings.danger.title': 'Zona de Peligro',
     'settings.danger.subtitle': 'Acciones irreversibles',
     'settings.danger.day_closure': 'Cierre de Día',
-    'settings.danger.day_closure_desc': 'Finalizar nómina, bloquear registros y cerrar el día de cosecha',
+    'settings.danger.day_closure_desc': 'Cerrar el día de cosecha y bloquear sus registros. La nómina se cierra aparte, por semanas.',
     // Misc
     'settings.saved_banner': 'Todos los Cambios Guardados',
-    'settings.locked_by_hr': 'Solo RRHH puede modificar este valor',
+    'settings.locked_by_hr': 'El mínimo legal se aplica solo. Una tarifa mayor se pone en el contrato de cada persona (RRHH).',
     'settings.harvest.shift_end_by_person': 'No hay hora de fin de turno: cada equipo y cada runner terminan cuando fichan su salida.',
 };
 

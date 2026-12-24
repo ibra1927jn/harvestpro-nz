@@ -29,7 +29,7 @@ const teamLeader: TranslationDict = {
     'tl.home.buckets': 'Buckets',
     'tl.home.pay_est': 'Pay Est.',
     'tl.home.tons': 'Tons',
-    'tl.home.unclosed_hint': 'Close these shifts in Attendance with the real check-out time.',
+    'tl.home.unclosed_hint': 'Open {tab}, choose the day and enter the real check-out time.',
     'tl.home.greeting': 'Kia Ora, {name}',
     'tl.home.open_profile': 'Open my profile',
     'tl.home.action_required': 'Action Required',

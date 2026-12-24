@@ -6,16 +6,16 @@ import { useTranslation } from '@/i18n';
 import { clampToFloor, fillMinWarning } from './settingsLogic';
 
 /** Campo sólo-lectura con candado para valores protegidos por rol */
-export const LockedField: React.FC<{ label: string; value: string; tooltip: string }> = ({ label, value, tooltip }) => (
-    <div className="flex items-center justify-between py-1">
-        <span className="text-sm font-medium text-text-sub flex items-center gap-2">
-            <span aria-hidden="true" className="material-symbols-outlined text-sm text-amber-500">lock</span>
-            {label}
-        </span>
-        <span title={tooltip} className="text-sm text-text-muted font-medium bg-amber-50 border border-amber-100 px-3 py-1.5 rounded-lg flex items-center gap-1.5 cursor-help">
-            {value}
-            <span aria-hidden="true" className="material-symbols-outlined text-[13px] text-amber-400">info</span>
-        </span>
+export const LockedField: React.FC<{ label: string; value: string; note: string }> = ({ label, value, note }) => (
+    <div className="py-1">
+        <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-text-sub flex items-center gap-2">
+                <span aria-hidden="true" className="material-symbols-outlined text-sm text-amber-500">lock</span>
+                {label}
+            </span>
+            <span className="text-sm text-text-muted font-medium bg-amber-50 border border-amber-100 px-3 py-1.5 rounded-lg">{value}</span>
+        </div>
+        <p className="text-[11px] text-text-muted mt-1">{note}</p>
     </div>
 );
 

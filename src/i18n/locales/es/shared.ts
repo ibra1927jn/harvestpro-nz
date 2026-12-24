@@ -25,7 +25,7 @@ const shared: TranslationDict = {
     'unclosed.people_one': '{n} persona',
     'unclosed.people_other': '{n} personas',
     'unclosed.failed': 'No se ha podido comprobar si hay turnos sin salida.',
-    'unclosed.hint_default': 'Corrige la hora de salida en las hojas de horas.',
+    'unclosed.hint_default': 'Toca un turno para abrir su día en {tab} y pon la hora real de salida.',
     'unclosed.row': '{name} — {date} (entrada {time}, {orchard})',
     'heatmap.title': 'Mapa de calor',
     'heatmap.all_blocks': 'Todos los bloques',

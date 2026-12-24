@@ -29,7 +29,7 @@ const teamLeader: TranslationDict = {
     'tl.home.buckets': 'Seaux',
     'tl.home.pay_est': 'Paie est.',
     'tl.home.tons': 'Tonnes',
-    'tl.home.unclosed_hint': 'Clôturez ces postes dans Présence avec l’heure réelle de départ.',
+    'tl.home.unclosed_hint': 'Ouvrez {tab}, choisissez le jour et saisissez l’heure réelle de départ.',
     'tl.home.greeting': 'Kia Ora, {name}',
     'tl.home.open_profile': 'Ouvrir mon profil',
     'tl.home.action_required': 'Action requise',

@@ -40,10 +40,10 @@ const settings: TranslationDict = {
     'settings.danger.title': 'Zone de danger',
     'settings.danger.subtitle': 'Actions irréversibles',
     'settings.danger.day_closure': 'Clôture de la journée',
-    'settings.danger.day_closure_desc': 'Finaliser la paie, verrouiller les enregistrements et clôturer la journée de récolte',
+    'settings.danger.day_closure_desc': 'Clôturer la journée de récolte et verrouiller ses enregistrements. La paie se clôture à part, par semaine.',
     // Misc
     'settings.saved_banner': 'Toutes les modifications sont enregistrées',
-    'settings.locked_by_hr': 'Seuls les RH peuvent modifier cette valeur',
+    'settings.locked_by_hr': 'Le minimum légal s’applique tout seul. Un taux plus élevé se met dans le contrat de chaque personne (RH).',
     'settings.harvest.shift_end_by_person': 'Il n’y a pas d’heure de fin de poste : chaque équipe et chaque runner termine en pointant son départ.',
 };
 

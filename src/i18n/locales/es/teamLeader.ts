@@ -29,7 +29,7 @@ const teamLeader: TranslationDict = {
     'tl.home.buckets': 'Cubetas',
     'tl.home.pay_est': 'Pago est.',
     'tl.home.tons': 'Toneladas',
-    'tl.home.unclosed_hint': 'Cierra estos turnos en Asistencia con la hora real de salida.',
+    'tl.home.unclosed_hint': 'Abre {tab}, elige el día y pon la hora real de salida.',
     'tl.home.greeting': 'Kia Ora, {name}',
     'tl.home.open_profile': 'Abrir mi perfil',
     'tl.home.action_required': 'Hay que actuar',

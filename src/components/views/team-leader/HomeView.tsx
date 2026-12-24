@@ -64,7 +64,7 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
         <div className="bg-slate-50 min-h-screen pb-24 font-sans selection:bg-primary/20">
             {crew.length > 0 && (
                 <div className="px-4 pt-4">
-                    <UnclosedShiftsAlert pickerIds={crew.map(p => p.id)} hint={t('tl.home.unclosed_hint')} />
+                    <UnclosedShiftsAlert pickerIds={crew.map(p => p.id)} hint={t('tl.home.unclosed_hint', { tab: t('nav.timesheet') })} />
                 </div>
             )}
             {/* Header Section - Glassmorphic */}

@@ -94,7 +94,7 @@ const SettingsView: React.FC = () => {
                 <DailyPieceRatesEditor key={s.orchard?.id} orchardId={s.orchard?.id} onGeneralRateChange={s.setGeneralRate} />
                 {s.canEditMinWage
                     ? <FormField label={t('settings.harvest.min_wage')} value={s.formData.min_wage_rate} onChange={(v) => s.handleChange('min_wage_rate', v)} prefix="$" suffix="NZD" type="number" step="0.05" />
-                    : <LockedField label={t('settings.harvest.min_wage')} value={`$${s.formData.min_wage_rate} NZD`} tooltip={t('settings.locked_by_hr')} />
+                    : <LockedField label={t('settings.harvest.min_wage')} value={`$${s.formData.min_wage_rate} NZD`} note={t('settings.locked_by_hr')} />
                 }
                 <ComplianceTargetField
                     value={s.formData.min_buckets_per_hour}
