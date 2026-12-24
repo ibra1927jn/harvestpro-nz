@@ -155,8 +155,10 @@ test('2 — the admin invites a manager, a team leader and a runner', async ({ b
             await form.getByLabel('Role').selectOption(p.role);
             await form.getByLabel('Orchard').selectOption(orchardId ?? '');
             await form.getByRole('button', { name: 'Create invitation' }).click();
+            await expect(panel.getByRole('status')).toContainText(`Invitation for ${p.email} created`, { timeout: 15_000 });
+            // El enlace lleva un token de un solo uso, nunca el email
             const link = panel.getByTestId('invite-link').locator('input');
-            await expect(link).toHaveValue(new RegExp(encodeURIComponent(p.email).replace(/\./g, '\\.')), { timeout: 15_000 });
+            await expect(link).toHaveValue(/\/login\?invite=[0-9a-f]{64}$/);
             invites[key] = await link.inputValue();
         }
     });
@@ -167,7 +169,10 @@ test('3 — each one registers with the invitation link', async ({ browser }) =>
         const p = people[key];
         await withPage(browser, async page => {
             await page.goto(new URL(invites[key]).pathname + new URL(invites[key]).search);
+            // El email de la invitación sale puesto y no se puede cambiar; el token sale de la dirección
             await expect(page.locator('input[type="email"]')).toHaveValue(p.email);
+            await expect(page.locator('input[type="email"]')).not.toBeEditable();
+            await expect(page).toHaveURL(/\/login$/);
             await page.getByPlaceholder('John Doe').fill(p.name);
             await page.locator('input[type="password"]').fill(PASSWORD);
             await page.getByRole('button', { name: /Create Account/i }).click();
