@@ -151,6 +151,25 @@ describe('pushService', () => {
         expect(push.isRegistered()).toBe(false);
     });
 
+    it('forgetDevice() with the session refused: the server says nothing and deletes nothing, the browser drops it', async () => {
+        const push = await load();
+        await push.enable([]);
+        const { unsubscribe } = current!;
+        // Sin sesión (o con la cuenta dada de baja) la RLS no borra la fila y no da error
+        await push.forgetDevice();
+        expect(unsubscribe).toHaveBeenCalled();
+        expect(push.isRegistered()).toBe(false);
+    });
+
+    it('forgetDevice() does not wait for a server that never answers', async () => {
+        const push = await load();
+        await push.enable([]);
+        const { unsubscribe } = current!;
+        remove.mockReturnValue(new Promise(() => {}));
+        void push.forgetDevice();
+        await vi.waitFor(() => expect(unsubscribe).toHaveBeenCalled());
+    });
+
     it('setMutedTypes() updates this device', async () => {
         const push = await load();
         localStorage.setItem('harvestpro_push_endpoint', 'https://push.example.com/a');

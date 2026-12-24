@@ -150,14 +150,19 @@ async function enable(muted: PushMuteType[]): Promise<PushEnableResult> {
     }
 }
 
-/** Desactiva: borra la fila y la suscripción del navegador */
+/**
+ * Desactiva: quita la suscripción del navegador y borra la fila, a la vez. El servidor puede
+ * no contestar (sin señal) o no borrar nada sin decirlo (sesión rechazada: la RLS no da error).
+ */
 async function disable(): Promise<void> {
     try {
         const subscription = await currentSubscription();
         const endpoint = subscription?.endpoint ?? rememberedEndpoint();
-        // Primero el navegador: el servidor puede no contestar (sin señal, sin sesión)
-        await subscription?.unsubscribe().catch((e: unknown) => logger.warn('[PushService] The browser kept the subscription:', e));
-        if (endpoint) await pushRepository.delete(endpoint);
+        const steps = await Promise.allSettled([
+            subscription?.unsubscribe(),
+            endpoint ? pushRepository.delete(endpoint) : undefined,
+        ]);
+        for (const s of steps) if (s.status === 'rejected') logger.warn('[PushService] Unsubscribe failed:', s.reason);
     } catch (err) {
         logger.warn('[PushService] Unsubscribe failed:', err);
     } finally {
@@ -165,20 +170,9 @@ async function disable(): Promise<void> {
     }
 }
 
-/**
- * Al cerrar sesión (con la sesión aún válida): este móvil deja de avisar a esta cuenta.
- * Si la fila no se pudo borrar (sin señal), se quita la suscripción del navegador.
- */
+/** Al cerrar sesión (con la sesión aún válida): este móvil deja de avisar a esta cuenta */
 async function forgetDevice(): Promise<void> {
-    const endpoint = rememberedEndpoint();
-    if (!endpoint) return;
-    try {
-        const { error } = await pushRepository.delete(endpoint);
-        if (error) await (await currentSubscription())?.unsubscribe();
-    } catch (err) {
-        logger.warn('[PushService] Could not remove the device on sign-out:', err);
-    }
-    rememberEndpoint(null);
+    if (rememberedEndpoint()) await disable();
 }
 
 /**
