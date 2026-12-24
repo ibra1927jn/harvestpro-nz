@@ -4,6 +4,7 @@ const common: TranslationDict = {
     'common.loading': 'Chargement…',
     'common.error': 'Une erreur s’est produite',
     'common.retry': 'Réessayer',
+    'common.load_failed': 'Lecture impossible. Vérifiez le réseau et réessayez.',
     'common.cancel': 'Annuler',
     'common.save': 'Enregistrer',
     'common.close': 'Fermer',

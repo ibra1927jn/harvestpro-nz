@@ -20,5 +20,4 @@ export const ADMIN_SUMMARY_CARDS = [
     { icon: 'apartment', color: 'text-emerald-500', label: 'Orchards', key: 'orchards' },
     { icon: 'group', color: 'text-indigo-500', label: 'Active Users', key: 'active' },
     { icon: 'people', color: 'text-amber-500', label: 'Total Users', key: 'total' },
-    { icon: 'verified', color: 'text-green-500', label: 'Compliance', key: 'compliance' },
 ] as const;

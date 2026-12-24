@@ -48,8 +48,8 @@ describe('Navigation Configs', () => {
     });
 
     describe('ADMIN_SUMMARY_CARDS', () => {
-        it('has 4 summary cards', () => {
-            expect(ADMIN_SUMMARY_CARDS.length).toBe(4);
+        it('has 3 summary cards (no invented compliance rate)', () => {
+            expect(ADMIN_SUMMARY_CARDS.map(c => c.key)).toEqual(['orchards', 'active', 'total']);
         });
 
         it('each card has icon, color, label, and key', () => {

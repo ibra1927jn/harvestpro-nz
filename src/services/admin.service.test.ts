@@ -6,31 +6,32 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { adminRepository } from '@/repositories/admin.repository';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { logger } from '@/utils/logger';
+import { todayNZST } from '@/utils/nzst';
 import { adminService } from './admin.service';
 
 beforeEach(() => vi.restoreAllMocks());
 
 describe('adminService.getAllOrchards', () => {
-    it('delega en repo', async () => {
-        const spy = vi.spyOn(adminRepository, 'getAllOrchards').mockResolvedValue([
-            {
-                id: 'o1',
-                name: 'Farm A',
-                total_rows: 50,
-                active_pickers: 0,
-                today_buckets: 0,
-                compliance_score: 100,
-            },
-        ]);
-        const res = await adminService.getAllOrchards();
-        expect(spy).toHaveBeenCalled();
-        expect(res).toHaveLength(1);
+    const north = { id: 'o1', name: 'Farm A', total_rows: 50, checked_in_today: null, buckets_today: null };
+
+    it('huertos con las cifras de hoy', async () => {
+        vi.spyOn(adminRepository, 'getAllOrchards').mockResolvedValue([north]);
+        const today = vi.spyOn(adminRepository, 'getOrchardsToday').mockResolvedValue(new Map([['o1', { checked_in_today: 12, buckets_today: 340 }]]));
+        expect(await adminService.getAllOrchards()).toEqual([{ ...north, checked_in_today: 12, buckets_today: 340 }]);
+        expect(today).toHaveBeenCalledWith(['o1'], todayNZST());
     });
 
-    it('[] cuando repo throws', async () => {
+    it('sin las cifras de hoy: los huertos salen con null, no con 0', async () => {
+        vi.spyOn(adminRepository, 'getAllOrchards').mockResolvedValue([north]);
+        vi.spyOn(adminRepository, 'getOrchardsToday').mockRejectedValue(new Error('down'));
+        vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        expect(await adminService.getAllOrchards()).toEqual([north]);
+    });
+
+    // Antes devolvía []: la pantalla decía «no hay huertos» cuando no se podían leer
+    it('un fallo de lectura se propaga', async () => {
         vi.spyOn(adminRepository, 'getAllOrchards').mockRejectedValue(new Error('down'));
-        vi.spyOn(logger, 'error').mockImplementation(() => {});
-        expect(await adminService.getAllOrchards()).toEqual([]);
+        await expect(adminService.getAllOrchards()).rejects.toThrow('down');
     });
 });
 
@@ -41,10 +42,9 @@ describe('adminService.getAllUsers', () => {
         expect(spy).toHaveBeenCalledWith({ role: 'picker' });
     });
 
-    it('[] cuando repo throws', async () => {
+    it('un fallo de lectura se propaga', async () => {
         vi.spyOn(adminRepository, 'getAllUsers').mockRejectedValue(new Error('rls'));
-        vi.spyOn(logger, 'error').mockImplementation(() => {});
-        expect(await adminService.getAllUsers()).toEqual([]);
+        await expect(adminService.getAllUsers()).rejects.toThrow('rls');
     });
 });
 

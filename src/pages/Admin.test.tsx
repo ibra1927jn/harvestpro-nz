@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 // ── Mocks ────────────────────────────────────────────
 vi.mock('@/services/admin.service', () => ({
@@ -66,6 +66,7 @@ vi.mock('@/components/ui/ThemeToggle', () => ({
 }));
 
 import Admin from './Admin';
+import { adminService } from '@/services/admin.service';
 
 describe('Admin Page', () => {
     it('shows loading skeleton initially', () => {
@@ -84,5 +85,26 @@ describe('Admin Page', () => {
         const orchards = await screen.findAllByText('Orchards');
         expect(orchards.length).toBeGreaterThan(0);
         expect(screen.getAllByText('Users').length).toBeGreaterThan(0);
+    });
+
+    it('shows real figures per orchard and no compliance percentage', async () => {
+        vi.mocked(adminService.getAllOrchards).mockResolvedValueOnce([
+            { id: 'o1', name: 'North Block', total_rows: 40, checked_in_today: 37, buckets_today: 1240 },
+        ]);
+        const { container } = render(<Admin />);
+        expect((await screen.findByTestId('checked-in-o1')).textContent).toContain('37');
+        expect(screen.getByTestId('buckets-o1').textContent).toContain('1,240');
+        expect(container.querySelector('main')?.textContent ?? container.textContent).not.toMatch(/%/);
+    });
+
+    it('a failed read says so with retry, not «no orchards»', async () => {
+        vi.mocked(adminService.getAllOrchards).mockRejectedValueOnce(new Error('500'));
+        vi.mocked(adminService.getAllUsers).mockRejectedValueOnce(new Error('500'));
+        render(<Admin />);
+        expect((await screen.findByRole('alert')).textContent).toMatch(/Could not be read/);
+        expect(screen.queryByText('No orchards found')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(await screen.findByText('No orchards found')).toBeTruthy();
+        expect(screen.queryByRole('alert')).toBeNull();
     });
 });

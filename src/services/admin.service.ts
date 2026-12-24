@@ -7,16 +7,39 @@
  */
 import { logger } from '@/utils/logger';
 import { adminRepository } from '@/repositories/admin.repository';
+import { attendanceRepository } from '@/repositories/attendance.repository';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
+import { hrDocumentsRepository } from '@/repositories/hr-documents.repository';
+import { payrollService } from '@/services/payroll.service';
+import { payWeekOf } from '@/services/harvestMetrics/pay';
+import { addDaysYMD, todayNZST } from '@/utils/nzst';
 
-export interface OrchardOverview {
+/** Cifras de hoy de un huerto; null = no se han podido leer (se pinta «—», no 0) */
+export interface OrchardToday {
+    /** Personas con entrada fichada hoy */
+    checked_in_today: number | null;
+    /** Cubetas válidas de hoy (sin rechazos) */
+    buckets_today: number | null;
+}
+
+export interface OrchardOverview extends OrchardToday {
     id: string;
     name: string;
     total_rows: number;
-    active_pickers: number;
-    today_buckets: number;
-    compliance_score: number;
 }
+
+/** Lo que hay que revisar en la empresa; null = no se ha podido leer */
+export interface ComplianceFacts {
+    /** Semana de pago: a cuánta gente hubo que completarle hasta el mínimo */
+    pay: { toppedUp: number; people: number; topUp: number } | null;
+    documents: { expired: number; expiring: number } | null;
+    /** Turnos sin hora de salida (días pasados, o de hoy con más de 14 h) */
+    openShifts: number | null;
+    /** Días trabajados y sin cerrar de los últimos UNCLOSED_DAYS días, por huerto */
+    daysNotClosed: Map<string, string[]> | null;
+}
+
+export const UNCLOSED_DAYS = 7;
 
 export interface UserRecord {
     id: string;
@@ -33,32 +56,60 @@ export interface UserRecord {
 export type Reset2faResult = 'done' | 'none' | 'failed';
 
 export const adminService = {
-    /**
-     * Fetch all orchards with aggregated stats (read-only)
-     */
+    /** Huertos en uso con lo de hoy. Lanza si no se pueden leer los huertos */
     async getAllOrchards(): Promise<OrchardOverview[]> {
+        const orchards = await adminRepository.getAllOrchards();
         try {
-            return await adminRepository.getAllOrchards();
+            const today = await adminRepository.getOrchardsToday(orchards.map(o => o.id), todayNZST());
+            return orchards.map(o => ({ ...o, ...today.get(o.id) }));
         } catch (error) {
-            logger.error('[AdminService] Failed to fetch orchards:', (error as Error).message);
-            return [];
+            logger.warn('[AdminService] Failed to read today per orchard:', error);
+            return orchards;
         }
     },
 
-    /**
-     * Fetch all users with optional role filter (read-only)
-     */
+    /** Todas las cuentas (filtros opcionales). Lanza si no se pueden leer */
     async getAllUsers(filters?: {
         role?: string;
         orchardId?: string;
         search?: string;
     }): Promise<UserRecord[]> {
-        try {
-            return await adminRepository.getAllUsers(filters);
-        } catch (error) {
-            logger.error('[AdminService] Failed to fetch users:', (error as Error).message);
-            return [];
-        }
+        return adminRepository.getAllUsers(filters);
+    },
+
+    /**
+     * Lo que hay que revisar, contado con datos reales (sin nota ni porcentaje de
+     * «cumplimiento»: la app no puede certificar que se cumple la ley). Cada
+     * parte falla por separado.
+     */
+    async getComplianceFacts(): Promise<ComplianceFacts> {
+        const today = todayNZST();
+        const week = payWeekOf(today);
+        const read = async <T>(what: string, job: Promise<T>): Promise<T | null> => {
+            try {
+                return await job;
+            } catch (error) {
+                logger.warn(`[AdminService] Failed to read ${what}:`, error);
+                return null;
+            }
+        };
+        const [payroll, documents, openShifts, daysNotClosed] = await Promise.all([
+            read('the pay week', payrollService.calculatePayroll(undefined, week.start, week.end)),
+            read('document expiries', hrDocumentsRepository.listExpiringCompany(30)),
+            read('open shifts', attendanceRepository.getUnclosedPastShifts(today)),
+            read('day closures', adminRepository.getDaysNotClosed(addDaysYMD(today, -UNCLOSED_DAYS), today)),
+        ]);
+        const expired = documents?.filter(d => (d.expires_at ?? today) < today).length ?? 0;
+        return {
+            pay: payroll && {
+                toppedUp: payroll.compliance.workers_below_minimum,
+                people: payroll.compliance.workers_total,
+                topUp: payroll.summary.total_top_up,
+            },
+            documents: documents && { expired, expiring: documents.length - expired },
+            openShifts: openShifts?.length ?? null,
+            daysNotClosed,
+        };
     },
 
     /**

@@ -39,7 +39,7 @@ describe('adminRepository', () => {
         fromSpy.mockReturnValue(mockChain({ data: [{ id: 'o1', name: 'TestOrchard', total_rows: 10 }], error: null }) as never);
         const result = await repo.getAllOrchards();
         expect(result[0].name).toBe('TestOrchard');
-        expect(result[0].active_pickers).toBe(0);
+        expect(result[0].checked_in_today).toBeNull();
     });
 
     it('getAllOrchards throws on error', async () => {
