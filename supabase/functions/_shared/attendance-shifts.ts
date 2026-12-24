@@ -158,8 +158,8 @@ export interface CheckInResult {
 /** Dos entradas con menos de esto entre ellas son la misma (doble toque, dos móviles a la vez) */
 const SAME_CHECK_IN_MS = 60_000
 
-/** Otro fichaje de la misma persona se cruzó: volver a mirar y decidir de nuevo */
-const isRace = (error: DbError) => error.code === '23505' || error.code === '40001'
+/** Otro fichaje de la misma persona se cruzó: volver a mirar y decidir de nuevo (PT409: SHIFT_CHANGED) */
+const isRace = (error: DbError) => error.code === '23505' || error.code === '40001' || error.code === 'PT409'
 
 /**
  * Abre un tramo. `admin` (clave de servicio) ve los tramos de otros huertos,

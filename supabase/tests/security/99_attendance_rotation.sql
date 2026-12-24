@@ -54,7 +54,8 @@ SELECT sec_test.record((SELECT check_out IS NULL FROM public.daily_attendance WH
     'and the shift at A is still open', NULL);
 SELECT sec_test.record(v = 'A to review, B open', 'an admin may check in on a closed day', v)
 FROM sec_test.move('B.admin', now(), true) AS v;
-SELECT sec_test.record(v = '40001 SHIFT_CHANGED', 'never closes a shift that started later', v)
+-- PT409 y no 40001: PostgREST < 16 repite un 40001 sin parar (migración 20261224036000)
+SELECT sec_test.record(v = 'PT409 SHIFT_CHANGED', 'never closes a shift that started later', v)
 FROM sec_test.move('B.team_leader', now() - interval '3 hours', false) AS v;
 
 SELECT sec_test.deny(w, 'cannot call check_in_from_other_orchard()',

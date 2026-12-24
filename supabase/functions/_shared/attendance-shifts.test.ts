@@ -87,3 +87,35 @@ describe('database down: retry later (503), never "not found"', () => {
         await expect(run()).rejects.toMatchObject({ status: 503 });
     });
 });
+
+describe('moving between orchards: the open shift changed meanwhile', () => {
+    // La primera mirada ve el turno de A abierto; al ir a cerrarlo ya no lo está
+    const racingDb = () => {
+        const calls = { rpc: 0, looks: 0, inserted: 0 };
+        const tableQuery = (table: string) => {
+            let inserting = false;
+            const answer = () => {
+                if (inserting) return { data: { id: 'new' }, error: null };
+                if (table === 'pickers') return { data: { id: 'p1', status: 'active', archived_at: null, deleted_at: null }, error: null };
+                calls.looks += 1;
+                const check_out = calls.looks > 1 ? '2026-02-10T01:00:00Z' : null;
+                return { data: [{ id: 'a1', orchard_id: 'A', check_in: '2026-02-09T18:00:00Z', check_out }], error: null };
+            };
+            const query: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => Promise.resolve(answer()).then(ok) };
+            for (const m of ['select', 'eq', 'is', 'order', 'maybeSingle', 'single']) query[m] = () => query;
+            query.insert = () => { inserting = true; calls.inserted += 1; return query; };
+            return query;
+        };
+        const rpc = () => {
+            calls.rpc += 1;
+            return Promise.resolve({ data: null, error: { code: 'PT409', message: 'SHIFT_CHANGED: the open shift changed meanwhile. Try again.' } });
+        };
+        return { calls, db: { from: tableQuery, rpc } };
+    };
+    it('looks again and checks in, instead of sending the phone away', async () => {
+        const { calls, db } = racingDb();
+        await expect(checkIn(db, db, { pickerId: 'p1', orchardId: 'B', at: '2026-02-10T02:00:00Z', skewMs: null, actorId: 'u1' }))
+            .resolves.toEqual({ id: 'new', alreadyCheckedIn: false, closedShiftId: null });
+        expect(calls).toEqual({ rpc: 1, looks: 2, inserted: 1 });
+    });
+});
