@@ -3,7 +3,7 @@ import { settingsRepository } from '@/repositories/settings.repository';
 import { HarvestSettings } from '../types';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
 import { translate } from '@/i18n';
-import { MAX_HOURLY_RATE, formatMoneyInput } from '@/utils/money';
+import { MAX_HOURLY_RATE, MAX_PIECE_RATE, formatMoneyInput } from '@/utils/money';
 
 /** El mínimo por hora tiene suelo (la ley) y techo (2395 por 23.95 es una errata) */
 const wageRange = () => translate('settings.wage_range', { min: formatMoneyInput(PAY_RULES.minWageFloor), max: MAX_HOURLY_RATE });
@@ -37,6 +37,9 @@ export const settingsService = {
             // Motivo legible para la pantalla
             const reason = /min_wage_floor/i.test(msg)
                 ? wageRange()
+                // Un precio imposible de antes del tope no deja guardar nada hasta corregirlo
+                : /piece_rate_range/i.test(msg)
+                    ? translate('pieceRates.invalid', { name: translate('pieceRates.general'), max: MAX_PIECE_RATE })
                 : /fetch|network/i.test(msg)
                     ? 'No connection — settings not saved.'
                     : 'Settings not saved. Please try again.';

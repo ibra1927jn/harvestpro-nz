@@ -32,6 +32,13 @@ describe('settingsService.updateHarvestSettings: the typed minimum wage', () => 
         const res = await settingsService.updateHarvestSettings('o1', { min_wage_rate: 20 });
         expect(res).toEqual({ ok: false, reason: expect.stringMatching(/\$23\.95.*\$200/) });
     });
+
+    it('an orchard with an impossible price from before the limit says which value to correct, not to try again', async () => {
+        (settingsRepository.upsert as ReturnType<typeof vi.fn>).mockRejectedValue(
+            { code: '23514', message: 'new row for relation "harvest_settings" violates check constraint "harvest_settings_piece_rate_range"' });
+        const res = await settingsService.updateHarvestSettings('o1', { target_tons: 12 });
+        expect(res).toEqual({ ok: false, reason: expect.stringMatching(/price.*\$100/i) });
+    });
 });
 
 describe('settingsService.getHarvestSettings', () => {
