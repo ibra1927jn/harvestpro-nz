@@ -173,14 +173,14 @@ export const offlineService = {
   getConflictCount: async () => 0,
 
   /**
-   * RETRY: Reset all error items (synced = -1) back to pending (synced = 0)
+   * RETRY: lo rechazado (synced = -1) vuelve a estar pendiente (synced = 0), salvo lo del
+   * huerto que la persona tenía antes: esta cuenta no puede enviarlo.
    * Returns the number of items reset.
    */
   async retryFailedItems(): Promise<number> {
-    const errors = await db.bucket_queue.where('synced').equals(-1).toArray();
-    if (errors.length === 0) return 0;
+    const errors = (await this.getErrorItems()).filter(b => b.failure_reason !== OTHER_ORCHARD);
     await Promise.all(
-      errors.map(item => db.bucket_queue.update(item.id, { synced: 0 }))
+      errors.map(item => db.bucket_queue.update(item.id, { synced: 0, failure_reason: undefined }))
     );
     return errors.length;
   },
