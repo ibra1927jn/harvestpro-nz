@@ -5,8 +5,9 @@ import { attendanceService } from '../services/attendance.service';
 import { rollCallService, applyQueuedRollCall, CLOCK_SKEW_WARN_MS, type RollCallAction, type RollCallResult, type RollCallRecord, type QueuedRollCall } from '../services/rollCall.service';
 import { Picker, AppUser, AttendanceRecord } from '../types';
 import { queryKeys } from '@/config/queryClient';
-import { mealBreakMissing } from '@/services/harvestMetrics/pay';
+import { PAY_RULES, mealBreakMissing } from '@/services/harvestMetrics/pay';
 import { useHarvestStore } from '@/stores/useHarvestStore';
+import { todayNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
 
 const QUEUED_KEY = ['attendance', 'queued'] as const;
@@ -14,7 +15,15 @@ const QUEUED_KEY = ['attendance', 'queued'] as const;
 /** Mientras haya algo en la cola, se mira cada pocos segundos si ya se envió */
 const QUEUED_POLL_MS = 4000;
 
+const HOUR_MS = 3_600_000;
+
 const NOTHING_QUEUED: { rollCalls: QueuedRollCall[]; people: Picker[] } = { rollCalls: [], people: [] };
+
+/** De hoy, o abierto desde anoche (un turno que pasa de medianoche); más de 14 h es una salida olvidada */
+function isCurrentShift(a: AttendanceRecord, today: string, nowHour: number): boolean {
+  if (!a.date || a.date === today) return true;
+  return !a.check_out && nowHour - Date.parse(a.check_in ?? '') / HOUR_MS < PAY_RULES.maxUnreviewedShiftHours;
+}
 
 interface RollCallVars {
   action: RollCallAction;
@@ -63,9 +72,13 @@ export const useAttendance = (appUser: AppUser | undefined) => {
     const team = rosterQuery.data ?? [];
     return [...team, ...queuedPeople.filter(p => !team.some(q => q.id === p.id))];
   }, [rosterQuery.data, queuedPeople]);
+  // Con la app abierta desde ayer y sin cobertura, quien no fichó la salida seguía
+  // «presente» y no se le podía fichar la entrada
+  const today = todayNZST();
+  const nowHour = Math.floor(Date.now() / HOUR_MS); // cambia una vez por hora: no rehace la lista en cada render
   const attendance = useMemo<RollCallRecord[]>(
-    () => applyQueuedRollCall((attendanceQuery.data ?? []) as AttendanceRecord[], queued),
-    [attendanceQuery.data, queued]
+    () => applyQueuedRollCall(((attendanceQuery.data ?? []) as AttendanceRecord[]).filter(a => isCurrentShift(a, today, nowHour)), queued),
+    [attendanceQuery.data, queued, today, nowHour]
   );
   const loading = rosterQuery.isLoading || attendanceQuery.isLoading;
 

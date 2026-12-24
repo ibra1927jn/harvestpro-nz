@@ -47,6 +47,7 @@ vi.mock('@/repositories/store-sync.repository', () => {
 });
 
 import { useHarvestStore } from './useHarvestStore';
+import { queryClient, queryKeys } from '@/config/queryClient';
 
 const nz = (ymd: string, hm: string) => new Date(`${ymd}T${hm}:00+13:00`).toISOString();
 const store = useHarvestStore.getState;
@@ -109,5 +110,26 @@ describe('a screen left open past midnight', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(store().bucketRecords.map(b => b.id)).toEqual(['today']);
     expect(shown()).toMatchObject({ buckets: 1, tl: 1 });
+  });
+
+  it.each([
+    ['at midnight', async () => { await vi.advanceTimersByTimeAsync(32 * 60_000); }],
+    ['when the phone is unlocked the next morning', async () => {
+      setHidden(true);
+      await vi.advanceTimersByTimeAsync(7 * 60 * 60_000);
+      setHidden(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(1000);
+    }],
+  ])('the roll call is read again too, it kept who was clocked in yesterday (%s)', async (_when, nextDay) => {
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const reads = () => invalidate.mock.calls.filter(([f]) => f?.queryKey === queryKeys.attendance.all).length;
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    document.dispatchEvent(new Event('visibilitychange')); // desbloquear el mismo día no lo relee
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(reads()).toBe(0);
+    await nextDay();
+    expect(reads()).toBe(1);
+    invalidate.mockRestore();
   });
 });

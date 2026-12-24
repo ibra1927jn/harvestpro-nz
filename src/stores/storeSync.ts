@@ -10,6 +10,7 @@ import { supabase } from '@/services/supabase';
 import { offlineService } from '@/services/offline.service';
 import { logger } from '@/utils/logger';
 import { todayNZST, nzMidnight, nzDayRangeMs } from '@/utils/nzst';
+import { queryClient, queryKeys } from '@/config/queryClient';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import type { BucketRecord } from '@/types';
 import type { HarvestStoreState, ScannedBucket } from './storeTypes';
@@ -159,7 +160,10 @@ export async function fetchOrchardData(
 
   try {
     await loadCrewAndBuckets({ state, set, orchardKey, today, startOfDayNZ, useDelta, lastSync, now });
+    const previousDay = loadedDay();
     bucketsLoadedKey = `${orchardKey}|${today}`;
+    // El pase de lista abierto tampoco se relee solo al desbloquear: seguía con los fichajes de ayer
+    if (previousDay && previousDay !== today) void queryClient.invalidateQueries({ queryKey: queryKeys.attendance.all });
   } catch (syncError) {
     logger.warn('[Sync] Delta/full sync failed — falling back to simple fetch:', syncError);
     await loadSimple(set, orchardKey, today, startOfDayNZ);

@@ -26,6 +26,7 @@ vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error
 import { useAttendance } from './useAttendance';
 import { db } from '../services/db';
 import { databaseService } from '../services/database.service';
+import { attendanceService } from '../services/attendance.service';
 import { syncService } from '../services/sync.service';
 import { queryClient } from '@/config/queryClient';
 import { useHarvestStore } from '@/stores/useHarvestStore';
@@ -68,6 +69,32 @@ describe('useAttendance without signal', () => {
         });
         await waitFor(() => expect(result.current.mergedList[0].onBreak).toBe(true));
         expect(result.current.queuedCount).toBe(2);
+    });
+});
+
+describe('the roll call of another day', () => {
+    afterEach(() => { vi.useRealTimers(); vi.mocked(attendanceService.getDailyAttendance).mockReset().mockResolvedValue([]); });
+
+    it('without signal in the morning, somebody who never clocked out yesterday can be clocked in', async () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T17:00:00+13:00') });
+        vi.mocked(attendanceService.getDailyAttendance).mockResolvedValue([
+            { id: 's1', picker_id: 'p1', orchard_id: 'o1', date: '2026-12-15', check_in: '2026-12-15T14:00:00+13:00', check_out: null },
+        ] as never);
+        const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+        const { result, rerender } = renderHook(() => useAttendance({ id: 'tl1', orchard_id: 'o1' } as never), { wrapper });
+        await waitFor(() => expect(result.current.mergedList[0]?.isPresent).toBe(true));
+
+        onlineManager.setOnline(false);
+        setOnline(false);
+        // Pasada la medianoche sigue trabajando: se le tiene que poder fichar la salida
+        vi.setSystemTime(new Date('2026-12-16T00:10:00+13:00'));
+        rerender();
+        expect(result.current.mergedList[0]).toMatchObject({ isPresent: true, attendanceRecord: { id: 's1' } });
+
+        vi.setSystemTime(new Date('2026-12-16T06:45:00+13:00'));
+        rerender();
+        expect(result.current.mergedList[0]).toMatchObject({ isPresent: false, attendanceRecord: undefined });
     });
 });
 
