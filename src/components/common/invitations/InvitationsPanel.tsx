@@ -42,7 +42,7 @@ const TABS: InvitationStatus[] = ['pending', 'used', 'expired'];
 const origin = () => (typeof window !== 'undefined' ? window.location.origin : '');
 
 const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const roles = useMemo(() => invitableRoles(canInviteAdmin), [canInviteAdmin]);
     const [rows, setRows] = useState<InvitationRow[]>([]);
     const [orchards, setOrchards] = useState<Record<string, string>>({});
@@ -307,9 +307,9 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
                                 </p>
                                 <p className="text-[11px] text-text-muted">
                                     {status === 'used' && inv.used_at
-                                        ? t('invite.used_on', { date: formatNZDate(inv.used_at, 'medium') })
+                                        ? t('invite.used_on', { date: formatNZDate(inv.used_at, 'medium', locale) })
                                         : inv.expires_at
-                                            ? t(status === 'expired' ? 'invite.expired_on' : 'invite.expires_on', { date: formatNZDate(inv.expires_at, 'medium') })
+                                            ? t(status === 'expired' ? 'invite.expired_on' : 'invite.expires_on', { date: formatNZDate(inv.expires_at, 'medium', locale) })
                                             : t('invite.no_expiry')}
                                 </p>
                                 {status !== 'used' && !inv.has_link && (

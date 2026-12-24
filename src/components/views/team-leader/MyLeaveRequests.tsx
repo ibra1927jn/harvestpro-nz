@@ -18,7 +18,7 @@ const STATUS_STYLE: Record<string, { cls: string; icon: string; key: string }> =
 };
 
 export const MyLeaveRequests: React.FC<{ items: MyLeaveRequest[]; names: Map<string, string>; failed?: boolean; onRetry?: () => unknown }> = ({ items, names, failed, onRetry }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     if (items.length === 0 && !failed) return null;
     return (
         <section data-testid="my-leave-requests" className="bg-white rounded-xl border border-slate-200 p-4">
@@ -33,8 +33,8 @@ export const MyLeaveRequests: React.FC<{ items: MyLeaveRequest[]; names: Map<str
                     const status = item.kind === 'queued' ? 'queued' : item.leave.status;
                     const st = STATUS_STYLE[status] ?? STATUS_STYLE.requested;
                     const dates = l.start_date === l.end_date
-                        ? formatNZDate(l.start_date, 'dayMonth')
-                        : `${formatNZDate(l.start_date, 'dayMonth')} – ${formatNZDate(l.end_date, 'dayMonth')}`;
+                        ? formatNZDate(l.start_date, 'dayMonth', locale)
+                        : `${formatNZDate(l.start_date, 'dayMonth', locale)} – ${formatNZDate(l.end_date, 'dayMonth', locale)}`;
                     const note = item.kind === 'server' ? item.leave.decision_note : null;
                     return (
                         <li key={l.id} className="py-2 flex items-start justify-between gap-3" data-testid={`my-leave-${l.id}`}>

@@ -1,9 +1,10 @@
 /**
  * nzFormat — fechas, horas, números y dinero en formato de Nueva Zelanda
- * (en-NZ, zona Pacific/Auckland, NZD), sea cual sea el idioma de la pantalla
- * o la zona horaria / idioma del móvil. Usar siempre esto en vez de
+ * (en-NZ, zona Pacific/Auckland, NZD), sea cual sea la zona horaria / idioma del móvil. Usar siempre esto en vez de
  * toLocale*String() sin locale/zona.
  */
+
+import type { Locale } from '@/i18n/types';
 
 export const NZ_LOCALE = 'en-NZ';
 export const NZ_TZ = 'Pacific/Auckland';
@@ -11,11 +12,11 @@ export const NZ_TZ = 'Pacific/Auckland';
 type DateInput = string | number | Date | null | undefined;
 
 const cache = new Map<string, Intl.DateTimeFormat>();
-function dtf(opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-    const key = JSON.stringify(opts);
+function dtf(opts: Intl.DateTimeFormatOptions, locale: string): Intl.DateTimeFormat {
+    const key = locale + JSON.stringify(opts);
     let f = cache.get(key);
     if (!f) {
-        f = new Intl.DateTimeFormat(NZ_LOCALE, opts);
+        f = new Intl.DateTimeFormat(locale, opts);
         cache.set(key, f);
     }
     return f;
@@ -31,10 +32,10 @@ function toDate(input: DateInput): { date: Date; calendarDay: boolean } | null {
     return Number.isNaN(date.getTime()) ? null : { date, calendarDay: false };
 }
 
-function format(input: DateInput, opts: Intl.DateTimeFormatOptions): string {
+function format(input: DateInput, opts: Intl.DateTimeFormatOptions, locale = NZ_LOCALE): string {
     const d = toDate(input);
     if (!d) return '';
-    return dtf({ ...opts, timeZone: d.calendarDay ? 'UTC' : NZ_TZ }).format(d.date);
+    return dtf({ ...opts, timeZone: d.calendarDay ? 'UTC' : NZ_TZ }, locale).format(d.date);
 }
 
 /** "07:30" (24 h, hora de NZ) */
@@ -42,7 +43,7 @@ export function formatNZTime(input: DateInput): string {
     return format(input, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
-export type NZDateStyle = 'short' | 'medium' | 'long' | 'weekday' | 'weekdayShort' | 'dayMonth' | 'weekdayDay' | 'dayMonthNumeric' | 'monthYear';
+export type NZDateStyle = 'short' | 'medium' | 'long' | 'weekday' | 'weekdayShort' | 'dayMonth' | 'weekdayDay' | 'dayMonthNumeric' | 'monthYear' | 'weekdayName';
 const DATE_STYLES: Record<NZDateStyle, Intl.DateTimeFormatOptions> = {
     short: { day: '2-digit', month: '2-digit', year: 'numeric' },            // 13/10/2026
     medium: { day: 'numeric', month: 'short', year: 'numeric' },             // 13 Oct 2026
@@ -53,11 +54,17 @@ const DATE_STYLES: Record<NZDateStyle, Intl.DateTimeFormatOptions> = {
     weekdayDay: { weekday: 'short', day: 'numeric' },                        // Tue 13
     dayMonthNumeric: { day: 'numeric', month: 'numeric' },                   // 13/10
     monthYear: { month: 'short', year: 'numeric' },                          // Oct 2026
+    weekdayName: { weekday: 'short' },                                       // Tue
 };
 
-/** Fecha en NZ: "13/10/2026" (short) por defecto */
-export function formatNZDate(input: DateInput, style: NZDateStyle = 'short'): string {
-    return format(input, DATE_STYLES[style]);
+/**
+ * Fecha en NZ: "13/10/2026" (short) por defecto. En pantalla se pasa el idioma
+ * (`locale` de useTranslation) para los días y meses con letras; sin él sale en
+ * inglés, que es lo que esperan las exportaciones y la nómina.
+ */
+export function formatNZDate(input: DateInput, style: NZDateStyle = 'short', locale?: Locale): string {
+    const words = style !== 'short' && style !== 'dayMonthNumeric';
+    return format(input, DATE_STYLES[style], words && locale && locale !== 'en' ? locale : NZ_LOCALE);
 }
 
 /** "13/10/2026, 07:30" */

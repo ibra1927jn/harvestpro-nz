@@ -138,13 +138,13 @@ export default function Admin() {
             >
                 {admin.loadFailed && activeTab !== CHAT_TAB_ID && <LoadFailedNotice onRetry={() => void admin.reload()} className="mb-4" />}
                 {/* Summary Cards (no en el chat) */}
-                {activeTab !== CHAT_TAB_ID && <div className="grid grid-cols-3 gap-3 mb-6">
+                {activeTab !== CHAT_TAB_ID && <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
                     {ADMIN_SUMMARY_CARDS.map(card => (
                         <SummaryCard
                             key={card.key}
                             icon={card.icon}
                             iconColor={card.color}
-                            label={card.label}
+                            label={t(card.labelKey)}
                             value={summaryValues[card.key]}
                         />
                     ))}

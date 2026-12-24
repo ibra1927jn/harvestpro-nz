@@ -39,7 +39,7 @@ const PAYROLL_NAV: NavItem[] = [
 ];
 
 const Payroll: React.FC = () => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [activeTab, setActiveTab] = useState('dashboard');
     const onFirstTab = activeTab === 'dashboard';
     const pay = usePayroll();
@@ -76,8 +76,8 @@ const Payroll: React.FC = () => {
                     <span aria-hidden="true" className="material-symbols-outlined">chevron_left</span>
                 </button>
                 <div className="text-center">
-                    <p className="text-sm font-extrabold text-slate-800">{t('pay.week_range', { start: formatNZDate(pay.week.start, 'dayMonth'), end: formatNZDate(pay.week.end, 'medium') })}</p>
-                    <p className="text-[11px] uppercase tracking-widest font-bold text-slate-400">{t('pay.closes_monday', { date: formatNZDate(pay.week.closesOn, 'dayMonth') })}</p>
+                    <p className="text-sm font-extrabold text-slate-800">{t('pay.week_range', { start: formatNZDate(pay.week.start, 'dayMonth', locale), end: formatNZDate(pay.week.end, 'medium', locale) })}</p>
+                    <p className="text-[11px] uppercase tracking-widest font-bold text-slate-400">{t('pay.closes_monday', { date: formatNZDate(pay.week.closesOn, 'dayMonth', locale) })}</p>
                 </div>
                 <button type="button" onClick={() => pay.goToWeek(1)} aria-label={t('pay.next_week')} className="p-2 rounded-xl hover:bg-slate-100">
                     <span aria-hidden="true" className="material-symbols-outlined">chevron_right</span>

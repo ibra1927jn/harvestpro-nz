@@ -3,6 +3,8 @@ import type { TranslationDict } from '../../types';
 const admin: TranslationDict = {
     'admin.page_title': 'Administración HarvestPro',
     'admin.select_tab': 'Elige una pestaña',
+    'admin.active_users': 'Usuarios activos',
+    'admin.total_users': 'Total de usuarios',
     'admin.search_users_dots': 'Buscar usuarios...',
     'admin.search_users': 'Buscar usuarios',
     'admin.filter_role': 'Filtrar por rol',

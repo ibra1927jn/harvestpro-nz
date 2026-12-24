@@ -39,7 +39,7 @@ interface CorrectionFormProps {
 
 /** Formulario de «Pedir corrección» de un tramo */
 const CorrectionForm: React.FC<CorrectionFormProps> = ({ shift, onCancel, onSend }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [checkIn, setCheckIn] = useState(shift.checkIn ? formatNZTime(shift.checkIn) : '');
     const [checkOut, setCheckOut] = useState(shift.checkOut ? formatNZTime(shift.checkOut) : '');
     const [breakMinutes, setBreakMinutes] = useState(shift.breakMinutes != null ? String(shift.breakMinutes) : '');
@@ -52,7 +52,7 @@ const CorrectionForm: React.FC<CorrectionFormProps> = ({ shift, onCancel, onSend
         setSending(true);
         try {
             const lines = [
-                t('runner.myts.msg_title', { date: formatNZDate(shift.date, 'medium') }),
+                t('runner.myts.msg_title', { date: formatNZDate(shift.date, 'medium', locale) }),
                 t('runner.myts.msg_current', {
                     in: shift.checkIn ? formatNZTime(shift.checkIn) : '—',
                     out: shift.checkOut ? formatNZTime(shift.checkOut) : '—',
@@ -100,7 +100,7 @@ const CorrectionForm: React.FC<CorrectionFormProps> = ({ shift, onCancel, onSend
 };
 
 const MyTimesheetView: React.FC = () => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const { appUser } = useAuth();
     const { toast, showToast, hideToast } = useToast();
     const [weekOffset, setWeekOffset] = useState(0);
@@ -173,7 +173,7 @@ const MyTimesheetView: React.FC = () => {
                     <div className="text-center">
                         <h2 className="text-base font-black text-text-main">{t('runner.myts.title')}</h2>
                         <p className="text-xs text-text-sub font-medium">
-                            {weekOffset === 0 ? t('runner.myts.this_week') : `${formatNZDate(week.start, 'medium')} – ${formatNZDate(week.end, 'medium')}`}
+                            {weekOffset === 0 ? t('runner.myts.this_week') : `${formatNZDate(week.start, 'medium', locale)} – ${formatNZDate(week.end, 'medium', locale)}`}
                         </p>
                     </div>
                     <button type="button" aria-label={t('runner.myts.next_week')} disabled={weekOffset >= 0} onClick={() => setWeekOffset(w => w + 1)} className="size-11 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-600 active:scale-95 disabled:opacity-30">
@@ -212,7 +212,7 @@ const MyTimesheetView: React.FC = () => {
                             <li key={shift.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4" data-testid="my-shift">
                                 <div className="flex items-start justify-between gap-3">
                                     <div>
-                                        <p className="text-sm font-black text-text-main">{formatNZDate(shift.date, 'weekdayShort')}</p>
+                                        <p className="text-sm font-black text-text-main">{formatNZDate(shift.date, 'weekdayShort', locale)}</p>
                                         <p className="text-xs text-text-sub mt-0.5 tabular-nums">
                                             {shift.checkIn ? formatNZTime(shift.checkIn) : '—'} → {shift.checkOut ? formatNZTime(shift.checkOut) : t('runner.myts.still_in')}
                                             {shift.breakMinutes ? ` · ${t('runner.myts.break_n', { n: shift.breakMinutes })}` : ''}

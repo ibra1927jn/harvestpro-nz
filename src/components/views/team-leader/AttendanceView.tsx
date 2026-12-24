@@ -19,7 +19,7 @@ interface Picker {
 }
 
 const AttendanceView = () => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const { appUser } = useAuth();
     const {
         loading,
@@ -99,7 +99,7 @@ const AttendanceView = () => {
                     <div>
                         <h1 className="text-2xl font-black text-slate-900 tracking-tight">{t('tl.attendance.title')}</h1>
                         <p className="text-slate-500 text-sm font-medium">
-                            {formatNZDate(new Date(), 'weekday')}
+                            {formatNZDate(new Date(), 'weekday', locale)}
                         </p>
                     </div>
                     {loading && <span aria-hidden="true" className="material-symbols-outlined animate-spin text-primary">sync</span>}

@@ -44,7 +44,7 @@ export function pdfFileProblem(t: TFunction, file: File): string | null {
 }
 
 const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefresh }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [confirmId, setConfirmId] = useState<string | null>(null);
     const { toast, showToast: show, hideToast } = useToast();
     const [searchQuery, setSearchQuery] = useState('');
@@ -125,7 +125,7 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
                 setBusy(null);
                 return;
             }
-            const date = formatNZDate(end, 'medium');
+            const date = formatNZDate(end, 'medium', locale);
             const problem = form.file ? await trySignedUpload(emp, contractId, form.file, end) : null;
             if (form.file && !problem) showToast(t('hr.contracts.renewed', { name: emp.full_name, date }));
             else if (form.file) showToast(t('hr.contracts.renewed_no_copy', { name: emp.full_name, date, reason: problem ?? '' }), 'warning');
@@ -242,7 +242,7 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
                         <div className="flex items-center gap-5 text-xs text-slate-500 font-bold mb-4 bg-slate-50/50 rounded-2xl p-3 border border-slate-100/50 relative z-10">
                             <span className="flex items-center gap-1.5">
                                 <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-slate-400">event</span>
-                                {formatNZDate(emp.contract_start, 'monthYear')}
+                                {formatNZDate(emp.contract_start, 'monthYear', locale)}
                                 {emp.contract_id && emp.contract_end && (
                                     <>
                                         <span className="text-slate-300 mx-1">→</span>

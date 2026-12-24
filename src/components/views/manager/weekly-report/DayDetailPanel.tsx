@@ -13,7 +13,7 @@ interface DayDetailPanelProps {
 }
 
 const DayDetailPanel: React.FC<DayDetailPanelProps> = ({ meta, onClose }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const kpis = [
         { label: t('pd.pickers'), value: String(meta.totalPickers ?? '—') },
         { label: t('tl.home.buckets'), value: String(meta.totalBuckets ?? '—') },
@@ -39,7 +39,7 @@ const DayDetailPanel: React.FC<DayDetailPanelProps> = ({ meta, onClose }) => {
                 <div>
                     <h4 className="font-bold text-slate-800">
                         {meta.date
-                            ? formatNZDate(meta.date, 'weekday')
+                            ? formatNZDate(meta.date, 'weekday', locale)
                             : t('mgr.day_detail')}
                     </h4>
                     <p className="text-xs text-slate-500">{meta.orchardName || t('runner.orchard')}</p>

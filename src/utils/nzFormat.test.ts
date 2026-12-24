@@ -39,4 +39,16 @@ describe('nzFormat', () => {
         expect(addDaysYMD('2026-03-01', -1)).toBe('2026-02-28');
         expect(formatNZDate('2026-10-13', 'dayMonthNumeric')).toBe('13/10');
     });
+
+    it('words of the date in the language of the screen; day before month and NZ day stay', () => {
+        expect(formatNZDate('2026-12-25', 'weekday', 'fr')).toContain('vendredi');
+        expect(formatNZDate('2026-12-25', 'weekday', 'fr')).toMatch(/25 décembre/);
+        expect(formatNZDate('2026-12-25', 'weekdayShort', 'es')).toMatch(/^vie\D*25 dic/);
+        // El inglés pedido después no hereda el formateador del otro idioma
+        expect(formatNZDate('2026-12-25', 'weekday')).toBe('Friday, 25 December');
+        // Solo cifras: igual en todos
+        expect(formatNZDate('2026-12-05', 'short', 'fr')).toBe('05/12/2026');
+        // 11:30 UTC del 24 ya es 25 en NZ
+        expect(formatNZDate('2026-12-24T11:30:00Z', 'dayMonth', 'es')).toMatch(/^25 dic/);
+    });
 });

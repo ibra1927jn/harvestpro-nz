@@ -44,7 +44,7 @@ function downloadCSV(rows: AuditExportRow[]): void {
 }
 
 export function AuditLogViewer() {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [filters, setFilters] = useState<AuditFilters>(() => ({ fromDay: addDaysYMD(todayNZST(), -7) }));
     const [selectedLog, setSelectedLog] = useState<string | null>(null);
     /** Cambios leídos del archivo en curso; null = no se está exportando */
@@ -194,7 +194,7 @@ export function AuditLogViewer() {
                                 <React.Fragment key={log.id}>
                                     <tr className="hover:bg-background-light">
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-text-primary">
-                                            {formatNZDate(log.created_at, 'medium')}, {nzStamp(log.created_at).slice(11)}
+                                            {formatNZDate(log.created_at, 'medium', locale)}, {nzStamp(log.created_at).slice(11)}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-text-primary">
                                             {log.user_email || (

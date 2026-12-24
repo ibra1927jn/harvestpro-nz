@@ -14,7 +14,7 @@ import { useOrchardLoad } from '@/hooks/useOrchardLoad';
 import { isUnread, NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
 
 const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     // El avatar abre «Mi cuenta» (antes llevaba a la pestaña 'profile', que ya no existe: pantalla en blanco)
     const [accountOpen, setAccountOpen] = useState(false);
     const { stats, crew: orchardCrew, settings, openPickerProfile, rowAssignments } = useHarvest();
@@ -75,7 +75,7 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
                             {t('tl.home.greeting', { name: currentUser?.name?.split(' ')[0] || t('panel.role.team_leader') })}
                         </h1>
                         <p className="text-slate-500 font-medium mt-1">
-                            {formatNZDate(new Date(), 'weekday')}
+                            {formatNZDate(new Date(), 'weekday', locale)}
                         </p>
                     </div>
                     <div

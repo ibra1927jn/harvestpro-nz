@@ -6,14 +6,14 @@
 import React, { useEffect, useState } from 'react';
 import { rejectedScansRepository, type RejectedScanRow } from '@/repositories/rejected-scans.repository';
 import { logger } from '@/utils/logger';
-import { useTranslation } from '@/i18n';
+import { useTranslation, type Locale } from '@/i18n';
 import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
 
-const nzDateTime = (iso: string | null) =>
-    iso ? `${formatNZDate(iso, 'dayMonth')}, ${formatNZTime(iso)}` : '—';
+const nzDateTime = (iso: string | null, locale: Locale) =>
+    iso ? `${formatNZDate(iso, 'dayMonth', locale)}, ${formatNZTime(iso)}` : '—';
 
 export const RejectedScansAlert: React.FC<{ orchardId: string; days?: number }> = ({ orchardId, days = 7 }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [rows, setRows] = useState<RejectedScanRow[]>([]);
     const [open, setOpen] = useState(false);
 
@@ -47,7 +47,7 @@ export const RejectedScansAlert: React.FC<{ orchardId: string; days?: number }> 
                 <ul className="mt-2 text-sm list-disc pl-5 space-y-0.5">
                     {rows.map(r => (
                         <li key={r.id}>
-                            {r.kind === 'rejected' ? t('rejected.kind_rejected') : t('rejected.kind_check')}: {r.pickerName ?? r.pickerCode} — {t('rejected.scanned_at', { time: nzDateTime(r.scannedAt) })}
+                            {r.kind === 'rejected' ? t('rejected.kind_rejected') : t('rejected.kind_check')}: {r.pickerName ?? r.pickerCode} — {t('rejected.scanned_at', { time: nzDateTime(r.scannedAt, locale) })}
                             {r.reportedBy ? ` ${t('rejected.by', { name: r.reportedBy })}` : ''} — {r.reason}
                         </li>
                     ))}

@@ -24,7 +24,7 @@ interface EmployeeDrawerProps {
 }
 
 const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, onClose }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [docs, setDocs] = useState<HRDocumentRow[]>([]);
     const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
     const [loading, setLoading] = useState(false);
@@ -60,9 +60,9 @@ const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, onClose }) =>
                             <dt className="text-text-secondary">{t('hr.contract_type')}</dt>
                             <dd>{statusLabel(t, employee.contract_type)}</dd>
                             <dt className="text-text-secondary">{t('hr.file.from')}</dt>
-                            <dd>{formatNZDate(employee.contract_start, 'medium')}</dd>
+                            <dd>{formatNZDate(employee.contract_start, 'medium', locale)}</dd>
                             <dt className="text-text-secondary">{t('hr.file.to')}</dt>
-                            <dd>{employee.contract_end ? formatNZDate(employee.contract_end, 'medium') : t('hr.file.open_ended')}</dd>
+                            <dd>{employee.contract_end ? formatNZDate(employee.contract_end, 'medium', locale) : t('hr.file.open_ended')}</dd>
                             <dt className="text-text-secondary">{t('hr.file.rate')}</dt>
                             <dd>{formatNZD(employee.hourly_rate)}/h</dd>
                             <dt className="text-text-secondary">{t('hr.file.signed_copy')}</dt>
@@ -98,7 +98,7 @@ const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, onClose }) =>
                                     {docs.map(d => (
                                         <li key={d.id} className="flex justify-between gap-2">
                                             <span>{docTypeLabel(t, d.document_type)}</span>
-                                            <span className="text-text-secondary">{d.expires_at ? t('hr.file.expires', { date: formatNZDate(d.expires_at, 'medium') }) : formatNZDate(d.uploaded_at, 'medium')}</span>
+                                            <span className="text-text-secondary">{d.expires_at ? t('hr.file.expires', { date: formatNZDate(d.expires_at, 'medium', locale) }) : formatNZDate(d.uploaded_at, 'medium', locale)}</span>
                                         </li>
                                     ))}
                                 </ul>
@@ -110,7 +110,7 @@ const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, onClose }) =>
                                 <ul className="space-y-1 text-sm">
                                     {leaves.map(l => (
                                         <li key={l.id} className="flex justify-between gap-2">
-                                            <span>{t(`leave.type.${l.type}`)} · {formatNZDate(l.start_date, 'dayMonth')}{l.end_date !== l.start_date ? ` → ${formatNZDate(l.end_date, 'dayMonth')}` : ''}</span>
+                                            <span>{t(`leave.type.${l.type}`)} · {formatNZDate(l.start_date, 'dayMonth', locale)}{l.end_date !== l.start_date ? ` → ${formatNZDate(l.end_date, 'dayMonth', locale)}` : ''}</span>
                                             <span className="text-text-secondary">{statusLabel(t, l.status)}</span>
                                         </li>
                                     ))}

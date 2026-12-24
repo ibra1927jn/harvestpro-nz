@@ -9,14 +9,14 @@ import { useTranslation } from '@/i18n';
 import { formatNZDate } from '@/utils/nzFormat';
 
 export const WeekendHolidayNotice: React.FC<{ start: string; end: string }> = ({ start, end }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const holidays = weekendHolidaysIn(start, end);
     if (holidays.length === 0) return null;
     return (
         <div role="note" data-testid="moved-holiday-notice" className="mb-4 rounded-2xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-sm text-indigo-900">
             {holidays.map(h => (
                 <p key={h.actual} className="font-semibold">
-                    {t('pay.weekend_holiday', { actual: formatNZDate(h.actual, 'weekdayShort'), observed: formatNZDate(h.observed, 'weekdayShort') })}
+                    {t('pay.weekend_holiday', { actual: formatNZDate(h.actual, 'weekdayShort', locale), observed: formatNZDate(h.observed, 'weekdayShort', locale) })}
                 </p>
             ))}
             <p className="mt-1 text-xs">{t('pay.weekend_holiday_hint')}</p>

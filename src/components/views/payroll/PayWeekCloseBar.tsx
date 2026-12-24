@@ -4,11 +4,11 @@
  */
 import React, { useState } from 'react';
 import type { PayWeekActionResult } from '@/repositories/payroll.repository';
-import { useTranslation } from '@/i18n';
+import { useTranslation, type Locale } from '@/i18n';
 import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
 
-const nzDateTime = (iso: string | null | undefined) =>
-    iso ? `${formatNZDate(iso, 'weekdayShort')} ${formatNZTime(iso)}` : '';
+const nzDateTime = (iso: string | null | undefined, locale: Locale) =>
+    iso ? `${formatNZDate(iso, 'weekdayShort', locale)} ${formatNZTime(iso)}` : '';
 
 export interface PayWeekCloseBarProps {
     weekEnd: string;
@@ -27,7 +27,7 @@ export const PayWeekCloseBar: React.FC<PayWeekCloseBarProps> = ({
     const [confirming, setConfirming] = useState(false);
     const [reopening, setReopening] = useState(false);
     const [reason, setReason] = useState('');
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
 
     if (closedInfo) {
         return (
@@ -35,7 +35,7 @@ export const PayWeekCloseBar: React.FC<PayWeekCloseBarProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm font-bold text-emerald-900 flex items-center gap-2">
                         <span aria-hidden="true" className="material-symbols-outlined text-[20px]">lock</span>
-                        {t('pay.close.closed', { date: nzDateTime(closedInfo.closed_at) })}
+                        {t('pay.close.closed', { date: nzDateTime(closedInfo.closed_at, locale) })}
                     </p>
                     {canManageWeek && !reopening && (
                         <button type="button" onClick={() => setReopening(true)} className="text-xs font-bold px-3 py-1.5 rounded-lg border border-emerald-300 text-emerald-800 hover:bg-emerald-100">
@@ -97,7 +97,7 @@ export const PayWeekCloseBar: React.FC<PayWeekCloseBarProps> = ({
                             {t('common.cancel')}
                         </button>
                         <button type="button" disabled={closing} onClick={() => { setConfirming(false); onClose(); }} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-orange-600 text-white disabled:opacity-40">
-                            {closing ? '…' : t('pay.close.yes', { date: formatNZDate(weekEnd, 'weekdayShort') })}
+                            {closing ? '…' : t('pay.close.yes', { date: formatNZDate(weekEnd, 'weekdayShort', locale) })}
                         </button>
                     </div>
                 )}
@@ -109,7 +109,7 @@ export const PayWeekCloseBar: React.FC<PayWeekCloseBarProps> = ({
                     </p>
                     <ul className="mt-1 list-disc pl-5">
                         {(closeResult.pending ?? []).map(p => (
-                            <li key={p.picker_id}>{p.picker_name}: {p.dates.map(d => formatNZDate(d, 'weekdayShort')).join(', ')}</li>
+                            <li key={p.picker_id}>{p.picker_name}: {p.dates.map(d => formatNZDate(d, 'weekdayShort', locale)).join(', ')}</li>
                         ))}
                     </ul>
                 </div>

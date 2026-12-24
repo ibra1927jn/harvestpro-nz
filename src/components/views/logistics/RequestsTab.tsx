@@ -107,7 +107,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
             {/* Read-only badge */}
             {readOnly && (
                 <div className="flex justify-end">
-                    <span className="bg-slate-100 text-slate-500 text-xs px-2 py-0.5 rounded">Read-only</span>
+                    <span className="bg-slate-100 text-slate-500 text-xs px-2 py-0.5 rounded">{t('logi.read_only')}</span>
                 </div>
             )}
 
@@ -115,7 +115,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
             <FilterBar
                 searchValue={searchQuery}
                 onSearchChange={setSearchQuery}
-                searchPlaceholder="Search by zone or cargo..."
+                searchPlaceholder={t('logi.req.search')}
                 filters={[
                     { key: 'priority', label: t('broadcast.priority'), options: filterOpts.priorities, icon: 'priority_high' },
                     { key: 'status', label: t('orchardMap.list.col.status'), options: filterOpts.statuses, icon: 'pending_actions' },

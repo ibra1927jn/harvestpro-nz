@@ -24,7 +24,7 @@ import {
     isPublicHoliday,
 } from '@/constants/nz-law';
 import { todayNZST, addDaysYMD } from '@/utils/nzst';
-import { formatNZDate, NZ_LOCALE } from '@/utils/nzFormat';
+import { formatNZDate } from '@/utils/nzFormat';
 import { logger } from '@/utils/logger';
 import { statusLabel } from '@/i18n/statusLabel';
 import type { TFunction } from '@/i18n';
@@ -69,9 +69,8 @@ function eventChip(t: TFunction, ev: AgendaEvent): { text: string; className: st
     }
 }
 
-/** Cabeceras lunes…domingo en formato NZ (como el resto de fechas de la app) */
-const WEEKDAY_HEADERS = weekOf('2026-01-05').map(d =>
-    new Intl.DateTimeFormat(NZ_LOCALE, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`)));
+/** Una semana cualquiera de lunes a domingo, para las cabeceras */
+const HEADER_WEEK = weekOf('2026-01-05');
 
 interface CalendarTabProps {
     employees: Employee[];
@@ -80,7 +79,7 @@ interface CalendarTabProps {
 }
 
 const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const { appUser } = useAuth();
     const storeOrchardId = useHarvestStore(s => s.orchard?.id);
     const today = todayNZST();
@@ -168,7 +167,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
 
     const title = view === 'month'
         ? formatNZDate(firstOfMonth(monthOf(cursor)), 'monthYear')
-        : `${formatNZDate(range.from, 'dayMonth')} – ${formatNZDate(range.to, 'medium')}`;
+        : `${formatNZDate(range.from, 'dayMonth', locale)} – ${formatNZDate(range.to, 'medium', locale)}`;
 
     return (
         <div className="space-y-4" data-testid="hr-agenda">
@@ -221,7 +220,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
             {view === 'month' && (
                 <div className="bg-white rounded-2xl border border-border-light shadow-sm overflow-hidden" data-testid="agenda-month">
                     <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/60">
-                        {WEEKDAY_HEADERS.map(h => (
+                        {HEADER_WEEK.map(d => formatNZDate(d, 'weekdayName', locale)).map(h => (
                             <div key={h} className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">{h}</div>
                         ))}
                     </div>
@@ -278,7 +277,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
                         return (
                             <div key={day} data-testid={`agenda-week-day-${day}`} className={`bg-white rounded-2xl border shadow-sm p-3 ${day === today ? 'border-indigo-200' : 'border-border-light'}`}>
                                 <div className="flex items-center gap-2 mb-2">
-                                    <span className={`text-xs font-extrabold ${day === today ? 'text-indigo-700' : 'text-slate-700'}`}>{formatNZDate(day, 'weekdayDay')}</span>
+                                    <span className={`text-xs font-extrabold ${day === today ? 'text-indigo-700' : 'text-slate-700'}`}>{formatNZDate(day, 'weekdayDay', locale)}</span>
                                     {holiday && (
                                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200">{t('hr.agenda.public_holiday')}</span>
                                     )}
@@ -299,7 +298,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
                                                             <>
                                                                 <span className="px-1.5 py-0.5 rounded-md bg-white/70 border border-black/10 text-[10px] font-bold uppercase tracking-wider">{statusLabel(t, leave.status)}</span>
                                                                 <span className="text-[10px] font-medium opacity-80">
-                                                                    {leave.half_day ? t('hr.agenda.half_day') : `${formatNZDate(leave.start_date, 'dayMonth')} – ${formatNZDate(leave.end_date, 'dayMonth')}`}
+                                                                    {leave.half_day ? t('hr.agenda.half_day') : `${formatNZDate(leave.start_date, 'dayMonth', locale)} – ${formatNZDate(leave.end_date, 'dayMonth', locale)}`}
                                                                 </span>
                                                                 {leave.reason && <span className="text-[10px] italic opacity-80">· {leave.reason}</span>}
                                                                 {leave.decision_note && <span className="text-[10px] opacity-80">· {leave.decision_note}</span>}

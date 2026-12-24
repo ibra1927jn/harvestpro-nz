@@ -55,7 +55,7 @@ interface TimesheetEditorProps {
 }
 
 export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEditorProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { appUser } = useAuth();
   const { isOnline } = useNetworkStatus();
   const [selectedDate, setSelectedDate] = useState(todayNZST());
@@ -348,7 +348,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
           <span aria-hidden="true" className="material-symbols-outlined text-5xl mx-auto text-slate-300 mb-4">
             schedule
           </span>
-          <p className="text-text-muted font-medium">{t('tse.empty', { date: formatNZDate(selectedDate, 'medium') })}</p>
+          <p className="text-text-muted font-medium">{t('tse.empty', { date: formatNZDate(selectedDate, 'medium', locale) })}</p>
           <p className="text-sm text-text-muted mt-1">{t('tse.empty_hint')}</p>
         </div>
       )}

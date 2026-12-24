@@ -18,12 +18,11 @@ interface TrendsTabProps {
 
 interface DayData {
   date: string;
-  label: string;
   distribution: GradeDistribution;
 }
 
 const TrendsTab: React.FC<TrendsTabProps> = ({ orchardId }) => {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [days, setDays] = useState<DayData[]>([]);
   // Per-picker quality today
   const [pickerScores, setPickerScores] = useState<
@@ -42,7 +41,6 @@ const TrendsTab: React.FC<TrendsTabProps> = ({ orchardId }) => {
         const dist = await qcService.getGradeDistribution(orchardId, dateStr);
         results.push({
           date: dateStr,
-          label: formatNZDate(dateStr, 'weekdayDay'),
           distribution: dist,
         });
       }
@@ -90,10 +88,10 @@ const TrendsTab: React.FC<TrendsTabProps> = ({ orchardId }) => {
   const rejectionTrend = useMemo(
     () =>
       days.map(d => ({
-        label: d.label,
+        label: formatNZDate(d.date, 'weekdayDay', locale),
         rate: d.distribution.total > 0 ? (d.distribution.reject / d.distribution.total) * 100 : 0,
       })),
-    [days]
+    [days, locale]
   );
 
   const maxRate = Math.max(...rejectionTrend.map(r => r.rate), 1);
@@ -145,7 +143,7 @@ const TrendsTab: React.FC<TrendsTabProps> = ({ orchardId }) => {
                   </>
                 )}
               </div>
-              <p className="text-[10px] font-medium text-text-secondary">{day.label}</p>
+              <p className="text-[10px] font-medium text-text-secondary">{formatNZDate(day.date, 'weekdayDay', locale)}</p>
               <p className="text-[10px] text-text-muted">{day.distribution.total}</p>
             </div>
           ))}

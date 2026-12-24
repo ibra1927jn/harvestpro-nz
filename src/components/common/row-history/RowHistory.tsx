@@ -6,14 +6,12 @@ import React, { useState } from 'react';
 import { useRowHistory, type RowHistoryPeriod } from '@/hooks/useRowHistory';
 import type { RowVisit } from '@/types';
 import { useTranslation } from '@/i18n';
-import { formatNZTime, NZ_LOCALE, NZ_TZ } from '@/utils/nzFormat';
+import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
 
 const time = (iso: string) => formatNZTime(iso);
-const day = (iso: string) =>
-    new Date(iso).toLocaleDateString(NZ_LOCALE, { timeZone: NZ_TZ, weekday: 'short', day: 'numeric' });
 
 function VisitChip({ v, showDay }: { v: RowVisit; showDay: boolean }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const now = v.status === 'active';
     return (
         <span
@@ -29,7 +27,7 @@ function VisitChip({ v, showDay }: { v: RowVisit; showDay: boolean }) {
                 {now && ` · ${t('rowHistory.now')}`}
             </span>
             <span className="text-[10px] font-normal text-text-muted">
-                {showDay && `${day(v.assigned_at)} `}
+                {showDay && `${formatNZDate(v.assigned_at, 'weekdayDay', locale)} `}
                 {time(v.assigned_at)}–{v.ended_at ? time(v.ended_at) : ''}
             </span>
         </span>
