@@ -121,7 +121,9 @@ export const leaveRepository = {
             .maybeSingle();
         if (error) throw error;
         if (!data) {
-            const { data: now } = await supabase.from('leave_requests').select('status').eq('id', id).maybeSingle();
+            const now = (await supabase.from('leave_requests').select(COLUMNS).eq('id', id).maybeSingle()).data as LeaveRequestRow | null;
+            // La misma decisión de la misma persona: la guardó el intento cuya respuesta se perdió
+            if (now?.status === updates.status && now.decided_by === updates.decided_by && now.decision_note === updates.decision_note) return now;
             if (now && now.status !== shownStatus) throw new ChangedMeanwhileError();
             throw new Error('Leave request not found or not allowed');
         }

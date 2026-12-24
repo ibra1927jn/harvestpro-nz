@@ -190,6 +190,15 @@ describe('a contract somebody else changed meanwhile', () => {
         expect(row).toMatchObject({ status: 'active', ...now });
     });
 
+    // La respuesta del primer intento se perdió: decir «no se guardó» invitaba a renovar dos veces
+    it('the same change sent again after a lost answer is already saved, not a clash', async () => {
+        const row = setup({ end_date: '2027-06-30', updated_at: '2026-12-20T00:00:00Z' });
+        expect(await contractRepository2.updateOne('c1', { status: 'active', end_date: '2027-06-30' }, OLD)).toBe('2026-12-20T00:00:00Z');
+        Object.assign(row, { status: 'terminated', end_date: '2026-12-20' });
+        expect(await contractRepository2.terminate('c1', {}, OLD)).toBe('2026-12-20T00:00:00Z');
+        expect(row).toMatchObject({ status: 'terminated', end_date: '2026-12-20', updated_at: '2026-12-20T00:00:00Z' });
+    });
+
     it('with the copy up to date it is saved, and the new version comes back for the next change', async () => {
         const row = setup({});
         const next = await contractRepository2.updateOne('c1', { hourly_rate: 26 }, OLD);

@@ -46,6 +46,14 @@ describe('vehicle writes', () => {
         await expect(updateVehicle('t9', { name: 'x' }, { name: 'y' })).rejects.toThrow(/not saved/);
     });
 
+    it('from the edit form: saving again after a lost answer is not a clash', async () => {
+        const db = new FakeTables({ fleet_vehicles: [{ id: 't1', name: 'TEST T1', zone: 'B2', registration: 'ABC1', wof_expiry: '2027-06-30', max_capacity: 8, type: null }] });
+        vi.spyOn(supabase, 'from').mockImplementation(((t: string) => db.from(t)) as never);
+        await updateVehicle('t1', { zone: 'B2', registration: 'ABC1 ' }, { zone: '', registration: '' });
+        await expect(updateVehicle('t1', { zone: 'B2', registration: 'ABC2' }, { zone: '', registration: '' })).rejects.toBeInstanceOf(ChangedMeanwhileError);
+        expect(db.tables.fleet_vehicles[0]).toMatchObject({ zone: 'B2', registration: 'ABC1' });
+    });
+
     it('adds a vehicle to the orchard (idle) and needs a name', async () => {
         const chain = mockChain({ data: null, error: null });
         vi.spyOn(supabase, 'from').mockReturnValue(chain as never);

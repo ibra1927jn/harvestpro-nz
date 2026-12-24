@@ -116,8 +116,13 @@ export const contractRepository2 = {
         if (error) throw error;
         if (data) return data.updated_at;
         if (seenVersion) {
-            const { data: now } = await supabase.from('contracts').select('updated_at').eq('id', contractId).maybeSingle();
-            if (now && now.updated_at !== seenVersion) throw new ChangedMeanwhileError();
+            const { data } = await supabase.from('contracts').select('*').eq('id', contractId).maybeSingle();
+            const now = data as ({ updated_at: string | null } & Record<string, unknown>) | null;
+            if (now && now.updated_at !== seenVersion) {
+                // Ya está como se pide: lo guardó el intento cuya respuesta se perdió
+                if (Object.entries(updates).every(([field, value]) => now[field] === value)) return now.updated_at;
+                throw new ChangedMeanwhileError();
+            }
         }
         throw new Error('Contract not found or not allowed');
     },

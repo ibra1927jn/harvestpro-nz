@@ -115,6 +115,15 @@ describe('leaveRepository.insert / setStatus', () => {
         expect(db.tables.leave_requests[0]).toMatchObject({ status: 'rejected', decided_by: 'hr1', decision_note: 'Peak days' });
     });
 
+    it('setStatus: the same decision sent again after a lost answer is already saved, not a clash', async () => {
+        const db = new FakeTables({ leave_requests: [{ id: 'l1', status: 'approved', decided_by: 'hr2', decision_note: 'Enjoy' }] });
+        vi.spyOn(supabase, 'from').mockImplementation(((t: string) => db.from(t)) as never);
+        const updates = { status: 'approved' as const, decided_by: 'hr2', decided_at: '2026-10-22T00:00:00Z', decision_note: 'Enjoy' };
+        expect(await leaveRepository.setStatus('l1', updates, 'requested')).toMatchObject({ id: 'l1', status: 'approved' });
+        await expect(leaveRepository.setStatus('l1', { ...updates, decided_by: 'hr1' }, 'requested')).rejects.toBeInstanceOf(ChangedMeanwhileError);
+        await expect(leaveRepository.setStatus('l1', { ...updates, decision_note: null }, 'requested')).rejects.toBeInstanceOf(ChangedMeanwhileError);
+    });
+
     // offices-11: la respuesta se perdió y se volvió a guardar el mismo formulario
     it('insert: the same request sent twice is one row, and the second answers with it', async () => {
         const db = new FakeTables({ leave_requests: [] });

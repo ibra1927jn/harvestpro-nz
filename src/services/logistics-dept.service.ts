@@ -268,7 +268,9 @@ export async function updateVehicle(id: string, changes: Partial<Tractor>, shown
     if (shown) {
         const row = await logisticsRepository.getVehicle(id);
         const [now, before] = [row && toVehicleWrite({ ...vehicleForm(toTractor(row)) }), toVehicleWrite(shown)];
-        if (now && (Object.keys(before) as (keyof VehicleWrite)[]).some(k => now[k] !== before[k])) throw new ChangedMeanwhileError();
+        // Igual que `write` = lo guardó el intento anterior, cuya respuesta se perdió
+        const differs = (from: VehicleWrite) => !!now && (Object.keys(from) as (keyof VehicleWrite)[]).some(k => now[k] !== from[k]);
+        if (differs(before) && differs(write)) throw new ChangedMeanwhileError();
     }
     await logisticsRepository.updateVehicle(id, write);
 }
