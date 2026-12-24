@@ -3,7 +3,7 @@
  * paga con el mínimo legal que regía ese día, también en la semana en que
  * cambia (siempre el 1 de abril, que puede caer a mitad de semana).
  */
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { dayPay, minWageFloorOn, NZ_MIN_WAGE_HISTORY, PAY_RULES } from './pay';
 
 describe('minWageFloorOn', () => {
@@ -18,10 +18,20 @@ describe('minWageFloorOn', () => {
         expect(minWageFloorOn('2026-04-01T06:30:00+13:00')).toBe(23.95);
     });
 
-    it('without a date, or after the last change, uses the latest rate', () => {
-        expect(minWageFloorOn()).toBe(23.95);
-        expect(minWageFloorOn('2026-10-16')).toBe(23.95);
-        expect(PAY_RULES.minWageFloor).toBe(NZ_MIN_WAGE_HISTORY[NZ_MIN_WAGE_HISTORY.length - 1].rate);
+    describe('with next year\'s rate already in the list', () => {
+        const rows = NZ_MIN_WAGE_HISTORY as { from: string; rate: number }[];
+        afterEach(() => { rows.splice(rows.findIndex(r => r.rate === 24.5), 1); vi.useRealTimers(); });
+
+        it('«today\'s minimum» changes on 1 April in New Zealand, not when the row is added', () => {
+            rows.push({ from: '2027-04-01', rate: 24.5 });
+            // 1-abr 00:30 en NZ (NZDT) = 31-mar 11:30 UTC
+            for (const [now, rate] of [['2027-01-15T00:00:00Z', 23.95], ['2027-03-31T10:30:00Z', 23.95], ['2027-03-31T11:30:00Z', 24.5]] as const) {
+                vi.useFakeTimers({ now: new Date(now) });
+                expect(PAY_RULES.minWageFloor, now).toBe(rate);
+                expect(minWageFloorOn(), now).toBe(rate);
+            }
+            expect(minWageFloorOn('2026-10-16')).toBe(23.95);
+        });
     });
 
     it('before the first entry, uses the oldest rate', () => {

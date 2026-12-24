@@ -70,6 +70,20 @@ describe('ContractsTab — hourly rate typed by hand', () => {
         expect(screen.getByText('23.95')).toBeTruthy();
     });
 
+    it('new contract: the proposed rate is the legal minimum of its start date; a typed one stays', () => {
+        render(<ContractsTab employees={[{ ...employee, contract_id: undefined } as unknown as Employee]} summary={summary} />);
+        fireEvent.click(screen.getByText('Create contract'));
+        const rate = screen.getByLabelText('Hourly rate ($)') as HTMLInputElement;
+        const start = screen.getByLabelText('Start');
+        fireEvent.change(start, { target: { value: '2026-03-02' } });
+        expect(rate.value).toBe('23.5');
+        fireEvent.change(start, { target: { value: '2026-04-01' } });
+        expect(rate.value).toBe('23.95');
+        fireEvent.change(rate, { target: { value: '26' } });
+        fireEvent.change(start, { target: { value: '2026-03-02' } });
+        expect(rate.value).toBe('26');
+    });
+
     it('new contract: same reading of the rate', async () => {
         render(<ContractsTab employees={[{ ...employee, contract_id: undefined } as unknown as Employee]} summary={summary} />);
         fireEvent.click(screen.getByText('Create contract'));

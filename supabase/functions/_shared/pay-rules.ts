@@ -36,12 +36,11 @@ export const NZ_MIN_WAGE_HISTORY: ReadonlyArray<{ readonly from: string; readonl
 ];
 
 /**
- * Salario mínimo adulto vigente en un día (YYYY-MM-DD). Sin fecha, el más
- * reciente. Antes del primer registro, el primero.
+ * Salario mínimo adulto vigente en un día (YYYY-MM-DD). Sin fecha, el de hoy en
+ * NZ (no el último de la lista: el del año siguiente se añade antes de abril).
+ * Antes del primer registro, el primero.
  */
-export function minWageFloorOn(dateYMD?: string): number {
-    const last = NZ_MIN_WAGE_HISTORY[NZ_MIN_WAGE_HISTORY.length - 1];
-    if (!dateYMD) return last.rate;
+export function minWageFloorOn(dateYMD: string = nzDateOf(new Date())): number {
     const day = dateYMD.slice(0, 10);
     let rate = NZ_MIN_WAGE_HISTORY[0].rate;
     for (const row of NZ_MIN_WAGE_HISTORY) {
@@ -61,10 +60,10 @@ export const PAY_RULES = {
      */
     mealBreakAfterHours: 4,
     /**
-     * Salario mínimo adulto NZ vigente HOY (el último de NZ_MIN_WAGE_HISTORY).
+     * Salario mínimo adulto NZ vigente HOY.
      * Para pagar un día concreto usar minWageFloorOn(fecha): dayPay ya lo hace.
      */
-    minWageFloor: NZ_MIN_WAGE_HISTORY[NZ_MIN_WAGE_HISTORY.length - 1].rate,
+    get minWageFloor(): number { return minWageFloorOn(); },
     /** Multiplicador del mínimo en festivo trabajado */
     publicHolidayMultiplier: 1.5,
     /**

@@ -14,6 +14,7 @@ import {
   fetchComplianceAlerts,
   loadHRDashboard,
   changeContract,
+  saveNewContract,
 } from '../hhrr.service';
 import { contractRepository2 } from '@/repositories/contract.repository';
 import { userRepository2 } from '@/repositories/user.repository';
@@ -302,6 +303,18 @@ describe('changeContract', () => {
     await changeContract('c-1', { status: 'active', end_date: '2027-04-30' });
     expect(updateOne).toHaveBeenLastCalledWith('c-1', { status: 'active', end_date: '2027-04-30' });
     expect(terminate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('saveNewContract', () => {
+  it('checks the rate against the legal minimum of the day the contract starts', async () => {
+    const insertOne = vi.spyOn(contractRepository2, 'insertOne').mockResolvedValue({ id: 'c-9' });
+    const contract = { employee_id: 'e1', orchard_id: 'o1', type: 'seasonal' as const, hourly_rate: 23.5 };
+    // Hasta el 31 de marzo de 2026 el mínimo era 23.50
+    await expect(saveNewContract({ ...contract, start_date: '2026-03-02' })).resolves.toEqual({ id: 'c-9' });
+    insertOne.mockClear();
+    await expect(saveNewContract({ ...contract, start_date: '2026-04-01' })).rejects.toThrow('$23.95');
+    expect(insertOne).not.toHaveBeenCalled();
   });
 });
 

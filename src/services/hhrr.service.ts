@@ -15,7 +15,7 @@ import { todayNZST, nzMidnight, addDaysYMD } from '@/utils/nzst';
 import { userRepository2 } from '@/repositories/user.repository';
 import { contractRepository2 } from '@/repositories/contract.repository';
 import { attendanceRepository } from '@/repositories/attendance.repository';
-import { payForRange, payWeekOf, nzDateOf, pieceRateOn, contractRateOn, PAY_RULES, correctionCovers, type PickerRangePay } from '@/services/harvestMetrics';
+import { payForRange, payWeekOf, nzDateOf, pieceRateOn, contractRateOn, minWageFloorOn, PAY_RULES, correctionCovers, type PickerRangePay } from '@/services/harvestMetrics/pay';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { hrDocumentsRepository, HR_DOCUMENT_TYPE_LABELS } from '@/repositories/hr-documents.repository';
 import { leaveService, onLeaveOn } from '@/services/leave.service';
@@ -134,8 +134,10 @@ export async function saveNewContract(contract: {
   notes?: string | null;
   created_by?: string | null;
 }): Promise<{ id: string }> {
-  if (contract.hourly_rate < PAY_RULES.minWageFloor) {
-    throw new Error(`Hourly rate cannot be below the NZ minimum wage ($${PAY_RULES.minWageFloor}/h)`);
+  // El mínimo legal del día en que empieza, no el de hoy ni el del año que viene
+  const floor = minWageFloorOn(contract.start_date);
+  if (contract.hourly_rate < floor) {
+    throw new Error(`Hourly rate cannot be below the NZ minimum wage ($${floor}/h)`);
   }
   const created: { id: string } = await contractRepository2.insertOne({ ...contract, end_date: contract.end_date || null, status: 'active' });
   return { id: created.id };

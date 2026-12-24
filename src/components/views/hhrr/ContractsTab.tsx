@@ -8,7 +8,7 @@ import { Employee, HRSummary } from '@/services/hhrr.service';
 import { changeContract, saveNewContract, uploadSignedContract, signedDocumentUrl } from '@/services/hhrr.service';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { useAuth } from '@/context/AuthContext';
-import { PAY_RULES } from '@/services/harvestMetrics';
+import { minWageFloorOn } from '@/services/harvestMetrics/pay';
 import { HR_DOCUMENT_MAX_BYTES } from '@/repositories/hr-documents.repository';
 import { CONTRACT_TYPES, EMPLOYEE_STATUSES, domainOptions } from '@/services/hhrr/hrLogic';
 import FilterBar from '@/components/ui/FilterBar';
@@ -462,7 +462,11 @@ interface NewContractForm {
 const CreateContractForm: React.FC<{ busy: boolean; onCancel: () => void; onSave: (f: NewContractForm) => void }> = ({ busy, onCancel, onSave }) => {
     const { t } = useTranslation();
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Pacific/Auckland' });
-    const [form, setForm] = useState<NewContractForm>({ type: 'seasonal', start: today, end: '', rate: String(PAY_RULES.minWageFloor), file: null });
+    const [form, setForm] = useState<NewContractForm>({ type: 'seasonal', start: today, end: '', rate: String(minWageFloorOn(today)), file: null });
+    // La tarifa propuesta es el mínimo legal del día en que empieza; la escrita a mano no se toca
+    const setStart = (start: string) => setForm({
+        ...form, start, rate: start && form.rate === String(minWageFloorOn(form.start || today)) ? String(minWageFloorOn(start)) : form.rate,
+    });
     const field = 'w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white';
     return (
         <div className="relative z-10 space-y-2 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3" data-testid="create-contract-form">
@@ -479,7 +483,7 @@ const CreateContractForm: React.FC<{ busy: boolean; onCancel: () => void; onSave
                         onChange={e => setForm({ ...form, rate: e.target.value })} />
                 </label>
                 <label className="text-[11px] font-bold text-slate-500">{t('hr.contracts.start')}
-                    <input className={field} type="date" value={form.start} onChange={e => setForm({ ...form, start: e.target.value })} />
+                    <input className={field} type="date" value={form.start} onChange={e => setStart(e.target.value)} />
                 </label>
                 <label className="text-[11px] font-bold text-slate-500">{t('hr.contracts.end_optional')}
                     <input className={field} type="date" value={form.end} onChange={e => setForm({ ...form, end: e.target.value })} />
