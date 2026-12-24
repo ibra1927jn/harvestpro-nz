@@ -11,6 +11,7 @@ import { addSentryBreadcrumb, installEarlyErrorCapture } from './config/sentry';
 import { analytics } from './config/analytics';
 import { runAfterInteractionOrIdle } from './utils/runAfterInteractionOrIdle';
 import { markWhenIconFontReady } from './utils/iconFontReady';
+import { watchForNewVersion } from './utils/appUpdate';
 import './index.css';
 
 // Descarga la fuente de iconos ya (en paralelo con los chunks de la ruta)
@@ -77,6 +78,9 @@ if (navigator.storage?.persist) {
     }
   });
 }
+
+// La app instalada se queda abierta días: que llegue a la versión nueva
+if (import.meta.env.PROD) watchForNewVersion();
 
 // El idioma guardado (chunk aparte, ya pedido por index.html) se carga detrás
 // del splash: nada de pantalla en inglés antes de pasar al español
