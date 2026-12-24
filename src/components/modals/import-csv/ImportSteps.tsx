@@ -6,6 +6,7 @@ import React, { useRef } from 'react';
 import type { CSVPickerRow, ParseResult } from '@/utils/csvParser';
 import { splitVisible, type ImportResult } from './importCsvLogic';
 import { canSaveFiles } from '@/utils/saveFile';
+import { buttonLike } from '@/utils/pressable';
 
 export function UploadStep({ dragActive, onDragActiveChange, onDrop, onFileSelect, onDownloadTemplate }: {
     dragActive: boolean;
@@ -26,7 +27,7 @@ export function UploadStep({ dragActive, onDragActiveChange, onDrop, onFileSelec
                 onDragOver={(e) => { e.preventDefault(); onDragActiveChange(true); }}
                 onDragLeave={() => onDragActiveChange(false)}
                 onDrop={onDrop}
-                onClick={() => fileInputRef.current?.click()}
+                {...buttonLike(() => fileInputRef.current?.click())}
             >
                 <span aria-hidden="true" className="material-symbols-outlined text-5xl mx-auto text-text-muted mb-4">upload</span>
                 <p className="text-text-sub font-medium">

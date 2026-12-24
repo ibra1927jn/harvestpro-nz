@@ -107,6 +107,25 @@ describe('TeamLeaderCard', () => {
         expect(screen.getByText('Bob')).toBeTruthy();
     });
 
+    it('a closed team is out of reach of Tab and of the screen reader', () => {
+        render(<TeamLeaderCard {...defaultProps} />);
+        const name = screen.getByRole('button', { name: 'John Leader' });
+        const list = screen.getByTestId('crew-leader1');
+        expect(name.getAttribute('aria-expanded')).toBe('false');
+        expect(list.hasAttribute('inert')).toBe(true);
+        fireEvent.click(name);
+        expect(name.getAttribute('aria-expanded')).toBe('true');
+        expect(list.hasAttribute('inert')).toBe(false);
+    });
+
+    it('opens the profile of someone in the team with the keyboard', () => {
+        const onSelectUser = vi.fn();
+        render(<TeamLeaderCard {...defaultProps} onSelectUser={onSelectUser} />);
+        fireEvent.click(screen.getByText('John Leader'));
+        fireEvent.keyDown(screen.getByRole('button', { name: /Alice/ }), { key: 'Enter' });
+        expect(onSelectUser).toHaveBeenCalledWith(crew[0]);
+    });
+
     it('shows empty crew message when no crew members', () => {
         render(<TeamLeaderCard {...defaultProps} crew={[]} />);
         fireEvent.click(screen.getByText('John Leader'));

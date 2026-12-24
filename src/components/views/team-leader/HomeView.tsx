@@ -112,7 +112,7 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
 
                     <div className="relative z-10">
                         <h3 className={`font-bold text-lg tracking-tight ${safetyStatus === 'issue' ? 'text-red-800' : 'text-slate-800'}`}>
-                            {safetyStatus === 'issue' ? t('tl.home.action_required') : t('tl.home.morning_huddle')}
+                            <button type="button" className="text-left">{safetyStatus === 'issue' ? t('tl.home.action_required') : t('tl.home.morning_huddle')}</button>
                         </h3>
                         <p className={`text-xs font-semibold mt-1 ${safetyStatus === 'issue' ? 'text-red-600' : 'text-slate-500'}`}>
                             {safetyStatus === 'issue'
@@ -132,7 +132,7 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
                 {/* 2. PERFORMANCE ANALYTICS (REAL GOAL) */}
                 <div onClick={() => onNavigate && onNavigate('tasks')} className="cursor-pointer group">
                     <div className="flex justify-between items-end mb-3 px-1">
-                        <h2 className="text-slate-800 font-bold text-lg tracking-tight">{t('tl.home.crew_performance')}</h2>
+                        <h2 className="text-slate-800 font-bold text-lg tracking-tight"><button type="button" className="text-left">{t('tl.home.crew_performance')}</button></h2>
                         <div className="text-right">
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{t('tl.home.team_target')}</span>
                             <p className="text-xs font-bold text-primary">

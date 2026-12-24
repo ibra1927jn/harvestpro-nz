@@ -15,8 +15,12 @@ export function activateOnKey(action: () => void) {
   };
 }
 
-/** Props para un elemento no nativo que actúa como botón (sin hijos interactivos). */
-export function buttonLike(action: () => void, label?: string) {
+/**
+ * Props para un elemento no nativo que actúa como botón (sin hijos interactivos: si los
+ * tiene, que el botón sea el nombre). Sin acción no es un botón.
+ */
+export function buttonLike(action: (() => void) | undefined, label?: string) {
+  if (!action) return {};
   return {
     role: 'button' as const,
     tabIndex: 0,

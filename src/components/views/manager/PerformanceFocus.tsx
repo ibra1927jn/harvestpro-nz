@@ -69,11 +69,12 @@ const PerformanceFocus: React.FC<PerformanceFocusProps> = ({
                 {topPerformers.length > 0 ? (
                     <ul className="space-y-2">
                         {topPerformers.map((p, i) => (
-                            <li
-                                key={p.id}
-                                onClick={() => handlePickerClick(p)}
-                                className="flex justify-between items-center text-sm cursor-pointer hover:bg-emerald-100/50 rounded-lg px-2 py-1.5 -mx-2 transition-colors"
-                            >
+                            <li key={p.id} className="-mx-2">
+                                <button
+                                    type="button"
+                                    onClick={() => handlePickerClick(p)}
+                                    className="w-full flex justify-between items-center text-sm text-left hover:bg-emerald-100/50 rounded-lg px-2 py-1.5 transition-colors"
+                                >
                                 <span className="flex items-center gap-2">
                                     <span className="w-5 h-5 rounded-full bg-emerald-200 text-emerald-800 text-[10px] font-bold flex items-center justify-center">
                                         {i + 1}
@@ -81,6 +82,7 @@ const PerformanceFocus: React.FC<PerformanceFocusProps> = ({
                                     <span className="font-medium text-slate-700">{p.name}</span>
                                 </span>
                                 <span className="font-bold text-emerald-700">{p.count} 🪣</span>
+                                </button>
                             </li>
                         ))}
                     </ul>
@@ -99,13 +101,15 @@ const PerformanceFocus: React.FC<PerformanceFocusProps> = ({
                     <>
                         <ul className="space-y-2">
                             {needsAttention.map(p => (
-                                <li
-                                    key={p.id}
-                                    onClick={() => handlePickerClick(p)}
-                                    className="flex justify-between items-center text-sm cursor-pointer hover:bg-amber-100/50 rounded-lg px-2 py-1.5 -mx-2 transition-colors"
-                                >
-                                    <span className="font-medium text-slate-600">{p.name}</span>
-                                    <span className="font-bold text-amber-700">{p.count} 🪣</span>
+                                <li key={p.id} className="-mx-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => handlePickerClick(p)}
+                                        className="w-full flex justify-between items-center text-sm text-left hover:bg-amber-100/50 rounded-lg px-2 py-1.5 transition-colors"
+                                    >
+                                        <span className="font-medium text-slate-600">{p.name}</span>
+                                        <span className="font-bold text-amber-700">{p.count} 🪣</span>
+                                    </button>
                                 </li>
                             ))}
                         </ul>

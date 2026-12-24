@@ -4,6 +4,7 @@
 import React from 'react';
 import { initials, roleColor, roleIcon, roleLabel, type StaffInfo } from './staffSelectionLogic';
 import { useTranslation } from '@/i18n';
+import { buttonLike } from '@/utils/pressable';
 
 interface StaffRowProps {
     person: StaffInfo;
@@ -20,7 +21,8 @@ export const StaffRow: React.FC<StaffRowProps> = ({
     const { t } = useTranslation();
     return (
         <div
-                        onClick={() => !alreadyHere && !isUnlinking && onToggle(person.id)}
+            {...buttonLike(alreadyHere ? undefined : () => { if (!isUnlinking) onToggle(person.id); })}
+            aria-pressed={alreadyHere ? undefined : isSelected}
             className={`p-4 rounded-xl border flex items-center justify-between transition-all duration-200 ${alreadyHere
                 ? 'border-green-200 bg-green-50/30 cursor-default'
                 : isSelected

@@ -15,6 +15,11 @@ describe('keyboard activation helpers', () => {
     expect(go).toHaveBeenCalledTimes(2);
   });
 
+  it('with nothing to do it is not a button', () => {
+    render(<div {...buttonLike(undefined, 'Open profile')}>TL</div>);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('activateOnKey ignores keys pressed on inner controls', () => {
     const go = vi.fn();
     render(

@@ -11,6 +11,7 @@ import { useOrchardMap, type RowData } from '@/hooks/useOrchardMap';
 import { bucketsByRow, DEFAULT_ROW_TARGET } from '@/services/harvestMetrics/buckets';
 import { formatNZNumber } from '@/utils/nzFormat';
 import type { BucketRecord, Picker } from '@/types';
+import { buttonLike } from '@/utils/pressable';
 
 interface RowListViewProps {
     crew: Picker[];
@@ -98,7 +99,7 @@ const RowListView: React.FC<RowListViewProps> = ({ crew, bucketRecords, onRowCli
                         <div
                             key={row.rowNum}
                             data-testid={`row-${row.rowNum}`}
-                            onClick={() => onRowClick?.(row.rowNum)}
+                            {...buttonLike(onRowClick && (() => onRowClick(row.rowNum)))}
                             className={`row-card p-3 rounded-xl grid grid-cols-12 items-center cursor-pointer transition-all hover:shadow-md ${isActive ? 'border-l-3 border-l-primary bg-white' : 'opacity-60 hover:opacity-100'}`}
                         >
                             <div className={`col-span-2 font-bold text-xs tracking-tighter ${isActive ? 'text-text-main' : 'text-text-muted'}`}>

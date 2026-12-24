@@ -5,6 +5,7 @@ import { selectTeamOf } from '@/services/harvestMetrics/roster';
 import React from 'react';
 import { useTranslation } from '@/i18n';
 import { Picker, Tab } from '../../../types';
+import { buttonLike } from '@/utils/pressable';
 
 interface TeamLeadersSidebarProps {
     teamLeaders: Picker[];
@@ -32,7 +33,7 @@ const TeamLeadersSidebar: React.FC<TeamLeadersSidebarProps> = ({
                 return (
                     <div
                         key={leader.id}
-                        onClick={() => onUserSelect && onUserSelect(leader)}
+                        {...buttonLike(onUserSelect && (() => onUserSelect(leader)))}
                         className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl hover:bg-slate-100 cursor-pointer transition-colors"
                     >
                         <div className="w-10 h-10 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold">

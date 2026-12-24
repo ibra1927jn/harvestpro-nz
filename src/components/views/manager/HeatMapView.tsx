@@ -17,6 +17,7 @@ import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
 import { logger } from '@/utils/logger';
 import { useTranslation } from '@/i18n';
 import { blockRowNumbers } from '@/utils/blockRows';
+import { buttonLike } from '@/utils/pressable';
 
 type DateRange = 'today' | 'last7days' | 'last30days';
 
@@ -285,7 +286,8 @@ export const HeatMapView: React.FC = () => {
                         return (
                             <div
                                 key={density.row_number}
-                                onClick={() => handleCellTap(density.row_number)}
+                                {...buttonLike(() => handleCellTap(density.row_number))}
+                                aria-expanded={isActive}
                                 className={`relative aspect-square rounded-xl border-2 overflow-hidden cursor-pointer transition-all duration-300 select-none
                                     ${isActive ? `${getHeatBorder(completion)} ring-2 ring-offset-1 ring-orange-300 scale-105 z-20` : `${getHeatBorder(completion)} hover:scale-[1.03]`}
                                     ${getHeatColor(completion)} section-enter stagger-${Math.min(idx + 1, 8)}`}

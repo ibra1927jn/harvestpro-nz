@@ -90,7 +90,7 @@ const RunnersSection: React.FC<RunnersSectionProps> = ({ runners, onSelectUser, 
                                         <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 ${DOT[presence] ?? 'bg-slate-300'} rounded-full border-2 border-white`} />
                                     </div>
                                     <div>
-                                        <h4 className="font-bold text-text-main text-sm">{runner.name}</h4>
+                                        <h4 className="font-bold text-text-main text-sm"><button type="button" className="text-left">{runner.name}</button></h4>
                                         <p className="text-xs text-slate-400 font-medium">{t('teams.bucket_runner')}</p>
                                         <PresenceBadge
                                             testId={`presence-${runner.id}`}

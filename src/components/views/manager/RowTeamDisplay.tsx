@@ -4,6 +4,7 @@
 import React from 'react';
 import { Picker } from '@/types';
 import { useTranslation } from '@/i18n';
+import { buttonLike } from '@/utils/pressable';
 
 interface TeamOnRow {
     leader: Picker | null;
@@ -48,7 +49,7 @@ const RowTeamDisplay: React.FC<RowTeamDisplayProps> = ({ teamsOnRow, totalPeople
                         <div className="flex items-center gap-2.5">
                             <div
                                 className={`w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0 ${onViewPicker ? 'cursor-pointer hover:ring-2 ring-amber-400' : ''}`}
-                                onClick={() => onViewPicker && team.leader && onViewPicker(team.leader)}
+                                {...buttonLike(onViewPicker && (() => { if (team.leader) onViewPicker(team.leader); }), t('mgr.view_profile_of', { name: team.leader.name }))}
                             >
                                 {team.leader.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                             </div>
@@ -76,7 +77,7 @@ const RowTeamDisplay: React.FC<RowTeamDisplayProps> = ({ teamsOnRow, totalPeople
                                     <div
                                         key={m.id}
                                         className={`p-2.5 ${bgColor} rounded-xl border ${borderColor} ${onViewPicker ? 'cursor-pointer hover:shadow-sm transition-all' : ''}`}
-                                        onClick={() => onViewPicker && onViewPicker(m)}
+                                        {...buttonLike(onViewPicker && (() => onViewPicker(m)))}
                                     >
                                         <div className="flex items-center gap-2.5">
                                             <div

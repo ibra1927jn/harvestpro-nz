@@ -8,6 +8,7 @@ import { ElsewhereBadge } from '@/components/common/ElsewhereBadge';
 import type { LeaveOnDay } from '@/services/leave.service';
 import { PresenceBadge } from '@/components/common/PresenceBadge';
 import { countPresence, presenceOf } from '@/services/presence';
+import { buttonLike } from '@/utils/pressable';
 
 interface TeamLeaderCardProps {
     leader: Picker;
@@ -76,9 +77,11 @@ const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, found, on
                 className="p-4 flex items-center gap-4 cursor-pointer hover:bg-slate-50 transition-colors"
             >
                 {/* Avatar — click opens profile directly */}
-                <div
-                    className="relative cursor-pointer group/avatar"
+                <button
+                    type="button"
+                    className="relative group/avatar rounded-full"
                     onClick={(e) => { e.stopPropagation(); onSelectUser(leader); }}
+                    aria-label={t('mgr.view_profile_of', { name: leader.name })}
                     title={t('mgr.view_profile_of', { name: leader.name })}
                 >
                     {/* Foto de la cuenta del team leader (Mi cuenta) o iniciales */}
@@ -92,11 +95,14 @@ const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, found, on
                     <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center opacity-0 group-hover/avatar:opacity-100 transition-opacity shadow-sm">
                         <span aria-hidden="true" className="material-symbols-outlined text-[12px]">person</span>
                     </div>
-                </div>
+                </button>
 
                 {/* Info */}
                 <div className="flex-1 min-w-0">
-                    <h3 className="text-lg font-black text-text-main truncate">{leader.name}</h3>
+                    <h3 className="text-lg font-black text-text-main truncate">
+                        {/* La cabecera entera abre el equipo; con teclado, el nombre */}
+                        <button type="button" aria-expanded={isExpanded} className="max-w-full truncate text-left">{leader.name}</button>
+                    </h3>
                     <div className="flex items-center gap-2 text-xs font-bold text-slate-500 uppercase flex-wrap">
                         <span className="bg-primary/10 text-primary px-2 py-0.5 rounded">{t('teams.team_leader_role')}</span>
                         <span>•</span>
@@ -146,11 +152,11 @@ const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, found, on
             </div>
 
             {/* EXPANDABLE CREW LIST */}
-            <div data-testid={`crew-${leader.id}`} className={`border-t border-border-light bg-slate-50/50 overflow-hidden transition-all duration-300 ease-in-out ${isExpanded ? 'max-h-[5000px] opacity-100' : 'max-h-0 opacity-0'}`}>
+            <div data-testid={`crew-${leader.id}`} inert={!isExpanded} className={`border-t border-border-light bg-slate-50/50 overflow-hidden transition-all duration-300 ease-in-out ${isExpanded ? 'max-h-[5000px] opacity-100' : 'max-h-0 opacity-0'}`}>
                 <div className="p-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                     {/* Add Leader as first item in list */}
                     <div
-                        onClick={(e) => { e.stopPropagation(); onSelectUser(leader); }}
+                        {...buttonLike(() => onSelectUser(leader))}
                         className="flex items-center gap-3 p-3 bg-white rounded-xl border border-primary/20 cursor-pointer hover:border-primary transition-colors group"
                     >
                         <UserAvatar
@@ -177,7 +183,7 @@ const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, found, on
                                 {isLowPerf && <div className="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-bl" />}
 
                                 <div
-                                    onClick={(e) => { e.stopPropagation(); onSelectUser(member); }}
+                                    {...buttonLike(() => onSelectUser(member))}
                                     className="flex items-center gap-3 flex-1 min-w-0"
                                 >
                                     <UserAvatar

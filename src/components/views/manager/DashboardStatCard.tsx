@@ -3,6 +3,7 @@
  */
 import React from 'react';
 import { useTranslation } from '@/i18n';
+import { buttonLike } from '@/utils/pressable';
 
 export interface StatCardProps {
     title: string;
@@ -25,7 +26,7 @@ const DashboardStatCard: React.FC<StatCardProps> = React.memo(({
     const { t } = useTranslation();
     return (
     <div
-        onClick={onClick}
+        {...buttonLike(onClick)}
         className={`bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col card-hover section-enter stagger-${Math.min(staggerIndex + 1, 8)} ${onClick ? 'cursor-pointer' : ''}`}
     >
         <div className="flex justify-between items-start mb-2">

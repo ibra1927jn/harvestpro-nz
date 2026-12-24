@@ -78,6 +78,16 @@ describe('WageShieldPanel', () => {
             expect(screen.getByText('$240.00')).toBeTruthy(); // 8 h × 30; con el mínimo salían 191.60
             expect(screen.getByText('0% reach the minimum')).toBeTruthy();
         });
+
+        it('someone below the minimum can be opened with the keyboard', () => {
+            const openPickerProfile = vi.fn();
+            Object.assign(storeState, { openPickerProfile });
+            const nowMs = Date.parse(ORDINARY_WORKDAY);
+            const ana = { ...makePicker('p1', 'Ana'), check_in: new Date(nowMs - 8 * 3_600_000).toISOString(), check_out: new Date(nowMs).toISOString() } as Picker;
+            render(<WageShieldPanel crew={[ana]} teamLeaders={[]} settings={defaultSettings} />);
+            fireEvent.keyDown(screen.getByRole('button', { name: /Ana/ }), { key: 'Enter' });
+            expect(openPickerProfile).toHaveBeenCalledWith('p1');
+        });
     });
 
     it('renders Wage Shield heading', () => {

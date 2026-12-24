@@ -143,7 +143,7 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
                                 </div>
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-3 mb-1.5">
-                                        <h3 className="font-bold text-slate-800 text-sm truncate">{emp.full_name}</h3>
+                                        <h3 className="font-bold text-slate-800 text-sm truncate"><button type="button" className="max-w-full truncate text-left">{emp.full_name}</button></h3>
                                         <PersonRef person={emp} />
                                         <span className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full shadow-sm ${ROLE_BADGES[emp.role] || 'bg-slate-100 text-slate-700'}`}>
                                             {roleLabel(t, emp.role)}

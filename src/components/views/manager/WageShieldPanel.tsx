@@ -18,6 +18,7 @@ import { PAY_RULES, computePerPicker } from '@/services/harvestMetrics';
 import { formatNZD } from '@/utils/nzFormat';
 import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
 import { logger } from '@/utils/logger';
+import { buttonLike } from '@/utils/pressable';
 
 interface WageShieldPanelProps {
     crew: Picker[];
@@ -242,9 +243,7 @@ const WageShieldPanel: React.FC<WageShieldPanelProps> = ({
                             {criticalPickers.map((result) => (
                                 <div
                                     key={result.picker.id}
-                                    onClick={() => {
-                                        openPickerProfile(result.picker.id || result.picker.picker_id);
-                                    }}
+                                    {...buttonLike(() => openPickerProfile(result.picker.id || result.picker.picker_id))}
                                     className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-white hover:border-rose-300 hover:bg-rose-50 cursor-pointer transition-colors group shadow-sm"
                                 >
                                     <div className="flex items-center gap-3 min-w-0">

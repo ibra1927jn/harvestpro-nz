@@ -36,7 +36,7 @@ const AnomalyCard: React.FC<AnomalyCardProps> = ({ anomaly, index, onViewProfile
                         </div>
                         <div>
                             <h4 className="font-bold text-slate-800 group-hover:text-primary transition-colors">
-                                {anomaly.pickerName}
+                                <button type="button" className="text-left">{anomaly.pickerName}</button>
                             </h4>
                             <p className="text-xs text-slate-400 font-mono mt-0.5 flex items-center gap-1">
                                 <span aria-hidden="true" className="material-symbols-outlined text-xs">schedule</span>
