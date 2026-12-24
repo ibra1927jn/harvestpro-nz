@@ -8,6 +8,22 @@ import { db } from '@/services/db';
 /** TTL para el cache de perfil de auth: 7 días en ms */
 const AUTH_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+export interface InvitationCheck {
+  status: 'valid' | 'expired' | 'used';
+  /** Vacíos salvo que el enlace aún sirva */
+  email: string;
+  fullName: string;
+}
+
+/** Respuesta de complete_registration() */
+export type RegistrationStatus =
+  | 'ready'
+  | 'no_invitation'
+  | 'used'
+  | 'expired'
+  | 'other_email'
+  | 'email_not_verified';
+
 export const authContextRepository = {
   /** Get user profile by ID with retry on 504/502/PGRST003.
    *  Máximo 3 intentos (0,1,2). Si todos fallan con error transitorio,
@@ -102,31 +118,20 @@ export const authContextRepository = {
     await supabase.from('users').update({ orchard_id: orchardId }).eq('id', userId);
   },
 
-  /** Check allowed_registrations whitelist */
-  async checkWhitelist(email: string) {
-    // Función del servidor: devuelve solo la invitación de este email
-    const { data, error } = await supabase.rpc('check_registration', {
-      p_email: email.toLowerCase().trim(),
-    });
-    const rows = (data ?? []) as {
-      id: string;
-      role: string | null;
-      orchard_id: string | null;
-      used_at: string | null;
-    }[];
-    return { data: rows[0] ?? null, error };
+  /** ¿Vale este enlace de invitación? El email solo llega si aún sirve; null = token desconocido */
+  async checkInvitation(token: string): Promise<{ data: InvitationCheck | null; error: unknown }> {
+    const { data, error } = await supabase.rpc('check_invitation', { p_token: token });
+    const rows = (data ?? []) as { status: InvitationCheck['status']; email: string | null; full_name: string | null }[];
+    const row = rows[0];
+    return {
+      data: row ? { status: row.status, email: row.email ?? '', fullName: row.full_name ?? '' } : null,
+      error,
+    };
   },
 
-  /** Insert new user profile */
-  async insertUser(record: Record<string, unknown>) {
-    await supabase.from('users').insert(record);
-  },
-
-  /** Mark registration as used */
-  async markRegistrationUsed(registrationId: string) {
-    await supabase
-      .from('allowed_registrations')
-      .update({ used_at: new Date().toISOString() })
-      .eq('id', registrationId);
+  /** Crea el perfil que falte de la cuenta con sesión. Repetirla no cambia nada. */
+  async completeRegistration(token: string | null): Promise<{ status: RegistrationStatus | null; error: unknown }> {
+    const { data, error } = await supabase.rpc('complete_registration', { p_token: token });
+    return { status: error ? null : (data as RegistrationStatus), error };
   },
 };

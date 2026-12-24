@@ -22,7 +22,7 @@ import InvitationsPanel from './InvitationsPanel';
 
 const future = new Date(Date.now() + 5 * 86_400_000).toISOString();
 const past = new Date(Date.now() - 86_400_000).toISOString();
-const base = { orchard_id: 'o1', full_name: null, resent_at: null, created_by: 'u', created_at: '2026-10-20T00:00:00Z' };
+const base = { orchard_id: 'o1', full_name: null, resent_at: null, created_by: 'u', created_at: '2026-10-20T00:00:00Z', has_link: true };
 
 beforeEach(() => {
     list.mockReset(); create.mockReset(); resend.mockReset(); revoke.mockReset();
@@ -54,7 +54,7 @@ describe('InvitationsPanel', () => {
     });
 
     it('creates an invitation and shows the sign-up link to share', async () => {
-        create.mockResolvedValue({ ...base, id: 'n1', email: 'new@x.nz', assigned_role: 'admin', used_at: null, expires_at: future });
+        create.mockResolvedValue({ invitation: { ...base, id: 'n1', email: 'new@x.nz', assigned_role: 'admin', used_at: null, expires_at: future }, token: 'tok-1' });
         render(<InvitationsPanel canInviteAdmin />);
         await screen.findByText('pending@x.nz');
         fireEvent.click(screen.getByRole('button', { name: 'Invite user' }));
@@ -64,7 +64,10 @@ describe('InvitationsPanel', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Create invitation' }));
         await waitFor(() => expect(create).toHaveBeenCalledWith({ email: 'new@x.nz', role: 'admin', orchardId: 'o1', fullName: '' }));
         expect(await screen.findByText('new@x.nz')).toBeInTheDocument();
-        expect((screen.getByLabelText('Sign-up link') as HTMLInputElement).value).toMatch(/\/login\?invite=new%40x\.nz$/);
+        expect((screen.getByLabelText('Sign-up link') as HTMLInputElement).value).toMatch(/\/login\?invite=tok-1$/);
+        // Solo se puede copiar el enlace que se acaba de crear: de los demás la BD guarda el hash
+        expect(screen.getByRole('button', { name: 'Copy sign-up link for new@x.nz' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Copy sign-up link for pending@x.nz' })).not.toBeInTheDocument();
     });
 
     it('explains a duplicate email instead of failing silently', async () => {
@@ -78,19 +81,34 @@ describe('InvitationsPanel', () => {
     });
 
     it('resends and revokes (with confirmation)', async () => {
-        resend.mockResolvedValue({ ...base, id: 'p1', email: 'pending@x.nz', assigned_role: 'runner', used_at: null, expires_at: future });
+        resend.mockResolvedValue({ invitation: { ...base, id: 'p1', email: 'pending@x.nz', assigned_role: 'runner', used_at: null, expires_at: future }, token: 'tok-2' });
         revoke.mockResolvedValue(undefined);
         render(<InvitationsPanel canInviteAdmin />);
         await screen.findByText('pending@x.nz');
-        fireEvent.click(screen.getByRole('button', { name: 'Resend invitation for pending@x.nz' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Send a new link to pending@x.nz' }));
         await waitFor(() => expect(resend).toHaveBeenCalledWith('p1'));
+        expect(await screen.findByRole('status')).toHaveTextContent(/previous link no longer works/);
+        expect((screen.getByLabelText('Sign-up link') as HTMLInputElement).value).toMatch(/\?invite=tok-2$/);
         const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
         fireEvent.click(screen.getByRole('button', { name: 'Cancel invitation for pending@x.nz' }));
         expect(revoke).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole('button', { name: 'Cancel invitation for pending@x.nz' }));
         await waitFor(() => expect(revoke).toHaveBeenCalledWith('p1'));
         await waitFor(() => expect(screen.queryByText('pending@x.nz')).not.toBeInTheDocument());
+        // Y su enlace, que ya no sirve, desaparece
+        expect(screen.queryByLabelText('Sign-up link')).not.toBeInTheDocument();
         confirm.mockRestore();
+    });
+
+    it('an invitation from before the links says to send a new one', async () => {
+        list.mockResolvedValue([
+            { ...base, id: 'p1', email: 'pending@x.nz', assigned_role: 'runner', used_at: null, expires_at: future, has_link: false },
+            { ...base, id: 'u1', email: 'done@x.nz', assigned_role: 'runner', used_at: past, expires_at: past, has_link: false },
+        ]);
+        render(<InvitationsPanel canInviteAdmin />);
+        expect(await screen.findByText(/send a new link/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('tab', { name: /Used \(1\)/ }));
+        expect(screen.queryByText(/send a new link/)).not.toBeInTheDocument();
     });
 
     it('shows a retry when the list cannot be loaded', async () => {

@@ -12,32 +12,53 @@ export type Database = {
       allowed_registrations: {
         Row: {
           assigned_role: string
+          claimed_at: string | null
+          claimed_by: string | null
           created_at: string | null
           created_by: string | null
           email: string
+          expires_at: string | null
+          full_name: string | null
+          has_link: boolean | null
           id: string
           orchard_id: string | null
+          resent_at: string | null
           role: string | null
+          token_hash: string | null
           used_at: string | null
         }
         Insert: {
           assigned_role?: string
+          claimed_at?: string | null
+          claimed_by?: string | null
           created_at?: string | null
           created_by?: string | null
           email: string
+          expires_at?: string | null
+          full_name?: string | null
+          has_link?: boolean | null
           id?: string
           orchard_id?: string | null
+          resent_at?: string | null
           role?: string | null
+          token_hash?: string | null
           used_at?: string | null
         }
         Update: {
           assigned_role?: string
+          claimed_at?: string | null
+          claimed_by?: string | null
           created_at?: string | null
           created_by?: string | null
           email?: string
+          expires_at?: string | null
+          full_name?: string | null
+          has_link?: boolean | null
           id?: string
           orchard_id?: string | null
+          resent_at?: string | null
           role?: string | null
+          token_hash?: string | null
           used_at?: string | null
         }
         Relationships: [
@@ -1658,6 +1679,50 @@ export type Database = {
           left_at: string | null
           elsewhere_orchard_id: string | null
           elsewhere_orchard_name: string | null
+        }[]
+      }
+      check_invitation: {
+        Args: { p_token: string }
+        Returns: { status: string; email: string | null; full_name: string | null }[]
+      }
+      complete_registration: { Args: { p_token?: string | null }; Returns: string }
+      create_invitation: {
+        Args: {
+          p_email: string
+          p_role: string
+          p_orchard_id?: string | null
+          p_full_name?: string | null
+        }
+        Returns: {
+          assigned_role: string
+          created_at: string | null
+          created_by: string | null
+          email: string
+          expires_at: string | null
+          full_name: string | null
+          has_link: boolean
+          id: string
+          orchard_id: string | null
+          resent_at: string | null
+          token: string
+          used_at: string | null
+        }[]
+      }
+      resend_invitation: {
+        Args: { p_id: string }
+        Returns: {
+          assigned_role: string
+          created_at: string | null
+          created_by: string | null
+          email: string
+          expires_at: string | null
+          full_name: string | null
+          has_link: boolean
+          id: string
+          orchard_id: string | null
+          resent_at: string | null
+          token: string
+          used_at: string | null
         }[]
       }
       check_in_picker: {

@@ -3,7 +3,6 @@
  * Extraída de AuthContext.tsx para poder testearla aislada.
  * @module context/auth/authLogic
  */
-import { Role } from '@/types';
 import type { AuthState } from '../auth.types';
 import { translate, type TFunction } from '@/i18n';
 
@@ -38,41 +37,6 @@ export const FAILED_PROFILE_LOAD_STATE: Partial<AuthState> = {
 export const PROACTIVE_REFRESH_MS = 50 * 60 * 1000;
 // Enfriamiento del refresco al volver a primer plano (evita HTTP 429)
 export const VISIBILITY_REFRESH_COOLDOWN_MS = 180_000;
-
-export interface WhitelistRegistration {
-  id: string;
-  role: string | null;
-  orchard_id: string | null;
-  used_at: string | null;
-}
-
-export const WHITELIST_ERRORS = {
-  lookupFailed: 'Error al verificar autorización. Inténtalo de nuevo.',
-  notAuthorized: 'Tu email no está autorizado. Contacta con RRHH para que te den acceso.',
-  alreadyUsed:
-    'Este email ya ha sido registrado. Usa "Iniciar Sesión" o "¿Olvidaste tu contraseña?"',
-} as const;
-
-/**
- * Valida la entrada de la lista blanca de RRHH.
- * Lanza el error que ve el usuario o devuelve el rol y huerto autorizados.
- */
-export function resolveWhitelistRegistration(
-  registration: WhitelistRegistration | null | undefined,
-  lookupError: unknown
-): { registrationId: string; role: Role; orchardId: string | null } {
-  if (lookupError) throw new Error(WHITELIST_ERRORS.lookupFailed);
-  if (!registration) throw new Error(WHITELIST_ERRORS.notAuthorized);
-  if (registration.used_at) throw new Error(WHITELIST_ERRORS.alreadyUsed);
-  return {
-    registrationId: registration.id,
-    role: registration.role as Role,
-    orchardId: registration.orchard_id,
-  };
-}
-
-/** Email tal como se guarda en public.users */
-export const normalizeEmail = (email: string): string => email.toLowerCase().trim();
 
 /** Texto del confirm() cuando hay registros sin sincronizar al cerrar sesión */
 export function pendingSignOutMessage(pendingCount: number, t: TFunction = translate): string {

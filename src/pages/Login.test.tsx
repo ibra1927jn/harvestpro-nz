@@ -48,12 +48,19 @@ vi.mock('@/components/auth/RegisterForm', () => ({
     default: () => <div data-testid="register-form">Register Form</div>,
 }));
 
+const checkInvitation = vi.fn();
+vi.mock('@/repositories/auth-context.repository', () => ({
+    authContextRepository: { checkInvitation: (...a: unknown[]) => checkInvitation(...a) },
+}));
+
 import Login from './Login';
 import { useAuth } from '@/context/AuthContext';
 
 describe('Login Page', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        sessionStorage.clear();
+        checkInvitation.mockResolvedValue({ data: { status: 'valid', email: 'new.person@example.nz', fullName: '' }, error: null });
         (useAuth as ReturnType<typeof vi.fn>).mockReturnValue({
             signIn: vi.fn(),
             signUp: vi.fn(),
@@ -82,25 +89,25 @@ describe('Login Page', () => {
         expect(screen.getByText('Register')).toBeTruthy();
     });
 
-    it('switches to register form when Register tab is clicked', async () => {
+    it('Register without an invitation link explains what is needed instead of a form', async () => {
         const user = userEvent.setup();
         render(<Login />);
 
         await user.click(screen.getByText('Register'));
         expect(screen.getByText('Create your account')).toBeTruthy();
-        expect(screen.getByTestId('register-form')).toBeTruthy();
+        expect(screen.getByText(/you need your invitation link/)).toBeTruthy();
+        expect(screen.queryByTestId('register-form')).toBeNull();
     });
 
-    it('opens Register when it comes from an invitation link (/login?invite=email)', () => {
+    it('opens Register when it comes from an invitation link (/login?invite=token)', async () => {
+        const token = 'ab'.repeat(32);
         const original = window.location;
-        Object.defineProperty(window, 'location', {
-            configurable: true,
-            value: { ...original, search: '?invite=new.person%40example.nz' },
-        });
+        Object.defineProperty(window, 'location', { configurable: true, value: { ...original, search: `?invite=${token}` } });
         try {
             render(<Login />);
             expect(screen.getByText('Create your account')).toBeTruthy();
-            expect(screen.getByTestId('register-form')).toBeTruthy();
+            expect(await screen.findByTestId('register-form')).toBeTruthy();
+            expect(checkInvitation).toHaveBeenCalledWith(token);
         } finally {
             Object.defineProperty(window, 'location', { configurable: true, value: original });
         }

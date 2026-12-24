@@ -6,8 +6,9 @@
  * management). This is the sole accepted exception to the repository pattern.
  *
  * Responsabilidades repartidas en context/auth/:
- * - authLogic.ts: lógica pura (estado inicial, lista blanca, decisiones de sesión)
- * - authActions.ts: registro, reset de contraseña, limpieza al cerrar sesión
+ * - authLogic.ts: lógica pura (estado inicial, decisiones de sesión)
+ * - authActions.ts: reset de contraseña, limpieza al cerrar sesión
+ * - registration.ts: alta con enlace de invitación
  * - useAuthLifecycle.ts: sesión inicial + onAuthStateChange
  * - useSessionKeepAlive.ts: refresco proactivo del token
  * - AuthModals.tsx: re-autenticación y consentimiento de privacidad
@@ -39,11 +40,11 @@ import {
 } from './auth/authLogic';
 import {
   confirmSignOutWithPendingData,
-  registerWithWhitelist,
   sendPasswordReset,
   teardownSession,
   wipeLocalData,
 } from './auth/authActions';
+import { registerWithInvitation } from './auth/registration';
 import { useAuthLifecycle } from './auth/useAuthLifecycle';
 import { useSessionKeepAlive } from './auth/useSessionKeepAlive';
 import { usePreferredLocale } from './auth/usePreferredLocale';
@@ -133,11 +134,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  /** Registro: el email debe estar en la lista blanca de RRHH */
-  const signUp = async (email: string, password: string, fullName: string) => {
+  /** Registro con el token del enlace de invitación; rol y huerto los pone el servidor */
+  const signUp = async (email: string, password: string, fullName: string, inviteToken: string) => {
     updateAuthState({ isLoading: true });
     try {
-      await registerWithWhitelist(email, password, fullName);
+      const result = await registerWithInvitation(email, password, fullName, inviteToken);
+      // Con sesión, SIGNED_IN carga el perfil; sin ella (falta confirmar el email) no
+      // llega ningún evento y la pantalla se quedaba cargando para siempre
+      if (!result.signedIn) updateAuthState({ isLoading: false });
+      return result;
     } catch (error) {
       updateAuthState({ isLoading: false });
       throw error;

@@ -66,8 +66,13 @@ export interface AuthContextType extends AuthState {
     email: string,
     password: string
   ) => Promise<{ user: User | null; profile: AppUser | null }>;
-  /** Register new user — email must be pre-authorized by HR in allowed_registrations */
-  signUp: (email: string, password: string, fullName: string) => Promise<void>;
+  /** Register with the one-time token of an invitation link (signedIn = false: email still to be confirmed) */
+  signUp: (
+    email: string,
+    password: string,
+    fullName: string,
+    inviteToken: string
+  ) => Promise<{ signedIn: boolean }>;
   /** Send password reset email */
   resetPassword: (email: string) => Promise<void>;
   /** Sign out current user (clears session) */

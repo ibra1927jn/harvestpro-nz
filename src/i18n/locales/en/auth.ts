@@ -33,8 +33,8 @@ const auth: TranslationDict = {
     'auth.welcome_back': 'Welcome back!',
     'auth.sign_in_desc_alt': 'Sign in to access your dashboard',
     'auth.register_desc': 'Create your account',
-    'auth.register_hr_notice': 'Register with the email authorized by HR',
-    'auth.register_hr_notice_full': 'Register with the email authorized by HR. Your role and department are assigned automatically.',
+    'auth.register_hr_notice': 'Register with the link HR sent you',
+    'auth.register_hr_notice_full': 'Register with the link HR sent you. Your invitation sets your email, role and department.',
 };
 
 export default auth;

@@ -10,6 +10,8 @@
  *     └── index.ts            — Barrel export
  *   auth/LoginForm.tsx        — (existing) Login form fields
  *   auth/RegisterForm.tsx     — (existing) Register form fields
+ *   auth/useInvitation.ts     — Invitation link (/login?invite=token) and whether it still works
+ *   auth/InvitationNotice.tsx — Register tab without a working invitation
  */
 import React, { useState, useCallback, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
@@ -18,10 +20,12 @@ import { useNavigate } from 'react-router-dom';
 import { logger } from '@/utils/logger';
 import LoginForm from '@/components/auth/LoginForm';
 import RegisterForm from '@/components/auth/RegisterForm';
+import InvitationNotice from '@/components/auth/InvitationNotice';
+import { useInvitation } from '@/components/auth/useInvitation';
 import { HeroPanel } from '@/components/auth/login';
 import { useTranslation } from '@/i18n';
 import { authErrorText } from '@/i18n/authErrorText';
-import { inviteEmailFromSearch } from '@/components/common/invitations/invitationLogic';
+import { PROFILE_PROBLEM_TEXT, setProfileProblem, useProfileProblem } from '@/services/registration.service';
 
 type AuthMode = 'LOGIN' | 'REGISTER';
 
@@ -41,12 +45,10 @@ const Login: React.FC = () => {
   const { signIn, signUp, resetPassword, isLoading, isAuthenticated, currentRole } = useAuth();
   const navigate = useNavigate();
 
-  // Enlace de invitación (/login?invite=email): abre «Registrarse» con el email puesto
-  const [inviteEmail] = useState(() =>
-    typeof window !== 'undefined' ? inviteEmailFromSearch(window.location.search) : null
-  );
-  const [mode, setMode] = useState<AuthMode>(inviteEmail ? 'REGISTER' : 'LOGIN');
-  const [email, setEmail] = useState(inviteEmail ?? '');
+  // Enlace de invitación (/login?invite=token): abre «Registrarse» con el email invitado, fijo
+  const { invitation, recheck } = useInvitation();
+  const [mode, setMode] = useState<AuthMode>(invitation.status === 'none' ? 'LOGIN' : 'REGISTER');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [error, setError] = useState('');
@@ -54,12 +56,14 @@ const Login: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);
   const [tabKey, setTabKey] = useState(0);
+  // Hay sesión pero no se pudo entrar (sin perfil, sin señal…): se dice aquí
+  const profileProblem = useProfileProblem();
+  const shownError = error || (profileProblem ? t(PROFILE_PROBLEM_TEXT[profileProblem]) : '');
 
-  // El email ya está en el formulario: fuera de la dirección, que la copian el
-  // historial del navegador y las herramientas de errores
+  const invitedName = invitation.status === 'valid' ? invitation.fullName : '';
   useEffect(() => {
-    if (inviteEmail) window.history.replaceState(window.history.state, '', window.location.pathname);
-  }, [inviteEmail]);
+    if (invitedName) setFullName(name => name || invitedName);
+  }, [invitedName]);
 
   useEffect(() => {
     if (isAuthenticated && currentRole) {
@@ -69,11 +73,11 @@ const Login: React.FC = () => {
 
   const triggerShake = useCallback(() => setShakeKey(k => k + 1), []);
   const switchTab = useCallback((newMode: AuthMode) => {
-    setMode(newMode); setError(''); setSuccess(''); setTabKey(k => k + 1);
+    setMode(newMode); setError(''); setSuccess(''); setProfileProblem(null); setTabKey(k => k + 1);
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault(); setError(''); setSuccess(''); setIsSubmitting(true);
+    e.preventDefault(); setError(''); setSuccess(''); setProfileProblem(null); setIsSubmitting(true);
     try {
       await signIn(email, password);
       // Navegación delegada al useEffect — dispara cuando isAuthenticated + currentRole estén listos.
@@ -86,13 +90,30 @@ const Login: React.FC = () => {
   };
 
   const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault(); setError(''); setSuccess(''); setIsSubmitting(true);
+    e.preventDefault();
+    if (invitation.status !== 'valid') return;
+    setError(''); setSuccess(''); setProfileProblem(null); setIsSubmitting(true);
     try {
-      await signUp(email, password, fullName);
-      setSuccess(`✅ ${t('login.account_created')}`);
-      setMode('LOGIN'); setEmail(''); setPassword(''); setFullName('');
+      const { signedIn } = await signUp(invitation.email, password, fullName, invitation.token);
+      // Con sesión se entra solo (el useEffect de arriba) en cuanto carga el perfil
+      if (!signedIn) {
+        setSuccess(`✅ ${t('login.account_created')}`);
+        setMode('LOGIN'); setEmail(invitation.email); setPassword('');
+      }
     } catch (err: unknown) {
-      setError(err instanceof Error ? authErrorText(t, err.message) : t('login.register_failed'));
+      const message = err instanceof Error ? err.message : '';
+      if (/already registered/i.test(message)) {
+        // La cuenta ya existe (p. ej. se perdió la respuesta de un intento anterior):
+        // al entrar con ella se termina el alta
+        setMode('LOGIN'); setEmail(invitation.email); setPassword('');
+        setError(t('login.invite.have_account', { email: invitation.email }));
+      } else if (/database error/i.test(message)) {
+        // El servidor no aceptó la invitación: si ya no sirve, la pantalla dice por qué
+        const now = await recheck();
+        if (now.status === 'valid') setError(t('login.register_failed'));
+      } else {
+        setError(message ? authErrorText(t, message) : t('login.register_failed'));
+      }
       triggerShake(); logger.error(err);
     } finally { setIsSubmitting(false); }
   };
@@ -179,7 +200,7 @@ const Login: React.FC = () => {
               </div>
             )}
 
-            {error && (
+            {shownError && (
               <div key={`error-${shakeKey}`} className="mb-6 relative login-shake">
                 <div className="absolute inset-0 rounded-2xl bg-red-400/20 animate-login-error-flash pointer-events-none" />
                 <div className="p-4 bg-red-50 border-2 border-red-300 rounded-2xl flex items-center gap-3 relative z-10 shadow-lg shadow-red-500/10 animate-login-error-glow">
@@ -187,14 +208,16 @@ const Login: React.FC = () => {
                     <span aria-hidden="true" className="material-symbols-outlined text-red-500 text-lg animate-bounce">error</span>
                     <div className="absolute inset-0 rounded-full bg-red-400/20 animate-ping" />
                   </div>
-                  <p className="text-sm text-red-700 font-medium">{error}</p>
+                  <p className="text-sm text-red-700 font-medium">{shownError}</p>
                 </div>
               </div>
             )}
 
             <div key={`form-${tabKey}`} className="animate-scale-in">
               {mode === 'LOGIN' && <LoginForm email={email} setEmail={setEmail} password={password} setPassword={setPassword} isSubmitting={isSubmitting} onSubmit={handleLogin} onForgotPassword={handleForgotPassword} />}
-              {mode === 'REGISTER' && <RegisterForm fullName={fullName} setFullName={setFullName} email={email} setEmail={setEmail} password={password} setPassword={setPassword} isSubmitting={isSubmitting} onSubmit={handleRegister} />}
+              {mode === 'REGISTER' && (invitation.status === 'valid'
+                ? <RegisterForm fullName={fullName} setFullName={setFullName} email={invitation.email} password={password} setPassword={setPassword} isSubmitting={isSubmitting} onSubmit={handleRegister} />
+                : <InvitationNotice status={invitation.status} onRetry={() => void recheck()} />)}
             </div>
 
             <p className="text-center text-slate-300 text-xs mt-8">

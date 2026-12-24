@@ -4,8 +4,8 @@ import { useTranslation } from '@/i18n';
 interface RegisterFormProps {
     fullName: string;
     setFullName: (v: string) => void;
+    /** El de la invitación: no se puede cambiar */
     email: string;
-    setEmail: (v: string) => void;
     password: string;
     setPassword: (v: string) => void;
     isSubmitting: boolean;
@@ -13,7 +13,7 @@ interface RegisterFormProps {
 }
 
 const RegisterForm: React.FC<RegisterFormProps> = ({
-    fullName, setFullName, email, setEmail, password, setPassword,
+    fullName, setFullName, email, password, setPassword,
     isSubmitting, onSubmit,
 }) => {
     const { t } = useTranslation();
@@ -77,12 +77,11 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
                     <input
                         type="email"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        readOnly
+                        aria-label={t('auth.email')}
                         onFocus={() => setFocusedField('email')}
                         onBlur={() => setFocusedField(null)}
-                        placeholder="you@email.com"
-                        className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-white border-2 border-slate-200 focus:border-lilac focus:ring-4 focus:ring-lilac/10 text-slate-800 placeholder-slate-300 outline-none transition-all duration-300 font-medium"
-                        required
+                        className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-slate-50 border-2 border-slate-200 focus:border-lilac focus:ring-4 focus:ring-lilac/10 text-slate-600 outline-none transition-all duration-300 font-medium"
                     />
                     <div className={`absolute bottom-0 left-1/2 h-[2px] bg-gradient-to-r from-lilac to-lilac-light rounded-full transition-all duration-500 ${isFocused('email') ? 'w-[calc(100%-2rem)] -translate-x-1/2' : 'w-0 -translate-x-1/2'}`} />
                 </div>

@@ -1,6 +1,6 @@
 /**
- * Acciones de autenticación sin estado React: registro con lista blanca,
- * reset de contraseña y limpieza al cerrar sesión.
+ * Acciones de autenticación sin estado React: reset de contraseña y limpieza al
+ * cerrar sesión (el alta con invitación está en registration.ts).
  * Extraídas de AuthContext.tsx (que sigue siendo la única excepción S-1
  * que usa `supabase` directamente; este módulo forma parte de ella).
  * @module context/auth/authActions
@@ -12,51 +12,9 @@ import { countUnsentWork } from '@/services/pendingWork.service';
 import { notificationService } from '@/services/notification.service';
 import { clearSentryUser } from '@/config/sentry';
 import { analytics } from '@/config/analytics';
-import { authContextRepository } from '@/repositories/auth-context.repository';
 import { clearDeviceTrust } from '@/services/deviceTrust.service';
 import { edgeFunctionWarmupService } from '@/services/edgeFunctionWarmup.service';
-import {
-  normalizeEmail,
-  pendingSignOutMessage,
-  resolveWhitelistRegistration,
-} from './authLogic';
-
-/**
- * Registro: el email debe estar autorizado por RRHH (allowed_registrations).
- * El rol y el huerto salen de la invitación; Supabase envía la confirmación.
- */
-export async function registerWithWhitelist(
-  email: string,
-  password: string,
-  fullName: string
-): Promise<void> {
-  // 1. Lista blanca
-  const { data: registration, error: regError } = await authContextRepository.checkWhitelist(email);
-  if (regError) logger.error('[Auth] Whitelist lookup failed:', regError);
-  const { registrationId, role, orchardId } = resolveWhitelistRegistration(registration, regError);
-
-  // 2. Usuario de Supabase Auth
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: { data: { full_name: fullName, role } },
-  });
-  if (error) throw error;
-  if (!data.user) return;
-
-  // 3. Perfil en public.users con el rol asignado por RRHH
-  await authContextRepository.insertUser({
-    id: data.user.id,
-    email: normalizeEmail(email),
-    full_name: fullName,
-    role,
-    orchard_id: orchardId,
-    is_active: true,
-  });
-  // 4. Marcar la invitación como usada
-  await authContextRepository.markRegistrationUsed(registrationId);
-  logger.info(`[Auth] User registered via whitelist: ${email} as ${role}`);
-}
+import { pendingSignOutMessage } from './authLogic';
 
 /** Email de reset de contraseña vía Supabase */
 export async function sendPasswordReset(email: string): Promise<void> {

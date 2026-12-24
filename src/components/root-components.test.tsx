@@ -11,8 +11,7 @@ describe('RegisterForm', () => {
     const defaultProps = {
         fullName: '',
         setFullName: vi.fn(),
-        email: '',
-        setEmail: vi.fn(),
+        email: 'invited@example.nz',
         password: '',
         setPassword: vi.fn(),
         isSubmitting: false,
@@ -39,9 +38,10 @@ describe('RegisterForm', () => {
         expect(screen.getByPlaceholderText('John Doe')).toBeTruthy();
     });
 
-    it('renders email input with placeholder', () => {
+    it('shows the invited email, which cannot be changed', () => {
         render(<RegisterForm {...defaultProps} />);
-        expect(screen.getByPlaceholderText('you@email.com')).toBeTruthy();
+        expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('invited@example.nz');
+        expect((screen.getByLabelText('Email') as HTMLInputElement).readOnly).toBe(true);
     });
 
     it('renders password input with placeholder', () => {
