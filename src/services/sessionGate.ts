@@ -7,7 +7,7 @@
  *   contestaba «no hay nada» (la cuadrilla se vaciaba) o rechazaba lo enviado.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { isTokenExpired, readStoredSession } from './storedSession';
+import { expireStoredSession, isTokenExpired, outlivesItsToken, readStoredSession } from './storedSession';
 
 type GetSession = SupabaseClient['auth']['getSession'];
 
@@ -39,6 +39,7 @@ export function patientGetSession(getSession: GetSession): GetSession {
   return async () => {
     const stored = readStoredSession();
     if (!stored || !isTokenExpired(stored)) return getSession();
+    if (outlivesItsToken(stored)) expireStoredSession();
     if (navigator.onLine === false) return noToken();
     if (!renewing && Date.now() - failedAt < RETRY_AFTER_MS) return noToken();
     renewing ??= renew();
@@ -90,6 +91,20 @@ async function answerFromCopy(
 }
 
 /**
+ * La caducidad de una sesión nueva llega con la hora del servidor y todo la compara con la
+ * del móvil. Con el reloj a más de un minuto se pasa a la del móvil: ahora más lo que dura.
+ */
+async function withPhoneExpiry(response: Response): Promise<Response> {
+  if (!response.ok) return response;
+  const session = (await response.clone().json().catch(() => null)) as
+    { access_token?: string; expires_in?: number; expires_at?: number } | null;
+  if (!session?.access_token || !session.expires_in) return response;
+  const expiresAt = Math.round(Date.now() / 1000) + session.expires_in;
+  if (Math.abs(expiresAt - (session.expires_at ?? expiresAt)) < 60) return response;
+  return new Response(JSON.stringify({ ...session, expires_at: expiresAt }), response);
+}
+
+/**
  * fetch del cliente que no deja salir como anónimo lo de una persona con sesión.
  * La renovación del token hecha sin señal espera a que vuelva: supabase-js la
  * reintentaba a ciegas cada vez más espaciado, y al volver la señal se tardaba
@@ -110,6 +125,6 @@ export function holdWithoutToken(base: typeof fetch, anonKey: string): typeof fe
     if (isTokenRenewal(url) && (response.status === 429 || response.status >= 500)) {
       throw new TypeError(`Failed to fetch: the session server answered ${response.status}`);
     }
-    return response;
+    return isAuthCall(url) ? withPhoneExpiry(response) : response;
   };
 }

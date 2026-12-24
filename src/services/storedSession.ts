@@ -17,8 +17,10 @@ export interface TokenClaims {
 export interface StoredSession {
   user: User;
   accessToken: string;
-  /** Caducidad del token, en segundos epoch (0 = no se sabe) */
+  /** Caducidad del token con la hora del móvil, en segundos epoch (0 = no se sabe) */
   expiresAt: number;
+  /** Lo que dura un token recién dado, en segundos (0 = no se sabe) */
+  lifetime: number;
   claims: TokenClaims;
 }
 
@@ -41,11 +43,15 @@ function parseSession(raw: string | null): StoredSession | null {
       access_token?: string;
       refresh_token?: string;
       expires_at?: number;
+      expires_in?: number;
       user?: User;
     } | null;
     // Sin refresh token no hay manera de renovarla: no es una sesión que esperar
     if (!s?.refresh_token || !s.user?.id) return null;
-    return { user: s.user, accessToken: s.access_token ?? '', expiresAt: s.expires_at ?? 0, claims: tokenClaims(s.access_token) };
+    return {
+      user: s.user, accessToken: s.access_token ?? '', claims: tokenClaims(s.access_token),
+      expiresAt: s.expires_at ?? 0, lifetime: s.expires_in ?? 0,
+    };
   } catch {
     return null;
   }
@@ -91,7 +97,28 @@ export function whoIsSigningOut(): string | null {
   }
 }
 
+type Expiry = Pick<StoredSession, 'expiresAt'> & Partial<Pick<StoredSession, 'lifetime'>>;
+
+/**
+ * Le queda más de lo que dura un token: el reloj iba adelantado cuando se dio y lo han
+ * puesto en hora. No se sabe cuándo caduca, así que se pide otro.
+ */
+export function outlivesItsToken({ expiresAt, lifetime }: Expiry, now = Date.now()): boolean {
+  return !!lifetime && expiresAt * 1000 - now > (lifetime + 300) * 1000;
+}
+
 /** ¿Caducado (o a punto)? Hasta renovarlo, el servidor no acepta nada de esta persona */
-export function isTokenExpired(session: Pick<StoredSession, 'expiresAt'>, now = Date.now()): boolean {
-  return session.expiresAt * 1000 - now < EXPIRY_MARGIN_MS;
+export function isTokenExpired(session: Expiry, now = Date.now()): boolean {
+  return session.expiresAt * 1000 - now < EXPIRY_MARGIN_MS || outlivesItsToken(session, now);
+}
+
+/** Da por caducado el token de esta pestaña: supabase-js lo renueva al preguntarle por la sesión */
+export function expireStoredSession(): void {
+  try {
+    const key = `${AUTH_KEY_PREFIX}${sessionStorage.getItem(TAB_ID_KEY)}`;
+    const session = JSON.parse(localStorage.getItem(key) ?? 'null') as object | null;
+    if (session) localStorage.setItem(key, JSON.stringify({ ...session, expires_at: 1 }));
+  } catch {
+    // Sin poder escribir se queda como estaba
+  }
 }
