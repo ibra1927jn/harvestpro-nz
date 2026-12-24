@@ -24,7 +24,7 @@ import {
     isPublicHoliday,
 } from '@/constants/nz-law';
 import { todayNZST, addDaysYMD } from '@/utils/nzst';
-import { formatNZDate } from '@/utils/nzFormat';
+import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
 import { logger } from '@/utils/logger';
 import { statusLabel } from '@/i18n/statusLabel';
 import type { TFunction } from '@/i18n';
@@ -91,6 +91,8 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
     const [view, setView] = useState<AgendaView>('month');
     const [cursor, setCursor] = useState(today);
     const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
+    /** Quien vino a trabajar un día de permiso: 'persona|día' → sus horas */
+    const [worked, setWorked] = useState<ReadonlyMap<string, string>>(new Map());
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [showNew, setShowNew] = useState(false);
@@ -112,6 +114,15 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
             const list = await leaveService.listInRange(range.from, range.to);
             if (mine !== request.current) return;
             setLeaves(list);
+            setWorked(new Map());
+            const hours = new Map<string, string>();
+            for (const s of await leaveService.workedOnLeave(list, range.from, range.to)) {
+                const key = `${s.picker_id}|${s.date}`;
+                const shift = `${formatNZTime(s.check_in)}–${s.check_out ? formatNZTime(s.check_out) : ''}`;
+                hours.set(key, [hours.get(key), shift].filter(Boolean).join(', '));
+            }
+            if (mine !== request.current) return;
+            setWorked(hours);
             setError(null);
         } catch (e) {
             logger.warn('[Agenda] load failed:', e);
@@ -124,6 +135,11 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
     useEffect(() => { void load(); }, [load]);
 
     const personById = useMemo(() => new Map(employees.map(e => [e.id, e])), [employees]);
+    /** «Ha trabajado ese día: 07:05–12:00», o nada */
+    const workedText = (ev: AgendaEvent, day: string) => {
+        const times = ev.kind === 'leave' && worked.get(`${ev.personId}|${day}`);
+        return times ? t('hr.agenda.worked', { times }) : '';
+    };
     const events = useMemo(() => buildAgendaEvents(employees, leaves, range.from, range.to), [employees, leaves, range]);
 
     // Guardado / decisión: toast arriba (antes una línea dentro de la Agenda que no se veía)
@@ -262,9 +278,12 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
                                         <div className="mt-1 space-y-0.5">
                                             {dayEvents.filter(e => e.kind !== 'holiday').slice(0, 3).map(ev => {
                                                 const chip = eventChip(t, ev);
+                                                const alsoWorked = workedText(ev, day);
                                                 return (
-                                                    <div key={ev.id} className={`truncate rounded-md border px-1 py-0.5 text-[10px] font-bold ${chip.className}`} title={chip.text}>
+                                                    <div key={ev.id} className={`truncate rounded-md border px-1 py-0.5 text-[10px] font-bold ${chip.className}`} title={[chip.text, alsoWorked].filter(Boolean).join(' · ')}>
+                                                        {alsoWorked && <span aria-hidden="true" className="material-symbols-outlined text-[12px] align-middle">warning</span>}
                                                         {chip.text}
+                                                        {alsoWorked && <span className="sr-only">. {alsoWorked}</span>}
                                                     </div>
                                                 );
                                             })}
@@ -318,6 +337,12 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
                                                                 {leave.reason && <span className="text-[10px] italic opacity-80">· {leave.reason}</span>}
                                                                 {leave.decision_note && <span className="text-[10px] opacity-80">· {leave.decision_note}</span>}
                                                             </>
+                                                        )}
+                                                        {workedText(ev, day) && (
+                                                            <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-[10px] font-bold text-amber-900">
+                                                                <span aria-hidden="true" className="material-symbols-outlined text-[14px]">warning</span>
+                                                                <span>{workedText(ev, day)}</span>
+                                                            </span>
                                                         )}
                                                         {leave && canDecide && firstVisibleDay(ev) && (leave.status === 'requested' || leave.status === 'approved') && (
                                                             <span className="ml-auto flex items-center gap-1">

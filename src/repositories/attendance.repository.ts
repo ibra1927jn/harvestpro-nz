@@ -164,6 +164,18 @@ export const attendanceRepository = {
         }));
     },
 
+    /** Turnos de esas personas entre dos días, en el huerto que sea */
+    async getShiftsOfPeople(pickerIds: string[], fromDay: string, toDay: string) {
+        return fetchAllRows<{ picker_id: string; date: string; check_in: string | null; check_out: string | null }>((from, to) => supabase
+            .from('daily_attendance')
+            .select('picker_id, date, check_in, check_out')
+            .in('picker_id', pickerIds)
+            .gte('date', fromDay)
+            .lte('date', toDay)
+            .is('deleted_at', null)
+            .order('check_in').order('id').range(from, to));
+    },
+
     /** Get attendance for timesheet export (payroll.service) */
     async getTimesheets(orchardId: string, date: string) {
         const { data, error } = await supabase

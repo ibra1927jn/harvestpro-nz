@@ -184,6 +184,7 @@ const hr: TranslationDict = {
     'hr.file.expires': 'Caduca el {date}',
     'hr.file.leave': 'Ausencias ({n})',
     'hr.file.no_leave': 'Sin ausencias registradas',
+    'hr.agenda.worked': 'Trabajó ese día: {times}',
 };
 
 export default hr;

@@ -15,6 +15,7 @@ const mockApprove = vi.fn();
 const mockReject = vi.fn();
 const mockCancel = vi.fn();
 const mockListByPerson = vi.fn();
+const mockWorked = vi.fn();
 
 vi.mock('@/services/leave.service', async importOriginal => ({
     ...(await importOriginal<typeof import('@/services/leave.service')>()),
@@ -25,6 +26,7 @@ vi.mock('@/services/leave.service', async importOriginal => ({
         reject: (...a: unknown[]) => mockReject(...a),
         cancel: (...a: unknown[]) => mockCancel(...a),
         listByPerson: (...a: unknown[]) => mockListByPerson(...a),
+        workedOnLeave: (...a: unknown[]) => mockWorked(...a),
     },
 }));
 
@@ -65,6 +67,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     auth.appUser = { id: 'hr-1', role: 'hr_admin' };
     mockListByPerson.mockResolvedValue([]);
+    mockWorked.mockResolvedValue([]);
     mockListInRange.mockResolvedValue([
         leave({ id: 'l1', picker_id: 'p1' }),
         leave({ id: 'l2', picker_id: 'p2', type: 'sick', status: 'approved', start_date: '2026-10-22', end_date: '2026-10-22', half_day: true }),
@@ -88,6 +91,31 @@ describe('CalendarTab (Agenda)', () => {
         expect(screen.queryByText("Today's Schedule")).toBeNull();
         expect(screen.queryByText('17:00')).toBeNull();
         expect(screen.getByTestId('breaks-reminder').textContent).toMatch(/10-min rest every 2 h.*30-min meal break at 4 h/);
+    });
+
+    // Quien viene a trabajar un día de permiso se puede fichar: RR. HH. tiene que enterarse
+    it('says who worked on a day of leave, with the hours', async () => {
+        const list = [leave({ id: 'l3', picker_id: 'p1', type: 'sick', status: 'approved' })];
+        mockListInRange.mockResolvedValue(list);
+        mockWorked.mockResolvedValue([
+            { picker_id: 'p1', date: '2026-10-21', check_in: '2026-10-20T18:05:00Z', check_out: '2026-10-20T23:00:00Z' },
+            { picker_id: 'p1', date: '2026-10-21', check_in: '2026-10-21T00:00:00Z', check_out: null },
+        ]);
+        render(<CalendarTab employees={employees} />);
+        const worked = 'Worked that day: 07:05–12:00, 13:00–';
+        await waitFor(() => expect(within(screen.getByTestId('agenda-day-2026-10-21')).getByTitle(`Aroha Smith · Sick leave · ${worked}`)).toBeTruthy());
+        expect(mockWorked).toHaveBeenLastCalledWith(list, '2026-09-28', '2026-11-01');
+        expect(within(screen.getByTestId('agenda-day-2026-10-20')).getByTitle('Aroha Smith · Sick leave')).toBeTruthy();
+        fireEvent.click(screen.getByText('Week'));
+        await waitFor(() => expect(within(screen.getByTestId('agenda-week-day-2026-10-21')).getByText(worked)).toBeTruthy());
+        expect(within(screen.getByTestId('agenda-week-day-2026-10-20')).queryByText(/Worked that day/)).toBeNull();
+    });
+
+    it('the leaves stay on screen when the shifts cannot be read, and it says so', async () => {
+        mockWorked.mockRejectedValue(new Error('500'));
+        render(<CalendarTab employees={employees} />);
+        expect(await screen.findByRole('alert')).toBeTruthy();
+        expect(within(screen.getByTestId('agenda-day-2026-10-20')).getByText('Aroha Smith · Annual leave')).toBeTruthy();
     });
 
     it('navigates months and jumps back to today', async () => {
