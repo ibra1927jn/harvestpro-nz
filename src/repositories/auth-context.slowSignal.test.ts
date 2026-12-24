@@ -7,6 +7,7 @@ import { supabase } from '@/services/supabase';
 import { db } from '@/services/db';
 import { authContextRepository } from './auth-context.repository';
 import { PROFILE_PATIENCE_MS } from './savedProfile';
+import { isTransientProfileError } from '@/hooks/useAuthSession';
 
 type Answer = { data: unknown; error: unknown };
 const DAY = 24 * 60 * 60 * 1000;
@@ -59,6 +60,20 @@ describe('getUserProfile with a connection that hangs', () => {
             net.answer({ data: { id: 'u1', full_name: 'Fresh Jane' }, error: null });
             expect((await opening).data).toMatchObject({ full_name: 'Fresh Jane' });
         }
+    });
+
+    it('nothing saved and no answer: gives up after 20 s instead of a minute and a half, and a late answer is kept', async () => {
+        const net = hangingRead();
+        let result: Awaited<ReturnType<typeof authContextRepository.getUserProfile>> | undefined;
+        void authContextRepository.getUserProfile('u1').then(r => { result = r; });
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(result).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(6_000);
+        await vi.waitFor(() => expect(result).toMatchObject({ data: null, fromCache: false }));
+        expect(net.from).toHaveBeenCalledTimes(1);
+        expect(isTransientProfileError(result?.error)).toBe(true);
+        net.answer({ data: { id: 'u1', full_name: 'Fresh Jane', orchard_id: 'o2' }, error: null });
+        await vi.waitFor(async () => expect(await db.auth_cache.get('u1')).toMatchObject({ orchard_id: 'o2' }));
     });
 
     it('a server that answers in time wins over the saved profile', async () => {

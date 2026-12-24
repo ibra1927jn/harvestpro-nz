@@ -11,6 +11,16 @@ import { db } from '@/services/db';
  */
 export const PROFILE_PATIENCE_MS = 5000;
 
+/** Sin copia con la que abrir, cuánto se insiste en total antes de decir que no hay conexión */
+const GIVE_UP_MS = 20_000;
+
+/** `reached` se resuelve (con null) al acabarse el plazo total */
+export function giveUpTimer(): { reached: Promise<null>; stop: () => void } {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const reached = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), GIVE_UP_MS); });
+  return { reached, stop: () => clearTimeout(timer) };
+}
+
 /** La copia, si el servidor tarda más de la cuenta y tiene menos de `maxAgeMs`; si no, null */
 export async function savedProfileIfSlow(
   answer: Promise<unknown>,

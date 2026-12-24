@@ -107,7 +107,8 @@ export async function loadUserProfile(
   }
 
   if (userError || !userData) {
-    const transient = isTransientProfileError(userError);
+    // Con lo guardado solo se abre sin señal: que no haya copia tampoco es cosa de la cuenta
+    const transient = fromDevice || isTransientProfileError(userError);
     setProfileProblem(transient ? 'offline' : 'load_failed');
     if (transient) {
       logger.error('[useAuthSession] Supabase server unreachable:', userError);

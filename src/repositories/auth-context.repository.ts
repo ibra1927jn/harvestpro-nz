@@ -4,7 +4,7 @@
 import { supabase } from '@/services/supabase';
 import { logger } from '@/utils/logger';
 import { db } from '@/services/db';
-import { savedProfileIfSlow } from './savedProfile';
+import { giveUpTimer, savedProfileIfSlow } from './savedProfile';
 
 /** TTL para el cache de perfil de auth: 7 días en ms */
 const AUTH_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -82,20 +82,29 @@ export const authContextRepository = {
     let userData = null;
     let userError = null;
     let isTransientFailure = false;
+    const giveUp = giveUpTimer();
 
     for (let attempt = 0; attempt <= 2; attempt++) {
       logger.info(`[CONN-TRACE] getUserProfile intento ${attempt + 1}/3`);
       const answer = Promise.resolve(supabase.from('users').select('*').eq('id', userId).maybeSingle());
       // Conexión colgada: se abre con la copia del móvil y lo que conteste tarde queda para la próxima vez
       const saved = await savedProfileIfSlow(answer, userId, AUTH_CACHE_TTL_MS);
+      const keepLateAnswer = () => void answer
+        .then(({ data }) => (data ? cacheProfile(userId, data as ProfileRow) : undefined))
+        .catch(() => {});
       if (saved) {
         logger.warn('[AuthRepo] The server is slow — opening with the profile saved on this device');
-        void answer
-          .then(({ data }) => (data ? cacheProfile(userId, data as ProfileRow) : undefined))
-          .catch(() => {});
+        keepLateAnswer();
+        giveUp.stop();
         return { data: saved, error: null, fromCache: true };
       }
-      const result = await answer;
+      const result = await Promise.race([answer, giveUp.reached]);
+      if (!result) {
+        keepLateAnswer();
+        userError = { message: 'Network timeout: the server did not answer' };
+        isTransientFailure = true;
+        break;
+      }
       userData = result.data;
       userError = result.error;
       if (userData || !userError) break;
@@ -118,6 +127,7 @@ export const authContextRepository = {
       const delay = 1000 * Math.pow(2, attempt);
       await new Promise(resolve => setTimeout(resolve, delay));
     }
+    giveUp.stop();
 
     // Login exitoso — actualizar cache con perfil fresco
     if (userData) {

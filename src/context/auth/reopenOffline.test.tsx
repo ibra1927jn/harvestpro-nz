@@ -4,7 +4,7 @@
  * al volver la señal se renueva y sale lo pendiente.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, act, cleanup } from '@testing-library/react';
+import { render, renderHook, screen, waitFor, act, cleanup } from '@testing-library/react';
 import {
   closeApp, installBackend, json, setSignal, sleep, storeSession, SESSION_KEY, type FakeBackend, type FakeUser,
 } from '@/test/authBackend';
@@ -122,6 +122,9 @@ describe('reopening the app with an expired token', () => {
     await openApp();
     await waitFor(() => expect(auth.isLoading).toBe(false), { timeout: 2500 });
     expect(auth.isAuthenticated).toBe(false);
+    // La pantalla de entrar dice que es la señal, no que avise a RRHH
+    const { useProfileProblem } = await import('@/services/registration.service');
+    expect(renderHook(() => useProfileProblem()).result.current).toBe('offline');
     await act(goOnline);
     await waitFor(() => expect(auth.isAuthenticated).toBe(true), { timeout: 3000 });
   });
