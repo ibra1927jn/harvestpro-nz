@@ -9,6 +9,7 @@
 import { logger } from '@/utils/logger';
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { translate as t } from '@/i18n';
+import { isMissingChunk, reloadForNewVersion } from '@/utils/recovery';
 
 interface Props {
     children: ReactNode;
@@ -32,6 +33,7 @@ class ComponentErrorBoundary extends Component<Props, State> {
     }
 
     public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+        if (reloadForNewVersion(error)) return;
         logger.error(
             `[ComponentErrorBoundary] ${this.props.componentName || 'Component'} crashed:`,
             error,
@@ -40,6 +42,8 @@ class ComponentErrorBoundary extends Component<Props, State> {
     }
 
     private handleRetry = () => {
+        // React.lazy recuerda el fallo: volver a pintar no lo descarga otra vez
+        if (isMissingChunk(this.state.error)) return window.location.reload();
         this.setState({ hasError: false, error: null });
     };
 
@@ -59,7 +63,7 @@ class ComponentErrorBoundary extends Component<Props, State> {
                             {t('errorBoundary.failed', { name })}
                         </h4>
                         <p className="text-xs text-text-muted mb-4 max-w-[250px]">
-                            {t('errorBoundary.desc')}
+                            {t(isMissingChunk(this.state.error) ? 'errorBoundary.download' : 'errorBoundary.desc')}
                         </p>
 
                         {/* Error detail (dev mode only) */}

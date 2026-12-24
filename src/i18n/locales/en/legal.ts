@@ -5,6 +5,7 @@ const legal: TranslationDict = {
     'error.description': 'The application encountered an unexpected error.',
     'error.reload': 'Reload Application',
     'error.clearCache': 'Clear Cache & Reload',
+    'error.clearNeedsSignal': 'No signal: nothing was cleared, because this phone needs its copy to work. Try again with signal.',
     'privacy.title': 'Privacy & Data Collection Notice',
     'privacy.subtitle': 'Under the New Zealand Privacy Act 2020, we are required to inform you about how your personal information is collected, used, and protected before you use this system. Please read the following carefully.',
     'privacy.section1.title': '1. Information We Collect (IPP 1–3)',

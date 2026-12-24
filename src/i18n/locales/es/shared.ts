@@ -101,6 +101,7 @@ const shared: TranslationDict = {
     'errorBoundary.this_section': 'Esta sección',
     'errorBoundary.failed': '{name} no se pudo cargar',
     'errorBoundary.desc': 'Error inesperado. El resto de la app sigue funcionando.',
+    'errorBoundary.download': 'No se pudo descargar esta parte de la app. Comprueba la señal y vuelve a intentarlo.',
     'errorBoundary.report': 'Informar del problema',
     'toast.dismiss': 'Cerrar aviso',
     'sim.active': 'MODO SIMULACIÓN ACTIVO',

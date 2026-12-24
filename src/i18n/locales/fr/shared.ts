@@ -101,6 +101,7 @@ const shared: TranslationDict = {
     'errorBoundary.this_section': 'Cette section',
     'errorBoundary.failed': 'Impossible de charger {name}',
     'errorBoundary.desc': 'Une erreur inattendue s’est produite. Le reste de l’application fonctionne normalement.',
+    'errorBoundary.download': 'Cette partie de l’application n’a pas pu être téléchargée. Vérifiez le réseau et réessayez.',
     'errorBoundary.report': 'Signaler le problème',
     'toast.dismiss': 'Fermer la notification',
     'sim.active': 'MODE SIMULATION ACTIF',

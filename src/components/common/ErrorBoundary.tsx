@@ -1,6 +1,7 @@
 import { logger } from '@/utils/logger';
 import { captureSentryError } from '@/config/sentry';
 import { translate as t } from '@/i18n';
+import { clearCopiesAndReload, isMissingChunk, reloadForNewVersion } from '@/utils/recovery';
 import { Component, ErrorInfo, ReactNode } from 'react';
 
 interface Props {
@@ -10,19 +11,23 @@ interface Props {
 interface State {
     hasError: boolean;
     error: Error | null;
+    /** Se pidió limpiar sin señal: no se ha tocado nada */
+    noSignal: boolean;
 }
 
 class ErrorBoundary extends Component<Props, State> {
     public state: State = {
         hasError: false,
-        error: null
+        error: null,
+        noSignal: false,
     };
 
-    public static getDerivedStateFromError(error: Error): State {
+    public static getDerivedStateFromError(error: Error): Partial<State> {
         return { hasError: true, error };
     }
 
     public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+        if (reloadForNewVersion(error)) return;
         logger.error("Uncaught error:", error, errorInfo);
         // Report to Sentry — this is how crashes in the field reach the dev team
         captureSentryError(error, {
@@ -34,37 +39,8 @@ class ErrorBoundary extends Component<Props, State> {
         window.location.reload();
     };
 
-    private handleClearCache = () => {
-        // SAFE CLEAR: Preserve unsynced bucket data before nuking storage
-        try {
-            const storeData = localStorage.getItem('harvest-pro-storage');
-            const authKeys = Object.keys(localStorage).filter(k => k.startsWith('sb-'));
-            const authBackup: Record<string, string> = {};
-            authKeys.forEach(k => { authBackup[k] = localStorage.getItem(k) || ''; });
-
-            localStorage.clear();
-            sessionStorage.clear();
-
-            // Restore critical data
-            if (storeData) localStorage.setItem('harvest-pro-storage', storeData);
-            Object.entries(authBackup).forEach(([k, v]) => localStorage.setItem(k, v));
-        } catch (e) {
-            logger.warn('[ErrorBoundary] Backup failed, performing full clear:', e);
-            // Last resort: full clear if backup fails
-            localStorage.clear();
-            sessionStorage.clear();
-        }
-
-        // Clear service worker caches (these are safe to nuke)
-        if ('caches' in window) {
-            caches.keys().then((names) => {
-                names.forEach((name) => {
-                    caches.delete(name);
-                });
-            });
-        }
-
-        window.location.reload();
+    private handleClearCache = async () => {
+        this.setState({ noSignal: !(await clearCopiesAndReload()) });
     };
 
     public render() {
@@ -78,7 +54,7 @@ class ErrorBoundary extends Component<Props, State> {
 
                         <h1 className="text-2xl font-black text-text-primary mb-2">{t('error.title')}</h1>
                         <p className="text-text-secondary mb-6">
-                            {t('error.description')}
+                            {t(isMissingChunk(this.state.error) ? 'errorBoundary.download' : 'error.description')}
                         </p>
 
                         <div className="bg-surface-secondary rounded-lg p-3 mb-6 text-left overflow-auto max-h-32">
@@ -102,6 +78,9 @@ class ErrorBoundary extends Component<Props, State> {
                                 <span aria-hidden="true" className="material-symbols-outlined text-sm">delete_history</span>
                                 {t('error.clearCache')}
                             </button>
+                            {this.state.noSignal && (
+                                <p role="alert" className="text-sm text-red-700">{t('error.clearNeedsSignal')}</p>
+                            )}
 
                             {/* Reportar problema */}
                             <a

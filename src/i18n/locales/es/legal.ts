@@ -5,6 +5,7 @@ const legal: TranslationDict = {
     'error.description': 'La aplicación encontró un error inesperado.',
     'error.reload': 'Recargar Aplicación',
     'error.clearCache': 'Limpiar Caché y Recargar',
+    'error.clearNeedsSignal': 'Sin señal: no se ha borrado nada, porque este móvil necesita su copia para funcionar. Inténtalo con señal.',
     'privacy.title': 'Aviso de Privacidad y Recopilación de Datos',
     'privacy.subtitle': 'Según la Ley de Privacidad de Nueva Zelanda 2020, estamos obligados a informarle sobre cómo se recopila, utiliza y protege su información personal antes de utilizar este sistema. Por favor, lea lo siguiente detenidamente.',
     'privacy.section1.title': '1. Información que Recopilamos (IPP 1–3)',

@@ -101,6 +101,7 @@ const shared: TranslationDict = {
     'errorBoundary.this_section': 'This section',
     'errorBoundary.failed': '{name} failed to load',
     'errorBoundary.desc': 'An unexpected error occurred. Other parts of the app are unaffected.',
+    'errorBoundary.download': 'This part of the app could not be downloaded. Check the signal and try again.',
     'errorBoundary.report': 'Report issue',
     'toast.dismiss': 'Dismiss notification',
     'sim.active': 'SIMULATION MODE ACTIVE',
