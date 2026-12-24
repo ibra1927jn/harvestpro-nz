@@ -15,23 +15,23 @@ describe('Toast', () => {
     });
 
     it('type success aplica bg-green-600 y icon check_circle', () => {
-        const { container } = render(<Toast message="ok" type="success" onClose={() => {}} />);
+        const { baseElement: container } = render(<Toast message="ok" type="success" onClose={() => {}} />);
         expect(container.querySelector('.bg-green-600')).not.toBeNull();
         expect(container.textContent).toContain('check_circle');
     });
 
     it('type error aplica bg-red-600 y icon error', () => {
-        const { container } = render(<Toast message="ko" type="error" onClose={() => {}} />);
+        const { baseElement: container } = render(<Toast message="ko" type="error" onClose={() => {}} />);
         expect(container.querySelector('.bg-red-600')).not.toBeNull();
     });
 
     it('type warning aplica bg-orange-500 y icon warning', () => {
-        const { container } = render(<Toast message="!" type="warning" onClose={() => {}} />);
+        const { baseElement: container } = render(<Toast message="!" type="warning" onClose={() => {}} />);
         expect(container.querySelector('.bg-orange-500')).not.toBeNull();
     });
 
     it('type default info aplica bg-blue-600', () => {
-        const { container } = render(<Toast message="info" onClose={() => {}} />);
+        const { baseElement: container } = render(<Toast message="info" onClose={() => {}} />);
         expect(container.querySelector('.bg-blue-600')).not.toBeNull();
     });
 
@@ -51,9 +51,20 @@ describe('Toast', () => {
 
     it('botón close dispara onClose inmediatamente', () => {
         const onClose = vi.fn();
-        const { container } = render(<Toast message="x" onClose={onClose} />);
+        const { baseElement: container } = render(<Toast message="x" onClose={onClose} />);
         const closeBtn = container.querySelector('button')!;
         fireEvent.click(closeBtn);
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('un mensaje nuevo tiene su propio tiempo', () => {
+        const onClose = vi.fn();
+        const { rerender } = render(<Toast message="a" onClose={onClose} />);
+        vi.advanceTimersByTime(2500);
+        rerender(<Toast message="b" onClose={onClose} />);
+        vi.advanceTimersByTime(1000);
+        expect(onClose).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(2000);
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 });

@@ -13,12 +13,11 @@ import { formatNZD, formatNZDate, formatNZTime } from '@/utils/nzFormat';
 
 const nzTime = (iso: string | null) => (iso ? formatNZTime(iso) : '—');
 // La fecha ya es el día NZ ('YYYY-MM-DD'): formatNZDate la toma como día de calendario
-const nzDay = (ymd: string) => formatNZDate(ymd, 'weekdayShort');
 const money = (n: number) => formatNZD(n);
 
 export const PayWeekDetail: React.FC<{ picker: PickerBreakdown; onClose: () => void }> = ({ picker, onClose }) => {
     const [orchards, setOrchards] = useState<Record<string, string>>({});
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     useEffect(() => {
         loadOrchardNames().then(setOrchards).catch(() => setOrchards({}));
     }, []);
@@ -50,7 +49,7 @@ export const PayWeekDetail: React.FC<{ picker: PickerBreakdown; onClose: () => v
                             <div key={d.date} data-testid={`pay-day-${d.date}`} className="rounded-2xl border border-slate-100 p-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                                     <p className="font-extrabold text-slate-800 text-sm">
-                                        {nzDay(d.date)}
+                                        {formatNZDate(d.date, 'weekdayShort', locale)}
                                         {d.isPublicHoliday && <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-600">{t('pay.public_holiday')}</span>}
                                         {d.estimated && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700">{t('pay.estimated_review')}</span>}
                                         {d.lateBuckets && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700">{t('pay.late_buckets_day')}</span>}

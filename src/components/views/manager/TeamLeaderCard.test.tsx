@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@/test-utils';
+import { act, render, screen, fireEvent } from '@/test-utils';
 
 vi.mock('@/stores/useHarvestStore', () => ({
     useHarvestStore: vi.fn((sel: (s: Record<string, unknown>) => unknown) =>
@@ -157,23 +157,24 @@ describe('TeamLeaderCard', () => {
         expect(screen.queryByTitle('Unlink from orchard')).toBeNull();
     });
 
-    it('shows confirm on first unlink click', () => {
-        render(<TeamLeaderCard {...defaultProps} onRemoveUser={vi.fn()} />);
-        const unlinkBtn = screen.getAllByTitle('Unlink from orchard')[0];
-        fireEvent.click(unlinkBtn);
-        expect(screen.getByText('Confirm?')).toBeTruthy();
-    });
-
-    it('executes unlink on second click (confirm)', async () => {
+    // Antes el segundo toque en el mismo sitio lo hacía: un doble toque sacaba al
+    // jefe de equipo del huerto sin preguntar nada
+    it('a double tap on unlink never does it on its own: it asks, with the name', async () => {
+        const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
         const onRemoveUser = vi.fn().mockResolvedValue(undefined);
-        render(<TeamLeaderCard {...defaultProps} onRemoveUser={onRemoveUser} />);
-        // First click (shows confirm)
-        const unlinkBtn = screen.getAllByTitle('Unlink from orchard')[0];
-        fireEvent.click(unlinkBtn);
-        // Second click (confirm) — title uses t('teams.confirm_q') = "Confirm?"
-        const confirmBtn = screen.getByTitle('Confirm?');
-        fireEvent.click(confirmBtn);
+        render(<TeamLeaderCard {...defaultProps} crew={[{ ...makeMember('r1', 'Rita Runner', 0), role: 'runner' }]} onRemoveUser={onRemoveUser} />);
+        for (const title of ['Unlink from orchard', 'Unlink']) {
+            fireEvent.click(screen.getByTitle(title));
+            fireEvent.click(screen.getByTitle(title));
+        }
+        expect(ask.mock.calls.map(c => c[0]?.match(/John Leader|Rita Runner/)?.[0]))
+            .toEqual(['John Leader', 'John Leader', 'Rita Runner', 'Rita Runner']);
+        expect(onRemoveUser).not.toHaveBeenCalled();
+
+        ask.mockReturnValue(true);
+        await act(async () => { fireEvent.click(screen.getByTitle('Unlink from orchard')); });
         expect(onRemoveUser).toHaveBeenCalledWith('leader1');
+        ask.mockRestore();
     });
 
     it('displays member bucket count in expanded view', () => {

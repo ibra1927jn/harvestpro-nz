@@ -70,6 +70,8 @@ const manager3: TranslationDict = {
     'staff.linked_some': 'Linked {n} staff. {failed} failed.',
     'staff.linked_one': 'Successfully linked {n} staff member.',
     'staff.linked_other': 'Successfully linked {n} staff members.',
+    'import.only_csv': 'Please select a CSV file (.csv)',
+    'import.unreadable': 'This file could not be read.',
     'staff.no_results': 'No results for "{q}"',
     'staff.none': 'No staff found in the system.',
     'staff.no_leaders': 'No Team Leaders found.',

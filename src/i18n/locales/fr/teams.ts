@@ -30,7 +30,6 @@ const teams: TranslationDict = {
     'teams.assign_leader': 'Désigner un chef d’équipe',
     'teams.no_runners_assigned': 'Aucun runner de seaux attribué',
     'teams.no_runners_sub': 'Les runners transportent les seaux des cueilleurs jusqu’aux bins. Attribuez des runners depuis la sélection du chef d’équipe.',
-    'teams.confirm_q': 'Confirmer ?',
 };
 
 export default teams;

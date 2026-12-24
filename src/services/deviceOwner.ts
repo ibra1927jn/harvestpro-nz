@@ -22,8 +22,11 @@ export const ON_LEAVE_KEY = 'harvestpro_on_leave';
 /** Suscripción push de este dispositivo (la guarda push.service.ts) */
 export const PUSH_ENDPOINT_KEY = 'harvestpro_push_endpoint';
 
-/** Interruptor de avisos de este dispositivo (lo guarda notification.service.ts) */
-export const NOTIFICATION_PREFS_KEY = 'harvestpro_notification_prefs';
+/** Qué avisos quiere recibir aquí, y cuáles ha visto hoy (notification.service.ts) */
+export const ALERT_PREFS_KEY = 'harvestpro_notification_prefs';
+export const ALERTS_SHOWN_KEY = 'harvestpro_alerts_shown';
+/** Quién los eligió: aparte de OWNER_KEY, que se borra al caducar la sesión */
+const ALERTS_OWNER_KEY = 'harvestpro_alerts_owner';
 
 /**
  * ¿Puede quedar aquí la suscripción push de alguien? El apunte no basta: se borraba al
@@ -98,9 +101,15 @@ export async function claimDevice(userId: string): Promise<void> {
   if (owners.some(owner => owner && owner !== userId)) {
     logger.info('[DeviceOwner] A different person signed in — clearing the copies of the previous one');
     await clearPersonalCopies([userId]);
-    // Los avisos los activó la otra persona: quien entra decide los suyos
-    await attempt('the alert settings', () => localStorage.removeItem(NOTIFICATION_PREFS_KEY));
   }
+  // Los avisos no pasan a la siguiente persona; si vuelve la misma, siguen como los dejó
+  await attempt('the alert settings', () => {
+    if ([localStorage.getItem(ALERTS_OWNER_KEY), ...owners].some(owner => owner && owner !== userId)) {
+      localStorage.removeItem(ALERT_PREFS_KEY);
+      localStorage.removeItem(ALERTS_SHOWN_KEY);
+    }
+    localStorage.setItem(ALERTS_OWNER_KEY, userId);
+  });
   await attempt('other profiles', () => db.auth_cache.where('id').notEqual(userId).delete());
   await attempt('the owner', () => localStorage.setItem(OWNER_KEY, userId));
 }

@@ -9,6 +9,7 @@
  * - Adjuntos compartidos (de los mensajes cargados).
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useTranslation } from '@/i18n';
 import { roleLabel } from '@/i18n/roleLabel';
@@ -18,6 +19,7 @@ import { formatBytes, formatDuration } from '@/services/chat-attachments.service
 import { logger } from '@/utils/logger';
 import type { ChatGroup, DBMessage } from '@/context/messaging.types';
 import { openAttachment, useAttachmentUrl } from './ChatAttachmentView';
+import { matchesSearch } from '@/utils/searchText';
 
 interface Props {
     chat: ChatGroup;
@@ -95,7 +97,7 @@ const ChatInfoPanel: React.FC<Props> = ({
     const canManage = !!chat.isGroup && (chat.createdBy === appUserId || canManageAny);
     const shared = useMemo(() => messages.filter(m => m.attachment_path).slice().reverse(), [messages]);
     const candidates = useMemo(
-        () => availableUsers.filter(u => !chat.members.includes(u.id) && u.name.toLowerCase().includes(addSearch.toLowerCase())),
+        () => availableUsers.filter(u => !chat.members.includes(u.id) && matchesSearch(addSearch, u.name)),
         [availableUsers, chat.members, addSearch]
     );
 
@@ -110,7 +112,7 @@ const ChatInfoPanel: React.FC<Props> = ({
 
     const personName = (p: ChatParticipant) => (p.id === appUserId ? t('chat.you') : p.full_name || t('chat.unknown_person'));
 
-    return (
+    return createPortal(
         <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40" onClick={onClose}>
             <div ref={ref} role="dialog" aria-modal="true" aria-label={t('chat.info')}
                 className="w-full max-w-sm h-full bg-white shadow-2xl flex flex-col overflow-y-auto" onClick={e => e.stopPropagation()}>
@@ -254,7 +256,8 @@ const ChatInfoPanel: React.FC<Props> = ({
                     )}
                 </section>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

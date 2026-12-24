@@ -2,6 +2,7 @@
  * ExportModal — Format/section selection modal for exporting WeeklyReport
  */
 import React, { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import type { ExportSections } from '@/utils/weeklyReportExport';
 
@@ -27,9 +28,9 @@ const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExportPDF, onExpor
     const [sections, setSections] = useState<ExportSections>({ summary: true, charts: true, teams: true, pickerDetail: true });
     const toggleSection = (key: keyof typeof sections) => setSections(prev => ({ ...prev, [key]: !prev[key] }));
 
-    return (
+    return createPortal(
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in" onClick={onClose}>
-            <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Export report" className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Export report" className="bg-white rounded-2xl shadow-2xl w-full max-w-md dialog-panel" onClick={e => e.stopPropagation()}>
                 {/* Header */}
                 <div className="bg-gradient-to-r from-slate-900 to-slate-700 p-5 text-white">
                     <div className="flex items-center justify-between">
@@ -124,7 +125,8 @@ const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExportPDF, onExpor
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

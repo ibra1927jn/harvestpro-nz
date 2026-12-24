@@ -3,6 +3,7 @@
  * Abrir desde WeeklyReportView al hacer click en un equipo del ranking.
  */
 import React, { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { Picker } from '@/types';
 import { TeamRanking } from '@/hooks/useWeeklyReport';
@@ -59,7 +60,7 @@ const TeamDrawer: React.FC<TeamDrawerProps> = ({ teamData, onClose }) => {
 
     const { ranking, members } = teamData;
 
-    return (
+    return createPortal(
         <>
             {/* Backdrop */}
             <div
@@ -128,7 +129,8 @@ const TeamDrawer: React.FC<TeamDrawerProps> = ({ teamData, onClose }) => {
                     )}
                 </div>
             </div>
-        </>
+        </>,
+        document.body
     );
 };
 

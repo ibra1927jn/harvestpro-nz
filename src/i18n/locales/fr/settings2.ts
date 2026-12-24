@@ -12,6 +12,8 @@ const settings2: TranslationDict = {
     'settings.notif.attendance': 'Alertes de présence',
     'settings.notif.test_sent': 'Test envoyé',
     'settings.notif.send_test': 'Envoyer une notification de test',
+    'settings.notif.test_body': 'Les alertes fonctionnent sur cet appareil.',
+    'settings.notif.transport_n': 'Demandes en attente : {n}',
     'settings.save_changes': 'Enregistrer les modifications',
     'settings.saved_ok': 'Paramètres enregistrés',
     'settings.save_failed': 'Impossible d’enregistrer. Réessayez.',
@@ -39,6 +41,7 @@ const settings2: TranslationDict = {
     'settings.push.unsupported': 'Ce navigateur ne reçoit pas d’alertes quand l’app est fermée : seulement quand elle est ouverte.',
     'settings.push.not_configured': 'Les alertes app fermée ne sont pas encore configurées sur ce serveur : seulement quand l’app est ouverte.',
     'settings.push.denied': 'Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages du navigateur.',
+    'settings.push.none': 'Cette app ne peut pas afficher d’alertes sur ce téléphone. Ouvrez l’app pour voir les nouveautés.',
     'settings.push.open_only': 'Seulement quand l’app est ouverte : impossible d’enregistrer cet appareil pour les alertes. Réessayez avec du réseau.',
 };
 

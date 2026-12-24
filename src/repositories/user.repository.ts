@@ -54,18 +54,22 @@ export const userRepository2 = {
     /** Nombres por id: plantilla (pickers) y, si no está, cuentas de la app (oficina) */
     async getNamesByIds(ids: string[]): Promise<Record<string, string>> {
         if (ids.length === 0) return {};
+        // Un fallo no se calla: «Unknown» parecía el nombre
+        let failed: unknown;
+        const keep = (error: unknown) => { failed = error ?? new Error('names not read'); return []; };
         // Por trozos: alertas de RRHH con muchas personas daban 414 (URL larga)
         const [staff, users] = await Promise.all([
             fetchInChunks(ids, (chunk, from, to) =>
                 supabase.from('pickers').select('id, name').in('id', chunk).order('id').range(from, to),
-            ).catch(() => [] as { id: string; name: string | null }[]),
+            ).catch((e): { id: string; name: string | null }[] => keep(e)),
             fetchInChunks(ids, (chunk, from, to) =>
                 supabase.from('users').select('id, full_name').in('id', chunk).order('id').range(from, to),
-            ).catch(() => [] as { id: string; full_name: string | null }[]),
+            ).catch((e): { id: string; full_name: string | null }[] => keep(e)),
         ]);
         const out: Record<string, string> = {};
         for (const u of users || []) out[u.id] = u.full_name || 'Unknown';
         for (const p of staff || []) out[p.id] = p.name || out[p.id] || 'Unknown';
+        if (failed && ids.some(id => !out[id])) throw failed;
         return out;
     },
 

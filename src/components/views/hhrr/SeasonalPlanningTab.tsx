@@ -39,10 +39,8 @@ const SeasonalPlanningTab: React.FC<SeasonalPlanningTabProps> = ({ employees }) 
     // En plantilla: activos, de permiso y con el alta a medias (fuera solo las bajas)
     const activeEmployees = useMemo(() => employees.filter(e => {
         const matchActive = e.status !== 'terminated';
-        const matchSearch = !searchQuery ||
-            matchesPerson(e, searchQuery);
         const matchType = !activeFilters.contract_type || e.contract_type === activeFilters.contract_type;
-        return matchActive && matchSearch && matchType;
+        return matchActive && matchesPerson(e, searchQuery) && matchType;
     }), [employees, searchQuery, activeFilters]);
 
     // Contract expiry forecasts

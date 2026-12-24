@@ -12,6 +12,8 @@ const settings2: TranslationDict = {
     'settings.notif.attendance': 'Avisos de asistencia',
     'settings.notif.test_sent': 'Prueba enviada',
     'settings.notif.send_test': 'Enviar notificación de prueba',
+    'settings.notif.test_body': 'Los avisos funcionan en este dispositivo.',
+    'settings.notif.transport_n': 'Solicitudes en espera: {n}',
     'settings.save_changes': 'Guardar cambios',
     'settings.saved_ok': 'Ajustes guardados',
     'settings.save_failed': 'No se pudo guardar. Inténtalo de nuevo.',
@@ -39,6 +41,7 @@ const settings2: TranslationDict = {
     'settings.push.unsupported': 'Este navegador no recibe avisos con la app cerrada: solo mientras está abierta.',
     'settings.push.not_configured': 'Los avisos con la app cerrada aún no están configurados en este servidor: solo mientras la app está abierta.',
     'settings.push.denied': 'Las notificaciones están bloqueadas para esta web. Permítelas en los ajustes del navegador.',
+    'settings.push.none': 'Esta app no puede mostrar avisos en este móvil. Abre la app para ver las novedades.',
     'settings.push.open_only': 'Solo con la app abierta: no se pudo registrar este dispositivo para los avisos. Vuelve a intentarlo con cobertura.',
 };
 

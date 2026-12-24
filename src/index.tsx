@@ -14,6 +14,7 @@ import { analytics } from './config/analytics';
 import { runAfterInteractionOrIdle } from './utils/runAfterInteractionOrIdle';
 import { markWhenIconFontReady } from './utils/iconFontReady';
 import { watchForNewVersion } from './utils/appUpdate';
+import { listenForNotificationTouch } from './utils/notificationOpen';
 import './index.css';
 
 // Descarga la fuente de iconos ya (en paralelo con los chunks de la ruta)
@@ -91,6 +92,7 @@ Promise.all([startMocks(), prepareInitialLocale()]).then(() => {
 });
 
 function renderApp() {
+listenForNotificationTouch(router);
 const container = document.getElementById('root');
 if (container) {
   // Lazy import for PWA banner (code-split, not needed for initial render)

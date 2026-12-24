@@ -82,7 +82,7 @@ const WarehouseView: React.FC<WarehouseViewProps> = ({ inventory }) => {
         <div className="flex flex-col h-full bg-slate-50 relative overflow-hidden">
             {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
             <header className="flex-none bg-white/80 backdrop-blur-xl z-30 border-b border-slate-100 pt-6">
-                <div className="flex items-center px-6 py-4 justify-between gap-3">
+                <div className="flex flex-wrap items-center px-6 py-4 justify-between gap-3">
                     <div>
                         <h2 className="text-2xl font-black text-slate-800 tracking-tight leading-tight">{t('runner.warehouse.title')}</h2>
                         <p className="text-[10px] font-bold text-primary uppercase tracking-widest mt-0.5">{t('runner.warehouse.subtitle')}</p>

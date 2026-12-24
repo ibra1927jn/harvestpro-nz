@@ -7,9 +7,11 @@ import { dayClosureRepository } from '@/repositories/day-closure.repository';
 import { logAudit } from '@/services/audit.service';
 import { payrollService, PayrollResult } from '@/services/payroll.service';
 import Toast from '@/components/ui/Toast';
+import ModalOverlay from '@/components/ui/ModalOverlay';
 import { useTranslation } from '@/i18n';
 import { formatNZD } from '@/utils/nzFormat';
 import { withBold } from '@/i18n/withBold';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { round2 } from '@/services/harvestMetrics/pay';
 
 interface ClosureConfirmModalProps {
@@ -24,86 +26,68 @@ const ClosureConfirmModal = ({ summary, onConfirm, onCancel, isLoading }: Closur
     const { total_earnings, total_piece_rate_earnings, total_top_up } = summary.summary;
     // En festivo las líneas no sumaban el total: faltaba el plus
     const premium = round2(total_earnings - total_piece_rate_earnings - total_top_up);
-    return (
-        <div className="modal-overlay">
-            <div className="modal-content day-closure-modal">
-                <h2>🔒 {t('close.title')}</h2>
+    // Al aparecer, el botón rojo espera: un segundo toque del «Cerrar el día» no confirma
+    const [armed, setArmed] = useState(false);
+    useEffect(() => {
+        const timer = setTimeout(() => setArmed(true), 1000);
+        return () => clearTimeout(timer);
+    }, []);
 
-                <div className="closure-warning">
-                    <span aria-hidden="true" className="material-symbols-outlined">warning</span>
+    const row = (label: string, value: string | number, strong = false) => (
+        <div className={`flex items-baseline justify-between gap-4 py-2 ${strong ? 'text-base font-black' : 'text-sm font-bold'}`}>
+            <span className={strong ? 'text-text-main' : 'font-medium text-text-sub'}>{label}</span>
+            <span className="text-text-main tabular-nums">{value}</span>
+        </div>
+    );
+
+    return (
+        <ModalOverlay onClose={onCancel} isStatic={isLoading} ariaLabel={t('close.title')}>
+            <div className="p-6 space-y-4">
+                <h2 className="text-xl font-black text-text-main">🔒 {t('close.title')}</h2>
+
+                <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                    <span aria-hidden="true" className="material-symbols-outlined text-amber-600">warning</span>
                     <p>{withBold(t('close.warning'))}</p>
                 </div>
 
-                <div className="closure-summary">
-                    <h3>{t('close.day_summary')}</h3>
-
-                    <div className="summary-grid">
-                        <div className="summary-item">
-                            <span className="label">{t('pay.total_buckets')}</span>
-                            <span className="value">{summary.summary.total_buckets}</span>
-                        </div>
-
-                        <div className="summary-item">
-                            <span className="label">{t('pay.calc.hours')}</span>
-                            <span className="value">{summary.summary.total_hours.toFixed(1)}h</span>
-                        </div>
-
-                        <div className="summary-item">
-                            <span className="label">{t('pay.piece_rate')}</span>
-                            <span className="value">{formatNZD(total_piece_rate_earnings)}</span>
-                        </div>
-
-                        {premium > 0 && (
-                            <div className="summary-item">
-                                <span className="label">{t('insights.holiday.title')}</span>
-                                <span className="value">{formatNZD(premium)}</span>
-                            </div>
-                        )}
-
-                        <div className="summary-item">
-                            <span className="label">{t('close.wage_top_up')}</span>
-                            <span className="value top-up">{formatNZD(total_top_up)}</span>
-                        </div>
-
-                        <div className="summary-item total">
-                            <span className="label">{t('close.total_cost')}</span>
-                            <span className="value">{formatNZD(total_earnings)} NZD</span>
-                        </div>
-                    </div>
-
-                    <div className="compliance-section">
-                        <h4>{t('admin.compliance')}</h4>
-                        <div className="compliance-stats">
-                            <div className="stat">
-                                <span className="icon">👥</span>
-                                <span>{t('close.workers', { n: summary.compliance.workers_total })}</span>
-                            </div>
-                            <div className={`stat ${summary.compliance.workers_below_minimum > 0 ? 'warning' : 'success'}`}>
-                                <span className="icon">⚠️</span>
-                                <span>{t('close.required_top_up', { n: summary.compliance.workers_below_minimum })}</span>
-                            </div>
-                        </div>
+                <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-text-sub">{t('close.day_summary')}</h3>
+                    <div className="divide-y divide-slate-200">
+                        {row(t('pay.total_buckets'), summary.summary.total_buckets)}
+                        {row(t('pay.calc.hours'), `${summary.summary.total_hours.toFixed(1)}h`)}
+                        {row(t('pay.piece_rate'), formatNZD(total_piece_rate_earnings))}
+                        {premium > 0 && row(t('insights.holiday.title'), formatNZD(premium))}
+                        {row(t('close.wage_top_up'), formatNZD(total_top_up))}
+                        {row(t('close.total_cost'), `${formatNZD(total_earnings)} NZD`, true)}
                     </div>
                 </div>
 
-                <div className="modal-actions">
+                <div className="text-sm font-medium text-text-sub">
+                    <h4 className="text-xs font-bold uppercase tracking-wider">{t('admin.compliance')}</h4>
+                    <p className="mt-1">{t('close.workers', { n: summary.compliance.workers_total })}</p>
+                    <p>{t('close.required_top_up', { n: summary.compliance.workers_below_minimum })}</p>
+                </div>
+
+                <div className="flex gap-3">
                     <button
+                        type="button"
                         onClick={onCancel}
-                        className="btn-secondary"
                         disabled={isLoading}
+                        className="flex-1 min-h-[48px] rounded-xl border-2 border-border-light px-3 text-sm font-bold text-text-main"
                     >
                         {t('common.cancel')}
                     </button>
                     <button
+                        type="button"
                         onClick={onConfirm}
-                        className="btn-danger"
-                        disabled={isLoading}
+                        disabled={isLoading || !armed}
+                        className="flex-1 min-h-[48px] rounded-xl bg-red-600 px-3 text-sm font-bold text-white hover:bg-red-700"
                     >
                         {isLoading ? t('close.closing') : `🔒 ${t('close.confirm')}`}
                     </button>
                 </div>
             </div>
-        </div>
+        </ModalOverlay>
     );
 };
 
@@ -199,7 +183,7 @@ export const DayClosureButton = () => {
 
             logger.error('Error closing day:', error);
             setToast({
-                message: t('close.failed', { error: error instanceof Error ? error.message : t('common.unknown_error') }),
+                message: t('close.failed', { error: serverErrorText(t, error) }),
                 type: 'error'
             });
         } finally {
@@ -211,7 +195,7 @@ export const DayClosureButton = () => {
         <>
             <button
                 onClick={handleClosureClick}
-                className="btn-close-day"
+                className="min-h-[48px] px-6 rounded-xl bg-red-600 text-sm font-bold text-white hover:bg-red-700"
                 disabled={isLoading || dayClosed}
                 aria-disabled={isLoading || dayClosed}
             >

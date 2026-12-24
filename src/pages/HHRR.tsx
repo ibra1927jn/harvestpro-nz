@@ -23,6 +23,7 @@ import { useHarvestStore } from '@/stores/useHarvestStore';
 import { setEmployeeActive, setEmployeeTeam, type Employee } from '@/services/hhrr.service';
 import { formatNZD } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import Toast from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import { CouldNotLoad } from '@/components/common/LoadState';
@@ -59,7 +60,7 @@ const HHRR: React.FC = () => {
             reload();
             return null;
         } catch (e) {
-            return e instanceof Error ? e.message : 'Not saved';
+            return serverErrorText(t, e);
         }
     };
 
@@ -124,8 +125,8 @@ const HHRR: React.FC = () => {
                 </div>
             )}
 
-            {/* Summary Cards (no en el chat ni sin datos) */}
-            {activeTab !== CHAT_TAB_ID && (hasData || !loadFailed) && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+            {/* Summary Cards (no en el chat ni sin datos; en el móvil solo en la primera pestaña, en las demás tapaban lo que se abre) */}
+            {activeTab !== CHAT_TAB_ID && (hasData || !loadFailed) && <div data-testid="hr-totals" className={`${activeTab === 'employees' ? 'grid' : 'hidden md:grid'} grid-cols-2 lg:grid-cols-4 gap-3 mb-6`}>
                 <SummaryCard icon="group" iconColor="text-emerald-500" label={t('hr.active_workers')} value={summary.activeWorkers ?? '—'} />
                 <SummaryCard icon="description" iconColor="text-amber-500" label={t('hr.pending_contracts')} value={summary.pendingContracts ?? '—'} />
                 <SummaryCard icon="payments" iconColor="text-indigo-500" label={t('hr.payroll_week')} value={summary.payrollThisWeek === null ? '—' : `${formatNZD(summary.payrollThisWeek / 1000, 1)}k`} />

@@ -2,7 +2,7 @@
  * Messaging helpers, constants, and shared types
  */
 import { MessagePriority } from '../../../types';
-import { translate, type TFunction } from '@/i18n';
+import { getCurrentLocale, translate, type TFunction } from '@/i18n';
 import { dateInNZST, todayNZST, yesterdayNZST } from '@/utils/nzst';
 import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
 
@@ -37,7 +37,7 @@ export const getDateLabel = (dateStr: string, t: TFunction = translate) => {
     const day = dateInNZST(dateStr);
     if (day === todayNZST()) return t('common.today');
     if (day === yesterdayNZST()) return t('common.yesterday');
-    return formatNZDate(dateStr, 'weekdayShort');
+    return formatNZDate(dateStr, 'weekdayShort', getCurrentLocale());
 };
 
 /** Hora del mensaje en hora de NZ, 24 h */

@@ -30,7 +30,7 @@ import SaveInBrowser from '@/components/common/SaveInBrowser';
 
 const WeeklyReportView: React.FC = () => {
     const report = useWeeklyReport();
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [selectedTeam, setSelectedTeam] = useState<SelectedTeamData | null>(null);
     const targetPerHour = useHarvestStore(s => s.settings?.min_buckets_per_hour);
 
@@ -92,7 +92,7 @@ const WeeklyReportView: React.FC = () => {
                 <div>
                     <h2 className="text-xl font-black text-text-main">{t('insights.weekly.title')}</h2>
                     <p className="text-xs text-text-muted">
-                        {report.orchard?.name || t('runner.orchard')} — {formatNZDate(new Date(), 'weekday')}
+                        {report.orchard?.name || t('runner.orchard')} — {formatNZDate(new Date(), 'weekday', locale)}
                     </p>
                 </div>
                 <SaveInBrowser>

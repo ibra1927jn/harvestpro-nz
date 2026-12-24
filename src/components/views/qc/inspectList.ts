@@ -9,6 +9,7 @@
  */
 import type { Picker } from '@/types';
 import { isPresentToday, selectPickers } from '@/services/harvestMetrics/roster';
+import { matchesSearch } from '@/utils/searchText';
 
 export interface InspectablePicker {
     picker: Picker;
@@ -31,11 +32,9 @@ export function orderForInspection(crew: Picker[], inspectedIds: ReadonlySet<str
         });
 }
 
-/** Búsqueda por nombre o ID de pegatina (sin distinguir mayúsculas) */
+/** Búsqueda por nombre o ID de pegatina */
 export function matchesInspectQuery(picker: Picker, query: string): boolean {
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return picker.name.toLowerCase().includes(q) || picker.picker_id.toLowerCase().includes(q);
+    return matchesSearch(query, picker.name, picker.picker_id);
 }
 
 /**

@@ -5,6 +5,7 @@
 import { NZ_MINIMUM_WAGE_2026 } from '@/constants/nz-law';
 import { round2 } from '@/services/harvestMetrics/pay';
 import { daysBetweenYMD } from '@/utils/nzst';
+import { matchesSearch } from '@/utils/searchText';
 import type { ComplianceAlert, Employee, PayrollEntry } from './hhrr.types';
 
 /* ── Empleados ─────────────────────────────── */
@@ -32,10 +33,8 @@ export const personWithRef = (p: PersonRefSource & { full_name: string }): strin
   personRef(p) ? `${p.full_name} (${personRef(p)})` : p.full_name;
 
 /** Buscar a una persona por nombre o por código */
-export const matchesPerson = (p: { full_name: string; code?: string }, query: string): boolean => {
-  const q = query.trim().toLowerCase();
-  return p.full_name.toLowerCase().includes(q) || !!p.code?.toLowerCase().includes(q);
-};
+export const matchesPerson = (p: { full_name: string; code?: string }, query: string): boolean =>
+  matchesSearch(query, p.full_name, p.code);
 
 export interface ActiveContractRow {
   id: string;

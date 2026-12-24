@@ -7,7 +7,7 @@
  * - Errores de resumen y de guardado
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DayClosureButton } from './DayClosureButton';
 import type { PayrollResult } from '@/services/payroll.service';
@@ -80,6 +80,12 @@ vi.mock('@/components/ui/Toast', () => ({
 
 describe('DayClosureButton', () => {
     const user = userEvent.setup();
+    /** Espera a que el botón rojo se pueda pulsar (evita el doble toque) y lo pulsa */
+    const confirmClosure = async () => {
+        const btn = await screen.findByRole('button', { name: /Confirm Closure/ });
+        await waitFor(() => expect(btn).toBeEnabled(), { timeout: 3000 });
+        await user.click(btn);
+    };
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -149,8 +155,7 @@ describe('DayClosureButton', () => {
     it('confirming saves the closure, audits it through submit-audit-log and confirms', async () => {
         render(<DayClosureButton />);
         await user.click(screen.getByRole('button'));
-        await waitFor(() => expect(screen.getByText('Confirm Closure', { exact: false })).toBeInTheDocument());
-        await user.click(screen.getByText('Confirm Closure', { exact: false }));
+        await confirmClosure();
 
         await waitFor(() => expect(mockClose).toHaveBeenCalledWith('orchard-1', '2026-02-14', 'user-1', {
             total_buckets: 320, total_cost: 1850, total_hours: 48.5, wage_violations: 3,
@@ -171,8 +176,7 @@ describe('DayClosureButton', () => {
         try {
             render(<DayClosureButton />);
             await user.click(screen.getByRole('button'));
-            await waitFor(() => expect(screen.getByText('Confirm Closure', { exact: false })).toBeInTheDocument());
-            await user.click(screen.getByText('Confirm Closure', { exact: false }));
+            await confirmClosure();
             await new Promise(r => setTimeout(r, 20));
             expect(mockClose).not.toHaveBeenCalled();
         } finally {
@@ -192,10 +196,42 @@ describe('DayClosureButton', () => {
         mockClose.mockRejectedValue(new Error('Database error'));
         render(<DayClosureButton />);
         await user.click(screen.getByRole('button'));
-        await waitFor(() => expect(screen.getByText('Confirm Closure', { exact: false })).toBeInTheDocument());
-        await user.click(screen.getByText('Confirm Closure', { exact: false }));
+        await confirmClosure();
         await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent('Error closing day'));
         expect(mockSetDayClosed).not.toHaveBeenCalledWith(true);
         expect(mockLogAudit).not.toHaveBeenCalled();
+    });
+
+    it('says why the day was not closed in plain words, not with the text of the database', async () => {
+        mockClose.mockRejectedValueOnce(new Error('new row violates row-level security policy for table "day_closures"'));
+        render(<DayClosureButton />);
+        await user.click(screen.getByRole('button'));
+        await confirmClosure();
+        const toast = await screen.findByTestId('toast');
+        expect(toast.textContent).toMatch(/Error closing day.*permission/);
+        expect(toast.textContent).not.toMatch(/row-level|day_closures/);
+    });
+
+    it('the confirmation is a real dialog on the screen, with Cancel well apart from Confirm', async () => {
+        const { container } = render(<DayClosureButton />);
+        await user.click(screen.getByRole('button'));
+        const dialog = await screen.findByRole('dialog', { name: 'End & Lock Day' });
+        expect(container).not.toContainElement(dialog);
+        const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+        const confirm = within(dialog).getByRole('button', { name: /Confirm Closure/ });
+        expect(cancel.parentElement).toBe(confirm.parentElement);
+        expect(cancel.parentElement).toHaveClass('gap-3');
+        expect(confirm).toHaveClass('bg-red-600');
+        expect(dialog.contains(document.activeElement)).toBe(true);
+    });
+
+    it('a second tap in the same place does not confirm: the red button wakes up after a moment', async () => {
+        render(<DayClosureButton />);
+        await user.click(screen.getByRole('button'));
+        const confirm = await screen.findByRole('button', { name: /Confirm Closure/ });
+        await user.click(confirm);
+        expect(mockClose).not.toHaveBeenCalled();
+        await confirmClosure();
+        await waitFor(() => expect(mockClose).toHaveBeenCalledTimes(1));
     });
 });

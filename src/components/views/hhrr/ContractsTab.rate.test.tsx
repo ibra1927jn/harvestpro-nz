@@ -44,7 +44,7 @@ describe('ContractsTab — hourly rate typed by hand', () => {
         render(<ContractsTab employees={[employee]} summary={summary} />);
         typeRate('25,50');
         await waitFor(() => expect(mockChangeContract).toHaveBeenCalledWith('c-e1', { hourly_rate: 25.5 }, 'v1'));
-        expect((await screen.findByRole('status')).textContent).toMatch(/Hourly rate saved/);
+        expect(await screen.findByText(/Hourly rate saved/)).toBeInTheDocument();
     });
 
     it('a lower rate says that the days already worked keep theirs', async () => {
@@ -52,7 +52,7 @@ describe('ContractsTab — hourly rate typed by hand', () => {
         fireEvent.click(screen.getByText('28').closest('button')!);
         fireEvent.change(screen.getByDisplayValue('28'), { target: { value: '26' } });
         fireEvent.keyDown(screen.getByDisplayValue('26'), { key: 'Enter' });
-        expect((await screen.findByRole('status')).textContent).toMatch(/days already worked keep/);
+        expect(await screen.findByText(/days already worked keep/)).toBeInTheDocument();
     });
 
     it('correcting an impossible rate from before the cap does not say that the days worked keep it', async () => {
@@ -60,7 +60,7 @@ describe('ContractsTab — hourly rate typed by hand', () => {
         fireEvent.click(screen.getByText('2550').closest('button')!);
         fireEvent.change(screen.getByDisplayValue('2550'), { target: { value: '25.50' } });
         fireEvent.keyDown(screen.getByDisplayValue('25.50'), { key: 'Enter' });
-        expect((await screen.findByRole('status')).textContent).toMatch(/Hourly rate saved$/);
+        expect(await screen.findByText(/Hourly rate saved$/)).toBeInTheDocument();
     });
 
     it('a contract with an impossible rate says to correct it, not the database text', async () => {
@@ -68,13 +68,13 @@ describe('ContractsTab — hourly rate typed by hand', () => {
         mockChangeContract.mockRejectedValue({ code: '23514', message: 'new row for relation "contracts" violates check constraint "contracts_hourly_rate_range"' });
         render(<ContractsTab employees={[employee]} summary={summary} />);
         typeRate('25');
-        expect((await screen.findByRole('status')).textContent).toMatch(/Alice.*25\.50.*\$200/);
+        expect(await screen.findByText(/Alice.*25\.50.*\$200/)).toBeInTheDocument();
     });
 
     it.each(['2550', 'abc', '1e9', '25.505'])('%s is refused with the reason and nothing is sent', (typed) => {
         render(<ContractsTab employees={[employee]} summary={summary} />);
         typeRate(typed);
-        expect(screen.getByRole('status').textContent).toMatch(/Alice.*25\.50.*\$200/);
+        expect(screen.getByText(/Alice.*25\.50.*\$200/)).toBeInTheDocument();
         expect(mockChangeContract).not.toHaveBeenCalled();
     });
 
@@ -83,14 +83,14 @@ describe('ContractsTab — hourly rate typed by hand', () => {
         render(<ContractsTab employees={[employee]} summary={summary} />);
         typeRate('0');
         await waitFor(() => expect(mockChangeContract).toHaveBeenCalledWith('c-e1', { hourly_rate: 0 }, 'v1'));
-        expect((await screen.findByRole('status')).textContent).toMatch(/minimum wage/);
+        expect(await screen.findByText(/minimum wage/)).toBeInTheDocument();
     });
 
     it('leaving it empty changes nothing and says nothing', () => {
         render(<ContractsTab employees={[employee]} summary={summary} />);
         typeRate('');
         expect(mockChangeContract).not.toHaveBeenCalled();
-        expect(screen.queryByRole('status')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Dismiss notification' })).toBeNull();
         expect(screen.getByText('23.95')).toBeTruthy();
     });
 
@@ -114,7 +114,7 @@ describe('ContractsTab — hourly rate typed by hand', () => {
         const rate = screen.getByLabelText('Hourly rate ($)') as HTMLInputElement;
         fireEvent.change(rate, { target: { value: '2550' } });
         fireEvent.click(screen.getByText('Save contract'));
-        expect(screen.getByRole('status').textContent).toMatch(/\$200/);
+        expect(screen.getByText(/\$200/)).toBeInTheDocument();
         expect(mockSaveNewContract).not.toHaveBeenCalled();
         fireEvent.change(rate, { target: { value: '25,50' } });
         fireEvent.click(screen.getByText('Save contract'));

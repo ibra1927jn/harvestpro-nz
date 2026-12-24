@@ -75,8 +75,8 @@ export const Header: React.FC<HeaderProps> = ({
             <p className="text-xs text-text-muted">{subtitle}</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {/* Multi-orchard switcher — only visible with 2+ orchards */}
+        <div className="flex flex-wrap items-center justify-end gap-2 max-w-full">
+          {/* Multi-orchard switcher — only visible with 2+ orchards. Cede sitio para que Salir quede en la misma fila */}
           <OrchardSwitcher />
           {/* Theme toggle */}
           <ThemeToggle />
@@ -85,7 +85,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="relative">
             <button
               onClick={() => setShowNotifications(!showNotifications)}
-              className="size-10 rounded-xl bg-slate-100 border border-border-light flex items-center justify-center text-text-muted hover:bg-slate-200 transition-colors relative"
+              className="size-10 rounded-xl bg-slate-100 border border-border-light flex items-center justify-center text-text-sub hover:bg-slate-200 transition-colors relative"
               title={t('settings.notifications')}
               aria-label={
                 unreadCount > 0 ? t('shell.notifications_unread', { n: unreadCount }) : t('settings.notifications')
@@ -93,7 +93,7 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <span aria-hidden="true" className="material-symbols-outlined text-[20px]">notifications</span>
               {unreadCount > 0 ? (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] bg-red-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               ) : (
@@ -122,7 +122,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={handleSignOut}
             disabled={signingOut}
-            className="size-10 rounded-xl bg-slate-100 border border-border-light flex items-center justify-center text-text-muted hover:text-red-500 hover:bg-red-50 hover:border-red-200 transition-colors disabled:opacity-50"
+            className="size-10 rounded-xl bg-slate-100 border border-border-light flex items-center justify-center text-text-sub hover:text-red-500 hover:bg-red-50 hover:border-red-200 transition-colors disabled:opacity-50"
             title={t('common.sign_out')}
             aria-label={signingOut ? t('header.signing_out') : t('common.sign_out')}
           >

@@ -2,7 +2,7 @@
  * Smoke tests for TeamLeaderSelectionModal component
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 vi.mock('../../services/user.service', () => ({
@@ -25,10 +25,10 @@ import TeamLeaderSelectionModal from './TeamLeaderSelectionModal';
 
 describe('TeamLeaderSelectionModal', () => {
   it('renders without crashing', () => {
-    const { container } = render(
+    render(
       <TeamLeaderSelectionModal isOpen={true} onClose={vi.fn()} onAdd={vi.fn()} />
     );
-    expect(container.firstChild).not.toBeNull();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   // second test removed because the modal component might not return null but rather use CSS to hide

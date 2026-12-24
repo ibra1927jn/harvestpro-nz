@@ -54,6 +54,12 @@ const ResponsiveLayout: React.FC<ResponsiveLayoutProps> = ({
     const resolvedNavItems: NavItem[] = navItems || (mobileTabs as NavItem[]) || [];
     const resolvedMobileTabs: NavTab[] = mobileTabs || (navItems as NavTab[]) || [];
 
+    // Cada pestaña se abre por arriba: si no, se ve a la altura donde se dejó la anterior
+    const openTab = (tabId: string) => {
+        onTabChange(tabId);
+        document.documentElement.scrollTop = 0;
+    };
+
     if (isDesktop) {
         return (
             <DesktopLayout
@@ -88,7 +94,7 @@ const ResponsiveLayout: React.FC<ResponsiveLayoutProps> = ({
                 <BottomNav 
                     tabs={resolvedMobileTabs}
                     activeTab={mobileActiveTab ?? activeTab}
-                    onTabChange={onTabChange}
+                    onTabChange={openTab}
                 />
             )}
         </div>

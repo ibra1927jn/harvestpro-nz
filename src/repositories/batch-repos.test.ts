@@ -65,6 +65,18 @@ describe('adminRepository', () => {
         expect(supabase.from).toHaveBeenCalled();
     });
 
+    // «Singh, Ana» partía el filtro .or() y el servidor lo rechazaba; % y _ eran comodines
+    it('getAllUsers search: one filter per word, commas and wildcards are plain text', async () => {
+        const chain = mockChain({ data: [], error: null });
+        fromSpy.mockReturnValue(chain as never);
+        await repo.getAllUsers({ search: 'Singh, a_b% "x' });
+        expect(vi.mocked(chain.or as () => void).mock.calls).toEqual([
+            ['full_name.ilike."%Singh%",email.ilike."%Singh%"'],
+            [String.raw`full_name.ilike."%a\\_b\\%%",email.ilike."%a\\_b\\%%"`],
+            [String.raw`full_name.ilike."%\"x%",email.ilike."%\"x%"`],
+        ]);
+    });
+
     it('updateUserRole completes without error', async () => {
         fromSpy.mockReturnValue(mockChain({ data: null, error: null }) as never);
         await expect(repo.updateUserRole('u1', 'MANAGER')).resolves.not.toThrow();

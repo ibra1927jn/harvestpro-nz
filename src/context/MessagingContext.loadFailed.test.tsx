@@ -106,6 +106,12 @@ describe('chat that could not be read', () => {
         expect(result.current.loadFailed).toEqual({ chats: true, alerts: false });
     });
 
+    it('names that cannot be read: the list says it is not complete', async () => {
+        names.getNamesByIds.mockImplementation(down);
+        const { result } = await openChat();
+        expect(result.current.loadFailed).toEqual({ chats: true, alerts: false });
+    });
+
     it('a last message that was never read is unknown, not "no messages yet"', async () => {
         repo.getLastMessages.mockImplementation(down);
         const { result } = await openChat();

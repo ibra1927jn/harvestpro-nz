@@ -90,5 +90,14 @@ describe('userRepository2', () => {
             const result = await userRepository2.getNamesByIds(['1', '2']);
             expect(result).toEqual({ '1': 'Alice', '2': 'Unknown' });
         });
+
+        // Antes el fallo se callaba y salía «Unknown» como si fuera el nombre
+        it('fails when a name could not be read, not when the other list has them all', async () => {
+            const down = mockChain({ data: null, error: { message: 'timeout' } });
+            fromSpy.mockImplementation(((table: string) =>
+                table === 'pickers' ? down : mockChain({ data: [{ id: '1', full_name: 'Alice' }], error: null })) as never);
+            await expect(userRepository2.getNamesByIds(['1', '2'])).rejects.toMatchObject({ message: 'timeout' });
+            expect(await userRepository2.getNamesByIds(['1'])).toEqual({ '1': 'Alice' });
+        });
     });
 });

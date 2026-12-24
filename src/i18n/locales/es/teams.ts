@@ -30,7 +30,6 @@ const teams: TranslationDict = {
     'teams.assign_leader': 'Asignar líder',
     'teams.no_runners_assigned': 'Sin Corredores Asignados',
     'teams.no_runners_sub': 'Los corredores ayudan a transportar cubetas de los recolectores a los bins. Asigna corredores desde la selección de líder de equipo.',
-    'teams.confirm_q': '¿Confirmar?',
 };
 
 export default teams;

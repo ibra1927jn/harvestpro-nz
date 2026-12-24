@@ -17,7 +17,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
 ];
 
 export const ADMIN_SUMMARY_CARDS = [
-    { icon: 'apartment', color: 'text-emerald-500', label: 'Orchards', key: 'orchards' },
-    { icon: 'group', color: 'text-indigo-500', label: 'Active Users', key: 'active' },
-    { icon: 'people', color: 'text-amber-500', label: 'Total Users', key: 'total' },
+    { icon: 'apartment', color: 'text-emerald-500', label: 'Orchards', labelKey: 'nav.orchards', key: 'orchards' },
+    { icon: 'group', color: 'text-indigo-500', label: 'Active Users', labelKey: 'admin.active_users', key: 'active' },
+    { icon: 'people', color: 'text-amber-500', label: 'Total Users', labelKey: 'admin.total_users', key: 'total' },
 ] as const;

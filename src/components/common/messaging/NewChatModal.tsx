@@ -2,11 +2,13 @@
  * NewChatModal — Create new DM or group conversation
  */
 import React, { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { getAvatarColor, getRoleBadge } from './messagingHelpers';
 import { useTranslation } from '@/i18n';
 import { roleLabel } from '@/i18n/roleLabel';
 import { CouldNotLoad } from '../LoadState';
+import { matchesSearch } from '@/utils/searchText';
 
 interface Props {
     availableUsers: Array<{ id: string; name: string; role: string }>;
@@ -43,10 +45,10 @@ const NewChatModal: React.FC<Props> = ({
     };
 
     const filteredUsers = availableUsers.filter(u =>
-        u.id !== currentUserId && u.name.toLowerCase().includes(search.toLowerCase())
+        u.id !== currentUserId && matchesSearch(search, u.name)
     );
 
-    return (
+    return createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onClick={onClose}>
             <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('chat.new_chat')} className="bg-white rounded-3xl w-full max-w-md overflow-hidden flex flex-col max-h-[85vh] shadow-2xl" onClick={e => e.stopPropagation()}>
                 {/* Header */}
@@ -134,7 +136,8 @@ const NewChatModal: React.FC<Props> = ({
                     </div>
                 )}
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

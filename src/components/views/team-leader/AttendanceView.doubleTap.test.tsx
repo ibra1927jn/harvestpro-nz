@@ -114,8 +114,8 @@ it('somebody who no longer works here can only be checked out', async () => {
 });
 
 it.each([
-  ['SHIFT_NOT_FOUND: this check-in was not found (it may have been deleted).', /no longer exists/],
-  ['PERSON_LEFT: this person had already left on that day. Ask HR to bring them back first.', /no longer works here/],
+  ['SHIFT_NOT_FOUND: this check-in was not found (it may have been deleted).', /^Ana: This check-in no longer exists/],
+  ['PERSON_LEFT: this person had already left on that day. Ask HR to bring them back first.', /^Ana: No longer works here/],
 ])('a server refusal is said in the words of the app: %s', async (fail, words) => {
   server.fail = fail;
   start.shift = { id: 's1', check_in: hoursAgo(3), check_out: null };

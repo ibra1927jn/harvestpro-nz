@@ -43,6 +43,7 @@ import TimesheetBatchPanel from './TimesheetBatchPanel';
 import DailyTimesheetSummary from './DailyTimesheetSummary';
 import { formatNZDate } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { useAttendanceLiveRefresh } from '@/hooks/useAttendanceLiveRefresh';
 import { isPayWeekClosing } from '@/utils/payWeekClosing';
 
@@ -55,7 +56,7 @@ interface TimesheetEditorProps {
 }
 
 export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEditorProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { appUser } = useAuth();
   const { isOnline } = useNetworkStatus();
   const [selectedDate, setSelectedDate] = useState(todayNZST());
@@ -175,7 +176,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   /** Por qué no se guardó la corrección */
   const saveError = (err: unknown) => isPayWeekClosing(err)
     ? t('pay.week_closing')
-    : t('tse.error', { error: err instanceof Error ? err.message : t('common.unknown') });
+    : t('tse.error', { error: serverErrorText(t, err) });
 
   const applyBatch = async () => {
     if (!appUser?.id || selectedRecords.length === 0) return;
@@ -349,7 +350,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
           <span aria-hidden="true" className="material-symbols-outlined text-5xl mx-auto text-slate-300 mb-4">
             schedule
           </span>
-          <p className="text-text-muted font-medium">{t('tse.empty', { date: formatNZDate(selectedDate, 'medium') })}</p>
+          <p className="text-text-muted font-medium">{t('tse.empty', { date: formatNZDate(selectedDate, 'medium', locale) })}</p>
           <p className="text-sm text-text-muted mt-1">{t('tse.empty_hint')}</p>
         </div>
       )}

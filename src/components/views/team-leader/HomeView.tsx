@@ -14,7 +14,7 @@ import { useOrchardLoad } from '@/hooks/useOrchardLoad';
 import { isUnread, NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
 
 const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     // El avatar abre «Mi cuenta» (antes llevaba a la pestaña 'profile', que ya no existe: pantalla en blanco)
     const [accountOpen, setAccountOpen] = useState(false);
     const { stats, crew: orchardCrew, settings, openPickerProfile, rowAssignments } = useHarvest();
@@ -71,11 +71,11 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
             <div className="sticky top-0 z-30 px-6 pt-12 pb-6 bg-white/70 backdrop-blur-xl border-b border-white/50 shadow-sm">
                 <div className="flex justify-between items-start mb-6">
                     <div className="group">
-                        <h1 className="text-3xl font-black bg-clip-text text-transparent bg-gradient-to-r from-slate-900 to-slate-600 tracking-tight transition-all duration-300 group-hover:opacity-80">
+                        <h1 className="text-3xl font-black bg-clip-text text-transparent bg-gradient-to-r from-slate-900 to-slate-600 dark:from-indigo-300 dark:to-indigo-400 tracking-tight transition-all duration-300 group-hover:opacity-80">
                             {t('tl.home.greeting', { name: currentUser?.name?.split(' ')[0] || t('panel.role.team_leader') })}
                         </h1>
                         <p className="text-slate-500 font-medium mt-1">
-                            {formatNZDate(new Date(), 'weekday')}
+                            {formatNZDate(new Date(), 'weekday', locale)}
                         </p>
                     </div>
                     <div

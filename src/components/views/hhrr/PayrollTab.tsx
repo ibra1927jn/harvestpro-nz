@@ -14,14 +14,14 @@ interface PayrollTabProps {
 }
 
 const PayrollTab: React.FC<PayrollTabProps> = ({ payroll, summary }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     return (
     <div className="space-y-4">
         {/* Summary Card */}
         <div className="bg-white rounded-xl p-5 shadow-sm border border-border-light">
             <div className="flex items-center justify-between mb-4">
                 <h3 className="font-bold text-text-primary">{t('hr.pay.weekly_summary')}</h3>
-                <span className="text-xs text-text-secondary">{formatNZDate(new Date(), 'dayMonth')}</span>
+                <span className="text-xs text-text-secondary">{formatNZDate(new Date(), 'dayMonth', locale)}</span>
             </div>
             <div className="grid grid-cols-3 gap-4 text-center">
                 <div>

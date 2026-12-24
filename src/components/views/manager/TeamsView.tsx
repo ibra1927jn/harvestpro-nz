@@ -20,6 +20,7 @@ import { useToast } from '@/hooks/useToast';
 import Toast from '@/components/ui/Toast';
 import { logger } from '@/utils/logger';
 import { PersonElsewhereError } from '@/utils/personElsewhereError';
+import { matchesSearch, searchWords } from '@/utils/searchText';
 import { PresenceBadge } from '@/components/common/PresenceBadge';
 import { presenceOf } from '@/services/presence';
 
@@ -74,8 +75,17 @@ const TeamsView: React.FC<TeamsViewProps> = ({
         return { leaders, runners, groupedCrew: grouped, unassigned: selectUnassigned(crew) };
     }, [crew]);
 
-    const filteredLeaders = leaders.filter(l => l.name?.toLowerCase().includes(search.toLowerCase()));
-    const filteredRunners = runners.filter(r => r.name?.toLowerCase().includes(search.toLowerCase()));
+    // Por nombre o número de pegatina. Si quien coincide es un picker, su equipo sale abierto y solo con él
+    const searching = searchWords(search).length > 0;
+    const matches = (p: Picker) => matchesSearch(search, p.name, p.picker_id);
+    const foundIn = (leader: Picker) => (matches(leader) ? undefined : groupedCrew[leader.id].filter(matches));
+    const filteredLeaders = leaders.filter(l => foundIn(l)?.length !== 0);
+    const filteredRunners = runners.filter(matches);
+    const filteredUnassigned = unassigned.filter(matches);
+    // Al buscar solo salen los apartados con alguien; si no hay nadie en ninguno, se dice una vez
+    const noResults = searching && filteredLeaders.length + filteredRunners.length + filteredUnassigned.length === 0
+        ? t('staff.no_results', { q: search.trim() })
+        : null;
 
     // Estado vacio global: sin equipo completo
     const isCrewEmpty = crew.length === 0;
@@ -112,7 +122,8 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                     />
                 ) : (
                     <>
-                        <div className="section-enter stagger-1">
+                        {noResults && <p className="text-sm text-text-muted">{noResults}</p>}
+                        {(!searching || filteredRunners.length > 0) && <div className="section-enter stagger-1">
                             <RunnersSection
                                 runners={filteredRunners}
                                 onSelectUser={setSelectedUser}
@@ -120,9 +131,9 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                                 orchardId={orchardId}
                                 leaveToday={leaveToday}
                             />
-                        </div>
+                        </div>}
 
-                        <section className="glass-card p-5 section-enter stagger-3">
+                        {(!searching || filteredLeaders.length > 0) && <section className="glass-card p-5 section-enter stagger-3">
                             <div className="flex items-center justify-between mb-4">
                                 <h3 className="text-lg font-black flex items-center gap-2">
                                     <span aria-hidden="true" className="material-symbols-outlined text-orange-500">groups</span>
@@ -141,6 +152,7 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                                             key={leader.id}
                                             leader={leader}
                                             crew={groupedCrew[leader.id] || []}
+                                            found={foundIn(leader)}
                                             onSelectUser={setSelectedUser}
                                             settings={settings}
                                             staggerIndex={idx}
@@ -162,18 +174,18 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                                     }}
                                 />
                             )}
-                        </section>
+                        </section>}
 
                         {/* Pickers sin team leader: antes no salían en ninguna parte */}
-                        {unassigned.length > 0 && (
+                        {filteredUnassigned.length > 0 && (
                             <section className="glass-card p-5" data-testid="unassigned-pickers">
                                 <h3 className="text-lg font-black flex items-center gap-2 mb-3">
                                     <span aria-hidden="true" className="material-symbols-outlined text-amber-500">person_off</span>
                                     {t('mgr.without_leader')}
-                                    <span className="text-xs bg-amber-50 text-amber-700 px-3 py-1 rounded-full font-bold">{unassigned.length}</span>
+                                    <span className="text-xs bg-amber-50 text-amber-700 px-3 py-1 rounded-full font-bold">{filteredUnassigned.length}</span>
                                 </h3>
                                 <div className="flex flex-wrap gap-2">
-                                    {unassigned.map(p => (
+                                    {filteredUnassigned.map(p => (
                                         <button
                                             key={p.id}
                                             type="button"
@@ -201,9 +213,9 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                     onClose={() => setIsAddTeamLeaderModalOpen(false)}
                     orchardId={orchardId}
                     onRemoveUser={onRemoveUser}
-                    onAdd={async result => {
+                    onAdd={async message => {
                         setIsAddTeamLeaderModalOpen(false);
-                        showToast(result.message, result.type);
+                        if (message) showToast(message, 'success');
                         // Refresh the crew list after assignment
                         await onRefresh?.();
                     }}

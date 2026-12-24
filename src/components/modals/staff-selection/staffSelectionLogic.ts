@@ -3,6 +3,7 @@
  * @module components/modals/staff-selection/staffSelectionLogic
  */
 import { translate } from '@/i18n';
+import { matchesSearch } from '@/utils/searchText';
 
 export interface StaffInfo {
     id: string;
@@ -23,12 +24,9 @@ export function mergeStaff(leaders: StaffRow[] | null | undefined, runners: Staf
     ];
 }
 
-/** Filtra por rol y luego por nombre (sin distinguir mayúsculas) */
+/** Filtra por rol y luego por nombre */
 export function filterStaff(staff: StaffInfo[], filter: StaffFilter, searchQuery: string): StaffInfo[] {
-    let result = filter === 'all' ? staff : staff.filter(s => s.role === filter);
-    const q = searchQuery.toLowerCase().trim();
-    if (q) result = result.filter(s => s.full_name?.toLowerCase().includes(q));
-    return result;
+    return staff.filter(s => (filter === 'all' || s.role === filter) && matchesSearch(searchQuery, s.full_name));
 }
 
 /** "Seleccionar todo" solo marca a quien aún no está en este huerto */

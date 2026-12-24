@@ -73,8 +73,8 @@ describe('RowAssignmentModal', () => {
     });
 
     it('calls onClose when backdrop clicked', () => {
-        const { container } = render(<RowAssignmentModal onClose={onClose} />);
-        const backdrop = container.firstChild as HTMLElement;
+        render(<RowAssignmentModal onClose={onClose} />);
+        const backdrop = screen.getByRole('dialog').parentElement as HTMLElement;
         fireEvent.click(backdrop);
         expect(onClose).toHaveBeenCalled();
     });

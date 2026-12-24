@@ -5,6 +5,8 @@
 import React, { useState, useMemo } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
 import FilterBar from '@/components/ui/FilterBar';
+import Toast from '@/components/ui/Toast';
+import { useToast } from '@/hooks/useToast';
 import {
     TransportRequest, Tractor,
     assignVehicleToRequest, completeTransportRequest, cancelTransportRequest
@@ -12,8 +14,10 @@ import {
 import { vehiclesForTransport, type TransportVehicleFilter } from './logisticsLogic';
 import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { statusLabel } from '@/i18n/statusLabel';
 import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
+import { matchesSearch } from '@/utils/searchText';
 
 const PRIORITY_BADGES: Record<string, string> = {
     urgent: 'bg-red-100 text-red-700',
@@ -43,7 +47,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
     const [selectedVehicle, setSelectedVehicle] = useState('');
     // Por defecto sin carretillas: mueven bins dentro de la zona, no entre zonas
     const [vehicleType, setVehicleType] = useState<TransportVehicleFilter>('not_forklift');
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const { toast, showToast: show, hideToast } = useToast();
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
 
@@ -63,17 +67,13 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
     }), [requests]);
 
     const filteredRequests = useMemo(() => requests.filter(req => {
-        const matchesSearch = !searchQuery ||
-            req.zone.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            String(req.bins_count).includes(searchQuery);
         const matchesPriority = !activeFilters.priority || req.priority === activeFilters.priority;
         const matchesStatus = !activeFilters.status || req.status === activeFilters.status;
-        return matchesSearch && matchesPriority && matchesStatus;
+        return matchesSearch(searchQuery, req.zone, String(req.bins_count)) && matchesPriority && matchesStatus;
     }), [requests, searchQuery, activeFilters]);
 
     const showToast = (message: string, type: 'success' | 'error' = 'success') => {
-        setToast({ message, type });
-        setTimeout(() => setToast(null), 3000);
+        show(message, type);
     };
 
     const availableTractors = vehiclesForTransport(tractors, vehicleType);
@@ -83,7 +83,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
         try {
             await action;
         } catch (e) {
-            showToast(t('logi.bins.save_failed', { error: e instanceof Error ? e.message : String(e) }), 'error');
+            showToast(t('logi.bins.save_failed', { error: serverErrorText(t, e) }), 'error');
             return false;
         }
         showToast(ok, type);
@@ -111,21 +111,12 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
 
     return (
         <div className="space-y-3 relative">
-            {/* Toast */}
-            {toast && (
-                <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2
-                    ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
-                    <span aria-hidden="true" className="material-symbols-outlined text-sm">
-                        {toast.type === 'success' ? 'check_circle' : 'warning'}
-                    </span>
-                    {toast.message}
-                </div>
-            )}
+            {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
 
             {/* Read-only badge */}
             {readOnly && (
                 <div className="flex justify-end">
-                    <span className="bg-slate-100 text-slate-500 text-xs px-2 py-0.5 rounded">Read-only</span>
+                    <span className="bg-slate-100 text-slate-500 text-xs px-2 py-0.5 rounded">{t('logi.read_only')}</span>
                 </div>
             )}
 
@@ -133,7 +124,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
             <FilterBar
                 searchValue={searchQuery}
                 onSearchChange={setSearchQuery}
-                searchPlaceholder="Search by zone or cargo..."
+                searchPlaceholder={t('logi.req.search')}
                 filters={[
                     { key: 'priority', label: t('broadcast.priority'), options: filterOpts.priorities, icon: 'priority_high' },
                     { key: 'status', label: t('orchardMap.list.col.status'), options: filterOpts.statuses, icon: 'pending_actions' },

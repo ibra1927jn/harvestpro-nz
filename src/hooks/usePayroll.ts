@@ -14,6 +14,7 @@ import { logger } from '@/utils/logger';
 import { useAuth } from '@/context/AuthContext';
 import type { PayWeekActionResult } from '@/repositories/payroll.repository';
 import { translate } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { useOrchardLoad } from './useOrchardLoad';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
 import { useAttendanceLiveRefresh } from './useAttendanceLiveRefresh';
@@ -118,7 +119,7 @@ export function usePayroll() {
             setCloseResult(res);
             if (res.closed || res.already_closed) setReloadKey(k => k + 1);
         } catch (err) {
-            setError(err instanceof Error ? err.message : translate('pay.err.close'));
+            setError(serverErrorText(translate, err));
         } finally {
             setClosing(false);
         }
@@ -132,7 +133,7 @@ export function usePayroll() {
             setCloseResult(null);
             setReloadKey(k => k + 1);
         } catch (err) {
-            setError(err instanceof Error ? err.message : translate('pay.err.reopen'));
+            setError(serverErrorText(translate, err));
         } finally {
             setClosing(false);
         }

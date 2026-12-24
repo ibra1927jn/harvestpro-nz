@@ -126,6 +126,9 @@ const GRADE_REST_MS = 1500;
 /** El hook borra la nota guardada a los 3 s */
 const noop = () => undefined;
 
+/** Al aparecer, el aviso se trae a la vista si quedaba tapado */
+const showOnScreen = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: 'nearest' });
+
 export default function InspectTab({
     crew, inspections, distribution, selectedPicker, setSelectedPicker,
     notes, setNotes, isSubmitting, lastGrade, gradeError, onGrade, gradesUnread = false, onReload,
@@ -347,16 +350,16 @@ export default function InspectTab({
                                         aria-pressed={isSelected}
                                         className="flex-1 min-w-0 flex items-center gap-4 px-4 py-3 min-h-[56px] rounded-2xl text-left"
                                     >
-                                        <div className={`size-10 rounded-xl flex items-center justify-center text-xs font-black uppercase ${present ? 'bg-slate-100 text-slate-500' : 'bg-slate-50 text-slate-300'}`}>
+                                        <div className={`size-10 rounded-xl flex items-center justify-center text-xs font-black uppercase ${present ? 'bg-slate-100 text-slate-600' : 'bg-slate-50 text-slate-500'}`}>
                                             {picker.name.split(' ').map(n => n[0]).join('').substring(0, 2)}
                                         </div>
                                         <div className="flex-1 min-w-0">
-                                            <p className={`text-sm font-extrabold truncate mb-0.5 ${present ? 'text-slate-800' : 'text-slate-400'}`}>
+                                            <p className={`text-sm font-extrabold truncate mb-0.5 ${present ? 'text-slate-800' : 'text-slate-600'}`}>
                                                 {picker.name}
-                                                <span className="ml-2 text-[10px] font-bold text-slate-400 tracking-widest">{t('qc.id_n', { id: picker.picker_id })}</span>
+                                                <span className="ml-2 text-[10px] font-bold text-slate-600 tracking-widest">{t('qc.id_n', { id: picker.picker_id })}</span>
                                             </p>
                                             <div className="flex items-center gap-2 flex-wrap">
-                                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-white px-2 py-0.5 rounded-md border border-slate-100">
+                                                <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest bg-white px-2 py-0.5 rounded-md border border-slate-100">
                                                     {t('runner.row_n', { n: picker.current_row })}
                                                 </span>
                                                 <span className="text-[10px] font-bold text-primary uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded-md border border-primary/10">
@@ -369,7 +372,7 @@ export default function InspectTab({
                                                     </span>
                                                 )}
                                                 {!present && !isUnread(presence) && (
-                                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 px-2 py-0.5 rounded-md border border-slate-100">
+                                                    <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest bg-slate-50 px-2 py-0.5 rounded-md border border-slate-100">
                                                         {t('qc.not_checked_in')}
                                                     </span>
                                                 )}
@@ -557,13 +560,7 @@ export default function InspectTab({
                 )}
             >
                 <div className="p-5">
-                    {/* Aquí, donde está el dedo: arriba del todo no se veía */}
-                    {gradeError ? (
-                        <div role="alert" className="mb-3 bg-red-50 border border-red-200 rounded-lg p-3 flex items-center gap-2">
-                            <span aria-hidden="true" className="material-symbols-outlined text-base text-red-600">error</span>
-                            <span className="text-sm text-red-800">{gradeError}</span>
-                        </div>
-                    ) : logged && (
+                    {logged && !gradeError && (
                         <div className="mb-3 bg-emerald-50 border border-emerald-200 rounded-lg p-3 flex items-center gap-2">
                             <span aria-hidden="true" className="material-symbols-outlined text-base text-emerald-700">check_circle</span>
                             <span className="text-sm font-bold text-emerald-900">{t('qc.logged_for', { name: logged.name, grade: gradeLongLabel(t, logged.grade) })}</span>
@@ -613,6 +610,17 @@ export default function InspectTab({
                             }
                         )}
                     </div>
+                    {/* «NO guardado» junto a la nota que se acaba de tocar, no arriba del todo */}
+                    {gradeError && (
+                        <div
+                            ref={showOnScreen}
+                            role="alert"
+                            className="mt-3 scroll-mb-28 bg-red-50 border border-red-200 rounded-lg p-3 flex items-center gap-2"
+                        >
+                            <span aria-hidden="true" className="material-symbols-outlined text-base text-red-600">error</span>
+                            <span className="text-sm font-bold text-red-800">{gradeError}</span>
+                        </div>
+                    )}
                 </div>
             </Card>
 

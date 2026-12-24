@@ -107,59 +107,6 @@ html.dark body {
 }
 
 @layer components {
-  /* =========================================
-     DARK MODE — Class-based (html.dark)
-     Smooth transition, covers all core surfaces
-     ========================================= */
-
-  /* Cards */
-  .dark .glass-card,
-  .dark .card,
-  .dark .card-hover {
-    @apply bg-slate-800 border-slate-700;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  }
-
-  .dark .glass-card-hover:hover,
-  .dark .card:hover,
-  .dark .card-hover:hover {
-    @apply bg-slate-700 border-slate-600;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  }
-
-  /* Navigation bar */
-  .dark .glass-nav {
-    @apply bg-slate-900 border-slate-800;
-    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.3);
-  }
-
-  /* Header bar */
-  .dark .glass-header {
-    @apply bg-slate-900 border-slate-800;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  }
-
-  /* Typography scale */
-  .dark .text-page-title {
-    @apply text-slate-100;
-  }
-
-  .dark .text-section-title {
-    @apply text-slate-200;
-  }
-
-  .dark .text-card-title {
-    @apply text-slate-300;
-  }
-
-  .dark .text-body {
-    @apply text-slate-400;
-  }
-
-  .dark .text-stat-value {
-    @apply text-slate-100;
-  }
-
   /* Card — clean white with subtle shadow (legacy alias: glass-card) */
   .glass-card {
     @apply bg-white border border-slate-200 rounded-xl;
@@ -470,6 +417,16 @@ html.dark body {
 /* =========================================
    MODAL OVERLAYS
    ========================================= */
+/* Nunca más alto que la parte visible de la pantalla (barra del navegador, móvil
+   tumbado): lo que no cabe se desplaza por dentro y los botones se alcanzan.
+   vh es para navegadores sin dvh */
+.dialog-panel {
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 [class*='bg-black\\/'] {
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
@@ -1575,110 +1532,8 @@ button:disabled {
   color: #e2e8f0;
 }
 
-/* Cards & panels */
-.dark .glass-card,
-.dark .card,
-.dark .card-hover,
-.dark .bg-white {
-  background-color: #1e293b !important;
-  border-color: #334155 !important;
-}
-
-.dark .glass-card-hover:hover,
-.dark .card-hover:hover,
-.dark .card:hover {
-  background-color: #263548 !important;
-  border-color: #475569 !important;
-}
-
-/* Navigation bar */
-.dark .glass-nav {
-  background-color: #1e293b !important;
-  border-color: #334155 !important;
-  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.3);
-}
-
-/* Header */
-.dark .glass-header {
-  background-color: #1e293b !important;
-  border-color: #334155 !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-}
-
-/* Background variants */
-.dark .bg-gray-50,
-.dark .bg-gray-100,
-.dark .bg-slate-50,
-.dark .bg-slate-100 {
-  background-color: #1e293b !important;
-}
-
-.dark .bg-slate-200 {
-  background-color: #334155 !important;
-}
-
-/* ── Text overrides ── */
-/* text-text-main / text-text-sub son colores fijos (slate 900 / 600) del tema
-   claro: sin esto los títulos de Ajustes (PageHeader, SettingsSection) casi no
-   se veían sobre las tarjetas oscuras (auditoría 2026-10-23, punto 14) */
-.dark .text-slate-900,
-.dark .text-gray-900,
-.dark .text-text-main,
-.dark .text-page-title {
-  color: #f1f5f9 !important;
-}
-
-.dark .text-text-sub {
-  color: #cbd5e1 !important;
-}
-
-.dark .text-slate-800,
-.dark .text-gray-800,
-.dark .text-section-title {
-  color: #e2e8f0 !important;
-}
-
-.dark .text-slate-700,
-.dark .text-gray-700,
-.dark .text-card-title {
-  color: #cbd5e1 !important;
-}
-
-.dark .text-slate-600,
-.dark .text-gray-600,
-.dark .text-body {
-  color: #94a3b8 !important;
-}
-
-.dark .text-slate-500,
-.dark .text-gray-500 {
-  color: #64748b !important;
-}
-
-.dark .text-caption,
-.dark .dark-text-muted {
-  color: #64748b !important;
-}
-
-.dark .text-stat-value {
-  color: #f1f5f9 !important;
-}
-
-/* ── Borders ── */
-.dark .border-slate-200,
-.dark .border-gray-200 {
-  border-color: #334155 !important;
-}
-
-.dark .border-slate-100,
-.dark .border-gray-100 {
-  border-color: #1e293b !important;
-}
-
-.dark .border-slate-300,
-.dark .border-gray-300 {
-  border-color: #475569 !important;
-}
+/* Superficies, textos y bordes: cada tono claro tiene su valor oscuro en
+   tailwind.dark.js (variables bajo .dark). Aquí solo lo que no son clases del tema. */
 
 /* ── Forms & inputs ── */
 .dark input,
@@ -1698,7 +1553,7 @@ button:disabled {
 
 .dark input::placeholder,
 .dark textarea::placeholder {
-  color: #64748b;
+  color: #94a3b8;
 }
 
 /* ── Modals ── */
@@ -1769,11 +1624,6 @@ button:disabled {
   outline-color: #818cf8;
 }
 
-/* ── Dividers ── */
-.dark .divide-slate-200 > * + * {
-  border-color: #334155;
-}
-
 /* ── Shadow adjustments ── */
 .dark .shadow-sm {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
@@ -1781,17 +1631,6 @@ button:disabled {
 
 .dark .shadow-md {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-}
-
-/* ── Hover states on lists ── */
-.dark .hover\:bg-slate-50:hover,
-.dark .hover\:bg-gray-50:hover {
-  background-color: #263548 !important;
-}
-
-.dark .hover\:bg-slate-100:hover,
-.dark .hover\:bg-gray-100:hover {
-  background-color: #334155 !important;
 }
 
 /* ── Gradient primary (unaffected — indigo works in dark) ── */

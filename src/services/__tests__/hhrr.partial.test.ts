@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const users = vi.hoisted(() => ({ getStaff: vi.fn(), getActiveCount: vi.fn(), getNamesByIds: vi.fn() }));
+const users = vi.hoisted(() => ({ getStaff: vi.fn(), getActiveCount: vi.fn() }));
 const contracts = vi.hoisted(() => ({ listOpen: vi.fn(), getByEmployeeIds: vi.fn(), getExpiringSoon: vi.fn(), getExpiredButActive: vi.fn() }));
 const docs = vi.hoisted(() => ({ listPersonDocuments: vi.fn() }));
 const leave = vi.hoisted(() => ({ listInRange: vi.fn() }));
@@ -27,7 +27,6 @@ const down = new Error('500');
 beforeEach(() => {
     users.getStaff.mockReset().mockResolvedValue([{ id: 'p1', full_name: 'Ana', email: '', role: 'picker', active: true, source: 'staff' }]);
     users.getActiveCount.mockReset().mockResolvedValue(1);
-    users.getNamesByIds.mockReset().mockResolvedValue({ p1: 'Ana' });
     const contract = { id: 'c1', employee_id: 'p1', type: 'seasonal', status: 'active', start_date: '2026-01-01', end_date: null, hourly_rate: 30, updated_at: null };
     contracts.listOpen.mockReset().mockResolvedValue([contract]);
     contracts.getByEmployeeIds.mockReset().mockResolvedValue([contract]);

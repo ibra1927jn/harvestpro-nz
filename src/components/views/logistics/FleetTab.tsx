@@ -14,9 +14,11 @@ import FilterBar from '@/components/ui/FilterBar';
 import InlineSelect from '@/components/ui/InlineSelect';
 import InlineEdit from '@/components/ui/InlineEdit';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { statusLabel } from '@/i18n/statusLabel';
 import { bringIntoView } from '@/utils/bringIntoView';
 import { formatNZTime } from '@/utils/nzFormat';
+import { matchesSearch } from '@/utils/searchText';
 
 const STATUS_STYLES: Record<string, { bg: string; text: string; dot: string }> = {
     active: { bg: 'bg-emerald-50', text: 'text-emerald-700', dot: 'bg-emerald-500' },
@@ -50,7 +52,7 @@ const STATUS_SELECT_COLORS: Record<string, string> = {
 };
 
 const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVehicle, onRetireVehicle, readOnly = false }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
     const [error, setError] = useState<string | null>(null);
@@ -77,7 +79,7 @@ const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVeh
                 setError(t('common.changed_meanwhile'));
                 setEditingId(null);
             } else {
-                setError(t('logi.fleet.save_failed', { error: e instanceof Error ? e.message : String(e) }));
+                setError(t('logi.fleet.save_failed', { error: serverErrorText(t, e) }));
             }
             return false;
         } finally {
@@ -101,13 +103,9 @@ const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVeh
     );
 
     const filtered = useMemo(() => tractors.filter(tr => {
-        const matchesSearch = !searchQuery ||
-            tr.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            tr.driver_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            tr.zone.toLowerCase().includes(searchQuery.toLowerCase());
         const matchesStatus = !activeFilters.status || tr.status === activeFilters.status;
         const matchesType = !activeFilters.type || tr.type === activeFilters.type;
-        return matchesSearch && matchesStatus && matchesType;
+        return matchesSearch(searchQuery, tr.name, tr.driver_name, tr.zone) && matchesStatus && matchesType;
     }), [tractors, searchQuery, activeFilters]);
 
     return (
@@ -115,7 +113,7 @@ const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVeh
             {/* Read-only badge */}
             {readOnly && (
                 <div className="flex justify-end">
-                    <span className="bg-slate-100 text-slate-500 text-xs px-2 py-0.5 rounded">Read-only</span>
+                    <span className="bg-slate-100 text-slate-500 text-xs px-2 py-0.5 rounded">{t('logi.read_only')}</span>
                 </div>
             )}
 
@@ -123,7 +121,7 @@ const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVeh
             <FilterBar
                 searchValue={searchQuery}
                 onSearchChange={setSearchQuery}
-                searchPlaceholder="Search vehicles, drivers, zones..."
+                searchPlaceholder={t('logi.fleet.search')}
                 filters={[
                     { key: 'status', label: t('orchardMap.list.col.status'), options: statusOptions, icon: 'local_shipping' },
                     { key: 'type', label: t('logi.fleet.type'), options: VEHICLE_TYPES.map(v => ({ value: v, label: t(`runner.now.vehicle_${v}`) })), icon: 'agriculture' },
@@ -260,9 +258,9 @@ const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVeh
                             {/* Matrícula, WOF / COF y próximo servicio */}
                             <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-text-secondary" data-testid={`vehicle-docs-${tractor.id}`}>
                                 {tractor.registration && <span className="font-mono">{tractor.registration}</span>}
-                                <span>{t('logi.fleet.wof')}: {tractor.wof_expiry ? formatNZDate(tractor.wof_expiry, 'medium') : '—'}</span>
-                                <span>{t('logi.fleet.cof')}: {tractor.cof_expiry ? formatNZDate(tractor.cof_expiry, 'medium') : '—'}</span>
-                                <span>{t('logi.fleet.next_service')}: {tractor.next_service_date ? formatNZDate(tractor.next_service_date, 'medium') : '—'}</span>
+                                <span>{t('logi.fleet.wof')}: {tractor.wof_expiry ? formatNZDate(tractor.wof_expiry, 'medium', locale) : '—'}</span>
+                                <span>{t('logi.fleet.cof')}: {tractor.cof_expiry ? formatNZDate(tractor.cof_expiry, 'medium', locale) : '—'}</span>
+                                <span>{t('logi.fleet.next_service')}: {tractor.next_service_date ? formatNZDate(tractor.next_service_date, 'medium', locale) : '—'}</span>
                             </div>
                             {canEdit && (
                                 <div className="mt-3 flex gap-2">

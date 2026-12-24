@@ -8,6 +8,7 @@ import type { Broadcast } from '../../../types';
 import { getAvatarColor, formatTime } from './messagingHelpers';
 import { useTranslation } from '@/i18n';
 import { CouldNotLoad, SavedCopyNotice } from '../LoadState';
+import { matchesSearch } from '@/utils/searchText';
 
 interface Props {
     activeTab: 'alerts' | 'chats';
@@ -40,36 +41,27 @@ const MessagingSidebar: React.FC<Props> = ({
     onSelectChat, onNewChat, onNewBroadcast, isSidebarOpen, loadFailed, onRetry,
 }) => {
     const { t } = useTranslation();
-    const filteredChats = useMemo(() => {
-        if (!searchQuery.trim()) return chatGroups;
-        const q = searchQuery.toLowerCase();
-        return chatGroups.filter(c => c.name.toLowerCase().includes(q));
-    }, [chatGroups, searchQuery]);
-
-    const filteredBroadcasts = useMemo(() => {
-        if (!searchQuery.trim()) return broadcasts;
-        const q = searchQuery.toLowerCase();
-        return broadcasts.filter(b => b.title.toLowerCase().includes(q) || b.content.toLowerCase().includes(q));
-    }, [broadcasts, searchQuery]);
+    const filteredChats = useMemo(() => chatGroups.filter(c => matchesSearch(searchQuery, c.name)), [chatGroups, searchQuery]);
+    const filteredBroadcasts = useMemo(() => broadcasts.filter(b => matchesSearch(searchQuery, b.title, b.content)), [broadcasts, searchQuery]);
 
     return (
         <aside className={`${isSidebarOpen ? 'w-full md:w-96' : 'hidden md:flex md:w-0'} flex flex-col border-r border-slate-200/80 bg-white transition-all duration-300 z-40`}>
             {/* Header */}
             <div className="p-4 pb-3">
-                <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                        <div className="size-9 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <div className="size-9 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
                             <span aria-hidden="true" className="material-symbols-outlined text-white text-lg">forum</span>
                         </div>
                         <div>
                             <h2 className="text-base font-black text-slate-800 tracking-tight">{t('chat.field_comms')}</h2>
                             {/* Sin haber podido leer la lista no se dice «0» */}
                             {(chatGroups.length > 0 || loadFailed?.chats === false) && (
-                                <p className="text-[10px] text-slate-400 font-medium -mt-0.5">{t('chat.conversations_n', { n: chatGroups.length })}</p>
+                                <p className="text-[10px] text-slate-400 font-medium -mt-0.5">{t(chatGroups.length === 1 ? 'chat.conversations_one' : 'chat.conversations_n', { n: chatGroups.length })}</p>
                             )}
                         </div>
                     </div>
-                    <button aria-label={t('chat.new_chat')} onClick={onNewChat} className="size-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition active:scale-95">
+                    <button aria-label={t('chat.new_chat')} onClick={onNewChat} className="size-9 shrink-0 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition active:scale-95">
                         <span aria-hidden="true" className="material-symbols-outlined text-lg">edit_square</span>
                     </button>
                 </div>

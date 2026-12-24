@@ -16,6 +16,8 @@ import { useAttendanceLiveRefresh } from '@/hooks/useAttendanceLiveRefresh';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { isPayWeekClosing } from '@/utils/payWeekClosing';
 import { useOrchardLoad } from '@/hooks/useOrchardLoad';
+import Toast from '@/components/ui/Toast';
+import { useToast } from '@/hooks/useToast';
 import { NotReadYet, SavedCopyNotice, isUnread } from '@/components/common/LoadState';
 
 /* ── Timesheets Tab ── */
@@ -25,7 +27,7 @@ export const TimesheetsTab: React.FC<{ orchardId?: string }> = ({ orchardId }) =
     const [loadFailed, setLoadFailed] = useState(false);
     const orchardLoad = useOrchardLoad('team');
     const { t } = useTranslation();
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const { toast, showToast: show, hideToast } = useToast();
     // Ausencias aprobadas de hoy: se marcan (el pago de la ausencia lo hace el programa de nóminas).
     // El tipo, solo a Nómina, RRHH y admin: al manager le basta con saber quién falta
     const withType = useHarvestStore(s => ['payroll_admin', 'hr_admin', 'admin'].includes(s.currentUser?.role ?? ''));
@@ -48,8 +50,7 @@ export const TimesheetsTab: React.FC<{ orchardId?: string }> = ({ orchardId }) =
     const [rejecting, setRejecting] = useState<{ id: string; reason: string } | null>(null);
 
     const showToast = (message: string, type: 'success' | 'error' = 'success') => {
-        setToast({ message, type });
-        setTimeout(() => setToast(null), 3000);
+        show(message, type);
     };
 
     // Solo cuenta la última petición: la de otro huerto puede llegar tarde
@@ -173,12 +174,7 @@ export const TimesheetsTab: React.FC<{ orchardId?: string }> = ({ orchardId }) =
 
     return (
         <div className="space-y-4 relative">
-            {toast && (
-                <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] text-[13px] font-bold flex items-center gap-2 ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
-                    <span aria-hidden="true" className="material-symbols-outlined text-[18px]">{toast.type === 'success' ? 'check_circle' : 'error'}</span>
-                    {toast.message}
-                </div>
-            )}
+            {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
 
             {onLeaveNames.length > 0 && (
                 <div data-testid="ts-on-leave-today" className="bg-amber-50/80 border border-amber-200/60 rounded-2xl px-5 py-3">

@@ -11,13 +11,15 @@ const user = (id: string, role: string, full_name: string): UserRecord =>
 const USERS = [user('me', 'admin', 'Ana Admin'), user('m1', 'manager', 'Mere Hall'), user('r1', 'runner', 'Rua Hall')];
 
 const onReset2fa = vi.fn<(u: UserRecord) => Promise<Reset2faResult>>();
+const onRoleChange = vi.fn();
+const onToggleActive = vi.fn();
 const show = () => render(
     <AdminUsersTab users={USERS} currentUserId="me" userSearch="" roleFilter="" onSearchChange={vi.fn()} onRoleFilterChange={vi.fn()}
-        onRoleChange={vi.fn()} onToggleActive={vi.fn()} onReset2fa={onReset2fa} />,
+        onRoleChange={onRoleChange} onToggleActive={onToggleActive} onReset2fa={onReset2fa} />,
 );
 const button = (name: string) => screen.queryByRole('button', { name: `Reset two-factor sign-in for ${name}` });
 
-beforeEach(() => { onReset2fa.mockReset().mockResolvedValue('done'); });
+beforeEach(() => { vi.clearAllMocks(); onReset2fa.mockReset().mockResolvedValue('done'); });
 afterEach(() => vi.restoreAllMocks());
 
 describe('AdminUsersTab: reset 2FA', () => {
@@ -47,5 +49,32 @@ describe('AdminUsersTab: reset 2FA', () => {
         fireEvent.click(button('Mere Hall')!);
         expect(onReset2fa).toHaveBeenCalledWith(USERS[1]);
         expect(await screen.findByRole(role)).toHaveTextContent(text);
+    });
+});
+
+describe('AdminUsersTab: access of a person', () => {
+    it('deactivating asks with the name, and sends nothing if the answer is no', () => {
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        show();
+        const off = screen.getByRole('button', { name: 'Deactivate Rua Hall' });
+        fireEvent.click(off);
+        expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Rua Hall'));
+        expect(onToggleActive).not.toHaveBeenCalled();
+        confirm.mockReturnValue(true);
+        fireEvent.click(off);
+        expect(onToggleActive).toHaveBeenCalledWith(USERS[2]);
+    });
+
+    it('changing the role asks with the name and both roles; no leaves the old one', () => {
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        show();
+        const role = screen.getByRole('combobox', { name: 'Change role for Rua Hall' });
+        fireEvent.change(role, { target: { value: 'manager' } });
+        expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/Rua Hall.*Runner.*Manager/));
+        expect(onRoleChange).not.toHaveBeenCalled();
+        expect(role).toHaveValue('runner');
+        confirm.mockReturnValue(true);
+        fireEvent.change(role, { target: { value: 'manager' } });
+        expect(onRoleChange).toHaveBeenCalledWith('r1', 'manager');
     });
 });

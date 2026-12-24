@@ -1,7 +1,9 @@
 import { logger } from '@/utils/logger';
-import { mayHavePush, NOTIFICATION_PREFS_KEY as STORAGE_KEY } from './deviceOwner';
+import { ALERT_PREFS_KEY, ALERTS_SHOWN_KEY, mayHavePush } from './deviceOwner';
 import { todayNZST, nzMidnight } from '@/utils/nzst';
 import { APP_ICON, showSystemNotification } from '@/utils/systemNotification';
+import { formatNZDate } from '@/utils/nzFormat';
+import { getCurrentLocale, translate } from '@/i18n';
 /**
  * notification.service.ts — Web Push Notifications for HarvestPro
  *
@@ -37,6 +39,9 @@ interface NotificationPrefs {
     types: Record<AlertType, boolean>;
 }
 
+const STORAGE_KEY = ALERT_PREFS_KEY;
+/** Avisos ya enseñados hoy en este dispositivo */
+const SHOWN_KEY = ALERTS_SHOWN_KEY;
 const CHECK_INTERVAL = 5 * 60 * 1000; // 5 minutes
 
 let checkTimer: ReturnType<typeof setInterval> | null = null;
@@ -128,12 +133,30 @@ function sendNotification(
 }
 
 /**
+ * ¿Toca enseñar este aviso? Se mira cada 5 minutos: sale una vez al día (de NZ), y otra
+ * si `level` ha subido desde entonces.
+ */
+function isNewToday(tag: string, level = 0): boolean {
+    const date = todayNZST();
+    let shown: { date: string; levels: Record<string, number> } = { date, levels: {} };
+    try {
+        const saved = JSON.parse(localStorage.getItem(SHOWN_KEY) ?? 'null') as typeof shown | null;
+        if (saved?.date === date) shown = saved;
+        if (level <= (shown.levels[tag] ?? -1)) return false;
+        shown.levels[tag] = level;
+        localStorage.setItem(SHOWN_KEY, JSON.stringify(shown));
+    } catch (e) { logger.warn('[NotificationService] Shown alerts not remembered:', e); }
+    return true;
+}
+
+/**
  * Check for pending alerts and fire notifications
  * This is called periodically when notifications are enabled.
  */
 async function checkAlerts(): Promise<void> {
     const prefs = getPrefs();
     if (!prefs.enabled) return;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
 
     try {
         const { supabase } = await import('./supabase');
@@ -154,12 +177,10 @@ async function checkAlerts(): Promise<void> {
                 .limit(5);
 
             expiring?.forEach((d: { id: string; title: string; expires_at: string }) => {
-                const days = Math.round((Date.parse(d.expires_at) - Date.parse(today)) / 86400000);
-                sendNotification(
-                    '⚠️ Visa Expiry Alert',
-                    `${d.title}: expires in ${days} day${days !== 1 ? 's' : ''}`,
-                    { tag: `visa-${d.id}` },
-                );
+                const tag = `visa-${d.id}`;
+                if (!isNewToday(tag)) return;
+                const date = formatNZDate(d.expires_at, 'dayMonth', getCurrentLocale());
+                sendNotification(`⚠️ ${translate('settings.notif.visa')}`, `${d.title}: ${translate('hr.visa_until', { date })}`, { tag });
             });
         }
 
@@ -177,10 +198,11 @@ async function checkAlerts(): Promise<void> {
             if (inspections && inspections.length >= 10) {
                 const rejects = inspections.filter((i: { grade: string }) => i.grade === 'reject').length;
                 const rate = rejects / inspections.length;
-                if (rate > 0.15) {
+                // Vuelve a salir por cada 5 puntos más
+                if (rate > 0.15 && isNewToday('qc-reject', Math.floor(rate * 20))) {
                     sendNotification(
-                        '🔴 QC Alert: High Reject Rate',
-                        `Reject rate is ${Math.round(rate * 100)}% today (${rejects}/${inspections.length})`,
+                        `🔴 ${translate('settings.notif.qc')}`,
+                        `${Math.round(rate * 100)}% (${rejects}/${inspections.length})`,
                         { tag: `qc-reject-${today}` },
                     );
                 }
@@ -195,12 +217,15 @@ async function checkAlerts(): Promise<void> {
                 .select('id, created_at')
                 .eq('status', 'pending')
                 .lte('created_at', thirtyMinAgo.toISOString())
-                .limit(3);
+                .order('created_at')
+                .limit(50);
 
-            if (pending && pending.length > 0) {
+            // Por solicitud: una segunda que también espera se avisa
+            const unseen = (pending ?? []).filter((r: { id: string }) => isNewToday(`transport-${r.id}`));
+            if (pending && unseen.length > 0) {
                 sendNotification(
-                    '🚛 Pending Transport',
-                    `${pending.length} transport request${pending.length > 1 ? 's' : ''} waiting >30 min`,
+                    `🚛 ${translate('settings.notif.transport')}`,
+                    translate('settings.notif.transport_n', { n: pending.length }),
                     { tag: 'transport-pending' },
                 );
             }
@@ -296,7 +321,7 @@ function setAlertTypes(types: Partial<Record<AlertType, boolean>>): void {
 function sendTest(): Notification | null {
     return sendNotification(
         '🍒 HarvestPro Test',
-        'Notifications are working! You\'ll receive alerts for visa expiry, QC issues, and transport requests.',
+        translate('settings.notif.test_body'),
         { tag: 'test' },
     );
 }

@@ -10,13 +10,12 @@ interface StaffRowProps {
     alreadyHere: boolean;
     isSelected: boolean;
     isUnlinking: boolean;
-    isConfirming: boolean;
     onToggle: (id: string) => void;
-    onUnlink: (e: React.MouseEvent, id: string) => void;
+    onUnlink: (e: React.MouseEvent, person: StaffInfo) => void;
 }
 
 export const StaffRow: React.FC<StaffRowProps> = ({
-    person, alreadyHere, isSelected, isUnlinking, isConfirming, onToggle, onUnlink,
+    person, alreadyHere, isSelected, isUnlinking, onToggle, onUnlink,
 }) => {
     const { t } = useTranslation();
     return (
@@ -62,22 +61,15 @@ export const StaffRow: React.FC<StaffRowProps> = ({
             {/* Right side: unlink button for linked, check for selected */}
             {alreadyHere ? (
                 <button
-                    onClick={(e) => onUnlink(e, person.id)}
+                    onClick={(e) => onUnlink(e, person)}
                     disabled={isUnlinking}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all duration-200 ${isUnlinking
                         ? 'bg-slate-100 text-slate-400 cursor-wait'
-                        : isConfirming
-                            ? 'bg-red-500 text-white shadow-sm hover:bg-red-600'
-                            : 'bg-slate-100 text-slate-500 hover:bg-red-50 hover:text-red-600 hover:border-red-200'
+                        : 'bg-slate-100 text-slate-500 hover:bg-red-50 hover:text-red-600 hover:border-red-200'
                         }`}
                 >
                     {isUnlinking ? (
                         <div className="w-3.5 h-3.5 border-2 border-slate-400 border-t-transparent rounded-full animate-spin" />
-                    ) : isConfirming ? (
-                        <>
-                            <span aria-hidden="true" className="material-symbols-outlined text-xs">warning</span>
-                            {t('teams.confirm_q')}
-                        </>
                     ) : (
                         <>
                             <span aria-hidden="true" className="material-symbols-outlined text-sm">link_off</span>

@@ -8,16 +8,17 @@ import EmptyState from '@/components/ui/EmptyState';
 import FilterBar from '@/components/ui/FilterBar';
 import InlineSelect from '@/components/ui/InlineSelect';
 import { Employee, ComplianceAlert } from '@/services/hhrr.service';
-import { EMPLOYEE_STATUSES, VISA_STATUSES, domainOptions, matchesPerson, personWithRef, type OnboardingItem } from '@/services/hhrr/hrLogic';
+import { EMPLOYEE_STATUSES, VISA_STATUSES, domainOptions, personWithRef, type OnboardingItem } from '@/services/hhrr/hrLogic';
 import { formatNZDate } from '@/utils/nzFormat';
 import { roleLabel } from '@/i18n/roleLabel';
 import { statusLabel } from '@/i18n/statusLabel';
-import type { TFunction } from '@/i18n';
+import type { Locale, TFunction } from '@/i18n';
 import { bringIntoView } from '@/utils/bringIntoView';
 import { useTranslation } from '@/i18n';
 import InvitationsPanel from '@/components/common/invitations/InvitationsPanel';
 import EmployeeDrawer from './EmployeeDrawer';
 import PersonRef from './PersonRef';
+import { matchesSearch } from '@/utils/searchText';
 
 const ROLE_BADGES: Record<string, string> = {
     team_leader: 'bg-indigo-50 text-indigo-700',
@@ -39,9 +40,9 @@ const VISA_COLORS: Record<string, string> = {
     not_recorded: 'text-slate-400',
 };
 
-const visaLabel = (t: TFunction, emp: Employee) =>
+const visaLabel = (t: TFunction, emp: Employee, locale: Locale) =>
     emp.documents_unread ? '—' : emp.visa_status === 'work_visa'
-        ? (emp.visa_expiry ? t('hr.visa_until', { date: formatNZDate(emp.visa_expiry, 'medium') }) : t('hr.visa'))
+        ? (emp.visa_expiry ? t('hr.visa_until', { date: formatNZDate(emp.visa_expiry, 'medium', locale) }) : t('hr.visa'))
         : emp.visa_status === 'expired' ? t('hr.visa_expired') : t('hr.visa_none');
 
 /** Semáforo de alta: qué falta para considerarla completa */
@@ -59,7 +60,7 @@ interface EmployeesTabProps {
 }
 
 const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdateEmployee, onAddPicker, showInvitations = false }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [searchQuery, setSearchQuery] = useState('');
     const [saveError, setSaveError] = useState<string | null>(null);
     const update = async (emp: Employee, changes: Partial<Employee>) => {
@@ -82,13 +83,10 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
     }), [employees, t]);
 
     const filtered = employees.filter(emp => {
-        const matchesSearch = !searchQuery ||
-            matchesPerson(emp, searchQuery) ||
-            emp.role.toLowerCase().includes(searchQuery.toLowerCase());
         const matchesRole = !activeFilters.role || emp.role === activeFilters.role;
         const matchesStatus = !activeFilters.status || emp.status === activeFilters.status;
         const matchesVisa = !activeFilters.visa_status || emp.visa_status === activeFilters.visa_status;
-        return matchesSearch && matchesRole && matchesStatus && matchesVisa;
+        return matchesSearch(searchQuery, emp.full_name, emp.code, emp.role, roleLabel(t, emp.role)) && matchesRole && matchesStatus && matchesVisa;
     });
 
     return (
@@ -175,13 +173,13 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
                                         )}
                                         <span className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/50 border border-slate-100 ${VISA_COLORS[emp.visa_status] || 'text-slate-500'}`}>
                                             <span aria-hidden="true" className="material-symbols-outlined text-[14px]">public</span>
-                                            {visaLabel(t, emp)}
+                                            {visaLabel(t, emp, locale)}
                                         </span>
                                     </div>
                                     <div className="flex items-center gap-4 mt-3 pt-3 border-t border-slate-100/60 flex-wrap">
                                         <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
                                             <span aria-hidden="true" className="material-symbols-outlined text-[14px]">event</span>
-                                            {t('hr.hired', { date: formatNZDate(emp.hire_date, 'medium') })}
+                                            {t('hr.hired', { date: formatNZDate(emp.hire_date, 'medium', locale) })}
                                         </div>
                                         {/* Semáforo "qué falta" para el alta completa */}
                                         {emp.status !== 'terminated' && emp.missing_items && emp.missing_items.length > 0 && (

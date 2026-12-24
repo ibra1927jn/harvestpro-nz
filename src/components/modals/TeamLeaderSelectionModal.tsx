@@ -24,8 +24,8 @@ interface TeamLeaderSelectionModalProps {
     isOpen?: boolean;
     onClose: () => void;
     orchardId?: string;
-    /** Terminó de vincular: el aviso lo enseña la pantalla (esta ventana se cierra) */
-    onAdd: (result: ReturnType<typeof batchAssignToast>) => void;
+    /** Cierra y relee los equipos; `message` = lo que se ha hecho */
+    onAdd: (message: string) => void;
     onRemoveUser?: (userId: string) => Promise<void>;
     selectedLeaderIds?: string[];
     onSave?: (ids: string[]) => void;
@@ -48,8 +48,9 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
-    const [confirmUnlinkId, setConfirmUnlinkId] = useState<string | null>(null);
     const { toast, showToast, hideToast } = useToast();
+    /** Se ha vinculado a alguien: al cerrar hay que releer los equipos */
+    const [linkedSome, setLinkedSome] = useState(false);
     const searchRef = useRef<HTMLInputElement>(null);
 
     // Focus search input after mount (delayed to override ModalOverlay's dialog focus)
@@ -108,7 +109,7 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
         if (!orchardId || selectedIds.size === 0) return;
         setAssigning(true);
         let successCount = 0;
-        let failCount = 0;
+        const failed = new Set<string>();
 
         for (const userId of selectedIds) {
             try {
@@ -116,28 +117,30 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
                 successCount++;
             } catch (error) {
                 logger.error(`Error assigning staff ${userId}:`, error);
-                failCount++;
+                failed.add(userId);
             }
         }
 
         setAssigning(false);
-        onAdd(batchAssignToast(successCount, failCount));
-        onClose();
-    };
-
-    const handleUnlink = async (e: React.MouseEvent, userId: string) => {
-        e.stopPropagation();
-
-        // First click: show confirm
-        if (confirmUnlinkId !== userId) {
-            setConfirmUnlinkId(userId);
-            // Auto-reset after 3 seconds
-            setTimeout(() => setConfirmUnlinkId(prev => prev === userId ? null : prev), 3000);
+        const result = batchAssignToast(successCount, failed.size);
+        if (failed.size === 0) {
+            onAdd(result.message);
             return;
         }
+        // Alguien no se ha vinculado: sigue abierto, con esas personas marcadas para reintentar
+        if (successCount > 0) setLinkedSome(true);
+        setStaff(prev => prev.map(s => (selectedIds.has(s.id) && !failed.has(s.id) ? { ...s, orchard_id: orchardId } : s)));
+        setSelectedIds(failed);
+        showToast(result.message, result.type);
+    };
 
-        // Second click: execute unlink
-        setConfirmUnlinkId(null);
+    const close = () => (linkedSome ? onAdd('') : onClose());
+
+    const handleUnlink = async (e: React.MouseEvent, { id: userId, full_name: name }: StaffInfo) => {
+        e.stopPropagation();
+        // Con ventana: el segundo toque en el mismo botón era también un doble toque
+        if (!window.confirm(t('mgr.unlink_confirm', { name }))) return;
+
         setUnlinkingId(userId);
         try {
             if (onRemoveUser) {
@@ -161,7 +164,7 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
     };
 
     return (
-        <ModalOverlay onClose={onClose}>
+        <ModalOverlay onClose={close}>
             {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
             <div className="max-h-[85vh] flex flex-col">
                 {/* Header */}
@@ -172,7 +175,7 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
                             {t('staff.subtitle')}
                         </p>
                     </div>
-                    <button aria-label={t('common.close')} onClick={onClose} className="text-text-muted hover:text-text-main transition-colors">
+                    <button aria-label={t('common.close')} onClick={close} className="text-text-muted hover:text-text-main transition-colors">
                         <span aria-hidden="true" className="material-symbols-outlined">close</span>
                     </button>
                 </div>
@@ -268,7 +271,6 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
                                 alreadyHere={person.orchard_id === orchardId}
                                 isSelected={selectedIds.has(person.id)}
                                 isUnlinking={unlinkingId === person.id}
-                                isConfirming={confirmUnlinkId === person.id}
                                 onToggle={toggleSelection}
                                 onUnlink={handleUnlink}
                             />

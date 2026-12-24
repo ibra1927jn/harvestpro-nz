@@ -37,7 +37,7 @@ export const ExportTab: React.FC<{
     closedAt?: string | null;
 }> = ({ pickers, week, isLoading = false, closedAt = null }) => {
     const crew = useHarvestStore(s => s.crew);
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [lastExport, setLastExport] = useState<string | null>(null);
     const [exportError, setExportError] = useState<string | null>(null);
     const [orchards, setOrchards] = useState<Record<string, string>>({});
@@ -98,7 +98,7 @@ export const ExportTab: React.FC<{
             <div className="bg-white/80 backdrop-blur-xl rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/60">
                 <h3 className="font-extrabold text-slate-800 text-lg tracking-tight">{t('pay.exp.title')}</h3>
                 <p className="text-[13px] text-slate-500 font-medium mt-1">
-                    {formatNZDate(week.start, 'dayMonth')} → {formatNZDate(week.end, 'medium')} · {t('pay.closes_monday', { date: formatNZDate(week.closesOn, 'dayMonth') })}
+                    {formatNZDate(week.start, 'dayMonth', locale)} → {formatNZDate(week.end, 'medium', locale)} · {t('pay.closes_monday', { date: formatNZDate(week.closesOn, 'dayMonth', locale) })}
                 </p>
                 <div className="grid grid-cols-3 gap-3 mt-4 text-center">
                     <div><p className="text-2xl font-black text-slate-800">{data.crew.length}</p><p className="text-[11px] uppercase tracking-widest font-bold text-slate-400">{t('pay.exp.pickers')}</p></div>

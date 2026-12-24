@@ -8,7 +8,8 @@
  *
  * - push: muestra el aviso (título, cuerpo, pantalla que abre). Un mensaje de
  *   chat no se muestra si la app está abierta y a la vista (ya lo ve en el chat).
- * - notificationclick: enfoca la app (y la lleva a la pantalla) o la abre.
+ * - notificationclick: enfoca la app y le dice a qué pantalla ir (sin recargarla:
+ *   se perdía lo que estuviera a medio escribir), o la abre.
  * - pushsubscriptionchange: el navegador renovó la suscripción; se vuelve a
  *   suscribir con la misma clave y se avisa a la app abierta para que la guarde
  *   (si está cerrada, la guarda al abrirse: notificationService.resume).
@@ -50,6 +51,16 @@ sw.addEventListener('push', event => {
     event.waitUntil(show());
 });
 
+/** Pide a la app abierta que cambie de pantalla. false: no contesta (versión vieja) */
+function askApp(client, url) {
+    return new Promise(resolve => {
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => resolve(false), 3000);
+        channel.port1.onmessage = () => { clearTimeout(timer); resolve(true); };
+        client.postMessage({ type: 'open', url }, [channel.port2]);
+    });
+}
+
 sw.addEventListener('notificationclick', event => {
     event.notification.close();
     const target = new URL((event.notification.data && event.notification.data.url) || '/', sw.location.origin).href;
@@ -59,7 +70,7 @@ sw.addEventListener('notificationclick', event => {
         for (const client of windows) {
             if (client.url.startsWith(sw.location.origin)) {
                 await client.focus();
-                if (client.url !== target && 'navigate' in client) {
+                if (!(await askApp(client, target)) && client.url !== target && 'navigate' in client) {
                     try { await client.navigate(target); } catch { /* sin control: se queda enfocada */ }
                 }
                 return;

@@ -13,13 +13,13 @@ interface DailyTimesheetSummaryProps {
 
 export default function DailyTimesheetSummary({ rows, date }: DailyTimesheetSummaryProps) {
   const totals = dailyTimesheetTotals(rows);
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   return (
     <div className="bg-white rounded-xl border border-border-light overflow-hidden">
       <div className="bg-emerald-50 px-4 py-3 border-b border-emerald-200">
         <h3 className="font-bold text-emerald-800 flex items-center gap-2">
           <span aria-hidden="true" className="material-symbols-outlined text-lg">receipt_long</span>
-          {t('tse.daily_title', { date: formatNZDate(date, 'medium') })}
+          {t('tse.daily_title', { date: formatNZDate(date, 'medium', locale) })}
         </h3>
         <p className="text-xs text-emerald-600 mt-1">
           {t('tse.daily_subtitle')}

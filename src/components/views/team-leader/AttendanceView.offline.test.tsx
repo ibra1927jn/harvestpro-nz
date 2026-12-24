@@ -66,7 +66,7 @@ describe('AttendanceView without signal', () => {
         render(<AttendanceView />);
         fireEvent.click(screen.getByRole('button', { name: /Check Out/i }));
         // En palabras de la app, no el código del servidor en inglés
-        expect(await screen.findByText(/^Ana Present: the day was already closed/)).toBeInTheDocument();
+        expect(await screen.findByText(/^Ana Present: The day was already closed/)).toBeInTheDocument();
         expect(checkOut).toHaveBeenCalledWith('att-1');
     });
 

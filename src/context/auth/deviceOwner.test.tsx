@@ -137,6 +137,38 @@ describe('copies of a person on a shared device', () => {
     expect(localStorage.getItem('harvestpro_notification_prefs')).toBeNull();
   });
 
+  it('the alert settings belong to who chose them: not to the next person, and back for the same one', async () => {
+    const PREFS = 'harvestpro_notification_prefs';
+    const on = JSON.stringify({ enabled: true, types: { visa_expiry: true, qc_reject: true, transport: true, attendance: true } });
+    /** La sesión de RRHH termina con la app cerrada y entra `next` */
+    const sessionEndsAndSignsIn = async (next: FakeUser) => {
+      await leftByHr();
+      localStorage.clear();
+      storeSession(hr, 'aal1', 3000);
+      await openApp();
+      await waitFor(() => expect(auth.isAuthenticated).toBe(true), { timeout: 5000 });
+      localStorage.setItem(PREFS, on);
+      cleanup();
+      storeSession(hr, 'aal1', -600);
+      backend.refreshStatus = 400;
+      await openApp();
+      await waitFor(() => expect(auth.isLoading).toBe(false), { timeout: 5000 });
+      await waitFor(() => expect(localStorage.getItem('harvestpro_data_owner')).toBeNull());
+      backend.refreshStatus = null;
+      await act(async () => { await auth.signIn(next.email, next.password); });
+      expect(auth.isAuthenticated).toBe(true);
+    };
+    await sessionEndsAndSignsIn(hr);
+    expect(localStorage.getItem(PREFS)).toBe(on);
+    cleanup();
+    await sessionEndsAndSignsIn(runner);
+    expect(localStorage.getItem(PREFS)).toBeNull();
+    // Que termine de entrar: si no, apunta el dueño a mitad de la prueba siguiente
+    const { db } = await import('@/services/db');
+    await waitFor(async () => expect(await db.auth_cache.get(runner.id)).toBeDefined());
+    await waitFor(() => expect(localStorage.getItem('harvestpro_data_owner')).toBe(runner.id));
+  });
+
   it('the same person reopens without signal: everything stays', async () => {
     await leftByHr();
     storeSession(hr, 'aal1', -600);

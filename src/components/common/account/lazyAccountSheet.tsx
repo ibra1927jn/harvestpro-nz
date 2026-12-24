@@ -7,6 +7,7 @@
  * hay conexión, en vez de romper la página se enseña un aviso con cierre.
  */
 import React, { lazy, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from '@/i18n';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 
@@ -19,7 +20,7 @@ export const AccountSheetUnavailable: React.FC<AccountSheetProps> = ({ onClose }
     const { t } = useTranslation();
     const ref = useRef<HTMLDivElement>(null);
     useDialogA11y(ref, { onClose });
-    return (
+    return createPortal(
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/40" onClick={onClose} />
             <div ref={ref} role="dialog" aria-modal="true" aria-label={t('account.title')} tabIndex={-1}
@@ -29,7 +30,8 @@ export const AccountSheetUnavailable: React.FC<AccountSheetProps> = ({ onClose }
                     {t('common.close')}
                 </button>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

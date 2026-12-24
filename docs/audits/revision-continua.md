@@ -150,10 +150,57 @@ Arreglado:
   se leían.
 - **Reloj del móvil mal puesto:** la primera carga podía saltarse cambios recientes o no volver a leer el perfil.
 
-## Vuelta 4 (en curso)
+## Vuelta 4 (24 dic 2026)
 
 71 fallos confirmados por un segundo revisor (repetidos incluidos) en seis áreas: móvil real, oficina con dos personas
-a la vez, ficheros y avisos, calendario, límites de entrada y puesta en marcha. Arreglado hasta ahora:
+a la vez, ficheros y avisos, calendario, límites de entrada y puesta en marcha. Cada arreglo lleva su prueba y lo ha
+mirado un tercero.
+
+**Escanear y fichar**
+
+- **Una segunda cubeta de la misma persona en la tanda se perdía** sin decir nada: ahora sale un botón «+1 cubeta».
+  Un código que nadie conoce se guarda y se avisa, en vez de desaparecer.
+- **Un segundo toque fichaba la salida** justo después de la entrada. El botón descansa un momento, y una salida a
+  menos de 10 minutos de la entrada se pregunta.
+- **Códigos que solo cambian en mayúsculas o espacios** eran dos personas distintas: ya no se pueden crear.
+- **Calidad:** la foto, las notas y la nota de una persona podían quedarse para la siguiente; y una inspección sin
+  señal se guardaba con la hora en que llegaba, no con la que se hizo.
+- **En la app de Android** el lector nativo, si falla, deja paso a la cámara. Falta probarlo en un móvil de verdad.
+- **Cambio de temporada:** el móvil abierto seguía con la vieja, y las filas de hoy podían borrarse al abrir otra.
+
+**Dinero**
+
+- **Corregir una hoja mandaba todos los campos,** así que podía deshacer lo que otra persona acababa de corregir. Hojas,
+  precios, ajustes, filas y temporadas mandan solo lo cambiado.
+- **«6,50» se leía como 6 $** y 650 $ por cubeta se aceptaba. La coma vale, y hay topes: 100 $ por cubeta y 200 $ la hora.
+- **Subir o bajar una tarifa cambiaba días ya trabajados.** Cada día conserva el mínimo y la tarifa con que se trabajó;
+  bajar cuenta desde el día siguiente.
+- **Los festivos se acababan en 2027.** Hay hasta 2032, y un aviso cuando falten los datos legales de una semana.
+- **Cubetas apuntadas mucho después de la salida** se avisan en la nómina. No bloquean el cierre.
+- **Los ficheros que se abren en Excel** salían con las tildes rotas.
+
+**Personas y chat**
+
+- **Una persona cambiada de equipo** no llegaba al móvil abierto de su nuevo jefe de equipo. RR. HH. tiene ahora un
+  selector de equipo en la ficha.
+- **Dos personas de oficina a la vez** se pisaban en contratos y vehículos: ahora se avisa y se vuelve a leer.
+- **Un manager podía desvincular a alguien que ya trabaja en otro huerto.** Lo impiden la pantalla y la base.
+- **Las alertas de RR. HH.** eran también de gente que ya se fue, y tapaban las que importan.
+- **El chat enviado con señal mala** podía salir dos veces o quedarse sin enviar; ahora se reintenta y llega una vez.
+- **En un móvil compartido** seguían llegando los avisos de quien lo usó antes. Y ninguno enseña ya el texto de un
+  mensaje con la pantalla bloqueada.
+- **Fotos y PDF** con el enlace caducado se renuevan solos.
+
+**Pantallas de móvil**
+
+- **Avisos y ventanas** se dibujaban dentro de la pestaña: en una lista larga quedaban fuera de la vista.
+- **Terminar un contrato, cerrar la semana o quitar a alguien** se podía hacer con un doble toque en el mismo sitio.
+- **El modo oscuro** se activaba solo y dejaba textos ilegibles al sol: ahora solo si se elige.
+- **Los errores del servidor** salían en inglés y con códigos: hay una frase en el idioma de cada persona.
+- **Buscar** no encontraba «Pérez» al escribir «perez».
+- **Las alertas repetían lo mismo cada 5 minutos:** ahora una vez al día.
+
+**Puesta en marcha**
 
 - **La app de Android no podía llamar al servidor** en cuanto estuviera alojado fuera del propio ordenador. En local
   no se ve, porque el Supabase local deja pasar a todos. Las direcciones permitidas son una lista exacta.
@@ -165,6 +212,13 @@ a la vez, ficheros y avisos, calendario, límites de entrada y puesta en marcha.
 - **Notas de voz en Android:** faltaba declarar el permiso del micrófono. Falta probarlo en un móvil de verdad.
 - **Claves subidas por error.** La comprobación de GitHub salía siempre en verde aunque encontrara una. Se han
   mirado todas las ramas: no hay ninguna clave real, solo de demostración y de relleno.
+
+**¿Se darían cuenta las pruebas?** Se metieron fallos a propósito en el código de paga, fichajes y cola. En las
+correcciones de horas pasaban sin que nadie avisara 19 de 25; con las pruebas nuevas, 4 de 60.
+
+Sabido y sin arreglar todavía: tocar un aviso de chat no abre esa conversación; quedan textos en inglés en la
+importación de CSV, la puesta en marcha y el detalle de algunos errores de contratos y documentos; y gris claro en
+pantallas de oficina.
 
 ## Decisiones tomadas por prudencia (Ibra puede cambiarlas)
 
@@ -194,6 +248,17 @@ a la vez, ficheros y avisos, calendario, límites de entrada y puesta en marcha.
 | Exportar una semana que no se pudo refrescar | Bloqueado hasta leerla | Dejarlo con un aviso |
 | Móvil sin nadie dentro | No recibe avisos hasta que alguien entre | — |
 | Previsión de cosecha | Necesita tres días completos | Otro mínimo |
+| Segunda cubeta de la misma persona en la tanda | Se pregunta con un botón «+1 cubeta» | Sumarla sola |
+| Salida a menos de 10 minutos de la entrada | Pregunta antes | Otro límite |
+| Topes de lo escrito a mano | 100 $ por cubeta, 200 $ la hora | Otros topes |
+| Subir una tarifa de contrato | Cuenta en las semanas sin cerrar; bajarla, desde el día siguiente | Pedir la fecha de inicio |
+| Mínimo de empresa subido tarde | Cuenta desde el 1 de abril de ese año salarial; una errata corregida se queda en los días pasados | Pedir la fecha de inicio |
+| Cubetas más de una hora después de la salida | Avisan y dejan cerrar la semana | Obligar a revisarlas |
+| Mínimo de la empresa | Lo cambian RR. HH., nómina o un administrador | — |
+| Permisos que se solapan | Avisa y deja guardar (puede ser medio día) | Bloquearlo |
+| Avisos en un móvil compartido | La siguiente persona empieza con ellos apagados | — |
+| Alertas | Una vez al día | Repetirlas cada pocas horas |
+| Exportar en la app de Android | No se puede: se pide usar un navegador | Guardarlo de forma nativa |
 | Peso de una cubeta | 25 kg en todas las pantallas (había tres pesos distintos) | El peso real: **lo tiene que confirmar Ibra** |
 
 ## Necesita una decisión de Ibra
@@ -222,6 +287,9 @@ a la vez, ficheros y avisos, calendario, límites de entrada y puesta en marcha.
     siempre.
 11. **Qué queda en la auditoría.** Personas, fichajes, precios, ajustes y cierres del día sí; contratos y cierres de
     nómina no.
+12. **Quién puede coger a una persona de otro huerto.** Un manager puede vincularla al suyo, y desde ahí desvincularla.
+    La otra opción es que solo lo hagan RR. HH. y administración.
+13. **Un modo de prácticas de verdad**, para enseñar la app sin tocar datos reales. Hoy no existe.
 
 ## Pendiente
 
@@ -238,6 +306,9 @@ a la vez, ficheros y avisos, calendario, límites de entrada y puesta en marcha.
 - Si se aloja fuera del propio ordenador: poner la dirección de la web en el secreto `ALLOWED_ORIGINS` de las
   funciones. En local no se nota si falta.
 - Desplegar también `detect-anomalies` y `20261224070000` antes que la app.
+- De la vuelta 4: las migraciones `20261224080000` a `20261224101000`, y después las funciones `calculate-payroll`,
+  `check-compliance`, `close-pay-week` y `manage-attendance`, antes que la app.
+- El servidor web tiene que mandar `Content-Security-Policy: frame-ancestors 'none'`.
 - Quien quiera estadísticas de uso tiene que poner `VITE_ENABLE_ANALYTICS=true`: hasta ahora daba igual.
 - `PUSH_TEST_HOST` es solo para pruebas; en producción no se pone.
 

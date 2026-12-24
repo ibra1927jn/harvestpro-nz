@@ -2,35 +2,24 @@
  * useTheme — Dark mode toggle hook with localStorage persistence.
  *
  * Manages the `dark` class on <html> for Tailwind dark mode.
- * Respects system preference on first visit, then remembers user choice.
+ * Claro mientras no se elija otra cosa: no sigue al móvil por su cuenta
+ * (a pleno sol la pantalla oscura no se lee). La elección se recuerda.
  */
 import { useState, useEffect, useCallback } from 'react';
 
-export type Theme = 'light' | 'dark' | 'system';
+export type Theme = 'light' | 'dark';
 
 const STORAGE_KEY = 'harvestpro-theme';
 
-function getSystemTheme(): 'light' | 'dark' {
-    if (typeof window === 'undefined') return 'light';
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
 function applyTheme(theme: Theme) {
-    const resolved = theme === 'system' ? getSystemTheme() : theme;
-    const root = document.documentElement;
-
-    if (resolved === 'dark') {
-        root.classList.add('dark');
-    } else {
-        root.classList.remove('dark');
-    }
+    document.documentElement.classList.toggle('dark', theme === 'dark');
 }
 
 export function useTheme() {
-    const [theme, setThemeState] = useState<Theme>(() => {
-        if (typeof window === 'undefined') return 'system';
-        return (localStorage.getItem(STORAGE_KEY) as Theme) || 'system';
-    });
+    const [theme, setThemeState] = useState<Theme>(() =>
+        // «system» guardado por versiones anteriores cuenta como claro
+        localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light'
+    );
 
     const setTheme = useCallback((newTheme: Theme) => {
         setThemeState(newTheme);
@@ -38,24 +27,11 @@ export function useTheme() {
         applyTheme(newTheme);
     }, []);
 
-    // Apply theme on mount and listen for system preference changes
-    useEffect(() => {
-        applyTheme(theme);
-
-        const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-        const handleChange = () => {
-            if (theme === 'system') applyTheme('system');
-        };
-
-        mediaQuery.addEventListener('change', handleChange);
-        return () => mediaQuery.removeEventListener('change', handleChange);
-    }, [theme]);
+    useEffect(() => { applyTheme(theme); }, [theme]);
 
     const toggleTheme = useCallback(() => {
         setTheme(theme === 'dark' ? 'light' : 'dark');
     }, [theme, setTheme]);
 
-    const isDark = theme === 'dark' || (theme === 'system' && getSystemTheme() === 'dark');
-
-    return { theme, setTheme, toggleTheme, isDark };
+    return { theme, setTheme, toggleTheme, isDark: theme === 'dark' };
 }

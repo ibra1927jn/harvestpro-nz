@@ -117,7 +117,7 @@ describe('ContractsTab', () => {
         await waitFor(() => expect(mockChangeContract).toHaveBeenCalledWith('c-e1', expect.objectContaining({ status: 'active' }), undefined));
         await waitFor(() => expect(defaultProps.onRefresh).toHaveBeenCalled());
         expect(mockUploadSignedContract).not.toHaveBeenCalled();
-        expect(screen.getByRole('status').textContent).toMatch(/No signed copy/);
+        expect(screen.getByText(/renewed.*No signed copy/i)).toBeInTheDocument();
     });
 
     it('renewing with a PDF uploads it linked to the same contract and the new end date', async () => {
@@ -153,7 +153,7 @@ describe('ContractsTab', () => {
         fireEvent.click(screen.getByText('Renew'));
         fireEvent.click(screen.getByText('Confirm renewal'));
         await waitFor(() => expect(mockChangeContract).toHaveBeenCalledWith('c-e1', expect.objectContaining({ status: 'active' }), 'v1'));
-        expect((await screen.findByRole('status')).textContent).toMatch(/Somebody else changed this/);
+        expect(await screen.findByText(/Somebody else changed this/)).toBeInTheDocument();
         expect(defaultProps.onRefresh).toHaveBeenCalledTimes(1);
     });
 
@@ -188,6 +188,24 @@ describe('ContractsTab', () => {
         expect(mockUploadSignedContract).not.toHaveBeenCalled();
     });
 
+    it('ending a contract: Cancel takes the whole place of «Terminate», so a double tap ends nothing', () => {
+        render(<ContractsTab {...defaultProps} employees={[makeEmployee('e1', 'Alice', 'permanent', '2027-12-31')]} />);
+        const slot = (el: HTMLElement) => Array.from(el.parentElement!.children).indexOf(el);
+        const terminate = screen.getByRole('button', { name: /Terminate/ });
+        const [place, siblings] = [slot(terminate), terminate.parentElement!.children.length];
+        expect(terminate).toHaveClass('flex-1');
+        fireEvent.click(terminate);
+        const cancel = screen.getByRole('button', { name: 'Cancel' });
+        expect(slot(cancel)).toBe(place);
+        expect(cancel.parentElement!.children.length).toBe(siblings);
+        expect(cancel).toHaveClass('flex-1');
+        // La pregunta dice de quién es el contrato
+        expect(screen.getByText(/Alice.*ends today/)).toBeInTheDocument();
+        expect(mockChangeContract).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+        expect(mockChangeContract).toHaveBeenCalledWith('c-e1', { status: 'terminated' }, undefined);
+    });
+
     describe('signed copy (PDF)', () => {
         it('uploads the signed PDF when the contract is created, linked to the new contract', async () => {
             mockSaveNewContract.mockResolvedValue({ id: 'c-new' });
@@ -203,7 +221,7 @@ describe('ContractsTab', () => {
                 expect.any(File),
                 expect.objectContaining({ contractId: 'c-new', orchardId: 'o1', endDate: '2027-03-31', employee: expect.objectContaining({ id: 'e9' }) })
             ));
-            await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Contract created for Dana$/));
+            await waitFor(() => expect(screen.getByText(/Contract created for Dana$/)).toBeInTheDocument());
             expect(defaultProps.onRefresh).toHaveBeenCalled();
         });
 
@@ -215,7 +233,7 @@ describe('ContractsTab', () => {
             const fileInput = container.querySelector('[data-testid="create-contract-form"] input[type="file"]') as HTMLInputElement;
             fireEvent.change(fileInput, { target: { files: [pdf()] } });
             fireEvent.click(screen.getByText('Save contract'));
-            await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Contract created for Dana — storage down$/));
+            await waitFor(() => expect(screen.getByText(/Contract created for Dana — storage down$/)).toBeInTheDocument());
             expect(mockSaveNewContract).toHaveBeenCalledTimes(1);
             expect(defaultProps.onRefresh).toHaveBeenCalled();
         });
@@ -243,7 +261,7 @@ describe('ContractsTab', () => {
                 expect.any(File),
                 expect.objectContaining({ contractId: 'c-e2', endDate: '2026-04-30' })
             ));
-            await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Signed contract uploaded for Bob$/));
+            await waitFor(() => expect(screen.getByText(/Signed contract uploaded for Bob$/)).toBeInTheDocument());
             expect(defaultProps.onRefresh).toHaveBeenCalled();
         });
 
@@ -275,14 +293,14 @@ describe('ContractsTab', () => {
         mockSignedDocumentUrl.mockResolvedValue('https://signed.example/doc.pdf');
         render(<ContractsTab {...defaultProps} employees={[emp]} />);
         fireEvent.click(screen.getByText('View PDF'));
-        expect((await screen.findByRole('status')).textContent).toMatch(/blocked/);
+        expect(await screen.findByText(/blocked/)).toBeInTheDocument();
 
         const tab = { opener: window, location: { href: '' }, close: vi.fn() };
         open.mockReturnValue(tab as never);
         mockSignedDocumentUrl.mockRejectedValue(new Error('Failed to fetch'));
         fireEvent.click(screen.getByText('View PDF'));
         await waitFor(() => expect(tab.close).toHaveBeenCalled());
-        expect(screen.getByRole('status').textContent).toMatch(/Couldn't open the PDF/);
+        expect(screen.getByText(/Couldn't open the PDF/)).toBeInTheDocument();
         open.mockRestore();
     });
 

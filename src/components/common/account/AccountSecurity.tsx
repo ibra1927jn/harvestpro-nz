@@ -35,7 +35,7 @@ const verifiedOf = (factors: MFAFactor[]) =>
     factors.filter(f => f.status === 'verified').sort((a, b) => b.created_at.localeCompare(a.created_at));
 
 export const AccountSecurity: React.FC<AccountSecurityProps> = ({ email, role, isOnline }) => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
 
     // ── Contraseña ──
     const [current, setCurrent] = useState('');
@@ -160,7 +160,7 @@ export const AccountSecurity: React.FC<AccountSecurityProps> = ({ email, role, i
                         {mfa.kind === 'ready' && (
                             <p className="text-xs text-text-sub">
                                 {hasMfa
-                                    ? t('account.security.mfa_on', { date: formatNZDate(verified[0].created_at, 'medium') })
+                                    ? t('account.security.mfa_on', { date: formatNZDate(verified[0].created_at, 'medium', locale) })
                                     : t('account.security.mfa_off')}
                             </p>
                         )}

@@ -9,6 +9,7 @@
  * - Download via signed URL (5 min expiry)
  */
 import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
     hrDocumentsRepository,
@@ -29,6 +30,7 @@ import { docTypeLabel } from './docTypeLabel';
 import { personWithRef } from '@/services/hhrr/hrLogic';
 import { bringIntoView } from '@/utils/bringIntoView';
 import { useTranslation } from '@/i18n';
+import { matchesSearch } from '@/utils/searchText';
 
 const daysUntil = (ymd: string | null): number | null => (ymd ? daysBetweenYMD(todayNZST(), ymd) : null);
 
@@ -41,9 +43,6 @@ function formatBytes(bytes: number | null): string {
 
 /** Documentos que se pintan de una vez (con 300 personas hay más de 1000) */
 const PAGE_SIZE = 50;
-
-/** Para buscar sin tildes ni macrones: «Pérez» = «perez», «Māhina» = «mahina» */
-const searchable = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 const DocumentsTab: React.FC = () => {
     const { t } = useTranslation();
@@ -64,14 +63,7 @@ const DocumentsTab: React.FC = () => {
     );
     const [search, setSearch] = useState('');
     const [shown, setShown] = useState(PAGE_SIZE);
-    const matching = useMemo(() => {
-        const words = searchable(search).split(/\s+/).filter(Boolean);
-        if (words.length === 0) return docs;
-        return docs.filter(d => {
-            const text = searchable(`${nameOf(d)} ${d.title}`);
-            return words.every(w => text.includes(w));
-        });
-    }, [docs, search, nameOf]);
+    const matching = useMemo(() => docs.filter(d => matchesSearch(search, nameOf(d), d.title)), [docs, search, nameOf]);
 
     const reload = useCallback(async () => {
         if (!orchardId) return;
@@ -307,9 +299,9 @@ const UploadModal: React.FC<UploadModalProps> = ({ orchardId, staff, onClose, on
         }
     };
 
-    return (
+    return createPortal(
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-            <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="hr-upload-title" className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="hr-upload-title" className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 dialog-panel">
                 <h3 id="hr-upload-title" className="font-bold text-lg">{t('hr.docs.upload_title')}</h3>
 
                 {err && <div role="alert" className="bg-red-50 border border-red-200 text-red-800 text-sm rounded px-3 py-2">{err}</div>}
@@ -404,7 +396,8 @@ const UploadModal: React.FC<UploadModalProps> = ({ orchardId, staff, onClose, on
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

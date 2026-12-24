@@ -1,5 +1,3 @@
-import { logger } from '@/utils/logger';
-import { syncFailureReason } from '@/components/common/syncTypeLabel';
 import { useRestAfterChange } from '@/hooks/useRestAfterChange';
 import { useAuth } from '../../../context/AuthContext';
 import { useAttendance } from '../../../hooks/useAttendance';
@@ -7,6 +5,7 @@ import { useHarvestStore } from '@/stores/useHarvestStore';
 import { useToast } from '@/hooks/useToast';
 import Toast from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
 import { useState, useMemo } from 'react';
 import { useLeaveOnDay, useMyLeaveRequests } from '@/hooks/useLeave';
@@ -24,7 +23,7 @@ interface Picker {
 const EARLY_CHECK_OUT_MS = 10 * 60_000;
 
 const AttendanceView = () => {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const { appUser } = useAuth();
     const {
         loading,
@@ -62,12 +61,8 @@ const AttendanceView = () => {
     ));
     const clockSkew = useHarvestStore(s => s.clockSkew) || 0;
 
-    /** Lo que contestó el servidor, en palabras de la app (llegaba «SHIFT_NOT_FOUND: …» en inglés) */
-    const whyNot = (error: unknown, name: string, fallback: string): string => {
-        const message = (error as Error | undefined)?.message || fallback;
-        const reason = syncFailureReason(t, message);
-        return reason === message ? message : `${name}: ${reason}`;
-    };
+    /** Lo que contestó el servidor, en palabras de la app y con el nombre de la persona */
+    const whyNot = (error: unknown, name: string): string => `${name}: ${serverErrorText(t, error)}`;
 
     // Sin haber leído los fichajes de hoy nadie está «ausente»: ni ceros ni «no ha fichado»
     const unknown = attendanceKnown === false;
@@ -82,7 +77,7 @@ const AttendanceView = () => {
             // Toast visible (y lo anuncia al lector de pantalla): antes solo se anunciaba
             else showToast(t('tl.attendance.sr_checked_in', { name: picker.name }), 'success');
         } catch (error: unknown) {
-            showToast(whyNot(error, picker.name, t('tl.attendance.check_in_failed')), 'error');
+            showToast(whyNot(error, picker.name), 'error');
         }
     };
 
@@ -95,8 +90,7 @@ const AttendanceView = () => {
             if (res.state === 'queued') showToast(t('tl.attendance.queued_check_out', { name: who }), 'info');
             else showToast(t('tl.attendance.sr_checked_out', { name: who }), 'success');
         } catch (err) {
-            logger.error(err);
-            showToast(whyNot(err, who, t('tl.attendance.check_out_failed')), 'error');
+            showToast(whyNot(err, who), 'error');
         }
     };
 
@@ -106,8 +100,7 @@ const AttendanceView = () => {
             if (res.state === 'queued') showToast(t('tl.attendance.queued_break', { name }), 'info');
             else showToast(t(ending ? 'tl.attendance.sr_break_ended' : 'tl.attendance.sr_break_started', { name }), 'success');
         } catch (err) {
-            logger.error(err);
-            showToast(whyNot(err, name, t('tl.attendance.break_failed')), 'error');
+            showToast(whyNot(err, name), 'error');
         }
     };
 
@@ -120,7 +113,7 @@ const AttendanceView = () => {
                     <div>
                         <h1 className="text-2xl font-black text-slate-900 tracking-tight">{t('tl.attendance.title')}</h1>
                         <p className="text-slate-500 text-sm font-medium">
-                            {formatNZDate(new Date(), 'weekday')}
+                            {formatNZDate(new Date(), 'weekday', locale)}
                         </p>
                     </div>
                     {loading && <span aria-hidden="true" className="material-symbols-outlined animate-spin text-primary">sync</span>}
@@ -171,7 +164,7 @@ const AttendanceView = () => {
                         className={`p-4 rounded-xl border flex flex-wrap gap-3 items-center justify-between transition-all ${item.isPresent
                             ? 'bg-white border-green-200 shadow-sm'
                             : leave ? 'bg-amber-50 border-amber-200'
-                            : 'bg-slate-100 border-transparent opacity-80'
+                            : 'bg-slate-100 border-slate-200'
                             }`}
                     >
                         <button
@@ -180,12 +173,12 @@ const AttendanceView = () => {
                             aria-label={t('tl.picker.open_profile', { name: item.name })}
                             className="flex items-center gap-4 min-w-0 text-left rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                         >
-                            <div className={`size-12 shrink-0 rounded-full flex items-center justify-center text-sm font-bold border ${item.isPresent ? 'bg-green-100 text-green-700 border-green-200' : 'bg-slate-200 text-slate-500 border-slate-300'
+                            <div className={`size-12 shrink-0 rounded-full flex items-center justify-center text-sm font-bold border ${item.isPresent ? 'bg-green-100 text-green-700 border-green-200' : 'bg-slate-200 text-slate-600 border-slate-300'
                                 }`}>
                                 {item.avatar || (item.name ? item.name.substring(0, 2).toUpperCase() : '??')}
                             </div>
                             <span className="block">
-                                <span className={`block font-bold text-base ${item.isPresent ? 'text-slate-900' : 'text-slate-500'}`}>
+                                <span className={`block font-bold text-base ${item.isPresent ? 'text-slate-900' : 'text-slate-700'}`}>
                                     {item.name}
                                 </span>
                                 {leave && (
@@ -193,7 +186,7 @@ const AttendanceView = () => {
                                         {t('comms.on_leave')}
                                     </span>
                                 )}
-                                <span className="block text-xs font-semibold text-slate-400">
+                                <span className="block text-xs font-semibold text-slate-600">
                                     {item.attendanceRecord?.check_in
                                         ? t('tl.attendance.in_at', { time: formatNZTime(item.attendanceRecord.check_in) })
                                         : !unknown && t('tl.attendance.not_checked_in')
@@ -266,7 +259,7 @@ const AttendanceView = () => {
                                     disabled={resting}
                                     aria-label={t('tl.attendance.check_in_name', { name: item.name })}
                                     onClick={() => handleCheckIn(item)}
-                                    className="disabled:opacity-40 bg-green-600 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-lg shadow-green-200 hover:bg-green-700 transition-all flex items-center gap-1"
+                                    className="disabled:opacity-40 bg-green-700 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-lg shadow-green-200 dark:shadow-none hover:bg-green-800 transition-all flex items-center gap-1"
                                 >
                                     <span aria-hidden="true" className="material-symbols-outlined text-lg">login</span>
                                     {t('tl.attendance.check_in')}

@@ -34,7 +34,7 @@ const ExportHistoryTab: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [loadFailed, setLoadFailed] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -119,12 +119,12 @@ const ExportHistoryTab: React.FC = () => {
                                     {record.format.toUpperCase()} • {t('pay.hist.line', { n: record.record_count, total: formatNZD(Number(record.total_earnings), 0) })}
                                 </p>
                                 <p className="text-[11px] text-text-muted">
-                                    {t('pay.hist.week', { from: formatNZDate(record.week_start, 'dayMonth'), to: formatNZDate(record.week_end, 'medium') })}
+                                    {t('pay.hist.week', { from: formatNZDate(record.week_start, 'dayMonth', locale), to: formatNZDate(record.week_end, 'medium', locale) })}
                                 </p>
                             </div>
                             <div className="text-right">
                                 <p className="text-xs text-text-muted">
-                                    {formatNZDate(record.exported_at, 'dayMonth')}
+                                    {formatNZDate(record.exported_at, 'dayMonth', locale)}
                                 </p>
                                 <p className="text-[10px] text-text-muted">
                                     {formatNZTime(record.exported_at)}

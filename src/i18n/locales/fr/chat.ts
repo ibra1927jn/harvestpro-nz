@@ -35,6 +35,7 @@ const chat: TranslationDict = {
     'chat.new_chat': 'Nouvelle conversation',
     'chat.field_comms': 'Comms terrain',
     'chat.conversations_n': '{n} conversations',
+    'chat.conversations_one': '{n} conversation',
     'chat.search': 'Rechercher des conversations…',
     'chat.chats': 'Conversations',
     'chat.alerts': 'Alertes',

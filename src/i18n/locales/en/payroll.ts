@@ -119,7 +119,7 @@ const payroll: TranslationDict = {
     'pay.close.in_progress': 'Week in progress — it can be closed once it ends (Monday).',
     'pay.close.ready': 'Week finished, not closed yet. Closing saves what is paid and locks this week\'s timesheets and buckets.',
     'pay.close.close': 'Close pay week',
-    'pay.close.yes': 'Yes, close it',
+    'pay.close.yes': 'Yes, close the week to {date}',
     'pay.close.pending': 'Can\'t close yet: these shifts have no check-out. Fix them in the timesheets first.',
     'pay.close.unreviewed': 'Can\'t close yet: no hour is paid without review. Approve these shifts in Timesheets (fix the rejected ones and the ones over 14 h first).',
     'pay.err.calc': 'Couldn\'t calculate this week\'s payroll.',

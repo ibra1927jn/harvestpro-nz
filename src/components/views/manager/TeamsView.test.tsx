@@ -21,9 +21,9 @@ vi.mock('./TeamLeaderCard', () => ({
 }));
 
 vi.mock('../../modals/TeamLeaderSelectionModal', () => ({
-  default: ({ onClose, onAdd }: { onClose: () => void; onAdd: (result: { message: string; type: 'warning' }) => void }) => (
+  default: ({ onClose, onAdd }: { onClose: () => void; onAdd: (message: string) => void }) => (
     <div data-testid="team-leader-selection-modal">
-      <button onClick={() => onAdd({ message: 'Linked 0 staff. 1 failed.', type: 'warning' })}>Link</button>
+      <button onClick={() => onAdd('Linked 2 staff.')}>Link</button>
       <button onClick={onClose}>Close TL Modal</button>
     </div>
   ),
@@ -258,7 +258,7 @@ describe('TeamsView', () => {
     render(<TeamsView crew={[makeLeader('l1', 'Sarah')]} setSelectedUser={setSelectedUser} settings={defaultSettings} orchardId="o-1" />);
     fireEvent.click(screen.getByTestId('add-tl-btn'));
     fireEvent.click(screen.getByText('Link'));
-    expect((await screen.findAllByText('Linked 0 staff. 1 failed.')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Linked 2 staff.')).length).toBeGreaterThan(0);
     expect(screen.queryByTestId('team-leader-selection-modal')).toBeNull();
   });
 });

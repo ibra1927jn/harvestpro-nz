@@ -11,6 +11,7 @@
  * Piezas de marcado en PickerDrawerParts.tsx; valores de reserva en drawerTheme.ts.
  */
 import React, { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { useTranslation } from '@/i18n';
@@ -129,7 +130,7 @@ const PickerDrawer: React.FC = () => {
         content = <DrawerBody data={data} pickerId={pickerId} crew={crew} activeTab={activeTab} setActiveTab={setActiveTab} />;
     }
 
-    return (
+    return createPortal(
         <>
             {/* Backdrop */}
             <div
@@ -149,7 +150,8 @@ const PickerDrawer: React.FC = () => {
 
                 {content}
             </div>
-        </>
+        </>,
+        document.body
     );
 };
 

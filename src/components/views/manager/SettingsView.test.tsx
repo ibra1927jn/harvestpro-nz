@@ -33,6 +33,7 @@ vi.mock('@/hooks/useSettings', () => ({
         complianceFloor: 4,
         orchardVarieties: 'Apple',
         notifEnabled: true,
+        notifRefused: false,
         handleNotifToggle: mockHandleNotifToggle,
         notifTypes: {
             visa_expiry: true,

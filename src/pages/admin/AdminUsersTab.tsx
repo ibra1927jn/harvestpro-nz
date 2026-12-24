@@ -58,6 +58,15 @@ const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
         setReset({ result, name });
     };
 
+    // Un toque en falso dejaba a alguien sin acceso (o le daba otro): se pregunta con su nombre
+    const nameOf = (user: UserRecord) => user.full_name || user.email;
+    const askToggle = (user: UserRecord) => {
+        if (window.confirm(t(user.is_active ? 'admin.deactivate_confirm' : 'admin.reactivate_confirm', { name: nameOf(user) }))) onToggleActive(user);
+    };
+    const askRole = (user: UserRecord, role: string) => {
+        if (window.confirm(t('admin.role_confirm', { name: nameOf(user), from: roleLabel(t, user.role), to: roleLabel(t, role) }))) onRoleChange(user.id, role);
+    };
+
     return (
     <ComponentErrorBoundary componentName="Users">
         <div className="space-y-4">
@@ -106,20 +115,20 @@ const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                     {users.map(user => {
                         const roleInfo = { label: roleLabel(t, user.role), color: ROLE_COLORS[user.role] ?? 'bg-surface-secondary text-text-primary' };
                         return (
-                            <div key={user.id} className="px-4 py-3 flex items-center gap-3">
-                                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-medium ${user.is_active ? 'bg-surface-secondary text-text-secondary' : 'bg-red-50 text-red-400'}`}>
+                            <div key={user.id} className="px-4 py-3 flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1">
+                                <div className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-xs font-medium ${user.is_active ? 'bg-surface-secondary text-text-secondary' : 'bg-red-50 text-red-400'}`}>
                                     {user.full_name?.split(' ').map(n => n[0]).join('') || '?'}
                                 </div>
-                                <div className="flex-1 min-w-0">
+                                <div className="flex-1 min-w-0 basis-2/3 sm:basis-0">
                                     <p className={`text-sm font-medium truncate ${user.is_active ? 'text-text-primary' : 'text-text-muted line-through'}`}>
                                         {user.full_name || t('admin.unnamed')}
                                     </p>
                                     <p className="text-xs text-text-secondary truncate">{user.email}</p>
                                 </div>
-                                <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${roleInfo.color}`}>
+                                <span className={`hidden sm:inline px-2 py-0.5 rounded-full text-xs font-medium ${roleInfo.color}`}>
                                     {roleInfo.label}
                                 </span>
-                                <div className="flex items-center gap-1">
+                                <div className="flex items-center gap-1 ml-auto">
                                     {isMfaRole(user.role) && user.id !== currentUserId && (
                                         <button
                                             type="button"
@@ -127,15 +136,17 @@ const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                                             disabled={resettingId === user.id}
                                             title={t('admin.reset_2fa', { name: user.full_name || user.email })}
                                             aria-label={t('admin.reset_2fa', { name: user.full_name || user.email })}
-                                            className="p-1.5 rounded-md transition-colors text-text-muted hover:text-indigo-600 hover:bg-indigo-50 disabled:opacity-50"
+                                            className="min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 p-1.5 rounded-md transition-colors text-text-muted hover:text-indigo-600 hover:bg-indigo-50 disabled:opacity-50"
                                         >
                                             <span aria-hidden="true" className="material-symbols-outlined text-base">security</span>
                                         </button>
                                     )}
                                     <button
-                                        onClick={() => onToggleActive(user)}
-                                        title={user.is_active ? t('admin.deactivate') : t('admin.reactivate')}
-                                        className={`p-1.5 rounded-md transition-colors ${user.is_active
+                                        type="button"
+                                        onClick={() => askToggle(user)}
+                                        title={t(user.is_active ? 'admin.deactivate' : 'admin.reactivate', { name: nameOf(user) })}
+                                        aria-label={t(user.is_active ? 'admin.deactivate' : 'admin.reactivate', { name: nameOf(user) })}
+                                        className={`min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 p-1.5 rounded-md transition-colors ${user.is_active
                                             ? 'text-text-muted hover:text-red-500 hover:bg-red-50'
                                             : 'text-green-400 hover:text-green-600 hover:bg-green-50'
                                             }`}
@@ -144,10 +155,10 @@ const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                                     </button>
                                     <select
                                         value={user.role}
-                                        onChange={(e) => onRoleChange(user.id, e.target.value)}
+                                        onChange={(e) => askRole(user, e.target.value)}
                                         title={t('admin.change_role', { name: user.full_name ?? '' })}
                                         aria-label={t('admin.change_role', { name: user.full_name ?? '' })}
-                                        className="text-xs border border-border-light rounded-md px-1.5 py-1 bg-background-light"
+                                        className="text-xs border border-border-light rounded-md pl-2 pr-8 py-1 min-h-11 sm:min-h-0 bg-background-light"
                                     >
                                         {ROLE_ORDER.map(r => <option key={r} value={r}>{roleLabel(t, r)}</option>)}
                                     </select>

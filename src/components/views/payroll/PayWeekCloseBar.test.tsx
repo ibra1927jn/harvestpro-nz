@@ -19,8 +19,20 @@ describe('PayWeekCloseBar', () => {
         render(<PayWeekCloseBar {...base} onClose={onClose} />);
         fireEvent.click(screen.getByText('Close pay week'));
         expect(onClose).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByText('Yes, close it'));
+        fireEvent.click(screen.getByText('Yes, close the week to Sun, 11 Oct'));
         expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('doble toque: donde estaba «Cerrar» queda Cancelar, y ocupa al menos lo mismo', () => {
+        render(<PayWeekCloseBar {...base} />);
+        const close = screen.getByText('Close pay week');
+        const row = close.parentElement!;
+        fireEvent.click(close);
+        const column = row.lastElementChild!;
+        // Columna: Cancelar arriba (mismo sitio) y a todo el ancho; el sí, debajo
+        expect(column).toHaveClass('flex-col', 'items-stretch');
+        expect(column.children[0]).toHaveTextContent('Cancel');
+        expect(column.children[1]).toHaveTextContent('Yes, close the week');
     });
 
     it('sin permiso no aparece el botón', () => {

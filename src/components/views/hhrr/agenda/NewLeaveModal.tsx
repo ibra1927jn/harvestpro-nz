@@ -43,12 +43,10 @@ const NewLeaveModal: React.FC<NewLeaveModalProps> = ({ employees, defaultDate, c
 
     // Solo plantilla (pickers, team leaders, runners) en alta: leave_requests
     // apunta a pickers(id); las cuentas solo de oficina no tienen fila ahí
-    const candidates = useMemo(() => {
-        return employees
-            .filter(e => e.source !== 'office' && e.status !== 'terminated')
-            .filter(e => matchesPerson(e, query))
-            .slice(0, 8);
-    }, [employees, query]);
+    const candidates = useMemo(() => employees
+        .filter(e => e.source !== 'office' && e.status !== 'terminated')
+        .filter(e => matchesPerson(e, query))
+        .slice(0, 8), [employees, query]);
     const person = employees.find(e => e.id === personId);
 
     // Lo que ya tiene esa persona: otra persona de RRHH pudo apuntarla. Se vuelve a leer

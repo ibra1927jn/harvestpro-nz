@@ -14,7 +14,7 @@ import { notificationService } from '@/services/notification.service';
 import { clearSentryUser } from '@/config/sentry';
 import { analytics } from '@/config/analytics';
 import { newTabId, TAB_ID_KEY } from '@/services/authStorageKey';
-import { NOTIFICATION_PREFS_KEY, releaseDevice } from '@/services/deviceOwner';
+import { ALERT_PREFS_KEY, releaseDevice } from '@/services/deviceOwner';
 import { forgetPerson, isSharedWithOthers } from '@/services/sharedDevice';
 import { deviceSessions, dropSession, readStoredSession, SIGNING_OUT_KEY } from '@/services/storedSession';
 import { clearDeviceTrust } from '@/services/deviceTrust.service';
@@ -59,7 +59,7 @@ export async function handOverDevice(userId: string | undefined): Promise<void> 
   clearSentryUser();
   if (userId) await clearDeviceTrust(userId);
   await stopPush();
-  localStorage.removeItem(NOTIFICATION_PREFS_KEY);
+  localStorage.removeItem(ALERT_PREFS_KEY);
   await releaseDevice();
   window.location.reload();
 }
