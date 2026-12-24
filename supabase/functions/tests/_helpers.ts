@@ -216,6 +216,7 @@ async function deleteUserCascade(id: string): Promise<void> {
     await service.from('rejected_scans').delete().eq('reported_by', id)
     await service.from('rejected_scans').delete().eq('picker_id', id)
     await service.from('bucket_records').delete().eq('scanned_by', id)
+    await service.from('bucket_records').delete().eq('uploaded_by', id)
     await service.from('bucket_records').delete().eq('picker_id', id)
     await service.from('daily_attendance').delete().eq('picker_id', id)
     await service.from('daily_attendance').delete().or(`verified_by.eq.${id},corrected_by.eq.${id},recorded_by.eq.${id}`)
