@@ -119,22 +119,17 @@ export function useQC(): UseQCResult {
       let pendingPhoto: { fileId: string; path: string } | undefined;
 
       if (photoBlob) {
+        // Bucket privado: se guarda la ruta; se muestra con enlace firmado (useQcPhotoUrl)
         const path = `${orchardId}/${todayNZST()}/${inspectionId}.webp`;
         try {
-          if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new TypeError('Failed to fetch (offline)');
-          // Bucket privado: se guarda la ruta; se muestra con enlace firmado (useQcPhotoUrl)
-          photoUrl = await qcRepository.uploadPhoto(path, photoBlob);
-        } catch (err) {
-          // Sin cobertura (o fallo al subir): la foto espera cifrada en el móvil
-          // con la inspección y la cola la sube al volver la red
-          logger.warn('[QC] Photo not uploaded now, keeping it on the phone:', err);
-          try {
-            await pendingFiles.put(inspectionId, 'qc', photoBlob, 'image/webp');
-            pendingPhoto = { fileId: inspectionId, path };
-          } catch (storeErr) {
-            logger.error('[QC] Photo could not be kept on this phone:', storeErr);
-            setPhotoWarning(t('qc.photo_not_kept'));
-          }
+          // Primero en el móvil: la cola la sube y después guarda la inspección
+          await pendingFiles.put(inspectionId, 'qc', photoBlob, 'image/webp');
+          pendingPhoto = { fileId: inspectionId, path };
+        } catch (storeErr) {
+          // No cabe: con señal se sube ya, que es la única copia
+          logger.warn('[QC] Photo could not be kept on this phone:', storeErr);
+          photoUrl = navigator.onLine ? await qcRepository.uploadPhoto(path, photoBlob).catch(() => undefined) : undefined;
+          if (!photoUrl) setPhotoWarning(t('qc.photo_not_kept'));
         }
       }
 
@@ -171,6 +166,8 @@ export function useQC(): UseQCResult {
         const msg = t('qc.not_saved', { name: selectedPicker.name });
         setGradeError(msg);
         announce(msg, 'assertive');
+        // La foto sigue en la pantalla para volver a intentarlo (con otro id)
+        if (pendingPhoto) void pendingFiles.delete(inspectionId).catch(() => undefined);
       }
 
       setIsSubmitting(false);

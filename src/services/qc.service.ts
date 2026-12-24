@@ -8,6 +8,7 @@
 import { logger } from '@/utils/logger';
 import { syncService } from './sync.service';
 import type { QCInspectionPayload } from './sync-processors/types';
+import { processQCInspection } from './sync-processors/qc-inspection.processor';
 import { todayNZST, nzMidnight, nzEndOfDay } from '@/utils/nzst';
 import { qcRepository } from '@/repositories/qc.repository';
 import { distributionOf } from './qcDistribution';
@@ -64,7 +65,7 @@ export const qcService = {
     async logInspection(params: {
         /** id del móvil: la cola puede reintentar sin duplicar */
         id?: string;
-        /** Foto que no se pudo subir: espera en el móvil y la cola la sube antes */
+        /** Foto guardada en el móvil (pending_files): la cola la sube antes que la inspección */
         pendingPhoto?: { fileId: string; path: string };
         orchardId: string;
         pickerId: string;
@@ -98,37 +99,32 @@ export const qcService = {
             logger.error('[QCService] Invalid inspection:', checked.error);
             return null;
         }
-        const payload: QCInspectionPayload = checked.data;
-        const queuedResult = () =>
-            // id propio por inspección: varias en cola no pueden compartir clave en la lista
-            ({ ...payload, id: payload.id ?? `pending-${crypto.randomUUID()}`, created_at: new Date().toISOString() } as QCInspection);
+        const payload: QCInspectionPayload = {
+            ...checked.data,
+            ...(params.pendingPhoto ? { photo_file_id: params.pendingPhoto.fileId, photo_path: params.pendingPhoto.path } : {}),
+        };
 
-        // Foto sin subir (sin cobertura): todo va por la cola, que sube la foto
-        // y después guarda la inspección con esa foto (mismo id)
-        if (params.pendingPhoto) {
-            await syncService.addToQueue('QC_INSPECTION', {
-                ...payload,
-                photo_file_id: params.pendingPhoto.fileId,
-                photo_path: params.pendingPhoto.path,
-            });
-            logger.warn('[QCService] Inspection and photo queued for offline sync');
-            return queuedResult();
-        }
-
-        const { data, error } = await qcRepository.insert(payload);
-
-        if (error) {
-            // 🔧 L31: Queue offline instead of silently dropping the inspection
-            if (error.message?.includes('Failed to fetch') || error.message?.includes('Network') || !navigator.onLine) {
-                await syncService.addToQueue('QC_INSPECTION', payload);
-                logger.warn('[QCService] Inspection queued for offline sync');
-                return queuedResult();
+        // Primero en el móvil y luego al servidor: con la petición en el aire, Android puede
+        // cerrar la app. La cola la envía ya, y otra vez si falla (mismo id: no duplica)
+        try {
+            await syncService.addToQueue('QC_INSPECTION', payload);
+        } catch (e) {
+            // El móvil no deja guardar (lleno): se envía ya, que es la única copia
+            logger.warn('[QCService] Inspection could not be stored on this phone, sending it now:', e);
+            try {
+                await processQCInspection(payload);
+            } catch (sendError) {
+                logger.error('[QCService] Failed to log inspection:', sendError);
+                return null;
             }
-            logger.error('[QCService] Failed to log inspection:', error.message);
-            return null;
         }
-
-        return data as QCInspection;
+        return {
+            ...checked.data,
+            // id propio por inspección: varias en cola no pueden compartir clave en la lista
+            id: payload.id ?? `pending-${crypto.randomUUID()}`,
+            photo_url: payload.photo_path ?? payload.photo_url,
+            created_at: new Date().toISOString(),
+        } as QCInspection;
     },
 
     /**
