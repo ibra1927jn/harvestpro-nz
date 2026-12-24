@@ -38,6 +38,7 @@ describe('Offline Service', () => {
 
         it('rejects when the scan could not be stored at all (so the UI never says "Saved")', async () => {
             // Antes el error se tragaba y quien llamaba creía que estaba guardado
+            const bulkPut = vi.spyOn(db.bucket_queue, 'bulkPut').mockRejectedValue(new Error('QuotaExceededError'));
             const put = vi.spyOn(db.bucket_queue, 'put').mockRejectedValue(new Error('QuotaExceededError'));
             try {
                 await expect(offlineService.queueBucket({
@@ -46,6 +47,7 @@ describe('Offline Service', () => {
                 })).rejects.toThrow('QuotaExceededError');
             } finally {
                 put.mockRestore();
+                bulkPut.mockRestore();
             }
             // whenWritten solo espera, no lanza
             await expect(offlineService.whenWritten('bucket-full')).resolves.toBeUndefined();

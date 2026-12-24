@@ -27,7 +27,7 @@ vi.mock('@/services/supabase', () => ({
 
 vi.mock('@/services/offline.service', () => ({
     offlineService: {
-        queueBucket: vi.fn().mockResolvedValue(undefined),
+        queueBuckets: vi.fn(async (batch: unknown[]) => batch.map(() => null)),
         markAsSynced: vi.fn().mockResolvedValue(undefined),
         getPendingBuckets: vi.fn().mockResolvedValue([]),
     },
@@ -99,8 +99,8 @@ describe('Bucket Pipeline — Integration', () => {
 
     // ── Core Pipeline: State Effects ──────────
 
-    it('addBucket → bucket appears in store with correct fields', () => {
-        useHarvestStore.getState().addBucket(makeBucket('p1'));
+    it('addBucket → bucket appears in store with correct fields', async () => {
+        await useHarvestStore.getState().addBucket(makeBucket('p1'));
 
         const state = useHarvestStore.getState();
         expect(state.buckets.length).toBe(1);
@@ -111,8 +111,8 @@ describe('Bucket Pipeline — Integration', () => {
         expect(state.lastScanTime).not.toBeNull();
     });
 
-    it('addBucket → payroll recalculated automatically', () => {
-        useHarvestStore.getState().addBucket(makeBucket('p1'));
+    it('addBucket → payroll recalculated automatically', async () => {
+        await useHarvestStore.getState().addBucket(makeBucket('p1'));
 
         const state = useHarvestStore.getState();
         // Alice: 1 new bucket × $3.50 = $3.50
@@ -123,9 +123,9 @@ describe('Bucket Pipeline — Integration', () => {
         expect(state.payroll.finalTotal).toBeGreaterThan(0);
     });
 
-    it('multiple scans → all buckets in store, payroll grows', () => {
+    it('multiple scans → all buckets in store, payroll grows', async () => {
         for (let i = 0; i < 10; i++) {
-            useHarvestStore.getState().addBucket(makeBucket('p1'));
+            await useHarvestStore.getState().addBucket(makeBucket('p1'));
         }
 
         const state = useHarvestStore.getState();
@@ -134,10 +134,10 @@ describe('Bucket Pipeline — Integration', () => {
         expect(state.payroll.totalPiece).toBeGreaterThanOrEqual(35);
     });
 
-    it('addBucket → intelligence recalculates with correct piece rate', () => {
+    it('addBucket → intelligence recalculates with correct piece rate', async () => {
         // Add 10 buckets for Alice
         for (let i = 0; i < 10; i++) {
-            useHarvestStore.getState().addBucket(makeBucket('p1'));
+            await useHarvestStore.getState().addBucket(makeBucket('p1'));
         }
 
         const state = useHarvestStore.getState();
@@ -149,19 +149,19 @@ describe('Bucket Pipeline — Integration', () => {
 
     // ── Validation: Archived Picker ──────────
 
-    it('addBucket for archived picker → REJECTED, bucket count unchanged', () => {
+    it('addBucket for archived picker → REJECTED, bucket count unchanged', async () => {
         const bucketsBefore = useHarvestStore.getState().buckets.length;
 
-        useHarvestStore.getState().addBucket(makeBucket('p3')); // Carlo is archived
+        await useHarvestStore.getState().addBucket(makeBucket('p3')); // Carlo is archived
 
         expect(useHarvestStore.getState().buckets.length).toBe(bucketsBefore);
     });
 
-    it('addBucket for archived picker → payroll unchanged', () => {
+    it('addBucket for archived picker → payroll unchanged', async () => {
         useHarvestStore.getState().recalculateIntelligence();
         const payrollBefore = { ...useHarvestStore.getState().payroll };
 
-        useHarvestStore.getState().addBucket(makeBucket('p3'));
+        await useHarvestStore.getState().addBucket(makeBucket('p3'));
 
         const payrollAfter = useHarvestStore.getState().payroll;
         expect(payrollAfter.totalPiece).toBe(payrollBefore.totalPiece);
@@ -171,11 +171,11 @@ describe('Bucket Pipeline — Integration', () => {
 
     // Reloj del móvil desfasado: la cubeta NUNCA se descarta; con más de 2 min
     // de desfase se corrige la hora del escaneo y se marca clock_skew_ms.
-    it('addBucket with clock skew >5min → kept, scan time corrected', () => {
+    it('addBucket with clock skew >5min → kept, scan time corrected', async () => {
         resetAndSeed({ clockSkew: 6 * 60 * 1000 });
         const b = makeBucket('p1');
 
-        useHarvestStore.getState().addBucket(b);
+        await useHarvestStore.getState().addBucket(b);
 
         const [saved] = useHarvestStore.getState().buckets;
         expect(useHarvestStore.getState().buckets.length).toBe(1);
@@ -183,40 +183,40 @@ describe('Bucket Pipeline — Integration', () => {
         expect(Math.abs(Date.parse(saved.timestamp) - Date.parse(b.timestamp) - (6 * 60 * 1000))).toBeLessThan(1000);
     });
 
-    it('addBucket with clock skew <2min → kept unchanged', () => {
+    it('addBucket with clock skew <2min → kept unchanged', async () => {
         resetAndSeed({ clockSkew: 2 * 60 * 1000 });
         const b = makeBucket('p1');
 
-        useHarvestStore.getState().addBucket(b);
+        await useHarvestStore.getState().addBucket(b);
 
         const [saved] = useHarvestStore.getState().buckets;
         expect(saved.timestamp).toBe(b.timestamp);
         expect(saved.clock_skew_ms).toBeUndefined();
     });
 
-    it('addBucket with negative clock skew >5min → kept, scan time moved back', () => {
+    it('addBucket with negative clock skew >5min → kept, scan time moved back', async () => {
         resetAndSeed({ clockSkew: -6 * 60 * 1000 });
         const b = makeBucket('p1');
 
-        useHarvestStore.getState().addBucket(b);
+        await useHarvestStore.getState().addBucket(b);
 
         const [saved] = useHarvestStore.getState().buckets;
         expect(useHarvestStore.getState().buckets.length).toBe(1);
         expect(Math.abs(Date.parse(saved.timestamp) - Date.parse(b.timestamp) - (-6 * 60 * 1000))).toBeLessThan(1000);
     });
 
-    it('addBucket with zero clock skew → ALLOWED', () => {
+    it('addBucket with zero clock skew → ALLOWED', async () => {
         resetAndSeed({ clockSkew: 0 });
 
-        useHarvestStore.getState().addBucket(makeBucket('p1'));
+        await useHarvestStore.getState().addBucket(makeBucket('p1'));
 
         expect(useHarvestStore.getState().buckets.length).toBe(1);
     });
 
     // ── Validation: Not Checked In ──────────
 
-    it('addBucket for picker not checked-in → ALLOWED (soft warning)', () => {
-        useHarvestStore.getState().addBucket(makeBucket('p4')); // Diana not checked in
+    it('addBucket for picker not checked-in → ALLOWED (soft warning)', async () => {
+        await useHarvestStore.getState().addBucket(makeBucket('p4')); // Diana not checked in
 
         expect(useHarvestStore.getState().buckets.length).toBe(1);
         expect(useHarvestStore.getState().buckets[0].picker_id).toBe('p4');
@@ -224,8 +224,8 @@ describe('Bucket Pipeline — Integration', () => {
 
     // ── Mark as Synced ──────────────────────
 
-    it('markAsSynced → bucket.synced=true in store', () => {
-        useHarvestStore.getState().addBucket(makeBucket('p1'));
+    it('markAsSynced → bucket.synced=true in store', async () => {
+        await useHarvestStore.getState().addBucket(makeBucket('p1'));
         const bucketId = useHarvestStore.getState().buckets[0].id;
 
         useHarvestStore.getState().markAsSynced(bucketId);
@@ -235,9 +235,9 @@ describe('Bucket Pipeline — Integration', () => {
 
     // ── Clear Synced ────────────────────────
 
-    it('clearSynced → removes only synced buckets from store', () => {
-        useHarvestStore.getState().addBucket(makeBucket('p1'));
-        useHarvestStore.getState().addBucket(makeBucket('p2'));
+    it('clearSynced → removes only synced buckets from store', async () => {
+        await useHarvestStore.getState().addBucket(makeBucket('p1'));
+        await useHarvestStore.getState().addBucket(makeBucket('p2'));
 
         const firstId = useHarvestStore.getState().buckets[0].id;
         useHarvestStore.getState().markAsSynced(firstId);
@@ -250,8 +250,8 @@ describe('Bucket Pipeline — Integration', () => {
 
     // ── Unknown Picker (not in crew) ─────────
 
-    it('addBucket for unknown picker → ALLOWED (no crew match = no archived check)', () => {
-        useHarvestStore.getState().addBucket(makeBucket('unknown-picker'));
+    it('addBucket for unknown picker → ALLOWED (no crew match = no archived check)', async () => {
+        await useHarvestStore.getState().addBucket(makeBucket('unknown-picker'));
 
         expect(useHarvestStore.getState().buckets.length).toBe(1);
     });

@@ -24,7 +24,7 @@ vi.mock('@/services/supabase', () => ({
     },
 }));
 vi.mock('@/services/offline.service', () => ({
-    offlineService: { queueBucket: vi.fn().mockResolvedValue(undefined), markAsSynced: vi.fn().mockResolvedValue(undefined), getPendingBuckets: vi.fn().mockResolvedValue([]) },
+    offlineService: { queueBuckets: vi.fn(async (batch: unknown[]) => batch.map(() => null)), markAsSynced: vi.fn().mockResolvedValue(undefined), getPendingBuckets: vi.fn().mockResolvedValue([]) },
 }));
 vi.mock('@/services/audit.service', () => ({
     auditService: { logAudit: vi.fn(), logAuth: vi.fn(), logPickerEvent: vi.fn() },
@@ -86,7 +86,7 @@ describe('Crew Management — Integration', () => {
         expect(checkedIn).toBe(2);
     });
 
-    it('crew state + addBucket → payroll updated for correct picker', () => {
+    it('crew state + addBucket → payroll updated for correct picker', async () => {
         resetStore({
             crew: [
                 { id: 'p1', name: 'Alice', status: 'active', checked_in_today: true, total_buckets_today: 0, hours: 4, current_row: 1, role: 'picker', avatar: 'A' },
@@ -96,7 +96,7 @@ describe('Crew Management — Integration', () => {
 
         // Add 5 buckets for Alice
         for (let i = 0; i < 5; i++) {
-            useHarvestStore.getState().addBucket({
+            await useHarvestStore.getState().addBucket({
                 picker_id: 'p1', quality_grade: 'A', timestamp: new Date().toISOString(), orchard_id: 'o1',
             });
         }
@@ -225,13 +225,13 @@ describe('Day Lifecycle — Integration', () => {
         expect(useHarvestStore.getState().dayClosed).toBe(false);
     });
 
-    it('reset → clears buckets but not crew', () => {
+    it('reset → clears buckets but not crew', async () => {
         resetStore({
             crew: [
                 { id: 'p1', name: 'A', status: 'active', checked_in_today: true, total_buckets_today: 0, hours: 0, current_row: 1, role: 'picker', avatar: 'A' },
             ],
         });
-        useHarvestStore.getState().addBucket({
+        await useHarvestStore.getState().addBucket({
             picker_id: 'p1', quality_grade: 'A', timestamp: new Date().toISOString(), orchard_id: 'o1',
         });
 
@@ -270,19 +270,19 @@ describe('Store Persistence — Integration', () => {
         expect(persisted).not.toHaveProperty('buckets');
     });
 
-    it('clockSkew persisted and corrects scan times beyond tolerance (never drops)', () => {
+    it('clockSkew persisted and corrects scan times beyond tolerance (never drops)', async () => {
         resetStore({
             clockSkew: 90 * 1000, // 1.5 min: dentro de tolerancia
             crew: [{ id: 'p1', name: 'A', status: 'active', checked_in_today: true, total_buckets_today: 0, hours: 0, current_row: 1, role: 'picker', avatar: 'A' }],
         });
         const t = new Date().toISOString();
 
-        useHarvestStore.getState().addBucket({ picker_id: 'p1', quality_grade: 'A', timestamp: t, orchard_id: 'o1' });
+        await useHarvestStore.getState().addBucket({ picker_id: 'p1', quality_grade: 'A', timestamp: t, orchard_id: 'o1' });
         expect(useHarvestStore.getState().buckets[0].timestamp).toBe(t);
 
         // Fuera de tolerancia: se guarda igualmente, con la hora corregida
         useHarvestStore.setState({ clockSkew: 6 * 60 * 1000 } as never);
-        useHarvestStore.getState().addBucket({ picker_id: 'p1', quality_grade: 'A', timestamp: t, orchard_id: 'o1' });
+        await useHarvestStore.getState().addBucket({ picker_id: 'p1', quality_grade: 'A', timestamp: t, orchard_id: 'o1' });
         const buckets = useHarvestStore.getState().buckets;
         expect(buckets.length).toBe(2);
         expect(Math.abs(Date.parse(buckets[0].timestamp) - Date.parse(t) - (6 * 60 * 1000))).toBeLessThan(1000);

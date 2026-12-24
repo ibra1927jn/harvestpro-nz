@@ -29,14 +29,25 @@ export const offlineService = {
    * NEW: encryptRecord() is called here, before db.put() — zero plaintext window.
    */
   async queueBucket(bucket: Omit<QueuedBucket, 'synced'>) {
-    const write = this._writeBucket(bucket);
-    // whenWritten no debe lanzar (solo espera): el error lo recibe quien encola
-    const tracked = write.catch(() => undefined);
-    inflightWrites.set(bucket.id, tracked);
+    const [error] = await this.queueBuckets([bucket]);
+    if (error) throw error;
+  },
+
+  /**
+   * Varios escaneos en UNA escritura (lote de pegatinas): entran todos a la vez,
+   * así que si el móvil cierra la app no queda medio lote.
+   * No lanza: devuelve, en el mismo orden, el error de cada uno o null si quedó guardado.
+   */
+  async queueBuckets(buckets: Omit<QueuedBucket, 'synced'>[]): Promise<(Error | null)[]> {
+    const write = this._writeBuckets(buckets);
+    const tracked = write.then(() => undefined, () => undefined);
+    buckets.forEach(b => inflightWrites.set(b.id, tracked));
     try {
-      await write;
+      return await write;
     } finally {
-      if (inflightWrites.get(bucket.id) === tracked) inflightWrites.delete(bucket.id);
+      buckets.forEach(b => {
+        if (inflightWrites.get(b.id) === tracked) inflightWrites.delete(b.id);
+      });
     }
   },
 
@@ -45,22 +56,37 @@ export const offlineService = {
     await inflightWrites.get(id);
   },
 
-  async _writeBucket(bucket: Omit<QueuedBucket, 'synced'>): Promise<void> {
-    const record = { ...bucket, synced: 0 };
+  async _writeBuckets(buckets: Omit<QueuedBucket, 'synced'>[]): Promise<(Error | null)[]> {
+    const records = await Promise.all(
+      buckets.map(async bucket => {
+        const record: QueuedBucket = { ...bucket, synced: 0 };
+        try {
+          return (await encryptRecord('bucket_queue', { ...record })) as QueuedBucket;
+        } catch (error) {
+          // Store unencrypted rather than lose the record entirely
+          logger.error('❌ [Offline] Encryption failed, storing unencrypted:', error);
+          return record;
+        }
+      })
+    );
     try {
-      const encryptedBucket = await encryptRecord('bucket_queue', record);
-      await db.bucket_queue.put(encryptedBucket);
+      await db.bucket_queue.bulkPut(records);
+      return records.map(() => null);
     } catch (error) {
-      logger.error('❌ [Offline] Encryption failed, storing unencrypted:', error);
-      // Fallback: store unencrypted rather than lose the record entirely
-      try {
-        await db.bucket_queue.put(record as QueuedBucket);
-      } catch (dbError) {
-        logger.error('❌ [Offline] Failed to queue bucket:', dbError);
-        // No se guardó: quien llama no debe decir "Saved"
-        throw dbError;
-      }
+      logger.error('❌ [Offline] Failed to queue the batch, saving one by one:', error);
     }
+    // Un registro que no se puede guardar no se lleva por delante a los demás
+    return Promise.all(
+      records.map(async record => {
+        try {
+          await db.bucket_queue.put(record);
+          return null;
+        } catch (dbError) {
+          logger.error('❌ [Offline] Failed to queue bucket:', dbError);
+          return dbError instanceof Error ? dbError : new Error(String(dbError));
+        }
+      })
+    );
   },
 
   async getPendingBuckets(): Promise<QueuedBucket[]> {

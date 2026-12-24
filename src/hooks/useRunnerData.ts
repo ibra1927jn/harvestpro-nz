@@ -7,6 +7,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { isDayClosed } from '@/stores/dayClosed';
+import type { NewScan } from '@/stores/storeTypes';
 import { useMessaging } from '@/context/MessagingContext';
 import { useAuth } from '@/context/AuthContext';
 import { offlineService } from '@/services/offline.service';
@@ -64,7 +65,7 @@ export function useRunnerData(): UseRunnerDataResult {
   const rawInventory = useHarvestStore(state => state.inventory);
   const orchard = useHarvestStore(state => state.orchard);
   const crew = useHarvestStore(state => state.crew);
-  const addBucket = useHarvestStore(state => state.addBucket);
+  const addBuckets = useHarvestStore(state => state.addBuckets);
   const dayClosed = useHarvestStore(state => state.dayClosed);
   const dayClosedOn = useHarvestStore(state => state.dayClosedOn);
   const { sendBroadcast } = useMessaging();
@@ -194,9 +195,10 @@ export function useRunnerData(): UseRunnerDataResult {
    * "Saving…" al momento y "Saved" solo cuando las cubetas ya están en el
    * móvil (IndexedDB). Si la app se cierra antes, el runner no vio "Saved".
    */
-  const confirmSaved = useCallback((saves: Promise<boolean>[], names: string[]) => {
-    setToast({ message: t('runner.toast.saving', { n: saves.length }), type: 'info' });
-    void Promise.all(saves.map(p => Promise.resolve(p).catch(() => false))).then(results => {
+  const confirmSaved = useCallback((saving: Promise<boolean[]>, names: string[]) => {
+    setToast({ message: t('runner.toast.saving', { n: names.length }), type: 'info' });
+    // Si el guardado se rompe del todo, ninguna está guardada y hay que decirlo
+    void Promise.resolve(saving).catch(() => names.map(() => false)).then(results => {
       const ok = results.filter(r => r === true).length;
       const savedFor = names.filter((_, i) => results[i] === true);
       const notSaved = results.length - ok;
@@ -266,7 +268,7 @@ export function useRunnerData(): UseRunnerDataResult {
       }
 
       // BATCH MODO O MODO ESTÁNDAR: Procesar todos los tickets en memoria (Buckets)
-      const saves: Promise<boolean>[] = [];
+      const batch: NewScan[] = [];
       const savedFor: string[] = [];
       codes.forEach(code => {
         const picker = crew.find(p => p.id === code || p.picker_id === code);
@@ -279,18 +281,18 @@ export function useRunnerData(): UseRunnerDataResult {
         // la cubeta se guarda con 'A' y el runner no califica (decisión 2026-10-23;
         // el QualityRatingModal nunca se mostraba y se quitó).
         savedFor.push(picker.name || picker.picker_id || code);
-        saves.push(addBucket({
+        batch.push({
           picker_id: code,
           quality_grade: 'A',
           timestamp: nowNZST(),
           orchard_id: orchard?.id || 'offline_pending',
           row_number: rowOf(picker.id, picker.current_row),
           bin_id: selectedBinId || null,
-        }));
+        });
       });
 
-      if (saves.length > 0) {
-        confirmSaved(saves, savedFor);
+      if (batch.length > 0) {
+        confirmSaved(addBuckets(batch), savedFor);
       } else if (codes.length > 0) {
         setToast({
           message: `⚠️ ${t('runner.toast.not_checked_in')}`,
@@ -298,7 +300,7 @@ export function useRunnerData(): UseRunnerDataResult {
         });
       }
     },
-    [scanType, rawInventory, crew, addBucket, orchard?.id, rowOf, selectedBinId, setBinStatus, setGlobalState, confirmSaved, t, dayClosed, dayClosedOn]
+    [scanType, rawInventory, crew, addBuckets, orchard?.id, rowOf, selectedBinId, setBinStatus, setGlobalState, confirmSaved, t, dayClosed, dayClosedOn]
   );
 
 
