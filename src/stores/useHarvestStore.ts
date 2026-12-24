@@ -17,6 +17,8 @@ import { initCrypto } from '@/services/dbCrypto';
 
 // Domain modules
 import { safeStorage } from './safeStorage';
+import { writeOnlyChanges } from './persistStorage';
+import { flushLiveRecalculation } from './liveRecalculation';
 import {
   hydrateFromRecovery,
   hydrateFromDexie,
@@ -75,6 +77,8 @@ function registerCatchUpHandlers(get: StoreGetter, set: StoreSetter, load: Orcha
       // y al volver solo se recuperaba este: tras el primer bloqueo de
       // pantalla el móvil dejaba de recibir avisos y mensajes en vivo.
       logger.info('[Store] Tab hidden — pausing orchard realtime');
+      // Lo último que llegó en vivo, contado antes de cortar el canal
+      flushLiveRecalculation();
       supabase
         .getChannels()
         .filter(ch => ch.topic.includes(`harvest-live-${id}`))
@@ -161,7 +165,7 @@ export const useHarvestStore = create<HarvestStoreState>()(
     }),
     {
       name: 'harvest-pro-storage',
-      storage: createJSONStorage(() => safeStorage),
+      storage: writeOnlyChanges(createJSONStorage(() => safeStorage)),
       partialize: state => ({
         settings: state.settings,
         orchard: state.orchard,

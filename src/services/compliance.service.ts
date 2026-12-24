@@ -110,18 +110,19 @@ export function calculateNextBreakDue(
 
 /**
  * Check if a break is overdue
+ * @param now — quien revisa a mucha gente pasa la misma hora para todos
  */
 export function isBreakOverdue(
   lastBreakAt: Date | null,
   breakType: BreakType,
-  workStartTime: Date
+  workStartTime: Date,
+  // 🔧 L7: Use NZST time, not UTC — prevents 12-13h error in break checks
+  now: Date = new Date(nowNZST())
 ): {
   overdue: boolean;
   minutesOverdue: number;
   dueAt: Date;
 } {
-  // 🔧 L7: Use NZST time, not UTC — prevents 12-13h error in break checks
-  const now = new Date(nowNZST());
   const dueAt = calculateNextBreakDue(lastBreakAt, breakType, workStartTime);
   const overdue = now > dueAt;
   const minutesOverdue = overdue ? Math.floor((now.getTime() - dueAt.getTime()) / 60000) : 0;
@@ -258,9 +259,11 @@ export function checkPickerCompliance(input: {
   workStartTime: Date;
   /** Resultado del cálculo único (harvestMetrics/pay.ts dayPay); si se pasa, manda */
   pay?: { belowMinimum: boolean; pieceHourlyRate: number; minWageApplied: number; topUp: number };
+  /** La misma hora para todas las personas de un recálculo (por defecto, ahora) */
+  now?: Date;
 }): ComplianceStatus {
   // 🔧 L17: Use NZST, not UTC — violation timestamps must match NZST break checks
-  const now = new Date(nowNZST());
+  const now = input.now ?? new Date(nowNZST());
   const violations: ComplianceViolation[] = [];
 
   // Check wage compliance
@@ -285,7 +288,7 @@ export function checkPickerCompliance(input: {
   }
 
   // Check rest break compliance
-  const restBreakCheck = isBreakOverdue(input.lastRestBreakAt, 'rest', input.workStartTime);
+  const restBreakCheck = isBreakOverdue(input.lastRestBreakAt, 'rest', input.workStartTime, now);
   if (restBreakCheck.overdue) {
     violations.push({
       type: 'break_overdue',
@@ -297,7 +300,7 @@ export function checkPickerCompliance(input: {
   }
 
   // Check meal break compliance
-  const mealBreakCheck = isBreakOverdue(input.lastMealBreakAt, 'meal', input.workStartTime);
+  const mealBreakCheck = isBreakOverdue(input.lastMealBreakAt, 'meal', input.workStartTime, now);
   if (mealBreakCheck.overdue) {
     violations.push({
       type: 'break_overdue',
@@ -309,7 +312,7 @@ export function checkPickerCompliance(input: {
   }
 
   // Check hydration (lower severity, field work recommendation)
-  const hydrationCheck = isBreakOverdue(input.lastHydrationAt, 'hydration', input.workStartTime);
+  const hydrationCheck = isBreakOverdue(input.lastHydrationAt, 'hydration', input.workStartTime, now);
   if (hydrationCheck.overdue && hydrationCheck.minutesOverdue > 15) {
     violations.push({
       type: 'hydration_reminder',
