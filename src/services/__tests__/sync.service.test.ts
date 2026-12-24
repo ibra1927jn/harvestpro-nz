@@ -1,7 +1,7 @@
 // =============================================
 // SYNC SERVICE TESTS (Dexie/IndexedDB)
 // =============================================
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import 'fake-indexeddb/auto';
 import { syncService } from '../sync.service';
 import { db } from '../db';
@@ -39,6 +39,11 @@ describe('Sync Service (Dexie)', () => {
     // QUEUE OPERATIONS
     // =============================================
     describe('addToQueue', () => {
+        // Aquí se mira lo que se guarda. Con red cada alta lanza además un envío, y
+        // el que fuera más rápido que el test sacaba elementos antes de contarlos
+        beforeEach(() => { vi.spyOn(syncService, 'processQueue').mockResolvedValue(undefined); });
+        afterEach(() => { vi.restoreAllMocks(); });
+
         it('should add an item to the queue in IndexedDB', async () => {
             await syncService.addToQueue('SCAN', SCAN_PAYLOAD);
             expect(await syncService.getPendingCount()).toBe(1);
