@@ -22,7 +22,7 @@ import { useToast } from '@/hooks/useToast';
 import { selectTeamOf } from '@/services/harvestMetrics/roster';
 import { selectTeamRowAssignments } from '@/services/harvestMetrics/rowTeams';
 import { useOrchardLoad } from '@/hooks/useOrchardLoad';
-import { CouldNotLoad, isUnread, NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
+import { isUnread, NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
 
 const TARGET_BUCKETS_PER_ROW = 60;
 
@@ -48,7 +48,7 @@ const TasksView = () => {
     const teamLoad = useOrchardLoad('team');
     const rowsLoad = useOrchardLoad('rows');
     const blocksLoad = useOrchardLoad('blocks');
-    const noMap = blocksLoad.status === 'failed' && !orchardBlocks?.length;
+    const noMap = isUnread(blocksLoad.status) && !orchardBlocks?.length;
     // Las filas de mi equipo salen de las filas y de quién es mi equipo
     const listStatus = isUnread(teamLoad.status) && crew.length === 0 ? teamLoad.status : rowsLoad.status;
     const noRows = isUnread(listStatus) && teamAssignments.length === 0;
@@ -106,7 +106,7 @@ const TasksView = () => {
                 OrchardMapView trae pt-14 (hueco para la barra de modos del manager,
                 que aquí no existe): se compensa para no dejar un vacío bajo la cabecera. */}
             <ComponentErrorBoundary componentName="Tactical Map">
-                {noMap ? <CouldNotLoad onRetry={blocksLoad.retry} /> : (
+                {noMap ? <NotReadYet status={blocksLoad.status} onRetry={blocksLoad.retry} /> : (
                 <div className="-mt-10">
                 <OrchardMapView
                     crew={crew}
@@ -177,7 +177,7 @@ const TasksView = () => {
                                                 </div>
                                             </div>
                                             <div className="flex flex-col items-end">
-                                                <span className="text-xs font-bold text-text-main">{teamLoad.status === 'failed' ? '—' : `${Math.round(progress)}%`}</span>
+                                                <span className="text-xs font-bold text-text-main">{isUnread(teamLoad.status) ? '—' : `${Math.round(progress)}%`}</span>
                                             </div>
                                         </div>
                                         <div className="w-full bg-background-light rounded-full h-2.5 overflow-hidden">

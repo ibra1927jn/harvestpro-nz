@@ -45,10 +45,10 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
     const currentAvg = totalCrew > 0 ? (teamBuckets / totalCrew) : 0;
     const progressPercent = Math.min((currentAvg / dailyGoalPerPicker) * 100, 100);
 
-    // Sin leer no hay cifras: «—», no 0 (la cuadrilla guardada en el móvil no trae las cubetas de hoy)
+    // Sin leer (o leyéndose aún) no hay cifras: «—», no 0 ni las que dejó guardadas otro día la cuadrilla del móvil
     const { status, retry } = useOrchardLoad('team');
-    const unread = isUnread(status) && crew.length === 0;
-    const noFigures = unread || status === 'failed';
+    const noFigures = isUnread(status);
+    const unread = noFigures && crew.length === 0;
 
     const cards = [
         { label: t('tl.home.buckets'), value: noFigures ? '—' : teamBuckets, icon: 'shopping_basket', color: 'primary' },

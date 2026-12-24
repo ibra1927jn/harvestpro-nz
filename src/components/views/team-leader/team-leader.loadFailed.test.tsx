@@ -66,6 +66,16 @@ describe('Home', () => {
         expect(screen.queryByText(/Pace is/)).toBeNull();
     });
 
+    it('opening the app with a slow signal: the crew of the phone, but no figures of today yet', () => {
+        show(<HomeView />, {}, { crew: [{ ...ana, total_buckets_today: 340 }] });
+        expect(screen.getByText('Ana Rua')).toBeInTheDocument();
+        // Pueden ser las de ayer: aún no se ha leído nada de hoy
+        expect(screen.queryAllByText('340')).toHaveLength(0);
+        expect(screen.queryByText('$0')).toBeNull();
+        expect(screen.queryByText(/Pace is/)).toBeNull();
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     it('a later failure keeps the figures, as the last ones loaded', () => {
         show(<HomeView />, { team: 'stale' }, { crew: [{ ...ana, total_buckets_today: 12 }] });
         expect(screen.getByTestId('saved-copy')).toBeInTheDocument();
@@ -102,6 +112,13 @@ describe('Team', () => {
         expect(screen.getByTestId('team-buckets-p1')).toHaveTextContent('—');
     });
 
+    it('still loading: no buckets of today yet for the people kept on the phone', () => {
+        show(<TeamView />, {}, { crew: [{ ...ana, total_buckets_today: 340 }] });
+        expect(screen.getByTestId('team-buckets-p1')).toHaveTextContent('—');
+        // Los fichajes guardados pueden ser de ayer: tampoco se sabe cuántos están trabajando
+        expect(screen.getAllByText('—')).toHaveLength(2);
+    });
+
     it('read and empty: says there is nobody', () => {
         show(<TeamView />, { team: 'ok' });
         expect(screen.queryByTestId('could-not-load')).toBeNull();
@@ -128,6 +145,16 @@ describe('Rows', () => {
         expect(screen.getByTestId('orchard-map')).toBeInTheDocument();
         expect(screen.getAllByTestId('saved-copy')).toHaveLength(1);
         expect(screen.queryByTestId('could-not-load')).toBeNull();
+    });
+
+    it('still loading with the rows of the phone: no map of 0 blocks and no progress of 0 % yet', () => {
+        show(<TasksView />, {}, {
+            crew: [ana],
+            rowAssignments: [{ id: 'a1', row_number: 3, side: 'north', assigned_pickers: ['p1'], completion_percentage: 0, team_leader_id: 'tl1' }],
+        });
+        expect(screen.queryByTestId('orchard-map')).toBeNull();
+        expect(screen.queryByText('0%')).toBeNull();
+        expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('read and empty: no rows assigned', () => {

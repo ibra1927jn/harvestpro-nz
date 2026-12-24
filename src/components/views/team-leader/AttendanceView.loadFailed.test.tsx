@@ -58,4 +58,11 @@ describe('AttendanceView when it could not be read', () => {
         render(<AttendanceView />);
         expect(screen.getByTestId('my-leave-requests')).toHaveTextContent('Could not load this');
     });
+
+    it('my leave requests: the ones already read stay, with the calm notice', () => {
+        leave.value = { items: [{ kind: 'server', leave: { id: 'l1', picker_id: 'p1', leave_type: 'sick', start_date: '2026-10-12', end_date: '2026-10-12', status: 'approved' } }], failed: true, refetch: vi.fn() };
+        render(<AttendanceView />);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.getByTestId('my-leave-requests')).toHaveTextContent('Showing the last data loaded');
+    });
 });

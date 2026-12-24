@@ -7,7 +7,7 @@ import React from 'react';
 import type { MyLeaveRequest } from '@/hooks/useLeave';
 import { formatNZDate } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
-import { CouldNotLoad } from '@/components/common/LoadState';
+import { CouldNotLoad, SavedCopyNotice } from '@/components/common/LoadState';
 
 const STATUS_STYLE: Record<string, { cls: string; icon: string; key: string }> = {
     queued: { cls: 'bg-slate-100 text-slate-600', icon: 'cloud_off', key: 'comms.leave_status_queued' },
@@ -26,7 +26,7 @@ export const MyLeaveRequests: React.FC<{ items: MyLeaveRequest[]; names: Map<str
                 <span aria-hidden="true" className="material-symbols-outlined text-blue-600">event_busy</span>
                 {t('comms.my_leave_title')}
             </h2>
-            {failed && <CouldNotLoad onRetry={onRetry} />}
+            {failed && (items.some(i => i.kind === 'server') ? <SavedCopyNotice onRetry={onRetry} /> : <CouldNotLoad onRetry={onRetry} />)}
             <ul className="divide-y divide-slate-100">
                 {items.map(item => {
                     const l = item.leave;

@@ -80,7 +80,7 @@ const TeamView = () => {
                     </div>
                     <div className="flex flex-col items-center justify-center p-3 rounded-2xl bg-white/80 backdrop-blur-md border border-white/60 shadow-[0_4px_12px_rgb(0,0,0,0.03)]">
                         <span className="text-[10px] text-slate-400 uppercase tracking-widest font-bold">{t('common.active')}</span>
-                        <span className="text-emerald-600 text-xl font-black font-mono tracking-tight">{n(activeCrew)}</span>
+                        <span className="text-emerald-600 text-xl font-black font-mono tracking-tight">{status === 'loading' ? '—' : n(activeCrew)}</span>
                     </div>
                     <div className="flex flex-col items-center justify-center p-3 rounded-2xl bg-amber-50/60 backdrop-blur-md border border-amber-200/40 shadow-[0_4px_12px_rgb(245,158,11,0.04)]">
                         <span className="text-[10px] text-amber-600/80 uppercase tracking-widest font-bold">{t('tl.team.pending')}</span>
@@ -146,7 +146,7 @@ const TeamView = () => {
                                 </button>
                                 <div className="text-right flex flex-col items-end gap-1.5">
                                     <div>
-                                        <span data-testid={`team-buckets-${picker.id}`} className="block text-2xl font-black text-slate-800 leading-none tracking-tight">{status === 'failed' ? '—' : picker.total_buckets_today || 0}</span>
+                                        <span data-testid={`team-buckets-${picker.id}`} className="block text-2xl font-black text-slate-800 leading-none tracking-tight">{isUnread(status) ? '—' : picker.total_buckets_today || 0}</span>
                                         <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-0.5 block">{t('tl.home.buckets')}</span>
                                     </div>
                                 </div>
