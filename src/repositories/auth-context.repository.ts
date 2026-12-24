@@ -43,6 +43,16 @@ async function cacheProfile(userId: string, profile: ProfileRow): Promise<void> 
   }
 }
 
+/** Cambia algo de la copia sin hacerla pasar por recién leída (cached_at) */
+async function updateSavedProfile(userId: string, changes: ProfileRow): Promise<void> {
+  const cached = await readSavedProfile(userId);
+  if (!cached) return;
+  const profile = { ...cached.profile, ...changes };
+  await db.auth_cache
+    .put({ ...cached, profile, orchard_id: (profile.orchard_id as string | null) ?? null })
+    .catch(e => logger.warn('[AuthRepo] Could not update the profile saved on this device:', e));
+}
+
 export const authContextRepository = {
   /** Copia del perfil guardada en el móvil, si tiene menos de 7 días. No usa la red. */
   async getCachedProfile(userId: string): Promise<ProfileRow | null> {
@@ -68,11 +78,7 @@ export const authContextRepository = {
 
   /** Acaba de aceptar el aviso de privacidad: que la copia del móvil también lo sepa */
   async rememberConsent(userId: string, at: string): Promise<void> {
-    const cached = await readSavedProfile(userId);
-    if (!cached) return;
-    await db.auth_cache
-      .put({ ...cached, profile: { ...cached.profile, privacy_consent_at: at } })
-      .catch(e => logger.warn('[AuthRepo] Could not update the profile saved on this device:', e));
+    await updateSavedProfile(userId, { privacy_consent_at: at });
   },
 
   /** Get user profile by ID with retry on 504/502/PGRST003.
@@ -177,6 +183,8 @@ export const authContextRepository = {
   async assignOrchard(userId: string, orchardId: string) {
     const { error } = await supabase.from('users').update({ orchard_id: orchardId }).eq('id', userId);
     if (error) throw error;
+    // Si la señal se va al recargar se abre con la copia: volvía al huerto anterior
+    await updateSavedProfile(userId, { orchard_id: orchardId });
   },
 
   /** ¿Vale este enlace de invitación? El email solo llega si aún sirve; null = token desconocido */

@@ -52,6 +52,9 @@ import { AuthModals } from './auth/AuthModals';
 /** Cerrar sesión, ceder el móvil, contraseña olvidada: nada de esto hace falta al arrancar */
 const authActions = () => import('./auth/authActions');
 
+/** Con el perfil ya leído, cuánto se espera a la lista de huertos */
+const ORCHARDS_PATIENCE_MS = 2000;
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -121,10 +124,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         : authContextRepository.getAllOrchards().catch(() => []);
       const { stateUpdate, result, fromCache } = await loadUserProfile(userId, { fromDevice });
       // Si el perfil no tenía huerto se acaba de autoasignar: la lista puede haber cambiado (RLS)
-      const allOrchards = result.userData?.orchard_id || fromCache
-        ? await orchardsPromise
-        : await authContextRepository.getAllOrchards();
+      const needed = result.userData?.orchard_id || fromCache
+        ? orchardsPromise
+        : authContextRepository.getAllOrchards();
+      // Conexión colgada: la lista no retiene la entrada (eran hasta 30 s); se pone cuando llegue
+      const inTime = await Promise.race([
+        needed,
+        new Promise<null>(resolve => setTimeout(() => resolve(null), fromCache ? 0 : ORCHARDS_PATIENCE_MS)),
+      ]);
       if (!isCurrent()) return result;
+      if (!inTime) void needed.then(late => setState(prev =>
+        prev.appUser?.id === userId && prev.availableOrchards.length === 0
+          ? { ...prev, availableOrchards: late, orchardName: orchardNameFor(late, prev.orchardId) }
+          : prev
+      )).catch(() => undefined);
+      const allOrchards = inTime ?? [];
       updateAuthState({
         ...stateUpdate,
         availableOrchards: allOrchards,

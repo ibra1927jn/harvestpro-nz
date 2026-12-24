@@ -225,4 +225,19 @@ describe('changing orchard from the header', () => {
     await auth.switchOrchard(O2);
     expect(window.location.reload).toHaveBeenCalledTimes(1);
   });
+
+  it('the signal goes just after changing: the app opens in the new orchard, not back in the old one', async () => {
+    ana.role = 'manager';
+    await openApp();
+    await waitFor(() => expect(auth.availableOrchards).toHaveLength(2), { timeout: 5000 });
+    await auth.switchOrchard(O2);
+    cleanup();
+    closeApp();
+    setSignal(backend, false);
+    const { AuthProvider, useAuth } = await import('@/context/AuthContext');
+    const Again = () => { auth = useAuth(); return null; };
+    render(<AuthProvider><Again /></AuthProvider>);
+    await waitFor(() => expect(auth.isAuthenticated).toBe(true), { timeout: 9000 });
+    expect(auth.orchardId).toBe(O2);
+  }, 15000);
 });

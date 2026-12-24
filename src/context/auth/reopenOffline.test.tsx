@@ -115,6 +115,29 @@ describe('reopening the app with an expired token', () => {
     expect(auth.currentRole).toBe('runner');
   });
 
+  it('the same with a token that is still good: the list of orchards does not hold the app back', async () => {
+    await profileOnPhone(runner);
+    storeSession(runner, 'aal1', 3000);
+    backend.hang = true;
+    await openApp();
+    await waitFor(() => expect(auth.isAuthenticated).toBe(true), { timeout: 9000 });
+    expect(auth.currentRole).toBe('runner');
+  }, 12000);
+
+  it('a list of orchards that arrives late is shown when it arrives', async () => {
+    storeSession(runner, 'aal1', 3000);
+    const quick = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/rest/v1/orchards')) await sleep(4000);
+      return quick(input, init);
+    }) as typeof fetch;
+    await openApp();
+    await waitFor(() => expect(auth.isAuthenticated).toBe(true), { timeout: 3500 });
+    expect(auth.orchardName).toBe('');
+    await waitFor(() => expect(auth.orchardName).toBe('Orchard 1'), { timeout: 4000 });
+    globalThis.fetch = quick;
+  }, 10000);
+
   it('a copy older than 7 days does not open the app, and the signal lets the person in', async () => {
     await profileOnPhone(runner, Date.now() - 8 * DAY);
     storeSession(runner, 'aal1', -600);
