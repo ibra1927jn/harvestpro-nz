@@ -132,7 +132,7 @@ export default function InspectTab({
     const [searchQuery, setSearchQuery] = React.useState('');
     const [turboMode, setTurboMode] = React.useState(false);
     const [showAll, setShowAll] = React.useState(false);
-    const { capturePhoto, photoBlob, photoPreview, isCapturing, clearPhoto } = usePhotoCapture();
+    const { capturePhoto, photoBlob, photoPreview, photoError, isCapturing, clearPhoto } = usePhotoCapture();
 
     // Lista: solo pickers, fichados primero, por fila; con la marca de «ya inspeccionado hoy»
     const inspectedIds = useMemo(() => new Set(inspections.map(i => i.picker_id)), [inspections]);
@@ -185,15 +185,16 @@ export default function InspectTab({
     const prevPickerId = useRef<string | null>(null);
     const selectedId = selectedPicker?.id ?? null;
     useEffect(() => {
-        // Lo marcado era de otra persona: no se arrastra al siguiente picker
+        // Lo marcado (y su foto) era de otra persona: no se arrastra al siguiente picker
         if (selectedId && prevPickerId.current && prevPickerId.current !== selectedId) {
+            clearPhoto();
             setCriteria({});
             setInformed(null);
             setComfortable(null);
             setWellbeingNotes('');
         }
         if (selectedId) prevPickerId.current = selectedId;
-    }, [selectedId]);
+    }, [selectedId, clearPhoto]);
 
     // Segundo toque en el mismo estado lo desmarca
     const setCriterion = (key: QcCriterionKey, state: QcCriterionState) =>
@@ -493,6 +494,7 @@ export default function InspectTab({
                         </span>
                         {isCapturing ? t('qc.processing') : t('qc.attach_photo')}
                     </button>
+                    {photoError && <p role="alert" className="text-sm font-bold text-red-700">{t('qc.photo_unreadable')}</p>}
                     {photoPreview && (
                         <div className="relative inline-block mt-2">
                             <img

@@ -24,6 +24,7 @@ const qc: TranslationDict = {
     'qc.processing': 'Traitement…',
     'qc.attach_photo': 'Joindre une photo',
     'qc.photo_alt': 'Photo d’inspection qualité',
+    'qc.photo_unreadable': 'Impossible de lire cette photo. Reprenez-la.',
     'qc.remove_photo': 'Supprimer la photo',
     'qc.today_distribution': 'Répartition du jour',
     'qc.recent_n': 'Inspections récentes ({n})',

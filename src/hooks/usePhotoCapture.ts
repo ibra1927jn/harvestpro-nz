@@ -22,7 +22,9 @@ interface UsePhotoCaptureReturn {
     photoPreview: string | null;
     /** True while compressing */
     isCapturing: boolean;
-    /** Clear the current photo */
+    /** The last photo chosen could not be read (damaged, or a format this browser does not open) */
+    photoError: boolean;
+    /** Clear the current photo (and the error) */
     clearPhoto: () => void;
 }
 
@@ -32,15 +34,17 @@ export function usePhotoCapture(options?: UsePhotoCaptureOptions): UsePhotoCaptu
     const [photoBlob, setPhotoBlob] = useState<Blob | null>(null);
     const [photoPreview, setPhotoPreview] = useState<string | null>(null);
     const [isCapturing, setIsCapturing] = useState(false);
+    const [photoError, setPhotoError] = useState(false);
+    const previewRef = useRef<string | null>(null);
     const inputRef = useRef<HTMLInputElement | null>(null);
 
     const clearPhoto = useCallback(() => {
-        if (photoPreview) {
-            URL.revokeObjectURL(photoPreview);
-        }
+        if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+        previewRef.current = null;
         setPhotoBlob(null);
         setPhotoPreview(null);
-    }, [photoPreview]);
+        setPhotoError(false);
+    }, []);
 
     const compressImage = useCallback((file: File): Promise<Blob> => {
         return new Promise((resolve, reject) => {
@@ -100,21 +104,19 @@ export function usePhotoCapture(options?: UsePhotoCaptureOptions): UsePhotoCaptu
         setIsCapturing(true);
         try {
             const compressed = await compressImage(file);
-            // Revoke old preview
-            if (photoPreview) {
-                URL.revokeObjectURL(photoPreview);
-            }
-            const preview = URL.createObjectURL(compressed);
+            clearPhoto(); // revokes the old preview
+            previewRef.current = URL.createObjectURL(compressed);
             setPhotoBlob(compressed);
-            setPhotoPreview(preview);
+            setPhotoPreview(previewRef.current);
         } catch (err) {
+            setPhotoError(true);
             logger.error('[usePhotoCapture] Compression failed:', err);
         } finally {
             setIsCapturing(false);
             // Reset input so same file can be re-selected
             input.value = '';
         }
-    }, [compressImage, photoPreview]);
+    }, [compressImage, clearPhoto]);
 
     const capturePhoto = useCallback(() => {
         // Create a hidden input each time (avoids stale refs)
@@ -135,5 +137,5 @@ export function usePhotoCapture(options?: UsePhotoCaptureOptions): UsePhotoCaptu
         input.click();
     }, [handleFileChange]);
 
-    return { capturePhoto, photoBlob, photoPreview, isCapturing, clearPhoto };
+    return { capturePhoto, photoBlob, photoPreview, photoError, isCapturing, clearPhoto };
 }
