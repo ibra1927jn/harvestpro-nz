@@ -8,7 +8,7 @@
  * - Delete con confirmation (soft-delete + storage cleanup)
  * - Download via signed URL (5 min expiry)
  */
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
     hrDocumentsRepository,
@@ -20,6 +20,7 @@ import { useHarvestStore } from '@/stores/useHarvestStore';
 import { logger } from '@/utils/logger';
 import { userRepository2, type StaffMember } from '@/repositories/user.repository';
 import { useAuth } from '@/context/AuthContext';
+import FilterBar from '@/components/ui/FilterBar';
 import { docTypeLabel } from './docTypeLabel';
 import { useTranslation } from '@/i18n';
 
@@ -36,6 +37,12 @@ function formatBytes(bytes: number | null): string {
     return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+/** Documentos que se pintan de una vez (con 300 personas hay más de 1000) */
+const PAGE_SIZE = 50;
+
+/** Para buscar sin tildes ni macrones: «Pérez» = «perez», «Māhina» = «mahina» */
+const searchable = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 const DocumentsTab: React.FC = () => {
     const { t } = useTranslation();
     const orchardId = useHarvestStore(s => s.orchard?.id);
@@ -45,8 +52,21 @@ const DocumentsTab: React.FC = () => {
     const [err, setErr] = useState<string | null>(null);
     // Plantilla de la empresa: a quién pertenece cada documento
     const [staff, setStaff] = useState<StaffMember[]>([]);
-    const nameOf = (d: HRDocumentRow) =>
-        staff.find(s => s.id === (d.picker_id || d.user_id))?.full_name ?? '—';
+    const nameById = useMemo(() => new Map(staff.map(s => [s.id, s.full_name])), [staff]);
+    const nameOf = useCallback(
+        (d: HRDocumentRow) => nameById.get(d.picker_id || d.user_id || '') ?? '—',
+        [nameById]
+    );
+    const [search, setSearch] = useState('');
+    const [shown, setShown] = useState(PAGE_SIZE);
+    const matching = useMemo(() => {
+        const words = searchable(search).split(/\s+/).filter(Boolean);
+        if (words.length === 0) return docs;
+        return docs.filter(d => {
+            const text = searchable(`${nameOf(d)} ${d.title}`);
+            return words.every(w => text.includes(w));
+        });
+    }, [docs, search, nameOf]);
 
     const reload = useCallback(async () => {
         if (!orchardId) return;
@@ -139,8 +159,24 @@ const DocumentsTab: React.FC = () => {
             )}
 
             {!loading && docs.length > 0 && (
+                <FilterBar
+                    searchValue={search}
+                    onSearchChange={value => { setSearch(value); setShown(PAGE_SIZE); }}
+                    searchPlaceholder={t('hr.docs.search')}
+                    filters={[]}
+                    activeFilters={{}}
+                    onFilterChange={() => undefined}
+                    onClearAll={() => { setSearch(''); setShown(PAGE_SIZE); }}
+                />
+            )}
+
+            {!loading && docs.length > 0 && matching.length === 0 && (
+                <p className="text-sm text-text-secondary text-center py-6">{t('hr.docs.no_match')}</p>
+            )}
+
+            {!loading && matching.length > 0 && (
                 <div data-testid="hr-docs-list" className="space-y-2">
-                    {docs.map(doc => {
+                    {matching.slice(0, shown).map(doc => {
                         const days = daysUntil(doc.expires_at);
                         const expBadge =
                             days === null ? null :
@@ -180,6 +216,16 @@ const DocumentsTab: React.FC = () => {
                             </div>
                         );
                     })}
+                    {matching.length > shown && (
+                        <button
+                            type="button"
+                            data-testid="hr-docs-more"
+                            onClick={() => setShown(n => n + PAGE_SIZE)}
+                            className="w-full py-3 rounded-xl border border-border-light bg-white text-sm font-bold text-indigo-600 hover:bg-indigo-50"
+                        >
+                            {t('hr.docs.show_more', { shown, total: matching.length })}
+                        </button>
+                    )}
                 </div>
             )}
 

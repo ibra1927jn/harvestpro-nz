@@ -2,6 +2,7 @@
  * Bin Repository — Domain queries for bins table
  */
 import { supabase } from '@/services/supabase';
+import { fetchAllRows } from '@/utils/fetchAllRows';
 
 export const binRepository = {
     /**
@@ -10,13 +11,16 @@ export const binRepository = {
      * cada desbloqueo del móvil (prueba de carga 2026-10-21).
      */
     async getByOrchard(orchardId: string) {
-        const { data, error } = await supabase
-            .from('bins')
-            .select('id, bin_code, status, variety, filled_at, deleted_at')
-            .eq('orchard_id', orchardId)
-            .is('deleted_at', null);
-        if (error) throw error;
-        return data || [];
+        // Todos, por páginas: un bin que no llegaba al móvil se registraba otra vez al escanearlo
+        return fetchAllRows((from, to) =>
+            supabase
+                .from('bins')
+                .select('id, bin_code, status, variety, filled_at, deleted_at')
+                .eq('orchard_id', orchardId)
+                .is('deleted_at', null)
+                .order('id')
+                .range(from, to)
+        );
     },
 
     /** Alta de un bin (los runners pueden darlos de alta en su huerto) */

@@ -60,15 +60,18 @@ export const hrDocumentsRepository = {
     return (data || []) as HRDocumentRow[];
   },
 
-  /** Todos los documentos de la empresa, más nuevos primero */
+  /**
+   * Todos los documentos de la empresa, más nuevos primero. Por páginas: con 4 por
+   * persona pasa de 1000 filas y faltaban, sin avisar, los de la gente más antigua.
+   */
   async listAll(): Promise<HRDocumentRow[]> {
-    const { data, error } = await supabase
+    return fetchAllRows<HRDocumentRow>((from, to) => supabase
       .from('hr_documents')
       .select('*')
       .is('deleted_at', null)
-      .order('uploaded_at', { ascending: false });
-    if (error) throw error;
-    return (data || []) as HRDocumentRow[];
+      .order('uploaded_at', { ascending: false })
+      .order('id')
+      .range(from, to));
   },
 
   /** Docs for a specific picker (includes expired). */
@@ -194,15 +197,16 @@ export const hrDocumentsRepository = {
   async listExpiringCompany(daysAhead = 30): Promise<HRDocumentRow[]> {
     const cutoff = new Date(Date.now() + daysAhead * 86400000)
       .toLocaleDateString('en-CA', { timeZone: 'Pacific/Auckland' });
-    const { data, error } = await supabase
+    // Todas las páginas: los caducados de hace años van delante y taparían los próximos
+    return fetchAllRows<HRDocumentRow>((from, to) => supabase
       .from('hr_documents')
       .select('*')
       .is('deleted_at', null)
       .not('expires_at', 'is', null)
       .lte('expires_at', cutoff)
-      .order('expires_at', { ascending: true });
-    if (error) throw error;
-    return (data || []) as HRDocumentRow[];
+      .order('expires_at', { ascending: true })
+      .order('id')
+      .range(from, to));
   },
 
   /** Docs expiring in the next N days across an orchard. */

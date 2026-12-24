@@ -29,10 +29,12 @@ function requireRows(data: unknown[] | null, what: string): void {
 export const logisticsRepository = {
     /* ── Bins ── */
     async getBinStatuses(orchardId?: string) {
-        let query = supabase.from('bins').select('status').is('deleted_at', null);
-        if (orchardId) query = query.eq('orchard_id', orchardId);
-        const { data } = await query;
-        return data || [];
+        return fetchAllRows((from, to) => {
+            let query = supabase.from('bins').select('status').is('deleted_at', null);
+            if (orchardId) query = query.eq('orchard_id', orchardId);
+            return query.order('id').range(from, to);
+            // Si falla, como antes: solo este contador se queda a 0, no el resumen entero
+        }).catch(() => []);
     },
 
     /** Bins vivos del huerto (todos: por páginas, orden estable), los últimos primero */
