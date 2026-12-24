@@ -110,6 +110,19 @@ describe('InspectTab', () => {
     }));
   });
 
+  it('«not saved» shows next to the grade buttons the inspector has just touched, and comes into view', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const { rerender } = render(<InspectTab {...defaultProps} selectedPicker={crew[0]} />);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    rerender(<InspectTab {...defaultProps} selectedPicker={crew[0]} gradeError="NOT saved" />);
+    const alert = screen.getByText('NOT saved').closest('[role="alert"]') as HTMLElement;
+    const lastGrade = document.querySelector('[data-grade="reject"]') as HTMLElement;
+    // Debajo de los botones (no los mueve) y en su misma tarjeta
+    expect(lastGrade.parentElement!.nextElementSibling).toBe(alert);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+  });
+
   it('disables grades when submitting', () => {
     render(<InspectTab {...defaultProps} isSubmitting={true} selectedPicker={crew[0]} />);
     const gradeA = screen.getByRole('button', { name: 'Grade A (Good)' });

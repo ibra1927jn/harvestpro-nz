@@ -120,6 +120,9 @@ const TURBO_ADVANCE_MS = 300;
 /** El hook borra la nota guardada a los 3 s */
 const noop = () => undefined;
 
+/** Al aparecer, el aviso se trae a la vista si quedaba tapado */
+const showOnScreen = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: 'nearest' });
+
 export default function InspectTab({
     crew, inspections, distribution, selectedPicker, setSelectedPicker,
     notes, setNotes, isSubmitting, lastGrade, gradeError, onGrade, gradesUnread = false, onReload,
@@ -263,12 +266,6 @@ export default function InspectTab({
                     <span className={`inline-block h-6 w-6 transform rounded-full bg-white transition-transform duration-300 shadow-sm ${turboMode ? 'translate-x-7' : 'translate-x-1'}`} />
                 </button>
             </div>
-            {gradeError && (
-                <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-center gap-2">
-                    <span aria-hidden="true" className="material-symbols-outlined text-base text-red-600">error</span>
-                    <span className="text-sm text-red-800">{gradeError}</span>
-                </div>
-            )}
             {/* Inspección guardada: toast fijo arriba (la franja de antes quedaba fuera de vista al bajar a la nota) */}
             {lastGrade && (
                 <Toast
@@ -567,6 +564,17 @@ export default function InspectTab({
                             }
                         )}
                     </div>
+                    {/* «NO guardado» junto a la nota que se acaba de tocar, no arriba del todo */}
+                    {gradeError && (
+                        <div
+                            ref={showOnScreen}
+                            role="alert"
+                            className="mt-3 scroll-mb-28 bg-red-50 border border-red-200 rounded-lg p-3 flex items-center gap-2"
+                        >
+                            <span aria-hidden="true" className="material-symbols-outlined text-base text-red-600">error</span>
+                            <span className="text-sm font-bold text-red-800">{gradeError}</span>
+                        </div>
+                    )}
                 </div>
             </Card>
 
