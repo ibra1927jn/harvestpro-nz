@@ -123,8 +123,6 @@ const payroll: TranslationDict = {
     'pay.close.pending': 'Aún no se puede cerrar: estos turnos no tienen salida. Corrígelos primero en las planillas.',
     'pay.close.unreviewed': 'Aún no se puede cerrar: ninguna hora se paga sin revisar. Aprueba estos turnos en las planillas (antes corrige los rechazados y los de más de 14 h).',
     'pay.err.calc': 'No se pudo calcular la nómina de esta semana.',
-    'pay.err.close': 'No se pudo cerrar la semana.',
-    'pay.err.reopen': 'No se pudo reabrir la semana.',
     'pay.ts.open_shift_no_approve': 'Turno abierto (aún sin salida): se podrá aprobar cuando se cierre',
     'pay.ts.approve_all_skipped': '{count} sin aprobar (abiertos, o de más de 14 h sin corregir)',
     'pay.ts.reject_reason_label': 'Motivo del rechazo',

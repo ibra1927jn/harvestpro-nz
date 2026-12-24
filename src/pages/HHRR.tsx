@@ -8,6 +8,7 @@
  *   SummaryCard          — Reusable metric card
  *   hhrr/                — Tab view components (lazy-loaded)
  */
+import '@/i18n/office';
 import React, { useState, Suspense } from 'react';
 import ResponsiveLayout from '@/components/common/ResponsiveLayout';
 import SummaryCard from '@/components/ui/SummaryCard';

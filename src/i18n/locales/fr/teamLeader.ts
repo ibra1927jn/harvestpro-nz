@@ -26,8 +26,6 @@ const teamLeader: TranslationDict = {
     'tl.attendance.empty': 'Personne dans votre équipe.',
     'tl.attendance.sr_checked_in': 'Arrivée de {name} pointée.',
     'tl.attendance.sr_checked_out': 'Départ de {name} pointé.',
-    'tl.attendance.check_in_failed': 'Impossible de pointer l’arrivée',
-    'tl.attendance.check_out_failed': 'Impossible de pointer le départ',
     'tl.home.buckets': 'Seaux',
     'tl.home.pay_est': 'Paie est.',
     'tl.home.tons': 'Tonnes',
@@ -82,7 +80,6 @@ const teamLeader: TranslationDict = {
     'tl.attendance.break_done': 'Pause : {minutes} min',
     'tl.attendance.sr_break_started': 'Pause commencée pour {name}.',
     'tl.attendance.sr_break_ended': 'Pause terminée pour {name}.',
-    'tl.attendance.break_failed': 'Impossible d’enregistrer la pause',
     'tl.attendance.clock_ahead': 'L’horloge de ce téléphone avance de {n} min. Les heures sont corrigées avec celle du serveur, mais réglez l’heure du téléphone.',
     'tl.attendance.clock_behind': 'L’horloge de ce téléphone retarde de {n} min. Les heures sont corrigées avec celle du serveur, mais réglez l’heure du téléphone.',
 };

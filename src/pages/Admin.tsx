@@ -8,6 +8,7 @@
  *   SummaryCard            — Reusable metric card
  *   admin/                 — Tab content components (lazy-loaded)
  */
+import '@/i18n/office';
 import React, { useState, Suspense } from 'react';
 import DesktopLayout from '@/components/common/DesktopLayout';
 import SummaryCard from '@/components/ui/SummaryCard';

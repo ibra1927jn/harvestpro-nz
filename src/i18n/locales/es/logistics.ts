@@ -12,7 +12,6 @@ const logistics: TranslationDict = {
   // Gráfico de bins pendientes
   'logistics.backlog.title': 'Bins pendientes',
   'logistics.backlog.subtitle': 'Bins esperando recogida por hora',
-  'logistics.backlog.y_axis': 'Bins pendientes',
   'logistics.backlog.empty': 'Sin datos de pendiente aún',
   // Tarjeta SLA
   'logistics.sla.title': 'Tiempo Promedio de Recogida',

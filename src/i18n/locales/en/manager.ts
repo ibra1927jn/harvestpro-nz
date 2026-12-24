@@ -19,7 +19,6 @@ const manager: TranslationDict = {
     'mgr.view_profile_of': 'View {name}\'s profile',
     'mgr.unlink_orchard': 'Unlink from orchard',
     'mgr.unlink_confirm': 'Unlink {name} from the orchard?',
-    'mgr.avatar_of': '{name} avatar',
     'mgr.lead': 'Lead',
     'mgr.unlink': 'Unlink',
     'mgr.no_crew': 'No crew members assigned yet.',

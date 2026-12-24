@@ -1,9 +1,7 @@
 import type { TranslationDict } from '../../types';
 
 const shared: TranslationDict = {
-    'common.avatar': 'Avatar',
     'common.back': 'Back',
-    'common.go_back': 'Go back',
     'roles.admin': 'Admin',
     'roles.manager': 'Manager',
     'roles.team_leader': 'Team Leader',
@@ -13,9 +11,6 @@ const shared: TranslationDict = {
     'roles.payroll_admin': 'Payroll',
     'roles.logistics': 'Logistics',
     'roles.picker': 'Picker',
-    'common.edit': 'Edit',
-    'common.none': 'None',
-    'common.na': 'N/A',
     'common.unknown_error': 'Unknown error',
     'elsewhere.working_at': 'Working now at {orchard}',
     'rowHistory.title': 'Row history',
@@ -104,8 +99,6 @@ const shared: TranslationDict = {
     'errorBoundary.download': 'This part of the app could not be downloaded. Check the signal and try again.',
     'errorBoundary.report': 'Report issue',
     'toast.dismiss': 'Dismiss notification',
-    'sim.active': 'SIMULATION MODE ACTIVE',
-    'sim.desc': 'Test Data Only - Not Real Production Data',
     'orchards.switch': 'Switch orchard',
     'orchards.select': 'Select Orchard',
     'orchards.available': 'Available orchards',

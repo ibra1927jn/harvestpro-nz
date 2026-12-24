@@ -1,9 +1,7 @@
 import type { TranslationDict } from '../../types';
 
 const shared: TranslationDict = {
-    'common.avatar': 'Avatar',
     'common.back': 'Retour',
-    'common.go_back': 'Revenir',
     'roles.admin': 'Administrateur',
     'roles.manager': 'Responsable',
     'roles.team_leader': 'Chef d’équipe',
@@ -13,9 +11,6 @@ const shared: TranslationDict = {
     'roles.payroll_admin': 'Paie',
     'roles.logistics': 'Logistique',
     'roles.picker': 'Cueilleur',
-    'common.edit': 'Modifier',
-    'common.none': 'Aucun',
-    'common.na': 'N/D',
     'common.unknown_error': 'Erreur inconnue',
     'elsewhere.working_at': 'Travaille en ce moment à {orchard}',
     'rowHistory.title': 'Historique des rangs',
@@ -104,8 +99,6 @@ const shared: TranslationDict = {
     'errorBoundary.download': 'Cette partie de l’application n’a pas pu être téléchargée. Vérifiez le réseau et réessayez.',
     'errorBoundary.report': 'Signaler le problème',
     'toast.dismiss': 'Fermer la notification',
-    'sim.active': 'MODE SIMULATION ACTIF',
-    'sim.desc': 'Données de test uniquement — pas des données de production réelles',
     'orchards.switch': 'Changer de verger',
     'orchards.select': 'Choisir un verger',
     'orchards.available': 'Vergers disponibles',

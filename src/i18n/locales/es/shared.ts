@@ -1,9 +1,7 @@
 import type { TranslationDict } from '../../types';
 
 const shared: TranslationDict = {
-    'common.avatar': 'Avatar',
     'common.back': 'Atrás',
-    'common.go_back': 'Volver',
     'roles.admin': 'Administrador',
     'roles.manager': 'Encargado',
     'roles.team_leader': 'Jefe de equipo',
@@ -13,9 +11,6 @@ const shared: TranslationDict = {
     'roles.payroll_admin': 'Nóminas',
     'roles.logistics': 'Logística',
     'roles.picker': 'Recolector',
-    'common.edit': 'Editar',
-    'common.none': 'Ninguna',
-    'common.na': 'N/D',
     'common.unknown_error': 'Error desconocido',
     'elsewhere.working_at': 'Trabajando ahora en {orchard}',
     'rowHistory.title': 'Historial de hileras',
@@ -104,8 +99,6 @@ const shared: TranslationDict = {
     'errorBoundary.download': 'No se pudo descargar esta parte de la app. Comprueba la señal y vuelve a intentarlo.',
     'errorBoundary.report': 'Informar del problema',
     'toast.dismiss': 'Cerrar aviso',
-    'sim.active': 'MODO SIMULACIÓN ACTIVO',
-    'sim.desc': 'Solo datos de prueba - no son datos reales',
     'orchards.switch': 'Cambiar de huerto',
     'orchards.select': 'Elegir huerto',
     'orchards.available': 'Huertos disponibles',

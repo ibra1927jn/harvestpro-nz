@@ -12,7 +12,6 @@ const logistics: TranslationDict = {
   // Backlog chart
   'logistics.backlog.title': 'Bin Backlog',
   'logistics.backlog.subtitle': 'Bins waiting for pickup by hour',
-  'logistics.backlog.y_axis': 'Pending bins',
   'logistics.backlog.empty': 'No backlog data yet',
   // SLA card
   'logistics.sla.title': 'Avg Pickup Time',

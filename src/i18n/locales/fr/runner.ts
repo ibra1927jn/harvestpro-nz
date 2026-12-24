@@ -26,7 +26,6 @@ const runner: TranslationDict = {
     'runner.request_refill': 'Demander un réassort',
     'runner.scan_bin': 'Scanner un bin',
     'runner.scan_sticker': 'Scanner l’étiquette',
-    'runner.crew.title': 'Équipe du verger',
     'runner.crew.live_ops': 'En direct',
     'runner.warehouse.title': 'Stock de l’entrepôt',
     'runner.warehouse.subtitle': 'Gestion du stock',

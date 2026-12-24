@@ -26,8 +26,6 @@ const teamLeader: TranslationDict = {
     'tl.attendance.empty': 'No hay nadie en tu cuadrilla.',
     'tl.attendance.sr_checked_in': '{name} ha fichado la entrada.',
     'tl.attendance.sr_checked_out': '{name} ha fichado la salida.',
-    'tl.attendance.check_in_failed': 'No se pudo fichar la entrada',
-    'tl.attendance.check_out_failed': 'No se pudo fichar la salida',
     'tl.home.buckets': 'Cubetas',
     'tl.home.pay_est': 'Pago est.',
     'tl.home.tons': 'Toneladas',
@@ -82,7 +80,6 @@ const teamLeader: TranslationDict = {
     'tl.attendance.break_done': 'Descanso: {minutes} min',
     'tl.attendance.sr_break_started': 'Descanso empezado para {name}.',
     'tl.attendance.sr_break_ended': 'Descanso terminado para {name}.',
-    'tl.attendance.break_failed': 'No se pudo guardar el descanso',
     'tl.attendance.clock_ahead': 'El reloj de este móvil va {n} min adelantado. Las horas se corrigen con la del servidor, pero pon bien la hora del móvil.',
     'tl.attendance.clock_behind': 'El reloj de este móvil va {n} min atrasado. Las horas se corrigen con la del servidor, pero pon bien la hora del móvil.',
 };

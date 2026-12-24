@@ -23,7 +23,6 @@ const chat: TranslationDict = {
     'chat.type_message': 'Écrivez un message…',
     'chat.sending': 'Envoi du message',
     'chat.send': 'Envoyer le message',
-    'chat.stop_recording': 'Arrêter l’enregistrement',
     'chat.record_voice': 'Enregistrer un message vocal',
     'chat.open_failed': 'Impossible d\'ouvrir la discussion. Réessayez avec du réseau.',
     'chat.group_not_created': 'Groupe non créé : {error}',

@@ -123,8 +123,6 @@ const payroll: TranslationDict = {
     'pay.close.pending': 'Can\'t close yet: these shifts have no check-out. Fix them in the timesheets first.',
     'pay.close.unreviewed': 'Can\'t close yet: no hour is paid without review. Approve these shifts in Timesheets (fix the rejected ones and the ones over 14 h first).',
     'pay.err.calc': 'Couldn\'t calculate this week\'s payroll.',
-    'pay.err.close': 'Couldn\'t close the week.',
-    'pay.err.reopen': 'Couldn\'t reopen the week.',
     'pay.ts.open_shift_no_approve': 'Open shift (no check-out yet): it can be approved once it is closed',
     'pay.ts.approve_all_skipped': '{count} skipped (open, or over 14 h and not corrected)',
     'pay.ts.reject_reason_label': 'Reason for rejection',

@@ -5,6 +5,7 @@
  * pestañas y el cuerpo es `LogisticsWorkspace`, el mismo que ve el manager en
  * su pestaña Logística (una sola pantalla para toda la logística).
  */
+import '@/i18n/office';
 import React, { useState, useCallback } from 'react';
 import ResponsiveLayout from '@/components/common/ResponsiveLayout';
 import LogisticsWorkspace, { isLogisticsTabId, type LogisticsTabId } from '@/components/views/logistics/LogisticsWorkspace';

@@ -7,6 +7,7 @@
  * Business logic extracted to useManagerActions hook.
  * Modals extracted to components/manager/modals/
  */
+import '@/i18n/office';
 import React, { useState, Suspense, useEffect } from 'react';
 import { Tab, Picker } from '@/types';
 import BottomNav from '@/components/common/BottomNav';

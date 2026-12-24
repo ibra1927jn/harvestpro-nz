@@ -1,12 +1,12 @@
 {
-  "comment": "Límites ~12% por encima de lo medido el 2026-10-13 (scripts/perf-budget.mjs, npm run perf:budget tras vite build). Si un cambio los supera, justificarlo o recortar. 2026-12-24: /runner 297 → 301 y precache 2560 → 2610 KB por la vuelta 4 de la revisión (escaneo guardado al leerlo, avisos de fila y de lo que cambió otra persona, diálogos al alcance en pantallas de 360 px).",
+  "comment": "Límites ~12% por encima de lo medido el 2026-10-13 (scripts/perf-budget.mjs, npm run perf:budget tras vite build). Si un cambio los supera, justificarlo o recortar. 2026-12-24: /runner 297 → 301 y precache 2560 → 2610 KB por la vuelta 4 de la revisión (escaneo guardado al leerlo, avisos de fila y de lo que cambió otra persona, diálogos al alcance en pantallas de 360 px). Después, /login 285 → 272 y /runner 301 → 293: los textos que solo usa la oficina ya no van en el arranque (src/i18n/office.ts; medido 264.3 y 285.6).",
   "routes": {
     "/login": {
-      "maxJsGzipKB": 285,
+      "maxJsGzipKB": 272,
       "maxCssGzipKB": 29
     },
     "/runner": {
-      "maxJsGzipKB": 301,
+      "maxJsGzipKB": 293,
       "maxCssGzipKB": 29
     }
   },

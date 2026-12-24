@@ -12,7 +12,6 @@ const logistics: TranslationDict = {
   // Backlog chart
   'logistics.backlog.title': 'Bins en attente',
   'logistics.backlog.subtitle': 'Bins en attente de ramassage, par heure',
-  'logistics.backlog.y_axis': 'Bins en attente',
   'logistics.backlog.empty': 'Pas encore de données d’attente',
   // SLA card
   'logistics.sla.title': 'Délai moyen de ramassage',

@@ -7,6 +7,7 @@
  * Step 4: Success / first login
  */
 
+import '@/i18n/office';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { onboardingService, type OnboardingData } from '@/services/onboarding.service';

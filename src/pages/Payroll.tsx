@@ -8,6 +8,7 @@
  *     └── PayrollTabs.tsx    — SummaryCard, PayrollDashboard, TimesheetsTab, WageCalculatorTab, ExportTab
  *   payroll/ExportHistoryTab — (existing) Export history component
  */
+import '@/i18n/office';
 import React, { useState } from 'react';
 import ResponsiveLayout from '@/components/common/ResponsiveLayout';
 import type { NavItem } from '@/components/common/DesktopLayout';

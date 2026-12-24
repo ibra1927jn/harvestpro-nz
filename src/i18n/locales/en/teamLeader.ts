@@ -26,8 +26,6 @@ const teamLeader: TranslationDict = {
     'tl.attendance.empty': 'No crew found in your roster.',
     'tl.attendance.sr_checked_in': '{name} checked in.',
     'tl.attendance.sr_checked_out': '{name} checked out.',
-    'tl.attendance.check_in_failed': 'Failed to check in',
-    'tl.attendance.check_out_failed': 'Failed to check out',
     'tl.home.buckets': 'Buckets',
     'tl.home.pay_est': 'Pay Est.',
     'tl.home.tons': 'Tons',
@@ -82,7 +80,6 @@ const teamLeader: TranslationDict = {
     'tl.attendance.break_done': 'Break: {minutes} min',
     'tl.attendance.sr_break_started': 'Break started for {name}.',
     'tl.attendance.sr_break_ended': 'Break ended for {name}.',
-    'tl.attendance.break_failed': 'Could not save the break',
     'tl.attendance.clock_ahead': 'This phone’s clock is {n} min ahead. Times are corrected with the server time, but please set the phone clock right.',
     'tl.attendance.clock_behind': 'This phone’s clock is {n} min behind. Times are corrected with the server time, but please set the phone clock right.',
 };
