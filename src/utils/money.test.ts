@@ -4,54 +4,24 @@
  * Verifica que los inputs monetarios siempre usen '.' sin importar el locale.
  */
 import { describe, it, expect } from 'vitest';
-import { normalizeMoney, parseMoney, formatMoneyInput } from './money';
-
-describe('normalizeMoney', () => {
-    it('replaces comma with dot', () => {
-        expect(normalizeMoney('6,5')).toBe('6.5');
-    });
-
-    it('passes through dot unchanged', () => {
-        expect(normalizeMoney('6.5')).toBe('6.5');
-    });
-
-    it('strips non-numeric characters except dot and minus', () => {
-        expect(normalizeMoney('$6.50')).toBe('6.50');
-    });
-
-    it('handles empty string', () => {
-        expect(normalizeMoney('')).toBe('');
-    });
-
-    it('handles integer string', () => {
-        expect(normalizeMoney('23')).toBe('23');
-    });
-});
+import { parseMoney, formatMoneyInput } from './money';
 
 describe('parseMoney', () => {
-    it('parses dot-separated decimal', () => {
+    it('reads a dot or a comma as the decimal separator', () => {
         expect(parseMoney('6.50')).toBe(6.5);
-    });
-
-    it('parses comma-separated decimal (ES locale input)', () => {
         expect(parseMoney('6,50')).toBe(6.5);
-    });
-
-    it('parses integer', () => {
+        expect(parseMoney(' 25,5 ')).toBe(25.5);
         expect(parseMoney('23')).toBe(23);
-    });
-
-    it('returns 0 for empty string', () => {
-        expect(parseMoney('')).toBe(0);
-    });
-
-    it('returns 0 for non-numeric input', () => {
-        expect(parseMoney('abc')).toBe(0);
-    });
-
-    it('handles NZD currency string by stripping $', () => {
         expect(parseMoney('$23.15')).toBe(23.15);
+        expect(parseMoney('.5')).toBe(0.5);
+        expect(parseMoney('6.')).toBe(6);
+        expect(parseMoney('0')).toBe(0);
     });
+
+    // limits-1: antes 'abc' y '' daban 0 (un precio de $0.00) y '1,234.50' daba 1.234
+    it.each(['', '  ', 'abc', '6.5x', '-6.50', '1,234', '1,234.50', '1.234,50', '6.505', '1e9', 'Infinity', '6 50'])(
+        'does not guess %j', (raw) => expect(parseMoney(raw)).toBeNull(),
+    );
 });
 
 describe('formatMoneyInput', () => {

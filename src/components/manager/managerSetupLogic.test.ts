@@ -14,6 +14,8 @@ describe('managerSetupLogic', () => {
         expect(validateSetup({ targetTons: '', pieceRate: '6.5', varieties: {} })).toBe('target');
         expect(validateSetup({ targetTons: '40', pieceRate: '', varieties: {} })).toBe('rate');
         expect(validateSetup({ targetTons: '40', pieceRate: '-1', varieties: {} })).toBe('rate');
+        expect(validateSetup({ targetTons: '40', pieceRate: '650', varieties: {} })).toBe('rate');
+        expect(validateSetup({ targetTons: '40', pieceRate: '6,50', varieties: {} })).toBeNull();
     });
 
     it('only saves the blocks whose variety changed (and never blanks one)', () => {

@@ -68,6 +68,11 @@ const InlineEdit: React.FC<InlineEditProps> = ({
     const handleSave = () => {
         setIsEditing(false);
         const trimmed = draft.trim();
+        // Un número vacío es un toque sin querer, no un valor
+        if (type === 'number' && trimmed === '') {
+            setDraft(value);
+            return;
+        }
         if (trimmed !== value) {
             onSave(trimmed);
         }
@@ -97,14 +102,16 @@ const InlineEdit: React.FC<InlineEditProps> = ({
                 {prefix && <span className="text-xs text-text-muted font-medium">{prefix}</span>}
                 <input
                     ref={inputRef}
-                    type={type === 'date' ? 'date' : type === 'number' ? 'number' : 'text'}
+                    // Número: texto con teclado decimal. type="number" en un navegador en
+                    // inglés se come la coma («25,50» → 2550); lo lee quien recibe onSave
+                    type={type === 'date' ? 'date' : 'text'}
+                    inputMode={type === 'number' ? 'decimal' : undefined}
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     onBlur={handleSave}
                     onKeyDown={handleKeyDown}
                     aria-label={placeholder}
                     className={`px-1.5 py-0.5 rounded-md border-2 border-indigo-400 bg-indigo-50/50 text-sm font-medium text-text-primary outline-none ring-2 ring-indigo-400/20 transition-all min-w-[${minWidth}]`}
-                    step={type === 'number' ? '0.01' : undefined}
                 />
                 {suffix && <span className="text-xs text-text-muted font-medium">{suffix}</span>}
             </span>

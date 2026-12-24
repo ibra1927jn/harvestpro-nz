@@ -123,7 +123,7 @@ const manager3: TranslationDict = {
     'msetup.skip': 'Ahora no, lo configuro después',
     'msetup.later': 'Todo esto se puede cambiar después en Ajustes.',
     'msetup.err.target': 'Escribe una meta del día mayor que 0',
-    'msetup.err.rate': 'Escribe el precio por cubeta de hoy (mayor que $0)',
+    'msetup.err.rate': 'Escribe el precio por cubeta de hoy, mayor que $0 y hasta ${max}',
     'msetup.err.no_orchard': 'Aún no hay huerto cargado. Vuelve a intentarlo en un momento.',
     'msetup.err.save': 'No se guardó: {error}',
     'staff.load_failed': 'No se pudo cargar el personal. Revisa la conexión y reinténtalo.',

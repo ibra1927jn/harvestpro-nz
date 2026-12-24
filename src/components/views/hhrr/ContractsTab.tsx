@@ -14,6 +14,7 @@ import { CONTRACT_TYPES, EMPLOYEE_STATUSES, domainOptions } from '@/services/hhr
 import FilterBar from '@/components/ui/FilterBar';
 import InlineEdit from '@/components/ui/InlineEdit';
 import { formatNZDate } from '@/utils/nzFormat';
+import { MAX_HOURLY_RATE, parseMoney } from '@/utils/money';
 import { statusLabel } from '@/i18n/statusLabel';
 import type { TFunction } from '@/i18n';
 import { useTranslation } from '@/i18n';
@@ -96,6 +97,20 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
         }
     };
 
+    /** Tarifa escrita a mano, o null (con el aviso) si no se entiende o es una errata */
+    const readRate = (emp: Employee, text: string): number | null => {
+        const rate = parseMoney(text);
+        if (rate !== null && rate <= MAX_HOURLY_RATE) return rate;
+        showToast(`${emp.full_name}: ${t('hr.contracts.rate_invalid', { max: MAX_HOURLY_RATE })}`, 'error');
+        return null;
+    };
+
+    const handleRate = (emp: Employee, text: string) => {
+        const rate = readRate(emp, text);
+        if (rate === null) return;
+        void run(emp, () => changeContract(emp.contract_id!, { hourly_rate: rate }), t('hr.contracts.rate_saved'));
+    };
+
     const orchardFor = (emp: Employee) => emp.orchard_id || storeOrchardId;
 
     /** Sube la copia firmada; devuelve el motivo si no se pudo (el contrato ya está guardado) */
@@ -150,6 +165,8 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
     const handleCreate = (emp: Employee, form: NewContractForm) => {
         const orchardId = orchardFor(emp);
         if (!orchardId) { showToast(t('hr.contracts.no_orchard'), 'error'); return; }
+        const rate = readRate(emp, form.rate);
+        if (rate === null) return;
         setBusy(emp.id);
         void (async () => {
             let created: { id: string };
@@ -160,7 +177,7 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
                     type: form.type,
                     start_date: form.start,
                     end_date: form.end || null,
-                    hourly_rate: form.rate,
+                    hourly_rate: rate,
                     created_by: appUser?.id ?? null,
                 });
             } catch (e) {
@@ -273,7 +290,7 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
                                 {emp.contract_id ? (
                                     <InlineEdit
                                         value={String(emp.hourly_rate)}
-                                        onSave={(val) => run(emp, () => changeContract(emp.contract_id!, { hourly_rate: parseFloat(val) || emp.hourly_rate }), t('hr.contracts.rate_saved'))}
+                                        onSave={(val) => handleRate(emp, val)}
                                         type="number"
                                         prefix="$"
                                         suffix={t('common.per_hour')}
@@ -436,7 +453,8 @@ interface NewContractForm {
     type: 'permanent' | 'seasonal' | 'casual';
     start: string;
     end: string;
-    rate: number;
+    /** Tal como se escribe; la lee readRate al guardar */
+    rate: string;
     /** Copia firmada (PDF, opcional) */
     file: File | null;
 }
@@ -444,7 +462,7 @@ interface NewContractForm {
 const CreateContractForm: React.FC<{ busy: boolean; onCancel: () => void; onSave: (f: NewContractForm) => void }> = ({ busy, onCancel, onSave }) => {
     const { t } = useTranslation();
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Pacific/Auckland' });
-    const [form, setForm] = useState<NewContractForm>({ type: 'seasonal', start: today, end: '', rate: PAY_RULES.minWageFloor, file: null });
+    const [form, setForm] = useState<NewContractForm>({ type: 'seasonal', start: today, end: '', rate: String(PAY_RULES.minWageFloor), file: null });
     const field = 'w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white';
     return (
         <div className="relative z-10 space-y-2 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3" data-testid="create-contract-form">
@@ -457,8 +475,8 @@ const CreateContractForm: React.FC<{ busy: boolean; onCancel: () => void; onSave
                     </select>
                 </label>
                 <label className="text-[11px] font-bold text-slate-500">{t('hr.contracts.hourly_rate')}
-                    <input className={field} type="number" step="0.01" min={PAY_RULES.minWageFloor} value={form.rate}
-                        onChange={e => setForm({ ...form, rate: parseFloat(e.target.value) || 0 })} />
+                    <input className={field} type="text" inputMode="decimal" value={form.rate}
+                        onChange={e => setForm({ ...form, rate: e.target.value })} />
                 </label>
                 <label className="text-[11px] font-bold text-slate-500">{t('hr.contracts.start')}
                     <input className={field} type="date" value={form.start} onChange={e => setForm({ ...form, start: e.target.value })} />

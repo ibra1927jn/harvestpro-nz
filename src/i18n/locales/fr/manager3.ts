@@ -123,7 +123,7 @@ const manager3: TranslationDict = {
     'msetup.skip': 'Pas maintenant, je configurerai plus tard',
     'msetup.later': 'Tout cela se modifie ensuite dans Réglages.',
     'msetup.err.target': 'Saisissez un objectif du jour supérieur à 0',
-    'msetup.err.rate': 'Saisissez le prix du seau d’aujourd’hui (supérieur à 0 $)',
+    'msetup.err.rate': 'Saisissez le prix du seau d’aujourd’hui, entre 0 $ et {max} $',
     'msetup.err.no_orchard': 'Aucun verger n’est encore chargé. Réessayez dans un instant.',
     'msetup.err.save': 'Non enregistré : {error}',
     'staff.load_failed': 'Impossible de charger le personnel. Vérifiez la connexion et réessayez.',

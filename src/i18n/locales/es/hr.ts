@@ -70,6 +70,7 @@ const hr: TranslationDict = {
     'hr.contracts.search': 'Buscar contratos...',
     'hr.contracts.end_saved': 'Fecha de fin guardada',
     'hr.contracts.rate_saved': 'Tarifa por hora guardada',
+    'hr.contracts.rate_invalid': 'Escribe la tarifa como 25.50, hasta ${max} por hora',
     'hr.contracts.none': 'Sin contrato',
     'hr.contracts.create': 'Crear contrato',
     'hr.contracts.renew': 'Renovar',

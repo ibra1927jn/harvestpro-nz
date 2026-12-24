@@ -1,29 +1,25 @@
 /**
- * money.ts — Utilidades para inputs monetarios
+ * money.ts — Importes escritos a mano (precio por cubeta, tarifa por hora, mínimo).
  *
- * Garantiza que los inputs numéricos de dinero siempre usen '.' como separador decimal,
- * independiente del locale del navegador o del idioma seleccionado en la app.
- *
- * Esto previene el bug §6 donde ES locale mostraba "6,5" en lugar de "6.5"
- * en inputs de tipo number.
+ * Los campos de dinero son type="text" con inputMode="decimal": con type="number"
+ * un navegador en inglés se come la coma antes de que la app vea el texto, y
+ * «6,50» se guardaba como 650.
  */
 
-/**
- * Normaliza un string de valor monetario: reemplaza comas por puntos,
- * elimina caracteres no numéricos salvo el punto decimal y signo negativo.
- */
-export function normalizeMoney(raw: string): string {
-    return raw.replace(',', '.').replace(/[^0-9.-]/g, '');
-}
+/** Tope del precio por cubeta: por encima es una errata (650 por 6.50). Igual en la BD (20261224090000) */
+export const MAX_PIECE_RATE = 100;
+/** Tope de una tarifa por hora: 25.50 sin el punto es 2550, y 25.5 es 255. Igual en la BD */
+export const MAX_HOURLY_RATE = 200;
 
 /**
- * Parsea un string monetario a float usando '.' como separador.
- * Retorna 0 si el valor no es un número válido.
+ * Lee un importe escrito a mano: punto o coma decimal y como mucho dos decimales.
+ * null si no se entiende o tiene dos lecturas («1,234» puede ser 1.234 o 1234):
+ * nunca se adivina ni se redondea, y quien llama no guarda.
  */
-export function parseMoney(raw: string): number {
-    const normalized = normalizeMoney(raw);
-    const value = parseFloat(normalized);
-    return isNaN(value) ? 0 : value;
+export function parseMoney(raw: string): number | null {
+    const text = raw.trim().replace(/^\$\s*/, '');
+    if (!/^(\d+([.,]\d{0,2})?|[.,]\d{1,2})$/.test(text)) return null;
+    return Number(text.replace(',', '.'));
 }
 
 /**

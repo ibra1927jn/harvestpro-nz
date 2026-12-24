@@ -1,8 +1,9 @@
 /**
  * RatesStep — Paso 3: precio por cubeta, variedad principal y hora de inicio
  */
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from '@/i18n';
+import { MAX_PIECE_RATE, parseMoney } from '@/utils/money';
 import type { RatesStepProps } from './wizard.types';
 import { VARIETIES } from './wizard.types';
 
@@ -10,6 +11,14 @@ const field = 'w-full border border-border-light rounded-lg px-3 py-2 text-sm bg
 
 const RatesStep: React.FC<RatesStepProps> = ({ data, onUpdate }) => {
     const { t } = useTranslation();
+    const [rateText, setRateText] = useState(() => (data.rates.piece_rate > 0 ? String(data.rates.piece_rate) : ''));
+
+    /** 0 = no vale como precio: el asistente no deja seguir */
+    const readRate = (text: string): number => {
+        const rate = parseMoney(text) ?? 0;
+        return rate <= MAX_PIECE_RATE ? rate : 0;
+    };
+    const rateInvalid = readRate(rateText) <= 0;
     return (
         <div className="space-y-4">
             <p className="text-sm text-text-secondary">{t('owiz.rates_intro')}</p>
@@ -32,13 +41,14 @@ const RatesStep: React.FC<RatesStepProps> = ({ data, onUpdate }) => {
                     <label htmlFor="wizard-piece-rate" className="block text-sm font-medium text-text-primary mb-1">{t('owiz.piece_rate')}</label>
                     <input
                         id="wizard-piece-rate"
-                        type="number"
-                        min={0.1}
-                        step={0.05}
-                        value={data.rates.piece_rate}
-                        onChange={e => onUpdate('piece_rate', parseFloat(e.target.value) || 0)}
+                        type="text"
+                        inputMode="decimal"
+                        value={rateText}
+                        onChange={e => { setRateText(e.target.value); onUpdate('piece_rate', readRate(e.target.value)); }}
+                        aria-invalid={rateInvalid}
                         className={field}
                     />
+                    {rateInvalid && <p role="alert" className="mt-1 text-xs text-red-700">{t('msetup.err.rate', { max: MAX_PIECE_RATE })}</p>}
                 </div>
             </div>
             <div>

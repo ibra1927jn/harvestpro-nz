@@ -19,6 +19,7 @@ import { pieceRateOn, type DailyPieceRate } from '@/services/harvestMetrics/pay'
 import { addDaysYMD, todayNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
 import { formatNZD } from '@/utils/nzFormat';
+import { MAX_PIECE_RATE, parseMoney } from '@/utils/money';
 import { useTranslation } from '@/i18n';
 import { isPayWeekClosing } from '@/utils/payWeekClosing';
 import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
@@ -131,10 +132,9 @@ export const DailyPieceRatesEditor: React.FC<{
 
     const save = async (line: RateLine) => {
         if (!orchardId) return;
-        const raw = (drafts[line.key] ?? '').trim();
-        const value = Number(raw);
-        if (raw === '' || !Number.isFinite(value) || value < 0) {
-            setMessage({ text: t('pieceRates.invalid', { name: nameOf(line) }), ok: false });
+        const value = parseMoney(drafts[line.key] ?? '');
+        if (value === null || value > MAX_PIECE_RATE) {
+            setMessage({ text: t('pieceRates.invalid', { name: nameOf(line), max: MAX_PIECE_RATE }), ok: false });
             return;
         }
         setSaving(line.key);
@@ -200,9 +200,7 @@ export const DailyPieceRatesEditor: React.FC<{
                 <div className="flex items-center gap-1.5 ml-auto">
                     <span className="text-sm text-text-muted">$</span>
                     <input
-                        type="number"
-                        min="0"
-                        step="0.10"
+                        type="text"
                         inputMode="decimal"
                         aria-label={t('pieceRates.price_aria', { name: nameOf(line) })}
                         placeholder={line.today.toFixed(2)}

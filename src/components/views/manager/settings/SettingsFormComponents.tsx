@@ -103,17 +103,14 @@ export const FormField: React.FC<FormFieldProps> = ({
                     title={label}
                     aria-label={label}
                     onChange={(e) => {
-                        const raw = e.target.value.replace(',', '.');
-                        setLocalText(raw);
-                        const parsed = parseMoney(raw);
-                        if (!isNaN(parsed)) onChange(parsed);
+                        setLocalText(e.target.value);
+                        const parsed = parseMoney(e.target.value);
+                        if (parsed !== null) onChange(parsed);
                     }}
                     onBlur={() => {
-                        // Al salir, formatear a decimales canónicos
-                        const parsed = parseMoney(localText);
-                        const formatted = formatMoneyInput(isNaN(parsed) ? 0 : parsed, decimals);
-                        setLocalText(formatted);
-                        onChange(isNaN(parsed) ? 0 : parsed);
+                        // Al salir, formatear a decimales canónicos. Lo que no es un número
+                        // (o quedó vacío) no cambia nada: vuelve el último valor, no un 0
+                        setLocalText(formatMoneyInput(parseMoney(localText) ?? Number(value), decimals));
                     }}
                     className="w-24 text-right bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-text-main font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all"
                 />

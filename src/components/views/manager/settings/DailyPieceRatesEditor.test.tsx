@@ -115,6 +115,23 @@ describe('DailyPieceRatesEditor', () => {
         expect(setForDay).not.toHaveBeenCalled();
     });
 
+    // limits-1: con type="number" un navegador en inglés convertía «6,50» en 650 y no había tope
+    it('«6,50» es 6.50; un precio imposible o que no se entiende no se guarda', async () => {
+        render(<DailyPieceRatesEditor orchardId="o1" />);
+        const input = await screen.findByLabelText(/Price per bucket today: General price/) as HTMLInputElement;
+        const save = screen.getByTestId('piece-rate-general').querySelector('button') as HTMLButtonElement;
+        expect([input.type, input.inputMode]).toEqual(['text', 'decimal']);
+        for (const typed of ['650', 'abc', '1,234.50', '6.505']) {
+            fireEvent.change(input, { target: { value: typed } });
+            fireEvent.click(save);
+            expect(screen.getByRole('status').textContent).toMatch(/Invalid price for General price.*6\.50.*\$100/);
+        }
+        expect(setForDay).not.toHaveBeenCalled();
+        fireEvent.change(input, { target: { value: '6,50' } });
+        fireEvent.click(save);
+        await waitFor(() => expect(setForDay).toHaveBeenCalledWith('o1', null, 6.5, today));
+    });
+
     it('deshacer el cambio de hoy de una variedad borra solo la fila de hoy', async () => {
         render(<DailyPieceRatesEditor orchardId="o1" />);
         const undo = await screen.findByText('Undo today');

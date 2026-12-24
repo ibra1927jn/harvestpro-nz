@@ -60,6 +60,20 @@ describe('FormField', () => {
         expect(onChange).toHaveBeenCalledWith(25);
     });
 
+    it('text that is not a number changes nothing and goes back to the last value on leaving', () => {
+        const onChange = vi.fn();
+        render(<FormField label="Rate" value={23.95} onChange={onChange} type="number" step="0.05" />);
+        const input = screen.getByRole('textbox', { name: 'Rate' }) as HTMLInputElement;
+        for (const typed of ['', 'abc', '2.395.0']) {
+            fireEvent.change(input, { target: { value: typed } });
+            fireEvent.blur(input);
+            expect(input.value).toBe('23.95');
+        }
+        expect(onChange).not.toHaveBeenCalled();
+        fireEvent.change(input, { target: { value: '24,50' } });
+        expect(onChange).toHaveBeenLastCalledWith(24.5);
+    });
+
     it('renders select with options', () => {
         render(<FormField label="Variety" value="Gala" onChange={vi.fn()} type="select" options={['Gala', 'Fuji', 'Jazz']} />);
         expect(screen.getByText('Gala')).toBeTruthy();

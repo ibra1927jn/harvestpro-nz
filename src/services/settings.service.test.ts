@@ -18,6 +18,22 @@ import { settingsService } from './settings.service';
 import { settingsRepository } from '@/repositories/settings.repository';
 import { logger } from '@/utils/logger';
 
+describe('settingsService.updateHarvestSettings: the typed minimum wage', () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    it('refuses an impossible one (2395 for 23.95) before writing it, and says the range', async () => {
+        const res = await settingsService.updateHarvestSettings('o1', { min_wage_rate: 2395 });
+        expect(res).toEqual({ ok: false, reason: expect.stringMatching(/\$23\.95.*\$200/) });
+        expect(settingsRepository.upsert).not.toHaveBeenCalled();
+    });
+
+    it('says the same range when the database refuses one below the legal minimum', async () => {
+        (settingsRepository.upsert as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('violates check constraint "harvest_settings_min_wage_floor"'));
+        const res = await settingsService.updateHarvestSettings('o1', { min_wage_rate: 20 });
+        expect(res).toEqual({ ok: false, reason: expect.stringMatching(/\$23\.95.*\$200/) });
+    });
+});
+
 describe('settingsService.getHarvestSettings', () => {
     beforeEach(() => vi.clearAllMocks());
 
