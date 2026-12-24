@@ -177,6 +177,20 @@ describe('WarehouseView', () => {
     expect(warehouseHook.cancelMine).toHaveBeenCalledWith(expect.objectContaining({ id: 'q1' }));
   });
 
+  it('mis solicitudes dicen el sitio en el idioma del runner', async () => {
+    const mine = { requested_by: 'me', requester_name: 'Me', bins_count: 2, priority: 'normal', status: 'pending', created_at: '2026-10-12T09:00:00+13:00' };
+    warehouseHook.myRequests = [{ ...mine, id: 'q1', zone: 'Row 4' }, { ...mine, id: 'q2', zone: 'Warehouse' }];
+    await loadLocale('es');
+    setCurrentLocale('es');
+    try {
+      render(<I18nProvider><WarehouseView /></I18nProvider>);
+      expect(screen.getByText('2 bins · Fila 4')).toBeDefined();
+      expect(screen.getByText('2 bins · Almacén')).toBeDefined();
+    } finally {
+      setCurrentLocale('en');
+    }
+  });
+
   it('bins agrupados por zona con su estado', () => {
     warehouseHook.zones = [
       { zone: 'B2', full: 2, empty: 1, bins: [

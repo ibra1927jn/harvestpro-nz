@@ -169,9 +169,18 @@ describe('push messages', () => {
     expect([1, 3].map(n => load(n, 'es').body)).toEqual(['Ana · Z · 1 bin', 'Ana · Z · 3 bins']);
     expect([1, 3].map(n => load(n, 'fr').body)).toEqual(['Ana · Z · 1 bin', 'Ana · Z · 3 bins']);
     expect(load(1, 'es').title).toBe('Nuevo pedido de transporte');
-    expect(renderPush('transport_assigned', { zone: 'Z' }, 'es').body).toBe('Tu pedido para Z ya tiene vehículo.');
-    expect(renderPush('transport_completed', { zone: 'Z' }, 'es').body).toBe('Tu pedido para Z está hecho.');
+    expect(renderPush('transport_assigned', { zone: 'Z' }, 'es').body).toBe('Tu pedido (Z) ya tiene vehículo.');
+    expect(renderPush('transport_completed', { zone: 'Z' }, 'es').body).toBe('Tu pedido (Z) está hecho.');
     expect(renderPush('broadcast', {}, 'fr').title).toBe('Nouvelle diffusion');
+  });
+
+  it('says the row and the warehouse in the language of the phone (they are stored in English)', () => {
+    const load = (zone: string, locale: 'en' | 'es' | 'fr') => renderPush('transport_new', { requester_name: 'Ana', zone, bins: 2 }, locale).body;
+    expect((['en', 'es', 'fr'] as const).map(l => load('Row 12', l))).toEqual(['Ana · Row 12 · 2 bins', 'Ana · Fila 12 · 2 bins', 'Ana · Rang 12 · 2 bins']);
+    expect((['en', 'es', 'fr'] as const).map(l => load('Warehouse', l))).toEqual(['Ana · Warehouse · 2 bins', 'Ana · Almacén · 2 bins', 'Ana · Entrepôt · 2 bins']);
+    expect(load('Sunny Hill', 'es')).toBe('Ana · Sunny Hill · 2 bins');
+    expect(renderPush('transport_completed', { zone: 'Row 12' }, 'fr').body).toBe('Votre demande (Rang 12) est terminée.');
+    expect(renderPush('transport_assigned', { zone: 'Warehouse' }, 'es').body).toBe('Tu pedido (Almacén) ya tiene vehículo.');
   });
 
   it('falls back to English and to the root for unknown locales and roles', () => {

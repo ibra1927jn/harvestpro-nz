@@ -71,6 +71,15 @@ const shortDate = (v: unknown): string => {
 /** «1 bin», «3 bins»: igual en los tres idiomas */
 const bins = (v: unknown): string => `${str(v)} ${Number(v) === 1 ? 'bin' : 'bins'}`;
 
+/** «Row 12» y «Warehouse» se guardan en inglés; lo demás es un nombre (src/i18n/zoneLabel.ts) */
+const PLACES: Record<PushLocale, { row: string; warehouse: string }> = {
+  en: { row: 'Row', warehouse: 'Warehouse' },
+  es: { row: 'Fila', warehouse: 'Almacén' },
+  fr: { row: 'Rang', warehouse: 'Entrepôt' },
+};
+const place = (v: unknown, locale: PushLocale): string =>
+  str(v).replace(/^Row(?= \d+$)/, PLACES[locale].row).replace(/^Warehouse$/, PLACES[locale].warehouse);
+
 type Dict = Record<PushLocale, (p: PushParams) => RenderedPush>;
 
 const GRADE: Record<PushLocale, (g: string) => string> = {
@@ -97,19 +106,19 @@ const TEMPLATES: Record<PushType, Dict> = {
     fr: p => ({ title: str(p.title) || 'Nouvelle diffusion', body: str(p.content) }),
   },
   transport_new: {
-    en: p => ({ title: 'New transport request', body: `${str(p.requester_name)} · ${str(p.zone)} · ${bins(p.bins)}` }),
-    es: p => ({ title: 'Nuevo pedido de transporte', body: `${str(p.requester_name)} · ${str(p.zone)} · ${bins(p.bins)}` }),
-    fr: p => ({ title: 'Nouvelle demande de transport', body: `${str(p.requester_name)} · ${str(p.zone)} · ${bins(p.bins)}` }),
+    en: p => ({ title: 'New transport request', body: `${str(p.requester_name)} · ${place(p.zone, 'en')} · ${bins(p.bins)}` }),
+    es: p => ({ title: 'Nuevo pedido de transporte', body: `${str(p.requester_name)} · ${place(p.zone, 'es')} · ${bins(p.bins)}` }),
+    fr: p => ({ title: 'Nouvelle demande de transport', body: `${str(p.requester_name)} · ${place(p.zone, 'fr')} · ${bins(p.bins)}` }),
   },
   transport_assigned: {
-    en: p => ({ title: 'Transport on its way', body: `Your request for ${str(p.zone)} has been assigned.` }),
-    es: p => ({ title: 'Transporte en camino', body: `Tu pedido para ${str(p.zone)} ya tiene vehículo.` }),
-    fr: p => ({ title: 'Transport en route', body: `Votre demande pour ${str(p.zone)} a été attribuée.` }),
+    en: p => ({ title: 'Transport on its way', body: `Your request for ${place(p.zone, 'en')} has been assigned.` }),
+    es: p => ({ title: 'Transporte en camino', body: `Tu pedido (${place(p.zone, 'es')}) ya tiene vehículo.` }),
+    fr: p => ({ title: 'Transport en route', body: `Votre demande (${place(p.zone, 'fr')}) a été attribuée.` }),
   },
   transport_completed: {
-    en: p => ({ title: 'Transport completed', body: `Your request for ${str(p.zone)} is done.` }),
-    es: p => ({ title: 'Transporte completado', body: `Tu pedido para ${str(p.zone)} está hecho.` }),
-    fr: p => ({ title: 'Transport terminé', body: `Votre demande pour ${str(p.zone)} est terminée.` }),
+    en: p => ({ title: 'Transport completed', body: `Your request for ${place(p.zone, 'en')} is done.` }),
+    es: p => ({ title: 'Transporte completado', body: `Tu pedido (${place(p.zone, 'es')}) está hecho.` }),
+    fr: p => ({ title: 'Transport terminé', body: `Votre demande (${place(p.zone, 'fr')}) est terminée.` }),
   },
   timesheet_rejected: {
     en: p => ({ title: `Timesheet rejected: ${str(p.picker_name)}`, body: `${shortDate(p.date)}${str(p.reason) ? ` · ${str(p.reason)}` : ''}` }),

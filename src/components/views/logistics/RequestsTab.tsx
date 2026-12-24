@@ -14,6 +14,7 @@ import {
 import { vehiclesForTransport, type TransportVehicleFilter } from './logisticsLogic';
 import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/i18n';
+import { noteLabel, zoneLabel } from '@/i18n/zoneLabel';
 import { serverErrorText } from '@/i18n/serverErrorText';
 import { statusLabel } from '@/i18n/statusLabel';
 import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
@@ -69,8 +70,8 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
     const filteredRequests = useMemo(() => requests.filter(req => {
         const matchesPriority = !activeFilters.priority || req.priority === activeFilters.priority;
         const matchesStatus = !activeFilters.status || req.status === activeFilters.status;
-        return matchesSearch(searchQuery, req.zone, String(req.bins_count)) && matchesPriority && matchesStatus;
-    }), [requests, searchQuery, activeFilters]);
+        return matchesSearch(searchQuery, zoneLabel(t, req.zone), String(req.bins_count)) && matchesPriority && matchesStatus;
+    }), [requests, searchQuery, activeFilters, t]);
 
     const showToast = (message: string, type: 'success' | 'error' = 'success') => {
         show(message, type);
@@ -105,7 +106,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
 
     const handleCancel = (req: TransportRequest) => {
         // Cancelar no se deshace: se pregunta antes (auditoría 2026-10-23, E)
-        if (!window.confirm(t('logi.req.confirm_cancel', { zone: req.zone ?? '', n: req.bins_count ?? 0 }))) return;
+        if (!window.confirm(t('logi.req.confirm_cancel', { zone: zoneLabel(t, req.zone), n: req.bins_count ?? 0 }))) return;
         void once(askKey('cancel', req), () => save(cancelTransportRequest(req.id, req.updated_at), t('logi.toast.cancelled'), 'error'));
     };
 
@@ -155,7 +156,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
                                 <span className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full shadow-sm ${PRIORITY_BADGES[req.priority] || 'bg-surface-secondary text-text-secondary'}`}>
                                     {statusLabel(t, req.priority)}
                                 </span>
-                                <h4 className="font-bold text-slate-800 text-sm">{t('logi.zone', { zone: req.zone })}</h4>
+                                <h4 className="font-bold text-slate-800 text-sm">{zoneLabel(t, req.zone)}</h4>
                             </div>
                             <span className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full border ${STATUS_BADGES[req.status] || 'bg-surface-secondary text-text-secondary border-border-light'}`}>
                                 {statusLabel(t, req.status)}
@@ -173,7 +174,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
                             )}
                         </div>
                         {req.notes && (
-                            <p className="text-xs text-slate-500 italic mb-3 relative z-10 bg-slate-50/50 p-2 rounded-lg border border-slate-100">{req.notes}</p>
+                            <p className="text-xs text-slate-500 italic mb-3 relative z-10 bg-slate-50/50 p-2 rounded-lg border border-slate-100">{noteLabel(t, req.notes)}</p>
                         )}
                         <div className="flex items-center gap-2 text-[10px] text-slate-400 mb-4 relative z-10 font-medium">
                             <span aria-hidden="true" className="material-symbols-outlined text-[14px]">schedule</span>
@@ -207,7 +208,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
                                                 <option value="">{t('logi.select_vehicle')}...</option>
                                                 {availableTractors.map(tr => (
                                                     <option key={tr.id} value={tr.id}>
-                                                        {tr.name} · {t(`runner.now.vehicle_${tr.type}`)} — {tr.zone} ({statusLabel(t, tr.status)}, {tr.bins_loaded}/{tr.max_capacity})
+                                                        {tr.name} · {t(`runner.now.vehicle_${tr.type}`)} — {zoneLabel(t, tr.zone)} ({statusLabel(t, tr.status)}, {tr.bins_loaded}/{tr.max_capacity})
                                                     </option>
                                                 ))}
                                             </select>

@@ -37,8 +37,8 @@ describe('HistoryTab', () => {
 
     it('renders from zones', () => {
         render(<HistoryTab history={history} />);
-        expect(screen.getByText('A1')).toBeTruthy();
-        expect(screen.getByText('B1')).toBeTruthy();
+        expect(screen.getByText('Zone A1')).toBeTruthy();
+        expect(screen.getByText('Zone B1')).toBeTruthy();
     });
 
     it('renders bins count', () => {

@@ -99,18 +99,19 @@ describe('logistics-dept.service', () => {
             expect(fleet[0].last_update).toBe('2026-03-04T10:00:00Z');
         });
 
-        it('defaults driver_name to "No driver" when missing', async () => {
+        // «No driver» se metía en la casilla de editar y, al guardar, quedaba como nombre del conductor
+        it('without driver or zone they are empty, also when the old text was saved as a name', async () => {
             mockGetFleetAll.mockResolvedValue([
                 {
                     id: 't-2', name: 'Tractor 2', zone: null, driver_name: null,
                     status: 'idle', load_status: 'empty',
                     bins_loaded: 0, max_capacity: 5, updated_at: '2026-03-04',
                 },
+                { id: 't-3', name: 'Tractor 3', zone: 'A2', driver_name: 'No driver', status: 'idle', load_status: 'empty', bins_loaded: 0, max_capacity: 5, updated_at: '2026-03-04' },
             ]);
 
             const fleet = await fetchFleet('o-1');
-            expect(fleet[0].driver_name).toBe('No driver');
-            expect(fleet[0].zone).toBe('Unassigned');
+            expect(fleet.map(v => [v.driver_name, v.zone])).toEqual([['', ''], ['', 'A2']]);
         });
 
         it('fails instead of pretending the list is empty', async () => {
@@ -133,6 +134,7 @@ describe('logistics-dept.service', () => {
             expect(bins[0].zone).toBe('B2');
             expect(bins[1].status).toBe('filling'); // 'partial' → 'filling'
             expect(bins[1].fill_percentage).toBe(50);
+            expect(bins[1].zone).toBe(''); // sin sitio apuntado: antes decía «A1»
         });
 
         it('fails instead of pretending the list is empty', async () => {

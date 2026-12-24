@@ -14,6 +14,7 @@
  */
 import React, { useState } from 'react';
 import { useTranslation } from '@/i18n';
+import { zoneLabel } from '@/i18n/zoneLabel';
 import EmptyState from '@/components/ui/EmptyState';
 import Toast from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
@@ -134,7 +135,7 @@ const WarehouseView: React.FC<WarehouseViewProps> = ({ inventory }) => {
                                 return (
                                     <li key={r.id} className="bg-white rounded-2xl border border-slate-100 p-4 flex items-center justify-between gap-3" data-testid="my-request">
                                         <div>
-                                            <p className="text-sm font-bold text-slate-800">{t('runner.warehouse.req_line', { n: r.bins_count, zone: r.zone })}</p>
+                                            <p className="text-sm font-bold text-slate-800">{t('runner.warehouse.req_line', { n: r.bins_count, zone: zoneLabel(t, r.zone) })}</p>
                                             <p className="text-[11px] text-slate-500 tabular-nums">{formatNZTime(r.created_at)}{r.assigned_tractor ? ` · ${t('runner.warehouse.vehicle_assigned')}` : ''}</p>
                                         </div>
                                         <div className="flex items-center gap-2 shrink-0">
@@ -165,7 +166,7 @@ const WarehouseView: React.FC<WarehouseViewProps> = ({ inventory }) => {
                             {zones.map(z => (
                                 <div key={z.zone} className="bg-white rounded-2xl border border-slate-100 p-4" data-testid="zone-card">
                                     <div className="flex items-center justify-between mb-2">
-                                        <p className="text-sm font-black text-slate-800">{t('runner.warehouse.zone', { zone: z.zone })}</p>
+                                        <p className="text-sm font-black text-slate-800">{zoneLabel(t, z.zone)}</p>
                                         <p className="text-[11px] font-bold text-slate-500">{t('runner.warehouse.zone_counts', { full: z.full, empty: z.empty })}</p>
                                     </div>
                                     <ul className="flex flex-wrap gap-2">

@@ -22,6 +22,10 @@ const logistics2: TranslationDict = {
     'logi.mark_completed': 'Marquer comme terminée',
     'logi.zone_map': 'Carte des zones du verger',
     'logi.assign_driver': 'Attribuer un chauffeur…',
+    'logi.no_driver': 'Sans chauffeur',
+    'logi.no_zone': 'Sans zone',
+    'logi.note.empty_bins': 'Demande des bins vides',
+    'logi.note.full_bins': 'Bins pleins à ramasser à l’entrepôt',
     'logi.bins_loaded': '{n}/{max} bins',
     'logi.bins_n_one': '{n} bin',
     'logi.bins_n_other': '{n} bins',
@@ -72,8 +76,8 @@ const logistics2: TranslationDict = {
     'logi.bins.save_failed': 'Non enregistré : {error}',
     'logi.req.no_forklifts': 'Tous sauf les chariots élévateurs',
     'logi.req.all_types': 'Tous les types',
-    'logi.req.confirm_cancel_one': 'Annuler la demande de transport de la zone {zone} ({n} bin) ? C’est définitif.',
-    'logi.req.confirm_cancel_other': 'Annuler la demande de transport de la zone {zone} ({n} bins) ? C’est définitif.',
+    'logi.req.confirm_cancel_one': 'Annuler cette demande de transport ({zone}, {n} bin) ? C’est définitif.',
+    'logi.req.confirm_cancel_other': 'Annuler cette demande de transport ({zone}, {n} bins) ? C’est définitif.',
 };
 
 export default logistics2;

@@ -129,7 +129,6 @@ const runner: TranslationDict = {
     'runner.warehouse.req_cancelled': 'Cancelled',
     'runner.warehouse.cancel_request': 'Cancel request',
     'runner.warehouse.bins_by_zone': 'Bins by zone',
-    'runner.warehouse.zone': 'Zone {zone}',
     'runner.warehouse.zone_counts': 'Full: {full} · Empty: {empty}',
     'runner.warehouse.bin_full': 'Full',
     'runner.warehouse.bin_filling': 'Filling',

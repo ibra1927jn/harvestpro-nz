@@ -5,6 +5,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { I18nProvider, loadLocale, setCurrentLocale } from '@/i18n';
 
 const NOW_ISO = new Date().toISOString();
 const minsAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
@@ -57,7 +58,7 @@ describe('RunnersView', () => {
         expect(screen.getByText('Runners in the orchard')).toBeTruthy();
         // Dani conduce el tractor cuando llega la flota (hasta entonces cuenta como sin actividad)
         await waitFor(() => expect(screen.getByText('Driving')).toBeTruthy());
-        expect(screen.getByText(/Tractor 1 · 4\/8 bins · B/)).toBeTruthy();
+        expect(screen.getByText(/Tractor 1 · 4\/8 bins · Zone B/)).toBeTruthy();
         expect(screen.getByText('Active vehicles')).toBeTruthy();
 
         expect(screen.getAllByText('Rata Runner').length).toBeGreaterThan(0); // lista + celda del mapa
@@ -76,6 +77,20 @@ describe('RunnersView', () => {
         // Nico está fichado pero no ha escaneado nada hoy → sin actividad
         expect(screen.getByText('No activity')).toBeTruthy();
         expect(screen.getByText('No scans yet today')).toBeTruthy();
+    });
+
+    it('un vehículo sin conductor ni zona se dice en el idioma de la app', async () => {
+        fetchFleet.mockResolvedValue([
+            { id: 't1', name: 'Tractor 1', type: 'tractor', zone: '', driver_name: '', status: 'active', load_status: 'partial', bins_loaded: 4, max_capacity: 8, last_update: NOW_ISO },
+        ]);
+        await loadLocale('es');
+        setCurrentLocale('es');
+        try {
+            render(<I18nProvider><RunnersView onBack={onBack} /></I18nProvider>);
+            expect(await screen.findByText('Sin conductor · 4/8 · Sin zona')).toBeTruthy();
+        } finally {
+            setCurrentLocale('en');
+        }
     });
 
     it('mapa de filas: la fila del runner a pie en verde y los pickers por fila contados', () => {

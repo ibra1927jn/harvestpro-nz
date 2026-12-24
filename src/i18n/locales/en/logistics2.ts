@@ -22,6 +22,10 @@ const logistics2: TranslationDict = {
     'logi.mark_completed': 'Mark Completed',
     'logi.zone_map': 'Orchard Zone Map',
     'logi.assign_driver': 'Assign driver...',
+    'logi.no_driver': 'No driver',
+    'logi.no_zone': 'No zone',
+    'logi.note.empty_bins': 'Asks for empty bins',
+    'logi.note.full_bins': 'Full bins to pick up at the warehouse',
     'logi.bins_loaded': '{n}/{max} bins',
     'logi.bins_n_one': '{n} bin',
     'logi.bins_n_other': '{n} bins',
@@ -72,8 +76,8 @@ const logistics2: TranslationDict = {
     'logi.bins.save_failed': 'Not saved: {error}',
     'logi.req.no_forklifts': 'Any except forklifts',
     'logi.req.all_types': 'All vehicle types',
-    'logi.req.confirm_cancel_one': 'Cancel the transport request for zone {zone} ({n} bin)? It cannot be undone.',
-    'logi.req.confirm_cancel_other': 'Cancel the transport request for zone {zone} ({n} bins)? It cannot be undone.',
+    'logi.req.confirm_cancel_one': 'Cancel this transport request ({zone}, {n} bin)? It cannot be undone.',
+    'logi.req.confirm_cancel_other': 'Cancel this transport request ({zone}, {n} bins)? It cannot be undone.',
 };
 
 export default logistics2;

@@ -11,6 +11,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '@/i18n';
+import { zoneLabel } from '@/i18n/zoneLabel';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { fetchFleet, type Tractor } from '@/services/logistics-dept.service';
 import { runnersNow, pickersByRow, type RunnerNow, type RunnerActivity } from '@/services/runnersNow';
@@ -154,7 +155,7 @@ const RunnersView: React.FC<RunnersViewProps> = ({ onBack }) => {
                                         {v.name}
                                         <span className="text-[10px] font-bold uppercase text-slate-400">{t(`runner.now.vehicle_${v.type}`)}</span>
                                     </span>
-                                    <span className="text-xs text-slate-500 tabular-nums">{v.driver_name} · {v.bins_loaded}/{v.max_capacity} · {v.zone}</span>
+                                    <span className="text-xs text-slate-500 tabular-nums">{v.driver_name || t('logi.no_driver')} · {v.bins_loaded}/{v.max_capacity} · {zoneLabel(t, v.zone)}</span>
                                 </li>
                             ))}
                         </ul>
@@ -182,7 +183,7 @@ const RunnersView: React.FC<RunnersViewProps> = ({ onBack }) => {
                                             <p className="font-bold text-slate-800 truncate">{r.name}{!r.checkedIn && presence !== 'failed' && <span className="ml-2 text-[10px] font-bold text-amber-700">{t('runner.now.not_checked_in')}</span>}</p>
                                             <p className="text-xs text-slate-500">
                                                 {r.vehicle
-                                                    ? t('runner.now.detail_vehicle', { name: r.vehicle.name, loaded: r.vehicle.binsLoaded, max: r.vehicle.maxCapacity, zone: r.vehicle.zone })
+                                                    ? t('runner.now.detail_vehicle', { name: r.vehicle.name, loaded: r.vehicle.binsLoaded, max: r.vehicle.maxCapacity, zone: zoneLabel(t, r.vehicle.zone) })
                                                     : r.row !== null
                                                         ? t('runner.now.detail_row', { n: r.row, min: r.minutesSinceScan ?? 0 })
                                                         : t('runner.now.detail_none')}

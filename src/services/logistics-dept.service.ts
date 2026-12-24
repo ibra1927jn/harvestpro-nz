@@ -126,9 +126,10 @@ function toTractor(v: VehicleRow): Tractor {
         name: v.name,
         type: vehicleTypeOf(v.type),
         registration: v.registration || undefined,
-        zone: v.zone || 'Unassigned',
+        zone: v.zone || '',
         driver_id: v.driver_id || undefined,
-        driver_name: v.driver_name || 'No driver',
+        // «No driver» llegó a guardarse como nombre: la casilla de editar se abría con ese texto
+        driver_name: v.driver_name === 'No driver' ? '' : v.driver_name || '',
         status: v.status,
         load_status: v.load_status,
         bins_loaded: v.bins_loaded,
@@ -155,7 +156,7 @@ export type VehicleForm = Pick<Tractor, 'name' | 'type' | 'zone' | 'max_capacity
 export function vehicleForm(v: Tractor): VehicleForm {
     return {
         name: v.name, registration: v.registration ?? '', type: v.type,
-        zone: v.zone === 'Unassigned' ? '' : v.zone, max_capacity: v.max_capacity,
+        zone: v.zone, max_capacity: v.max_capacity,
         wof_expiry: ymd(v.wof_expiry), cof_expiry: ymd(v.cof_expiry), next_service_date: ymd(v.next_service_date),
     };
 }
@@ -166,7 +167,7 @@ export async function fetchBinInventory(orchardId?: string): Promise<BinInventor
         id: bin.id,
         bin_code: bin.bin_code || bin.id.slice(0, 6),
         status: mapBinStatus(bin.status),
-        zone: (bin.location as { zone?: string })?.zone || 'A1',
+        zone: (bin.location as { zone?: string })?.zone || '',
         fill_percentage: calculateFillPercentage(bin.status),
         assigned_tractor: undefined,
         last_scan: bin.filled_at || bin.created_at || new Date().toISOString(),
@@ -219,7 +220,7 @@ export async function fetchTransportHistory(orchardId?: string): Promise<Transpo
             return {
                 id: r.id,
                 tractor_id: r.assigned_vehicle || '',
-                tractor_name: vehicles[r.assigned_vehicle || '']?.name || 'Unknown',
+                tractor_name: vehicles[r.assigned_vehicle || '']?.name || '',
                 driver_name: vehicles[r.assigned_vehicle || '']?.driver_name || '',
                 requested_by: r.requested_by,
                 requester_name: r.requester_name,
