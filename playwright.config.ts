@@ -23,8 +23,6 @@ const SMOKE_ONLY = process.env.PLAYWRIGHT_MATCH === 'smoke';
 const BASE_URLS: Record<string, string> = {
   local: 'http://localhost:3000',
   ci: 'http://localhost:4173',
-  staging: 'https://harvestpro-staging.vercel.app',
-  production: 'https://harvestpro.vercel.app',
 };
 
 const WEB_SERVERS: Record<string, object> = {
@@ -43,6 +41,9 @@ const WEB_SERVERS: Record<string, object> = {
 };
 
 const isRemote = ENV === 'staging' || ENV === 'production';
+// Sin dirección por defecto: allí se escriben las contraseñas de las cuentas de prueba
+const baseURL = isRemote ? process.env.PLAYWRIGHT_BASE_URL : BASE_URLS[ENV];
+if (!baseURL) throw new Error(`PLAYWRIGHT_ENV=${ENV}: set PLAYWRIGHT_BASE_URL to the address of the app`);
 
 export default defineConfig({
   testDir: './e2e',
@@ -61,7 +62,7 @@ export default defineConfig({
   timeout: 30_000,
 
   use: {
-    baseURL: BASE_URLS[ENV],
+    baseURL,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     actionTimeout: 10_000,
