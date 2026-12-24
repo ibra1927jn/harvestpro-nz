@@ -110,6 +110,12 @@ export const logisticsRepository = {
         if (error) throw error;
     },
 
+    async getVehicle(id: string) {
+        const { data, error } = await supabase.from('fleet_vehicles').select('*').eq('id', id).maybeSingle();
+        if (error) throw error;
+        return data;
+    },
+
     async updateVehicle(id: string, changes: VehicleWrite): Promise<void> {
         const { data, error } = await supabase.from('fleet_vehicles').update(changes).eq('id', id).select('id');
         if (error) throw error;

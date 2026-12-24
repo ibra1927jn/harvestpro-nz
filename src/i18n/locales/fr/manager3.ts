@@ -66,6 +66,7 @@ const manager3: TranslationDict = {
     'staff.link_selected': 'Associer la sélection',
     'staff.unlinked': 'Personne retirée.',
     'staff.unlink_failed': 'Impossible de retirer la personne.',
+    'staff.works_elsewhere': 'Aucun changement : cette personne travaille maintenant dans un autre verger.',
     'staff.linked_some': '{n} personnes associées. {failed} en échec.',
     'staff.linked_one': '{n} personne associée.',
     'staff.linked_other': '{n} personnes associées.',

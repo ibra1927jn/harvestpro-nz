@@ -49,6 +49,18 @@ describe('notifications ↔ push', () => {
         await vi.waitFor(() => expect(setMutedTypes).toHaveBeenCalledWith(['qc_reject']));
     });
 
+    it('entering with alerts off: a subscription left by whoever used the phone before is dropped', async () => {
+        await notificationService.resume();
+        expect(resync).not.toHaveBeenCalled();
+        expect(disable).toHaveBeenCalled();
+    });
+
+    it('entering with alerts off on a phone that never allowed them: nothing to load', async () => {
+        Object.defineProperty(window, 'Notification', { value: { permission: 'default' }, configurable: true, writable: true });
+        await notificationService.resume();
+        expect(disable).not.toHaveBeenCalled();
+    });
+
     it('resume() after sign-in renews the subscription when notifications were on', async () => {
         await notificationService.setEnabled(true);
         notificationService.stopChecking();

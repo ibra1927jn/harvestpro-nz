@@ -7,7 +7,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import type { PayrollResult } from '@/services/payroll/payroll.types';
 
 vi.mock('@/services/payroll.service', () => ({ payrollService: { calculatePayroll: vi.fn() } }));
-vi.mock('@/repositories/hr-documents.repository', () => ({ hrDocumentsRepository: { listExpiringCompany: vi.fn() } }));
+vi.mock('@/services/hhrr.service', () => ({ listDocumentsToRenew: vi.fn() }));
 vi.mock('@/repositories/attendance.repository', () => ({ attendanceRepository: { getUnclosedPastShifts: vi.fn() } }));
 vi.mock('@/repositories/admin.repository', () => ({ adminRepository: { getDaysNotClosed: vi.fn() } }));
 vi.mock('@/repositories/edge-functions.repository', () => ({ edgeFunctionsRepository: { invoke: vi.fn() } }));
@@ -15,7 +15,7 @@ vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error
 
 import AdminComplianceTab from './AdminComplianceTab';
 import { payrollService } from '@/services/payroll.service';
-import { hrDocumentsRepository, type HRDocumentRow } from '@/repositories/hr-documents.repository';
+import { listDocumentsToRenew } from '@/services/hhrr.service';
 import { attendanceRepository } from '@/repositories/attendance.repository';
 import { adminRepository } from '@/repositories/admin.repository';
 import { addDaysYMD, todayNZST } from '@/utils/nzst';
@@ -34,14 +34,14 @@ const payroll = (): PayrollResult => ({
     picker_breakdown: [],
     settings: { bucket_rate: 6.5, min_wage_rate: 23.95 },
 });
-const doc = (id: string, expires_at: string) => ({ id, expires_at }) as HRDocumentRow;
+const doc = (id: string, expires_at: string) => ({ id, expires_at }) as Awaited<ReturnType<typeof listDocumentsToRenew>>[number];
 
 describe('AdminComplianceTab', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         const today = todayNZST();
         vi.mocked(payrollService.calculatePayroll).mockResolvedValue(payroll());
-        vi.mocked(hrDocumentsRepository.listExpiringCompany).mockResolvedValue([
+        vi.mocked(listDocumentsToRenew).mockResolvedValue([
             doc('a', addDaysYMD(today, -3)), doc('b', addDaysYMD(today, -1)), doc('c', today), doc('d', addDaysYMD(today, 9)),
         ]);
         // Los 55 «días estimados» de la nómina son sobre todo gente que sigue trabajando hoy

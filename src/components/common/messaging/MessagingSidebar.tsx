@@ -161,7 +161,6 @@ const MessagingSidebar: React.FC<Props> = ({
                                             <div className={`size-12 rounded-full bg-gradient-to-br ${getAvatarColor(chat.name)} flex items-center justify-center font-bold text-white text-sm shadow-sm`}>
                                                 {chat.isGroup ? <span aria-hidden="true" className="material-symbols-outlined text-lg">groups</span> : chat.name.split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase()}
                                             </div>
-                                            {!chat.isGroup && <div className="absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full bg-emerald-400 border-2 border-white online-dot" title={t('common.online')}></div>}
                                         </div>
                                         <div className="flex-1 text-left min-w-0">
                                             <div className="flex justify-between items-baseline mb-0.5">

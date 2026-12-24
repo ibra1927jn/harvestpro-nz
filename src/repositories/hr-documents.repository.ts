@@ -41,7 +41,7 @@ export interface HRDocumentRow {
 /** Lo que RRHH necesita de cada documento para la ficha (sin título ni notas) */
 export type PersonDocumentRow = Pick<
   HRDocumentRow,
-  'id' | 'picker_id' | 'user_id' | 'document_type' | 'expires_at' | 'contract_id' | 'storage_path'
+  'id' | 'picker_id' | 'user_id' | 'document_type' | 'expires_at' | 'contract_id' | 'storage_path' | 'uploaded_at' | 'file_size_bytes'
 >;
 
 const BUCKET = 'hr-documents';
@@ -142,6 +142,8 @@ export const hrDocumentsRepository = {
     if (file.size > MAX_FILE_SIZE_BYTES) {
       throw new Error(`Archivo demasiado grande (max ${MAX_FILE_SIZE_BYTES / 1024 / 1024} MB)`);
     }
+    // Un escaneo fallido o un archivo que aún se baja de la nube: quitaba el aviso «sin copia firmada»
+    if (file.size === 0) throw new Error('This file is empty');
     if (!meta.pickerId && !meta.userId) {
       throw new Error('picker_id o user_id requerido');
     }
@@ -213,28 +215,14 @@ export const hrDocumentsRepository = {
    * pasa de 1000 filas: se lee por páginas con orden estable.
    */
   async listPersonDocuments(): Promise<PersonDocumentRow[]> {
-    return fetchAllRows<PersonDocumentRow>((from, to) => supabase
+    const rows = await fetchAllRows<PersonDocumentRow>((from, to) => supabase
       .from('hr_documents')
-      .select('id, picker_id, user_id, document_type, expires_at, contract_id, storage_path')
+      .select('id, picker_id, user_id, document_type, expires_at, contract_id, storage_path, uploaded_at, file_size_bytes')
       .is('deleted_at', null)
       .order('id')
       .range(from, to));
-  },
-
-  /** Documentos de toda la empresa caducados o que caducan en N días */
-  async listExpiringCompany(daysAhead = 30): Promise<HRDocumentRow[]> {
-    const cutoff = new Date(Date.now() + daysAhead * 86400000)
-      .toLocaleDateString('en-CA', { timeZone: 'Pacific/Auckland' });
-    // Todas las páginas: los caducados de hace años van delante y taparían los próximos
-    return fetchAllRows<HRDocumentRow>((from, to) => supabase
-      .from('hr_documents')
-      .select('*')
-      .is('deleted_at', null)
-      .not('expires_at', 'is', null)
-      .lte('expires_at', cutoff)
-      .order('expires_at', { ascending: true })
-      .order('id')
-      .range(from, to));
+    // Los vacíos que se aceptaron antes no son un documento (siguen en Documentos para borrarlos)
+    return rows.filter(d => d.file_size_bytes !== 0);
   },
 
   /** Docs expiring in the next N days across an orchard. */

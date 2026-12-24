@@ -9,6 +9,7 @@ const common: TranslationDict = {
     'common.saved_copy': 'Could not refresh. Showing the last data loaded.',
     'common.read_failed': 'Could not be read. Check the signal and try again.',
     'common.save_in_browser': 'Open HarvestPro in a browser to save files. The Android app cannot.',
+    'common.changed_meanwhile': 'Somebody else changed this in the meantime. Nothing was saved: check it and try again.',
     'common.cancel': 'Cancel',
     'common.save': 'Save',
     'common.close': 'Close',

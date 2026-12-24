@@ -79,7 +79,7 @@ export function useManagerActions() {
 
       if (navigator.onLine) {
         try {
-          await userService.unassignUserFromOrchard(userId);
+          await userService.unassignUserFromOrchard(userId, orchard?.id);
           logger.debug('[Teams] User unlinked successfully');
         } catch (e) {
           logger.error('[Teams] Failed to unlink user:', e);
@@ -92,13 +92,13 @@ export function useManagerActions() {
         await db.sync_queue.put({
           id: `unlink-${userId}-${Date.now()}`,
           type: 'UNLINK',
-          payload: { userId },
+          payload: { userId, orchardId: orchard?.id },
           timestamp: Date.now(),
           retryCount: 0,
         });
       }
     },
-    [fetchGlobalData]
+    [fetchGlobalData, orchard?.id]
   );
 
   /**

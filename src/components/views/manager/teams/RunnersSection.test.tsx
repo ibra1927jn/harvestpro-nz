@@ -51,4 +51,11 @@ describe('RunnersSection', () => {
         const unlinkBtns = screen.getAllByText('link_off');
         expect(unlinkBtns.length).toBe(2);
     });
+
+    it('offers no unlink for a runner who works in another orchard', () => {
+        const people = [{ ...runners[0], orchard_id: 'o1' }, { ...runners[1], status: 'active', orchard_id: 'o2' }];
+        render(<RunnersSection runners={people} onSelectUser={onSelectUser} onRemoveUser={vi.fn()} orchardId="o1" />);
+        expect(screen.getAllByText('link_off')).toHaveLength(1);
+        expect(screen.getByText('Ana Runner')).toBeTruthy();
+    });
 });

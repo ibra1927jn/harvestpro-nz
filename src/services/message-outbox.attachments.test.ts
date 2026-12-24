@@ -99,4 +99,29 @@ describe('messageOutbox with attachments', () => {
         expect(await messageOutbox.flush()).toBe(1);
         expect(await pendingFiles.has('m1')).toBe(false);
     });
+
+    it('a busy server while uploading: the voice note waits and goes out next time', async () => {
+        await queued('m1');
+        upload.mockRejectedValueOnce({ status: 503, statusCode: 'SlowDown', message: 'Please reduce your request rate' });
+        expect(await messageOutbox.flush()).toBe(0);
+        expect((await messageOutbox.forConversation('conv-1'))[0].status).toBe('pending');
+        upload.mockResolvedValue(undefined);
+        sendMessage.mockResolvedValue({ id: 'm1' });
+        expect(await messageOutbox.flush()).toBe(1);
+    });
+
+    // Reloj del móvil atrasado: la app cree vigente un token que para el servidor ya caducó, y el
+    // almacén de archivos lo contesta con un 400, no con un 401
+    it('an expired session while uploading: the photo waits for the new token', async () => {
+        await queued('m1');
+        upload.mockRejectedValueOnce({ status: 400, statusCode: '403', message: '"exp" claim timestamp check failed' });
+        expect(await messageOutbox.flush()).toBe(0);
+        expect((await messageOutbox.forConversation('conv-1'))[0].status).toBe('pending');
+    });
+
+    it('deleting one that could not be sent frees its file too', async () => {
+        await queued('m1');
+        await messageOutbox.discard('m1');
+        expect(await pendingFiles.has('m1')).toBe(false);
+    });
 });

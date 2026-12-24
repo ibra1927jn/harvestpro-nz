@@ -4,6 +4,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { supabase } from '@/services/supabase';
 import { contractRepository2 } from './contract.repository';
+import { FakeTables } from '@/test/fakeTables';
+import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
 
 function mockChain(result: { data?: unknown; error?: unknown }) {
     const chain: Record<string, unknown> = {
@@ -163,5 +165,50 @@ describe('contractRepository2', () => {
             fromSpy.mockReturnValue(mockChain({ data: null, error: null }) as never);
             expect(await contractRepository2.getByEmployeeIds(['e1'])).toEqual([]);
         });
+    });
+});
+
+// offices-7: la lista se abrió antes de que otra persona cambiara el contrato
+describe('a contract somebody else changed meanwhile', () => {
+    const OLD = '2026-12-01T00:00:00Z';
+    const setup = (row: Record<string, unknown>) => {
+        const db = new FakeTables({ contracts: [{ id: 'c1', status: 'active', start_date: '2026-08-01', end_date: '2027-01-31', hourly_rate: 25, updated_at: OLD, ...row }] });
+        vi.spyOn(supabase, 'from').mockImplementation(((t: string) => db.from(t)) as never);
+        return db.tables.contracts[0];
+    };
+    beforeEach(() => vi.restoreAllMocks());
+
+    it('is not renewed from the old copy', async () => {
+        const row = setup({ status: 'terminated', end_date: '2026-12-20', updated_at: '2026-12-20T00:00:00Z' });
+        await expect(contractRepository2.updateOne('c1', { status: 'active', end_date: '2027-06-30' }, OLD)).rejects.toBeInstanceOf(ChangedMeanwhileError);
+        expect(row).toMatchObject({ status: 'terminated', end_date: '2026-12-20' });
+    });
+
+    it.each([['a longer contract', { end_date: '2099-06-30' }], ['one that already ended', { end_date: '2020-06-30' }]])('nor terminated from it (%s)', async (_what, now) => {
+        const row = setup({ ...now, updated_at: '2026-12-20T00:00:00Z' });
+        await expect(contractRepository2.terminate('c1', {}, OLD)).rejects.toBeInstanceOf(ChangedMeanwhileError);
+        expect(row).toMatchObject({ status: 'active', ...now });
+    });
+
+    // La respuesta del primer intento se perdió: decir «no se guardó» invitaba a renovar dos veces
+    it('the same change sent again after a lost answer is already saved, not a clash', async () => {
+        const row = setup({ end_date: '2027-06-30', updated_at: '2026-12-20T00:00:00Z' });
+        expect(await contractRepository2.updateOne('c1', { status: 'active', end_date: '2027-06-30' }, OLD)).toBe('2026-12-20T00:00:00Z');
+        Object.assign(row, { status: 'terminated', end_date: '2026-12-20' });
+        expect(await contractRepository2.terminate('c1', {}, OLD)).toBe('2026-12-20T00:00:00Z');
+        expect(row).toMatchObject({ status: 'terminated', end_date: '2026-12-20', updated_at: '2026-12-20T00:00:00Z' });
+    });
+
+    it('with the copy up to date it is saved, and the new version comes back for the next change', async () => {
+        const row = setup({});
+        const next = await contractRepository2.updateOne('c1', { hourly_rate: 26 }, OLD);
+        expect(next).toBe(row.updated_at);
+        await contractRepository2.terminate('c1', {}, next);
+        expect(row).toMatchObject({ status: 'terminated', hourly_rate: 26 });
+    });
+
+    it('one that cannot be seen or changed keeps its own message', async () => {
+        setup({});
+        await expect(contractRepository2.updateOne('c2', { hourly_rate: 26 }, OLD)).rejects.toThrow(/not found or not allowed/);
     });
 });

@@ -6,7 +6,7 @@ import { supabase } from '@/services/supabase';
 import { messagingRepository } from './messaging.repository';
 import { RELOAD_SPREAD_MS } from '@/utils/liveAgain';
 
-function mockChain(result: { data?: unknown; error?: unknown }) {
+function mockChain(result: { data?: unknown; error?: unknown; status?: number }) {
     const chain: Record<string, unknown> = {
         select: vi.fn(() => chain), eq: vi.fn(() => chain), in: vi.fn(() => chain),
         insert: vi.fn(() => chain), update: vi.fn(() => chain),
@@ -38,6 +38,11 @@ describe('messagingRepository', () => {
         it('throws on error', async () => {
             fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'fail' } }) as never);
             await expect(messagingRepository.sendMessage('c1', 'u1', 'Hi')).rejects.toBeTruthy();
+        });
+
+        it('the error says the HTTP status: the outbox needs it to know whether to try again', async () => {
+            fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'busy' }, status: 503 }) as never);
+            await expect(messagingRepository.sendMessage('c1', 'u1', 'Hi')).rejects.toMatchObject({ message: 'busy', status: 503 });
         });
     });
 
@@ -221,6 +226,13 @@ describe('messagingRepository', () => {
         it('inserts broadcast', async () => {
             await messagingRepository.insertBroadcast({ message: 'Hello all' });
             expect(fromSpy).toHaveBeenCalledWith('broadcasts');
+        });
+
+        it('already there with that id (the answer was lost): sent; any other error is not', async () => {
+            fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'duplicate key', code: '23505' } }) as never);
+            await expect(messagingRepository.insertBroadcast({ id: 'b1' })).resolves.toBeUndefined();
+            fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'denied', code: '42501' } }) as never);
+            await expect(messagingRepository.insertBroadcast({ id: 'b1' })).rejects.toThrow(/not saved/);
         });
     });
 

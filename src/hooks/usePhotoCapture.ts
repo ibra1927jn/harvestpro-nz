@@ -22,7 +22,9 @@ interface UsePhotoCaptureReturn {
     photoPreview: string | null;
     /** True while compressing */
     isCapturing: boolean;
-    /** Clear the current photo (y la que se esté leyendo: era para lo anterior) */
+    /** The last photo chosen could not be read (damaged, or a format this browser does not open) */
+    photoError: boolean;
+    /** Clear the current photo (and the error) */
     clearPhoto: () => void;
 }
 
@@ -32,19 +34,20 @@ export function usePhotoCapture(options?: UsePhotoCaptureOptions): UsePhotoCaptu
     const [photoBlob, setPhotoBlob] = useState<Blob | null>(null);
     const [photoPreview, setPhotoPreview] = useState<string | null>(null);
     const [isCapturing, setIsCapturing] = useState(false);
+    const [photoError, setPhotoError] = useState(false);
+    const previewRef = useRef<string | null>(null);
     const inputRef = useRef<HTMLInputElement | null>(null);
-
-    // Cada clearPhoto cierra una vuelta: una foto pedida antes no aparece después
-    const turn = useRef(0);
+    /** Sube al quitar la foto: la que aún se estaba preparando ya no vale (era de otra persona) */
+    const turnRef = useRef(0);
 
     const clearPhoto = useCallback(() => {
-        turn.current += 1;
-        if (photoPreview) {
-            URL.revokeObjectURL(photoPreview);
-        }
+        turnRef.current++;
+        if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+        previewRef.current = null;
         setPhotoBlob(null);
         setPhotoPreview(null);
-    }, [photoPreview]);
+        setPhotoError(false);
+    }, []);
 
     const compressImage = useCallback((file: File): Promise<Blob> => {
         return new Promise((resolve, reject) => {
@@ -96,7 +99,7 @@ export function usePhotoCapture(options?: UsePhotoCaptureOptions): UsePhotoCaptu
         });
     }, [maxSizePx, quality]);
 
-    const handleFileChange = useCallback(async (e: Event, askedIn: number) => {
+    const handleFileChange = useCallback(async (e: Event, turn: number) => {
         const input = e.target as HTMLInputElement;
         const file = input.files?.[0];
         if (!file) return;
@@ -104,22 +107,20 @@ export function usePhotoCapture(options?: UsePhotoCaptureOptions): UsePhotoCaptu
         setIsCapturing(true);
         try {
             const compressed = await compressImage(file);
-            if (askedIn !== turn.current) return;
-            // Revoke old preview
-            if (photoPreview) {
-                URL.revokeObjectURL(photoPreview);
-            }
-            const preview = URL.createObjectURL(compressed);
+            if (turn !== turnRef.current) return;
+            clearPhoto(); // revokes the old preview
+            previewRef.current = URL.createObjectURL(compressed);
             setPhotoBlob(compressed);
-            setPhotoPreview(preview);
+            setPhotoPreview(previewRef.current);
         } catch (err) {
+            if (turn === turnRef.current) setPhotoError(true);
             logger.error('[usePhotoCapture] Compression failed:', err);
         } finally {
             setIsCapturing(false);
             // Reset input so same file can be re-selected
             input.value = '';
         }
-    }, [compressImage, photoPreview]);
+    }, [compressImage, clearPhoto]);
 
     const capturePhoto = useCallback(() => {
         // Create a hidden input each time (avoids stale refs)
@@ -132,13 +133,14 @@ export function usePhotoCapture(options?: UsePhotoCaptureOptions): UsePhotoCaptu
         input.accept = 'image/*';
         input.capture = 'environment'; // Rear camera on mobile
         input.style.display = 'none';
-        const askedIn = turn.current;
-        input.addEventListener('change', e => { void handleFileChange(e, askedIn); });
+        // La foto es de quien estaba en pantalla al pedirla, no al llegar
+        const turn = turnRef.current;
+        input.addEventListener('change', e => { void handleFileChange(e, turn); });
         document.body.appendChild(input);
         inputRef.current = input;
 
         input.click();
     }, [handleFileChange]);
 
-    return { capturePhoto, photoBlob, photoPreview, isCapturing, clearPhoto };
+    return { capturePhoto, photoBlob, photoPreview, photoError, isCapturing, clearPhoto };
 }

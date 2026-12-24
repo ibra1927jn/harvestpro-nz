@@ -38,7 +38,8 @@ export async function countUnsentWork(userId?: string): Promise<number> {
       const refused = db.bucket_queue.where('synced').equals(-1).filter(b => b.failure_reason === OTHER_ORCHARD);
       return userId ? (await bucketsOf(userId, refused.toArray())).length : refused.count();
     }),
-    countOf('message_queue', () => db.message_queue.where('synced').equals(0).filter(m => mine(m.sender_id)).count()),
+    // También los «No enviado» (-1): solo están en este móvil
+    countOf('message_queue', () => db.message_queue.where('synced').anyOf([0, -1]).filter(m => mine(m.sender_id)).count()),
     countOf('sync_queue', () => (userId ? db.sync_queue.filter(i => mine(i.owner_id)).count() : db.sync_queue.count())),
     countOf('dead_letter_queue', () =>
       userId ? db.dead_letter_queue.filter(i => mine(i.owner_id)).count() : db.dead_letter_queue.count()

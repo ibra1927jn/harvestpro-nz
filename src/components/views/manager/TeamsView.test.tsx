@@ -7,6 +7,7 @@ import { render, screen, fireEvent } from '@/test-utils';
 import TeamsView from './TeamsView';
 import { Picker, HarvestSettings } from '../../../types';
 import { useHarvestStore } from '@/stores/useHarvestStore';
+import { PersonElsewhereError } from '@/utils/personElsewhereError';
 
 // Mock child components to isolate TeamsView logic
 vi.mock('./TeamLeaderCard', () => ({
@@ -20,8 +21,9 @@ vi.mock('./TeamLeaderCard', () => ({
 }));
 
 vi.mock('../../modals/TeamLeaderSelectionModal', () => ({
-  default: ({ onClose }: { onClose: () => void }) => (
+  default: ({ onClose, onAdd }: { onClose: () => void; onAdd: (result: { message: string; type: 'warning' }) => void }) => (
     <div data-testid="team-leader-selection-modal">
+      <button onClick={() => onAdd({ message: 'Linked 0 staff. 1 failed.', type: 'warning' })}>Link</button>
       <button onClick={onClose}>Close TL Modal</button>
     </div>
   ),
@@ -235,5 +237,28 @@ describe('TeamsView', () => {
     render(<TeamsView crew={[makeLeader('l1', 'Sarah')]} setSelectedUser={setSelectedUser} settings={defaultSettings} onRemoveUser={onRemoveUser} />);
     fireEvent.click(screen.getByText('Unlink Sarah'));
     expect((await screen.findAllByText('Failed to unlink staff member.')).length).toBeGreaterThan(0);
+  });
+
+  it('says it when the person now works in another orchard', async () => {
+    const onRemoveUser = vi.fn().mockRejectedValue(new PersonElsewhereError());
+    render(<TeamsView crew={[makeLeader('l1', 'Sarah')]} setSelectedUser={setSelectedUser} settings={defaultSettings} orchardId="o-1" onRemoveUser={onRemoveUser} />);
+    fireEvent.click(screen.getByText('Unlink Sarah'));
+    expect((await screen.findAllByText(/now works in another orchard/)).length).toBeGreaterThan(0);
+  });
+
+  it('offers no unlink for a leader who works in another orchard', () => {
+    const elsewhere = { ...makeLeader('l2', 'Mere'), orchard_id: 'o-2' };
+    render(<TeamsView crew={[makeLeader('l1', 'Sarah'), elsewhere]} setSelectedUser={setSelectedUser} settings={defaultSettings} orchardId="o-1" onRemoveUser={vi.fn()} />);
+    expect(screen.getByText('Unlink Sarah')).toBeTruthy();
+    expect(screen.getByText('Mere')).toBeTruthy();
+    expect(screen.queryByText('Unlink Mere')).toBeNull();
+  });
+
+  it('tells how the linking went after the window closes (its message was lost with it)', async () => {
+    render(<TeamsView crew={[makeLeader('l1', 'Sarah')]} setSelectedUser={setSelectedUser} settings={defaultSettings} orchardId="o-1" />);
+    fireEvent.click(screen.getByTestId('add-tl-btn'));
+    fireEvent.click(screen.getByText('Link'));
+    expect((await screen.findAllByText('Linked 0 staff. 1 failed.')).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('team-leader-selection-modal')).toBeNull();
   });
 });

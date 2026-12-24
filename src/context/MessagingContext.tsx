@@ -19,7 +19,7 @@ import {
   MAX_ATTACHMENT_BYTES,
   type ChatAttachment,
 } from '@/services/chat-attachments.service';
-import { Role, MessagePriority } from '../types';
+import { Role, MessagePriority, type Broadcast } from '../types';
 import { nowNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
 import { messagingRepository } from '@/repositories/messaging.repository';
@@ -52,6 +52,14 @@ import type {
   SendAttachmentResult,
 } from './messaging.types';
 export type { DBMessage, ChatGroup, OutgoingAttachment, SendAttachmentResult } from './messaging.types';
+
+/** Pasado este rato, el mismo texto ya es otro aviso y no un reintento */
+const BROADCAST_RETRY_MS = 10 * 60_000;
+
+const isSameBroadcast = (a: Broadcast, b: Broadcast): boolean => {
+  const content = (x: Broadcast) => JSON.stringify([x.sender_id, x.orchard_id, x.title, x.content, x.priority, x.target_roles]);
+  return content(a) === content(b);
+};
 
 // =============================================
 // CONTEXT
@@ -93,9 +101,9 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
   // =============================================
   // MESSAGE ACTIONS
   // =============================================
-  // Silenciadas: sin notificación del sistema (lo lee el efecto de realtime)
-  const mutedIdsRef = useRef<Set<string>>(new Set());
-  mutedIdsRef.current = mutedIdsOf(state.chatGroups);
+  // Nombres y silenciadas, para los avisos del sistema (los lee el efecto de realtime)
+  const chatGroupsRef = useRef(state.chatGroups);
+  chatGroupsRef.current = state.chatGroups;
 
   const sendMessage = async (
     conversationId: string,
@@ -159,6 +167,7 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
         priority,
         ...(replyToId ? { reply_to_id: replyToId } : {}),
       });
+      if (navigator.onLine) void messageOutbox.flush().catch(() => undefined);
 
       return { ...optimisticMsg, delivery: 'pending' };
     }
@@ -268,6 +277,10 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
   };
 
+  // Aviso que dio error: pudo guardarse y perderse la respuesta. Al darle otra vez a
+  // enviar sin cambiar nada va el mismo (mismo id), no otro igual para toda la cuadrilla
+  const unconfirmedBroadcast = useRef<{ broadcast: Broadcast; at: number } | null>(null);
+
   const sendBroadcast = async (
     title: string,
     content: string,
@@ -277,7 +290,7 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
     if (!userIdRef.current || !orchardIdRef.current) return false;
 
     try {
-      const broadcast = buildBroadcast(
+      const next = buildBroadcast(
         userIdRef.current,
         orchardIdRef.current,
         title,
@@ -285,10 +298,14 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
         priority,
         targetRoles
       );
+      const last = unconfirmedBroadcast.current;
+      const broadcast = last && isSameBroadcast(last.broadcast, next) && Date.now() - last.at < BROADCAST_RETRY_MS ? last.broadcast : next;
+      unconfirmedBroadcast.current = { broadcast, at: Date.now() };
 
       await messagingRepository.insertBroadcast({ ...broadcast });
+      unconfirmedBroadcast.current = null;
 
-      setState(prev => ({
+      setState(prev => (prev.broadcasts.some(b => b.id === broadcast.id) ? prev : {
         ...prev,
         broadcasts: [broadcast, ...prev.broadcasts],
       }));
@@ -436,6 +453,8 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
     await messageOutbox.retry(messageId);
   }, []);
 
+  const discardMessage = useCallback((messageId: string) => messageOutbox.discard(messageId), []);
+
   const refreshMessages = useCallback(async () => {
     // Sin huerto (RRHH, nómina, admin de empresa) también hay chat; los avisos sí son por huerto
     if (!userIdRef.current) return;
@@ -486,7 +505,7 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
   // refs son estables — no necesita deps
   }, []);
 
-  useMessagingRealtime({ setState, userIdRef, orchardIdRef, mutedIdsRef, refresh: refreshMessages });
+  useMessagingRealtime({ setState, userIdRef, orchardIdRef, chatGroupsRef, refresh: refreshMessages });
 
   // =============================================
   // CONTEXT VALUE
@@ -506,6 +525,7 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
     loadChatGroups,
     loadConversation,
     retryMessage,
+    discardMessage,
     refreshMessages,
     setOrchardId,
     setUserId,

@@ -2,11 +2,17 @@
  * NewLeaveModal — alta de una ausencia desde la Agenda de RRHH:
  * persona (buscador sobre la plantilla), tipo, desde, hasta, medio día, motivo.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ModalOverlay from '@/components/ui/ModalOverlay';
 import { LEAVE_TYPES } from '@/schemas/zod.schemas';
 import type { Employee } from '@/services/hhrr/hhrr.types';
-import type { LeaveType, NewLeaveInput } from '@/services/leave.service';
+import { leaveService, type LeaveRequest, type LeaveType, type NewLeaveInput } from '@/services/leave.service';
+import { statusLabel } from '@/i18n/statusLabel';
+import { formatNZDate } from '@/utils/nzFormat';
+import { logger } from '@/utils/logger';
+import { safeUUID } from '@/utils/uuid';
+import { matchesPerson } from '@/services/hhrr/hrLogic';
+import PersonRef from '../PersonRef';
 import { roleLabel } from '@/i18n/roleLabel';
 import { useTranslation } from '@/i18n';
 
@@ -38,13 +44,35 @@ const NewLeaveModal: React.FC<NewLeaveModalProps> = ({ employees, defaultDate, c
     // Solo plantilla (pickers, team leaders, runners) en alta: leave_requests
     // apunta a pickers(id); las cuentas solo de oficina no tienen fila ahí
     const candidates = useMemo(() => {
-        const q = query.trim().toLowerCase();
         return employees
             .filter(e => e.source !== 'office' && e.status !== 'terminated')
-            .filter(e => !q || e.full_name.toLowerCase().includes(q))
+            .filter(e => matchesPerson(e, query))
             .slice(0, 8);
     }, [employees, query]);
     const person = employees.find(e => e.id === personId);
+
+    // Lo que ya tiene esa persona: otra persona de RRHH pudo apuntarla. Se vuelve a leer
+    // tras cada intento de guardar. Avisa, no impide (dos medios días son válidos)
+    const [existing, setExisting] = useState<LeaveRequest[]>([]);
+    useEffect(() => {
+        setExisting([]);
+        if (!personId || busy) return;
+        let current = true;
+        leaveService.listByPerson(personId)
+            .then(rows => { if (current) setExisting(rows); })
+            .catch(e => logger.warn('[Agenda] Could not check the leave of this person:', e));
+        return () => { current = false; };
+    }, [personId, busy]);
+    const lastDay = halfDay ? start : end;
+    const overlapping = existing.filter(l => (l.status === 'requested' || l.status === 'approved') && l.start_date <= lastDay && l.end_date >= start);
+
+    // El mismo formulario guardado otra vez (se perdió la respuesta) lleva el mismo id;
+    // en cuanto cambia algo es otra ausencia
+    const sent = useRef({ content: '', id: '' });
+    const idFor = (content: string) => {
+        if (sent.current.content !== content) sent.current = { content, id: safeUUID() };
+        return sent.current.id;
+    };
 
     const submit = () => {
         if (!person) { setErr(t('hr.agenda.person_required')); return; }
@@ -52,17 +80,18 @@ const NewLeaveModal: React.FC<NewLeaveModalProps> = ({ employees, defaultDate, c
         if (!orchardId) { setErr(t('hr.contracts.no_orchard')); return; }
         if (!start || !end || end < start) { setErr(t('hr.agenda.dates_invalid')); return; }
         setErr(null);
-        onSave({
+        const input: NewLeaveInput = {
             orchardId,
             pickerId: person.id,
             type,
             startDate: start,
-            endDate: halfDay ? start : end,
+            endDate: lastDay,
             halfDay,
             reason: reason || null,
             requestedBy,
             status: canApprove && approveNow ? 'approved' : 'requested',
-        }, person);
+        };
+        onSave({ ...input, id: idFor(JSON.stringify(input)) }, person);
     };
 
     const field = 'w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white';
@@ -78,7 +107,7 @@ const NewLeaveModal: React.FC<NewLeaveModalProps> = ({ employees, defaultDate, c
                 <label className={label}>{t('hr.agenda.person')}
                     {person ? (
                         <div className="mt-0.5 flex items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1.5 text-sm font-bold text-indigo-800">
-                            {person.full_name}
+                            <span>{person.full_name}<PersonRef person={person} /></span>
                             <button type="button" onClick={() => { setPersonId(''); setQuery(''); }} className="text-indigo-500 hover:text-indigo-700" aria-label={t('common.cancel')}>
                                 <span aria-hidden="true" className="material-symbols-outlined text-base">close</span>
                             </button>
@@ -92,7 +121,7 @@ const NewLeaveModal: React.FC<NewLeaveModalProps> = ({ employees, defaultDate, c
                         {candidates.map(c => (
                             <li key={c.id}>
                                 <button type="button" onClick={() => setPersonId(c.id)} className="w-full text-left px-3 py-2 text-sm hover:bg-indigo-50">
-                                    <span className="font-bold text-slate-700">{c.full_name}</span>
+                                    <span className="font-bold text-slate-700">{c.full_name}</span><PersonRef person={c} />
                                     <span className="ml-2 text-xs text-slate-400">{roleLabel(t, c.role)}</span>
                                 </button>
                             </li>
@@ -118,6 +147,18 @@ const NewLeaveModal: React.FC<NewLeaveModalProps> = ({ employees, defaultDate, c
                         <input className={field} type="date" value={halfDay ? start : end} min={start} disabled={halfDay} onChange={e => setEnd(e.target.value)} />
                     </label>
                 </div>
+                {person && overlapping.length > 0 && (
+                    <div role="status" data-testid="leave-overlap" className="bg-amber-50 border border-amber-200 text-amber-900 text-sm rounded px-3 py-2">
+                        {t('hr.agenda.overlap', { name: person.full_name })}
+                        <ul>
+                            {overlapping.map(l => (
+                                <li key={l.id} className="font-bold">
+                                    {t(`leave.type.${l.type}`)} · {formatNZDate(l.start_date, 'dayMonth')}{l.end_date !== l.start_date ? ` – ${formatNZDate(l.end_date, 'dayMonth')}` : ''}{l.half_day ? ` · ${t('hr.agenda.half_day')}` : ''} · {statusLabel(t, l.status)}
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
                 <label className={label}>{t('hr.agenda.reason')}
                     <textarea className={field} rows={2} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} />
                 </label>

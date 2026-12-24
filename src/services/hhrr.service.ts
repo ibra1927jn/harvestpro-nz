@@ -27,7 +27,10 @@ import {
   contractExpiryAlerts,
   documentExpiryAlerts,
   expiredContractAlerts,
+  documentsToRenew,
   pendingContractIds,
+  personWithRef,
+  type PersonDoc,
   type WeekPayRow,
 } from './hhrr/hrLogic';
 
@@ -39,7 +42,9 @@ export type { Employee, PayrollEntry, ComplianceAlert, HRSummary } from './hhrr/
 /** Cálculo de nómina de la semana ya hecho (null = falló): para no repetirlo */
 type PayrollResult = Awaited<ReturnType<typeof payrollService.calculatePayroll>>;
 type Alerts = { alerts: ComplianceAlert[]; complete: boolean };
-type Precomputed = { alerts?: Alerts; employees?: Employee[]; payrollResult?: PayrollResult | null };
+/** Plantilla con contratos y documentos (`documents` null = no se han podido leer) */
+type Staff = { employees: Employee[]; documents: PersonDoc[] | null; complete: boolean };
+type Precomputed = { alerts?: Alerts; staff?: Staff; payrollResult?: PayrollResult | null };
 
 /** Lo leído, o null si no se ha podido: la pantalla no lo confunde con «ninguno» */
 async function orNull<T>(what: string, read: () => Promise<T>): Promise<T | null> {
@@ -57,13 +62,16 @@ export async function fetchHRSummary(orchardId?: string, pre: Precomputed = {}):
     orNull('active workers', () => userRepository2.getActiveCount(orchardId)),
     // Pendientes: borradores, caducando y activos sin copia firmada del acuerdo
     orNull('pending contracts', async () => {
+      if (pre.staff && !pre.staff.documents) throw new Error('documents not read');
       const [openContracts, documents] = await Promise.all([
         contractRepository2.listOpen(orchardId),
-        hrDocumentsRepository.listPersonDocuments(),
+        pre.staff?.documents ?? hrDocumentsRepository.listPersonDocuments(),
       ]);
-      return pendingContractIds(openContracts, documents).length;
+      // El contrato que quedó abierto de quien ya se fue no está pendiente de nada
+      const left = new Set(pre.staff?.employees.filter(e => e.status === 'terminated').map(e => e.id));
+      return pendingContractIds(openContracts.filter(c => !left.has(c.employee_id)), documents).length;
     }),
-    pre.alerts ?? readAlerts(orchardId),
+    pre.alerts ?? readAlerts(orchardId, pre.staff),
     orNull('the payroll of the week', () => payOfTheWeek(orchardId, pre)),
   ]);
   return { activeWorkers, pendingContracts, payrollThisWeek, complianceAlerts: alerts.complete ? alerts.alerts.length : null };
@@ -95,7 +103,7 @@ async function payOfTheWeek(orchardId: string | undefined, pre: Precomputed): Pr
  * Lanza sin plantilla o sin contratos (todos saldrían «sin contrato»); sin
  * documentos o ausencias la ficha sale igual, y `complete` lo dice.
  */
-async function loadEmployees(): Promise<{ employees: Employee[]; complete: boolean }> {
+async function loadEmployees(): Promise<Staff> {
   const staff = await userRepository2.getStaff();
   const today = todayNZST();
   const [contracts, documents, onLeaveToday] = await Promise.all([
@@ -107,6 +115,7 @@ async function loadEmployees(): Promise<{ employees: Employee[]; complete: boole
   const nowISO = new Date().toISOString();
   return {
     employees: staff.map(person => buildEmployee(person, contracts, visas, today, nowISO, { documents, onLeaveToday: onLeaveToday ?? undefined })),
+    documents,
     complete: documents !== null && onLeaveToday !== null,
   };
 }
@@ -178,20 +187,24 @@ export async function signedDocumentUrl(storagePath: string): Promise<string> {
   return hrDocumentsRepository.getSignedUrl(storagePath);
 }
 
-/** Cambiar un contrato existente (renovar, terminar, tarifa, fecha fin) por su id */
+/**
+ * Cambiar un contrato existente (renovar, terminar, tarifa, fecha fin) por su id.
+ * `seenVersion` = contract_updated_at de la ficha: si otra persona lo cambió mientras,
+ * lanza ChangedMeanwhileError. Devuelve la versión nueva.
+ */
 export async function changeContract(
   contractId: string,
-  updates: { status?: 'active' | 'terminated'; end_date?: string | null; hourly_rate?: number; notes?: string }
-): Promise<void> {
+  updates: { status?: 'active' | 'terminated'; end_date?: string | null; hourly_rate?: number; notes?: string },
+  seenVersion?: string
+): Promise<string | null> {
   if (updates.hourly_rate !== undefined && updates.hourly_rate < PAY_RULES.minWageFloor) {
     throw new Error(`Hourly rate cannot be below the NZ minimum wage ($${PAY_RULES.minWageFloor}/h)`);
   }
   if (updates.status === 'terminated' && updates.end_date === undefined) {
     const { status: _status, ...rest } = updates;
-    await contractRepository2.terminate(contractId, rest);
-    return;
+    return contractRepository2.terminate(contractId, rest, seenVersion);
   }
-  await contractRepository2.updateOne(contractId, updates);
+  return contractRepository2.updateOne(contractId, updates, seenVersion);
 }
 
 /**
@@ -200,6 +213,14 @@ export async function changeContract(
  */
 export async function setEmployeeActive(emp: Pick<Employee, 'id' | 'source'>, active: boolean): Promise<void> {
   await userRepository2.setActive(emp.id, emp.source ?? 'staff', active);
+}
+
+/**
+ * Pasa a una persona al equipo de otro team leader (null = sin equipo). La base la quita
+ * de la fila activa del equipo anterior; cubetas y turnos ya apuntados no cambian.
+ */
+export async function setEmployeeTeam(employeeId: string, teamLeaderId: string | null): Promise<void> {
+  await userRepository2.setTeamLeader(employeeId, teamLeaderId);
 }
 
 /**
@@ -278,7 +299,7 @@ async function loadPayWeek(orchardId?: string) {
  */
 export async function fetchPayroll(orchardId?: string, pre: Precomputed = {}): Promise<PayrollEntry[] | null> {
   try {
-    const employees = pre.employees ?? (await loadEmployees()).employees;
+    const { employees } = pre.staff ?? await loadEmployees();
     const week = payWeekOf(todayNZST());
 
     let rows: WeekPayRow[];
@@ -311,46 +332,48 @@ export async function fetchComplianceAlerts(orchardId?: string): Promise<Complia
   return (await readAlerts(orchardId)).alerts;
 }
 
-/** Alertas que se han podido leer; `complete` false = puede haber más */
-async function readAlerts(orchardId?: string): Promise<Alerts> {
+/**
+ * Alertas de quien sigue en la empresa: un contrato abierto o un visado de alguien que
+ * se fue la temporada pasada no es de nadie, y tapaba al que caduca esta semana.
+ * Solo las que se han podido leer; `complete` false = puede haber más.
+ */
+async function readAlerts(orchardId?: string, loaded?: Staff): Promise<Alerts> {
+  const staff = loaded ?? await orNull('the staff', loadEmployees);
+  if (!staff) return { alerts: [], complete: false };
   const alerts: ComplianceAlert[] = [];
-  let complete = true;
+  let complete = staff.documents !== null;
+
+  // Días de NZ (antes fecha UTC: por la mañana "hoy" era ayer)
+  const today = todayNZST();
+  const in30Days = addDaysYMD(today, 30);
+  const nowISO = new Date().toISOString();
+  const current = staff.employees.filter(e => e.status !== 'terminated');
+  const names = Object.fromEntries(current.map(e => [e.id, personWithRef(e)]));
+  const isCurrent = (c: { employee_id: string }) => c.employee_id in names;
 
   try {
-    // Días de NZ (antes fecha UTC: por la mañana "hoy" era ayer)
-    const today = todayNZST();
-    const thirtyDaysFromNow = addDaysYMD(today, 30);
-
-    const expiringContracts = await contractRepository2.getExpiringSoon(orchardId, today, thirtyDaysFromNow);
-    if (expiringContracts.length > 0) {
-      const names = await userRepository2.getNamesByIds(expiringContracts.map(c => c.employee_id));
-      alerts.push(...contractExpiryAlerts(expiringContracts, names, Date.now()));
-    }
-
+    const expiring = await contractRepository2.getExpiringSoon(orchardId, today, in30Days);
+    alerts.push(...contractExpiryAlerts(expiring.filter(isCurrent), names, today, nowISO));
     const expired = await contractRepository2.getExpiredButActive(orchardId);
-    if (expired.length > 0) {
-      const names = await userRepository2.getNamesByIds(expired.map(c => c.employee_id));
-      alerts.push(...expiredContractAlerts(expired, names, new Date().toISOString()));
-    }
+    alerts.push(...expiredContractAlerts(expired.filter(isCurrent), names, nowISO));
   } catch (error) {
     logger.error('[HHRR] Error fetching compliance alerts:', error);
     complete = false;
   }
 
   // Documentos (visados, certificados…) caducados o que caducan en 30 días
-  try {
-    const docs = await hrDocumentsRepository.listExpiringCompany(30);
-    if (docs.length > 0) {
-      const ids = docs.map(d => (d.picker_id || d.user_id) as string).filter(Boolean);
-      const names = await userRepository2.getNamesByIds(ids);
-      alerts.push(...documentExpiryAlerts(docs, names, todayNZST(), HR_DOCUMENT_TYPE_LABELS, new Date().toISOString()));
-    }
-  } catch (error) {
-    logger.warn('[HHRR] Could not check document expiries:', error);
-    complete = false;
-  }
+  const toRenew = documentsToRenew(staff.documents ?? [], new Map(current.map(e => [e.id, e.contract_id])), in30Days);
+  alerts.push(...documentExpiryAlerts(toRenew, names, today, HR_DOCUMENT_TYPE_LABELS, nowISO));
 
   return { alerts, complete };
+}
+
+/** Documentos caducados o que caducan en 30 días de quien sigue en la empresa (panel del admin) */
+export async function listDocumentsToRenew(): Promise<PersonDoc[]> {
+  const { employees, documents } = await loadEmployees();
+  if (!documents) throw new Error('documents not read');
+  const current = employees.filter(e => e.status !== 'terminated');
+  return documentsToRenew(documents, new Map(current.map(e => [e.id, e.contract_id])), addDaysYMD(todayNZST(), 30));
 }
 
 /**
@@ -369,17 +392,18 @@ export async function loadHRDashboard(): Promise<{
   incomplete: boolean;
 }> {
   const week = payWeekOf(todayNZST());
+  // Si no se puede leer la plantilla, falla: «0 personas, ningún visado por
+  // caducar» sin red es falso, y la pantalla lo dice y ofrece reintentar
+  const reading = loadEmployees();
   const [staff, alerts, payrollResult] = await Promise.all([
-    // Si no se puede leer la plantilla, falla: «0 personas, ningún visado por
-    // caducar» sin red es falso, y la pantalla lo dice y ofrece reintentar
-    loadEmployees(),
-    readAlerts(),
+    reading,
+    reading.then(loaded => readAlerts(undefined, loaded)),
     payrollService.calculatePayroll(undefined, week.start, week.end).catch(() => null),
   ]);
   const { employees } = staff;
   const [summary, payroll] = await Promise.all([
-    fetchHRSummary(undefined, { alerts, payrollResult }),
-    fetchPayroll(undefined, { employees, payrollResult }),
+    fetchHRSummary(undefined, { alerts, staff, payrollResult }),
+    fetchPayroll(undefined, { staff, payrollResult }),
   ]);
   const incomplete = !staff.complete || !alerts.complete || payroll === null || Object.values(summary).includes(null);
   return { summary, employees, payroll, alerts: alerts.alerts, incomplete };

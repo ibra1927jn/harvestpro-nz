@@ -9,6 +9,7 @@ const common: TranslationDict = {
     'common.saved_copy': 'No se ha podido actualizar. Se muestra lo último cargado.',
     'common.read_failed': 'No se ha podido leer. Comprueba la cobertura e inténtalo de nuevo.',
     'common.save_in_browser': 'Abre HarvestPro en un navegador para guardar ficheros. La app de Android no puede.',
+    'common.changed_meanwhile': 'Otra persona lo ha cambiado mientras tanto. No se ha guardado nada: revísalo y vuelve a intentarlo.',
     'common.cancel': 'Cancelar',
     'common.save': 'Guardar',
     'common.close': 'Cerrar',

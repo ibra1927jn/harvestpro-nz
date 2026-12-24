@@ -21,7 +21,7 @@ import ContractsTab from './ContractsTab';
 
 const employee = {
     id: 'e1', full_name: 'Alice', orchard_id: 'o1', contract_id: 'c-e1', role: 'picker', contract_type: 'seasonal',
-    contract_start: '2026-01-01', contract_end: '2027-12-31', hourly_rate: 23.95, status: 'active', source: 'staff',
+    contract_start: '2026-01-01', contract_end: '2027-12-31', hourly_rate: 23.95, status: 'active', source: 'staff', contract_updated_at: 'v1',
 } as unknown as Employee;
 const summary = { activeWorkers: 1, pendingContracts: 0, payrollThisWeek: 0, complianceAlerts: 0 } as HRSummary;
 
@@ -43,7 +43,7 @@ describe('ContractsTab — hourly rate typed by hand', () => {
     it('«25,50» is 25.50', async () => {
         render(<ContractsTab employees={[employee]} summary={summary} />);
         typeRate('25,50');
-        await waitFor(() => expect(mockChangeContract).toHaveBeenCalledWith('c-e1', { hourly_rate: 25.5 }));
+        await waitFor(() => expect(mockChangeContract).toHaveBeenCalledWith('c-e1', { hourly_rate: 25.5 }, 'v1'));
         expect((await screen.findByRole('status')).textContent).toMatch(/Hourly rate saved/);
     });
 
@@ -82,7 +82,7 @@ describe('ContractsTab — hourly rate typed by hand', () => {
         mockChangeContract.mockRejectedValue(new Error('Hourly rate cannot be below the NZ minimum wage'));
         render(<ContractsTab employees={[employee]} summary={summary} />);
         typeRate('0');
-        await waitFor(() => expect(mockChangeContract).toHaveBeenCalledWith('c-e1', { hourly_rate: 0 }));
+        await waitFor(() => expect(mockChangeContract).toHaveBeenCalledWith('c-e1', { hourly_rate: 0 }, 'v1'));
         expect((await screen.findByRole('status')).textContent).toMatch(/minimum wage/);
     });
 
@@ -118,6 +118,6 @@ describe('ContractsTab — hourly rate typed by hand', () => {
         expect(mockSaveNewContract).not.toHaveBeenCalled();
         fireEvent.change(rate, { target: { value: '25,50' } });
         fireEvent.click(screen.getByText('Save contract'));
-        await waitFor(() => expect(mockSaveNewContract).toHaveBeenCalledWith(expect.objectContaining({ hourly_rate: 25.5 })));
+        await waitFor(() => expect(mockSaveNewContract).toHaveBeenCalledWith(expect.objectContaining({ hourly_rate: 25.5 }, 'v1')));
     });
 });

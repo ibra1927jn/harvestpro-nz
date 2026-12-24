@@ -1,6 +1,7 @@
 import { logger } from '@/utils/logger';
 import { nowNZST, todayNZST } from '@/utils/nzst';
 import { userServiceRepository } from '@/repositories/user-service.repository';
+import { PersonElsewhereError } from '@/utils/personElsewhereError';
 
 export const userService = {
     // --- USERS & AUTH ---
@@ -99,13 +100,29 @@ export const userService = {
         }
     },
 
-    async unassignUserFromOrchard(userId: string) {
+    /**
+     * Saca a alguien de `orchardId`. Si ya trabaja en otro huerto (la lista era de
+     * antes, o la baja estuvo en la cola) no cambia nada y lanza PersonElsewhereError.
+     * Si quien cambió de huerto es quien lo pide, lanza el rechazo tal cual llegó.
+     */
+    async unassignUserFromOrchard(userId: string, orchardId?: string) {
         if (!userId) throw new Error("User ID is required");
 
         logger.info(`[UserService] Unlinking user ${userId} from orchard...`);
+        const isElsewhere = (p: { orchard_id: string | null } | null) => !!orchardId && !!p?.orchard_id && p.orchard_id !== orchardId;
+
+        // La base también rechaza cuando es quien lo pide el que cambió de huerto: ella sigue en este
+        const refusal = async (error: unknown) =>
+            orchardId && (await userServiceRepository.verifyPickerState(userId))?.orchard_id === orchardId ? error : new PersonElsewhereError();
+
+        if (orchardId && isElsewhere(await userServiceRepository.verifyPickerState(userId))) throw new PersonElsewhereError();
 
         // 1. Clear orchard from User Profile
-        await userServiceRepository.clearUserOrchard(userId);
+        try {
+            await userServiceRepository.clearUserOrchard(userId, orchardId);
+        } catch (error) {
+            throw PersonElsewhereError.is(error) ? await refusal(error) : error;
+        }
         logger.info(`[UserService] Users table updated for ${userId}`);
 
         // 2. Try to update picker record
@@ -113,9 +130,10 @@ export const userService = {
             orchard_id: null,
             team_leader_id: null,
             status: 'archived'
-        });
+        }, orchardId);
 
         if (pickerError) {
+            if (PersonElsewhereError.is(pickerError)) throw await refusal(pickerError);
             logger.error("[UserService] Picker update returned error:", pickerError);
         }
 
@@ -124,6 +142,7 @@ export const userService = {
 
         // Nunca se borra a la persona: se llevaría sus fichajes sin pagar. Si sigue en
         // el huerto, que quien lo pidió lo sepa (sin conexión, la cola lo reintenta)
+        if (isElsewhere(verifyPicker)) throw new PersonElsewhereError();
         if (verifyPicker && verifyPicker.orchard_id !== null) {
             logger.error(`[UserService] Unlink had no effect on picker ${userId}`);
             throw new Error('Could not unlink this person from the orchard');

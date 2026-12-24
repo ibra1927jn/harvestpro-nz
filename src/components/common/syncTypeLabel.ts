@@ -22,6 +22,8 @@ export function syncFailureReason(t: TFunction, reason: string | undefined): str
     if (r.includes('SHIFT_CLOSED')) return t('sync.reason.shift_closed');
     if (r.includes('CHECK_IN_CONFLICT')) return t('sync.reason.other_orchard_now');
     if (r.includes('PERSON_LEFT') || r.includes('PERSON_ARCHIVED')) return t('sync.reason.person_left');
+    // RRHH la cambió de equipo antes de que este fichaje saliera del móvil (attendance-access.ts)
+    if (r.includes('attendance of your own team')) return t('sync.reason.other_team');
     if (r === 'OTHER_ORCHARD') return t('sync.reason.other_orchard');
     return r;
 }

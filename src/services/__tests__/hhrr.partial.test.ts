@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const users = vi.hoisted(() => ({ getStaff: vi.fn(), getActiveCount: vi.fn(), getNamesByIds: vi.fn() }));
 const contracts = vi.hoisted(() => ({ listOpen: vi.fn(), getByEmployeeIds: vi.fn(), getExpiringSoon: vi.fn(), getExpiredButActive: vi.fn() }));
-const docs = vi.hoisted(() => ({ listPersonDocuments: vi.fn(), listExpiringCompany: vi.fn() }));
+const docs = vi.hoisted(() => ({ listPersonDocuments: vi.fn() }));
 const leave = vi.hoisted(() => ({ listInRange: vi.fn() }));
 const pay = vi.hoisted(() => ({ calculatePayroll: vi.fn() }));
 const rates = vi.hoisted(() => ({ loadForPay: vi.fn() }));
@@ -34,7 +34,6 @@ beforeEach(() => {
     contracts.getExpiringSoon.mockReset().mockResolvedValue([]);
     contracts.getExpiredButActive.mockReset().mockResolvedValue([]);
     docs.listPersonDocuments.mockReset().mockResolvedValue([]);
-    docs.listExpiringCompany.mockReset().mockResolvedValue([]);
     leave.listInRange.mockReset().mockResolvedValue([]);
     pay.calculatePayroll.mockReset().mockResolvedValue({ summary: { total_earnings: 500 }, settings: { min_wage_rate: 23.95 }, picker_breakdown: [] });
     rates.loadForPay.mockReset().mockResolvedValue({ rates: [], orchardFallbacks: {}, companyMinWage: () => 0 });
@@ -72,7 +71,7 @@ describe('loadHRDashboard, part of it not read', () => {
     it.each([
         ['expiring contracts', () => contracts.getExpiringSoon.mockRejectedValue(down)],
         ['expired contracts', () => contracts.getExpiredButActive.mockRejectedValue(down)],
-        ['documents about to expire', () => docs.listExpiringCompany.mockRejectedValue(down)],
+        ['documents about to expire', () => docs.listPersonDocuments.mockRejectedValue(down)],
     ])('alerts (%s): the count is not 0', async (_what, fail) => {
         fail();
         const d = await loadHRDashboard();

@@ -1,6 +1,8 @@
 /** Fotos de QC privadas: de lo guardado (ruta nueva o enlace público antiguo) a la ruta del bucket */
-import { describe, it, expect } from 'vitest';
-import { qcPhotoPath } from './useQcPhotoUrl';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { supabase } from '@/services/supabase';
+import { qcPhotoPath, useQcPhotoUrl } from './useQcPhotoUrl';
 
 describe('qcPhotoPath', () => {
   it('keeps a stored path as it is', () => {
@@ -23,5 +25,26 @@ describe('qcPhotoPath', () => {
     expect(qcPhotoPath('')).toBeNull();
     expect(qcPhotoPath('https://example.com/photo.jpg')).toBeNull();
     expect(qcPhotoPath('blob:http://localhost/123')).toBeNull();
+  });
+});
+
+describe('useQcPhotoUrl', () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it('a photo whose link was cut is asked for again when the signal is back', async () => {
+    const createSignedUrl = vi.fn()
+      .mockResolvedValueOnce({ data: null, error: { message: 'Failed to fetch' } })
+      .mockResolvedValue({ data: { signedUrl: 'https://x/1' }, error: null });
+    vi.spyOn(supabase.storage, 'from').mockReturnValue({ createSignedUrl } as never);
+    const { result } = renderHook(() => useQcPhotoUrl('o1/2026-10-18/abc.webp'));
+    await act(async () => { await Promise.resolve(); });
+    expect(result.current.url).toBeNull();
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(result.current.url).toBe('https://x/1'));
+  });
+
+  it('a link that is not from the bucket is shown as it is', () => {
+    const { result } = renderHook(() => useQcPhotoUrl('blob:http://localhost/123'));
+    expect(result.current.url).toBe('blob:http://localhost/123');
   });
 });

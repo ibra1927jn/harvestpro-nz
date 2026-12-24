@@ -58,6 +58,12 @@ describe('MessagingSidebar', () => {
 
     const chats = [{ id: 'c1', name: 'Ana', members: ['me', 'u2'], isGroup: false, lastMsg: '' }];
 
+    it('does not mark a person as online: the app does not know it', () => {
+        const { container } = render(<MessagingSidebar {...defaultProps} chatGroups={chats} />);
+        expect(container.querySelector('.online-dot')).toBeNull();
+        expect(screen.queryByTitle('Online')).toBeNull();
+    });
+
     it('while it has not read anything yet it does not say there are no conversations', () => {
         render(<MessagingSidebar {...defaultProps} chatGroups={[]} loadFailed={undefined} />);
         expect(screen.queryByText('No conversations yet')).toBeNull();

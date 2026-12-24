@@ -10,6 +10,8 @@ import Drawer from '@/components/ui/Drawer';
 import type { Employee } from '@/services/hhrr.service';
 import { leaveService, type LeaveRequest } from '@/services/leave.service';
 import { hrDocumentsRepository, type HRDocumentRow } from '@/repositories/hr-documents.repository';
+import { loadOrchardNames } from '@/repositories/pay-rates.repository';
+import { personWithRef } from '@/services/hhrr/hrLogic';
 import { docTypeLabel } from './docTypeLabel';
 import { roleLabel } from '@/i18n/roleLabel';
 import { statusLabel } from '@/i18n/statusLabel';
@@ -18,40 +20,100 @@ import { formatNZD, formatNZDate } from '@/utils/nzFormat';
 import { logger } from '@/utils/logger';
 import { CouldNotLoad } from '@/components/common/LoadState';
 
+type ChangeTeam = (employee: Employee, teamLeaderId: string | null) => Promise<string | null>;
+
 interface EmployeeDrawerProps {
     employee: Employee | null;
+    /** Toda la plantilla: de ahí salen los team leaders */
+    employees: Employee[];
+    /** Cambiar de equipo; devuelve un mensaje si no se pudo guardar */
+    onChangeTeam?: ChangeTeam;
     onClose: () => void;
 }
 
-const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, onClose }) => {
+/** Equipo de un picker: el team leader no puede pasarlo a otro y remite a RRHH */
+const TeamField: React.FC<{ employee: Employee; employees: Employee[]; onChangeTeam: ChangeTeam }> = ({ employee, employees, onChangeTeam }) => {
+    const { t } = useTranslation();
+    const current = employee.team_leader_id ?? '';
+    // Mientras se guarda y se vuelve a leer la lista, lo elegido
+    const [chosen, setChosen] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+    useEffect(() => { setChosen(null); }, [current]);
+
+    // Los de su huerto que siguen trabajando, y el que tiene aunque ya no esté
+    const leaders = employees
+        .filter(e => e.id === current || (e.role === 'team_leader' && e.status !== 'terminated' && (!employee.orchard_id || e.orchard_id === employee.orchard_id)))
+        .sort((a, b) => a.full_name.localeCompare(b.full_name));
+
+    const save = async (value: string) => {
+        setChosen(value);
+        setBusy(true);
+        setResult(null);
+        const problem = await onChangeTeam(employee, value || null);
+        if (problem) setChosen(null);
+        setResult(problem ? { ok: false, text: problem } : { ok: true, text: t('hr.file.team_changed') });
+        setBusy(false);
+    };
+
+    return (
+        <section>
+            <label className="block text-xs font-bold uppercase text-text-muted">{t('addPicker.team')}
+                <select
+                    value={chosen ?? current}
+                    disabled={busy}
+                    onChange={e => void save(e.target.value)}
+                    className="mt-1 block w-full min-h-11 rounded-xl border border-border-light bg-white px-3 text-sm font-medium normal-case text-text-main"
+                >
+                    <option value="">{t('addPicker.no_team')}</option>
+                    {leaders.map(l => <option key={l.id} value={l.id}>{personWithRef(l)}</option>)}
+                </select>
+            </label>
+            {result && <p role={result.ok ? 'status' : 'alert'} className={`mt-1 text-sm ${result.ok ? 'text-emerald-700' : 'text-red-700'}`}>{result.text}</p>}
+        </section>
+    );
+};
+
+const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, employees, onChangeTeam, onClose }) => {
     const { t } = useTranslation();
     const [docs, setDocs] = useState<HRDocumentRow[]>([]);
     const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
     const [loading, setLoading] = useState(false);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
+    const [orchards, setOrchards] = useState<Record<string, string>>({});
+    const personId = employee?.id;
 
     useEffect(() => {
-        if (!employee) return;
+        if (!personId) return;
         let cancelled = false;
         setLoading(true);
         setFailed(false);
-        Promise.all([hrDocumentsRepository.listByPerson(employee.id), leaveService.listByPerson(employee.id)])
+        Promise.all([hrDocumentsRepository.listByPerson(personId), leaveService.listByPerson(personId)])
             .then(([d, l]) => { if (!cancelled) { setDocs(d); setLeaves(l); } })
             .catch(e => { logger.warn('[HR] Could not load the person file:', e); if (!cancelled) setFailed(true); })
             .finally(() => { if (!cancelled) setLoading(false); });
         return () => { cancelled = true; };
-    }, [employee, attempt]);
+    }, [personId, attempt]);
+
+    const isOpen = !!employee;
+    useEffect(() => {
+        if (isOpen) loadOrchardNames().then(setOrchards).catch(() => undefined);
+    }, [isOpen]);
 
     if (!employee) return null;
     const hasContract = !!employee.contract_id;
 
     return (
-        <Drawer isOpen={!!employee} onClose={onClose} title={employee.full_name} icon="badge">
+        <Drawer isOpen={!!employee} onClose={onClose} title={personWithRef(employee)} icon="badge">
             <div className="space-y-5 p-1" data-testid="employee-drawer">
                 <p className="text-sm text-text-secondary">
-                    {roleLabel(t, employee.role)}{employee.email ? ` · ${employee.email}` : ''}
+                    {[roleLabel(t, employee.role), employee.orchard_id && orchards[employee.orchard_id], employee.email].filter(Boolean).join(' · ')}
                 </p>
+
+                {onChangeTeam && employee.source !== 'office' && employee.role === 'picker' && employee.status !== 'terminated' && (
+                    <TeamField key={employee.id} employee={employee} employees={employees} onChangeTeam={onChangeTeam} />
+                )}
 
                 <section>
                     <h4 className="text-xs font-bold uppercase text-text-muted mb-2">{t('hr.file.contract')}</h4>

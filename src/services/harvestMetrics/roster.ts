@@ -69,6 +69,11 @@ export function selectUnassigned<T extends Person>(crew: T[]): T[] {
     return crew.filter(p => isStaff(p) && isPickerRole(p) && (!p.team_leader_id || !leaderIds.has(p.team_leader_id)));
 }
 
+/** ¿Es de este huerto? La lista trae a toda la empresa; desde aquí solo se desvincula a los de aquí */
+export function belongsToOrchard(person: Pick<Picker, 'orchard_id'>, orchardId: string | undefined): boolean {
+    return !orchardId || !person.orchard_id || person.orchard_id === orchardId;
+}
+
 /** Team leader de una persona, si está en la plantilla */
 export function findTeamLeader<T extends Person>(crew: T[], person: Pick<Person, 'team_leader_id'> | undefined): T | undefined {
     if (!person?.team_leader_id) return undefined;

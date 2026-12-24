@@ -60,6 +60,7 @@ const sync: TranslationDict = {
     'sync.reason.person_left': 'ya no trabaja aquí. Pide antes a RR. HH. que le dé de alta otra vez',
     'sync.held_other_user': '{n} cambio(s) de {name} esperan en este móvil. Se envían cuando {name} vuelva a entrar aquí.',
     'sync.reason.other_orchard': 'se apuntó en tu huerto anterior. Pide al manager de ese huerto que lo añada',
+    'sync.reason.other_team': 'esta persona ahora está en otro equipo. Pide al líder de ese equipo o al manager que lo añada',
     'sync.orchard_moved': 'Ahora trabajas en {orchard}. Las pantallas ya muestran ese huerto.',
     'sync.orchard_unassigned': 'No estás asignado a ningún huerto. Pide a tu manager o a RRHH que te añada a uno.',
 };

@@ -107,9 +107,9 @@ export const chatAttachmentsService = {
         if (error && !isAlreadyThere(error as { message?: string; statusCode?: string | number })) throw error;
     },
 
-    /** Enlace firmado (1 h), guardado en memoria hasta 5 min antes de caducar */
-    async signedUrl(path: string): Promise<string | null> {
-        const hit = signedCache.get(path);
+    /** Enlace firmado (1 h), guardado en memoria hasta 5 min antes de caducar (`fresh`: pide otro) */
+    async signedUrl(path: string, fresh = false): Promise<string | null> {
+        const hit = fresh ? undefined : signedCache.get(path);
         if (hit && hit.until > Date.now()) return hit.url;
         const { data, error } = await supabase.storage
             .from(CHAT_ATTACHMENTS_BUCKET)

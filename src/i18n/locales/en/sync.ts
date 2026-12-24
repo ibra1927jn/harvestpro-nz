@@ -60,6 +60,7 @@ const sync: TranslationDict = {
     'sync.reason.person_left': 'no longer works here. Ask HR to bring them back first',
     'sync.held_other_user': '{n} change(s) made by {name} are waiting on this phone. They are sent when {name} signs in here again.',
     'sync.reason.other_orchard': 'it was recorded for your previous orchard. Ask the manager of that orchard to add it',
+    'sync.reason.other_team': 'this person is now in another team. Ask the leader of that team or the manager to add it',
     'sync.orchard_moved': 'You now work in {orchard}. The screens show that orchard.',
     'sync.orchard_unassigned': 'You are not assigned to an orchard. Ask your manager or HR to add you to one.',
 };

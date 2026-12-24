@@ -20,7 +20,7 @@ import { useMessaging } from '@/context/MessagingContext';
 import ChatTabView from '@/components/common/messaging/ChatTabView';
 import AddPickerModal from '@/components/modals/AddPickerModal';
 import { useHarvestStore } from '@/stores/useHarvestStore';
-import { setEmployeeActive, type Employee } from '@/services/hhrr.service';
+import { setEmployeeActive, setEmployeeTeam, type Employee } from '@/services/hhrr.service';
 import { formatNZD } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
 import Toast from '@/components/ui/Toast';
@@ -50,11 +50,12 @@ const HHRR: React.FC = () => {
     const addPicker = useHarvestStore(s => s.addPicker);
     const [showAddPicker, setShowAddPicker] = useState(false);
 
-    // Alta/baja de una persona: se guarda y se recarga; si falla, se dice
+    // Alta/baja o cambio de equipo de una persona: se guarda y se recarga; si falla, se dice
     const updateEmployee = async (emp: Employee, changes: Partial<Employee>): Promise<string | null> => {
-        if (!changes.status) return null;
+        if (!changes.status && changes.team_leader_id === undefined) return null;
         try {
-            await setEmployeeActive(emp, changes.status === 'active');
+            if (changes.status) await setEmployeeActive(emp, changes.status === 'active');
+            if (changes.team_leader_id !== undefined) await setEmployeeTeam(emp.id, changes.team_leader_id);
             reload();
             return null;
         } catch (e) {
@@ -139,8 +140,9 @@ const HHRR: React.FC = () => {
                 />
             )}
 
-            {/* Tab Content */}
-            <div key={activeTab} className="animate-fade-in">
+            {/* Tab Content. Al acabar la animación no queda transform: con él, un aviso `fixed` de la
+                pestaña se colocaba arriba de la lista y, bajando, no se veía */}
+            <div key={activeTab} className="animate-fade-in" style={{ animationFillMode: 'backwards' }}>
                 <Suspense fallback={<TabLoader />}>
                     {showData && renderContent()}
                 </Suspense>

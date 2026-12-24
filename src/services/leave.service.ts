@@ -24,6 +24,8 @@ export type LeaveType = LeaveRequest['type'];
 export type LeaveStatus = LeaveRequest['status'];
 
 export interface NewLeaveInput {
+    /** Lo pone el formulario: guardarlo otra vez tras perder la respuesta no la repite */
+    id?: string;
     orchardId: string;
     pickerId: string;
     type: LeaveType;
@@ -59,14 +61,15 @@ async function decide(
     id: string,
     status: 'approved' | 'rejected' | 'cancelled',
     decidedBy: string | null,
-    note?: string | null,
+    note: string | null | undefined,
+    shownStatus: LeaveStatus,
 ): Promise<LeaveRequest> {
     const row = await leaveRepository.setStatus(id, {
         status,
         decided_by: decidedBy,
         decided_at: new Date().toISOString(),
         decision_note: note?.trim() || null,
-    });
+    }, shownStatus);
     return parseOne(row);
 }
 
@@ -92,6 +95,7 @@ export const leaveService = {
     /** Nueva ausencia (solicitada, o aprobada si RRHH la registra así) */
     async create(input: NewLeaveInput): Promise<LeaveRequest> {
         const candidate: NewLeaveRequest = {
+            ...(input.id ? { id: input.id } : {}),
             orchard_id: input.orchardId,
             picker_id: input.pickerId,
             type: input.type,
@@ -168,7 +172,8 @@ export const leaveService = {
             .map(item => item.payload as unknown as QueuedLeaveRequest);
     },
 
-    approve: (id: string, decidedBy: string | null, note?: string | null) => decide(id, 'approved', decidedBy, note),
-    reject: (id: string, decidedBy: string | null, note?: string | null) => decide(id, 'rejected', decidedBy, note),
-    cancel: (id: string, decidedBy: string | null, note?: string | null) => decide(id, 'cancelled', decidedBy, note),
+    // Lanzan ChangedMeanwhileError si otra persona ya la decidió
+    approve: (id: string, decidedBy: string | null, note?: string | null) => decide(id, 'approved', decidedBy, note, 'requested'),
+    reject: (id: string, decidedBy: string | null, note?: string | null) => decide(id, 'rejected', decidedBy, note, 'requested'),
+    cancel: (id: string, decidedBy: string | null, note: string | null | undefined, shownStatus: LeaveStatus) => decide(id, 'cancelled', decidedBy, note, shownStatus),
 };

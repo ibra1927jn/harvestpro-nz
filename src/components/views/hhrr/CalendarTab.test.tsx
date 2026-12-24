@@ -14,6 +14,7 @@ const mockCreate = vi.fn();
 const mockApprove = vi.fn();
 const mockReject = vi.fn();
 const mockCancel = vi.fn();
+const mockListByPerson = vi.fn();
 
 vi.mock('@/services/leave.service', async importOriginal => ({
     ...(await importOriginal<typeof import('@/services/leave.service')>()),
@@ -23,6 +24,7 @@ vi.mock('@/services/leave.service', async importOriginal => ({
         approve: (...a: unknown[]) => mockApprove(...a),
         reject: (...a: unknown[]) => mockReject(...a),
         cancel: (...a: unknown[]) => mockCancel(...a),
+        listByPerson: (...a: unknown[]) => mockListByPerson(...a),
     },
 }));
 
@@ -39,6 +41,7 @@ vi.mock('@/utils/nzst', async importOriginal => ({
 }));
 
 import CalendarTab from './CalendarTab';
+import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
 
 const emp = (over: Partial<Employee>): Employee => ({
     id: 'p1', full_name: 'Aroha Smith', email: '', role: 'picker', status: 'active', contract_type: 'seasonal',
@@ -61,6 +64,7 @@ const employees = [
 beforeEach(() => {
     vi.clearAllMocks();
     auth.appUser = { id: 'hr-1', role: 'hr_admin' };
+    mockListByPerson.mockResolvedValue([]);
     mockListInRange.mockResolvedValue([
         leave({ id: 'l1', picker_id: 'p1' }),
         leave({ id: 'l2', picker_id: 'p2', type: 'sick', status: 'approved', start_date: '2026-10-22', end_date: '2026-10-22', half_day: true }),
@@ -143,7 +147,7 @@ describe('CalendarTab (Agenda)', () => {
         fireEvent.click(within(modal).getByText('Save leave'));
         await waitFor(() => expect(mockCreate).toHaveBeenCalledWith({
             orchardId: 'o1', pickerId: 'p2', type: 'sick', startDate: '2026-10-27', endDate: '2026-10-28',
-            halfDay: false, reason: 'Flu', requestedBy: 'hr-1', status: 'requested',
+            halfDay: false, reason: 'Flu', requestedBy: 'hr-1', status: 'requested', id: expect.any(String),
         }));
         // Confirmación en un toast
         expect(await screen.findByText('Leave saved for Ben Kaur')).toBeTruthy();
@@ -197,7 +201,7 @@ describe('CalendarTab (Agenda)', () => {
         const thu = screen.getByTestId('agenda-week-day-2026-10-22');
         expect(within(thu).queryByText('Approve')).toBeNull();
         fireEvent.click(within(thu).getByText('Cancel leave'));
-        await waitFor(() => expect(mockCancel).toHaveBeenCalledWith('l2', 'hr-1', undefined));
+        await waitFor(() => expect(mockCancel).toHaveBeenCalledWith('l2', 'hr-1', undefined, 'approved'));
     });
 
     it('shows the error and keeps the screen when the decision is refused (e.g. own leave)', async () => {
@@ -210,6 +214,64 @@ describe('CalendarTab (Agenda)', () => {
         fireEvent.click(within(tue).getByText('Approve'));
         fireEvent.click(within(tue).getByText('Confirm'));
         await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/not allowed/));
+    });
+
+    it('somebody else decided it meanwhile: says so and reads the agenda again', async () => {
+        mockApprove.mockRejectedValue(new ChangedMeanwhileError());
+        render(<CalendarTab employees={employees} />);
+        await waitFor(() => expect(mockListInRange).toHaveBeenCalled());
+        fireEvent.click(screen.getByText('Week'));
+        await waitFor(() => expect(screen.getByTestId('agenda-week')).toBeTruthy());
+        const tue = screen.getByTestId('agenda-week-day-2026-10-20');
+        fireEvent.click(within(tue).getByText('Approve'));
+        mockListInRange.mockResolvedValue([leave({ id: 'l1', status: 'rejected', decision_note: 'Peak days' })]);
+        fireEvent.click(within(tue).getByText('Confirm'));
+        expect(await screen.findByText(/Somebody else changed this/)).toBeTruthy();
+        await waitFor(() => expect(within(screen.getByTestId('agenda-week-day-2026-10-20')).getByText('Rejected')).toBeTruthy());
+        expect(within(screen.getByTestId('agenda-week-day-2026-10-20')).queryByText('Approve')).toBeNull();
+    });
+
+    describe('the same leave recorded twice', () => {
+        const openFor = async (name: string) => {
+            render(<CalendarTab employees={employees} />);
+            await waitFor(() => expect(mockListInRange).toHaveBeenCalled());
+            fireEvent.click(screen.getByText('New leave'));
+            fireEvent.click(within(screen.getByTestId('person-results')).getByText(name));
+            return screen.getByTestId('new-leave-modal');
+        };
+
+        it('the answer was lost: saving the same form again sends the same id; a corrected one, another', async () => {
+            mockCreate.mockRejectedValue(new Error('Failed to fetch'));
+            const modal = await openFor('Aroha Smith');
+            const save = async (times: number) => {
+                fireEvent.click(within(modal).getByText('Save leave'));
+                await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(times));
+                await waitFor(() => expect(within(modal).getByText('Save leave')).not.toBeDisabled());
+            };
+            await save(1);
+            await save(2);
+            fireEvent.change(within(modal).getByRole('combobox'), { target: { value: 'sick' } });
+            await save(3);
+            const [first, second, third] = mockCreate.mock.calls.map(c => (c[0] as { id: string }).id);
+            expect(first).toMatch(/^[0-9a-f-]{36}$/);
+            expect(second).toBe(first);
+            expect(third).not.toBe(first);
+        });
+
+        it('warns, without blocking, when the person already has leave on those days', async () => {
+            mockListByPerson.mockResolvedValue([
+                leave({ id: 'x1', status: 'approved', type: 'sick', start_date: '2026-10-21', end_date: '2026-10-23' }),
+                leave({ id: 'x2', status: 'rejected', start_date: '2026-10-22', end_date: '2026-10-22' }),
+            ]);
+            const modal = await openFor('Aroha Smith');
+            const warning = await within(modal).findByTestId('leave-overlap');
+            expect(warning).toHaveTextContent('Sick leave');
+            expect(warning).not.toHaveTextContent('Annual leave');
+            expect(within(modal).getByText('Save leave')).not.toBeDisabled();
+            const dates = modal.querySelectorAll('input[type="date"]');
+            fireEvent.change(dates[0], { target: { value: '2026-11-02' } });
+            expect(within(modal).queryByTestId('leave-overlap')).toBeNull();
+        });
     });
 
     it('a team leader sees the agenda but has no approve / reject buttons', async () => {

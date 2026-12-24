@@ -8,14 +8,16 @@ import EmptyState from '@/components/ui/EmptyState';
 import FilterBar from '@/components/ui/FilterBar';
 import InlineSelect from '@/components/ui/InlineSelect';
 import { Employee, ComplianceAlert } from '@/services/hhrr.service';
-import { EMPLOYEE_STATUSES, VISA_STATUSES, domainOptions, type OnboardingItem } from '@/services/hhrr/hrLogic';
+import { EMPLOYEE_STATUSES, VISA_STATUSES, domainOptions, matchesPerson, personWithRef, type OnboardingItem } from '@/services/hhrr/hrLogic';
 import { formatNZDate } from '@/utils/nzFormat';
 import { roleLabel } from '@/i18n/roleLabel';
 import { statusLabel } from '@/i18n/statusLabel';
 import type { TFunction } from '@/i18n';
+import { bringIntoView } from '@/utils/bringIntoView';
 import { useTranslation } from '@/i18n';
 import InvitationsPanel from '@/components/common/invitations/InvitationsPanel';
 import EmployeeDrawer from './EmployeeDrawer';
+import PersonRef from './PersonRef';
 
 const ROLE_BADGES: Record<string, string> = {
     team_leader: 'bg-indigo-50 text-indigo-700',
@@ -63,11 +65,12 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
     const update = async (emp: Employee, changes: Partial<Employee>) => {
         setSaveError(null);
         const err = await onUpdateEmployee?.(emp, changes);
-        if (err) setSaveError(`${emp.full_name}: ${err}`);
+        if (err) setSaveError(`${personWithRef(emp)}: ${err}`);
     };
     const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
     // Ficha de la persona (antes la fila y la flecha no hacían nada)
-    const [openEmployee, setOpenEmployee] = useState<Employee | null>(null);
+    const [openId, setOpenId] = useState<string | null>(null);
+    const openEmployee = employees.find(e => e.id === openId) ?? null;
 
     // Estado y visado: dominio completo con recuento (las de 0 en gris, no ocultas);
     // roles: los que hay en la lista, con recuento y nombre traducido
@@ -80,7 +83,7 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
 
     const filtered = employees.filter(emp => {
         const matchesSearch = !searchQuery ||
-            emp.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            matchesPerson(emp, searchQuery) ||
             emp.role.toLowerCase().includes(searchQuery.toLowerCase());
         const matchesRole = !activeFilters.role || emp.role === activeFilters.role;
         const matchesStatus = !activeFilters.status || emp.status === activeFilters.status;
@@ -103,7 +106,7 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
             )}
             {showInvitations && <InvitationsPanel canInviteAdmin={false} />}
             {saveError && (
-                <div role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-800">{saveError}</div>
+                <div ref={bringIntoView} role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-800">{saveError}</div>
             )}
             <FilterBar
                 searchValue={searchQuery}
@@ -129,7 +132,7 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
                             onClick={(e) => {
                                 // Los selectores de la fila (alta / baja) no abren la ficha
                                 if ((e.target as HTMLElement).closest('select, input, [data-no-row-open]')) return;
-                                setOpenEmployee(emp);
+                                setOpenId(emp.id);
                             }}
                             className="bg-white/70 backdrop-blur-md rounded-2xl p-5 shadow-[0_4px_24px_rgb(0,0,0,0.02)] border border-white/60 hover:shadow-[0_8px_32px_rgb(0,0,0,0.08)] hover:-translate-y-1 transition-all duration-300 cursor-pointer mb-3 relative overflow-hidden group">
                             
@@ -143,6 +146,7 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-3 mb-1.5">
                                         <h3 className="font-bold text-slate-800 text-sm truncate">{emp.full_name}</h3>
+                                        <PersonRef person={emp} />
                                         <span className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full shadow-sm ${ROLE_BADGES[emp.role] || 'bg-slate-100 text-slate-700'}`}>
                                             {roleLabel(t, emp.role)}
                                         </span>
@@ -203,7 +207,7 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
                                 </div>
                                 <button
                                     type="button"
-                                    onClick={(e) => { e.stopPropagation(); setOpenEmployee(emp); }}
+                                    onClick={(e) => { e.stopPropagation(); setOpenId(emp.id); }}
                                     aria-label={t('hr.file.open', { name: emp.full_name })}
                                     className="size-8 rounded-full border border-slate-200 bg-white/50 text-slate-400 flex items-center justify-center hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-100 transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100">
                                     <span aria-hidden="true" className="material-symbols-outlined text-lg">chevron_right</span>
@@ -214,7 +218,12 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
                 />
             </div>
 
-            <EmployeeDrawer employee={openEmployee} onClose={() => setOpenEmployee(null)} />
+            <EmployeeDrawer
+                employee={openEmployee}
+                employees={employees}
+                onChangeTeam={onUpdateEmployee && ((emp, teamLeaderId) => onUpdateEmployee(emp, { team_leader_id: teamLeaderId }))}
+                onClose={() => setOpenId(null)}
+            />
 
             {filtered.length === 0 && (
                 <EmptyState

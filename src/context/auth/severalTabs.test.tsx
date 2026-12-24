@@ -137,6 +137,37 @@ describe('the other tab', () => {
     expect(wipe).not.toHaveBeenCalled();
   });
 
+  it('still renewing the session when the person leaves in another tab: does not end up inside', async () => {
+    // Otra persona dejó trabajo aquí: el cierre no borra la base, que es lo que avisaba a esta pestaña
+    putSession(SESSION_KEY, runner, 'mine', -600);
+    let answer: () => void = () => undefined;
+    const slow = new Promise<void>(resolve => { answer = resolve; });
+    const quick = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await quick(input, init);
+      if (String(input).includes('/token')) await slow;
+      return response;
+    }) as typeof fetch;
+    try {
+      await openApp({ signedIn: false });
+      await act(async () => {
+        await sleep(100);
+        fromOtherTab(LEAVING, runner.id);
+        fromOtherTab(SESSION_KEY, null);
+        // La renovación contesta a mitad del cierre, y supabase-js vuelve a guardar la sesión
+        answer();
+        await sleep(600);
+        expect(screen.queryByText('inside')).toBeNull();
+        fromOtherTab(LEAVING, null);
+        await sleep(50);
+      });
+      expect(reload()).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+    } finally {
+      globalThis.fetch = quick;
+    }
+  });
+
   it('does nothing when the one who leaves is another person', async () => {
     await openApp();
     await act(async () => { fromOtherTab(LEAVING, lead.id); fromOtherTab(LEAVING, null); await sleep(100); });

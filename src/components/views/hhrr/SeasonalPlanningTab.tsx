@@ -4,7 +4,9 @@
  */
 import React, { useState, useMemo } from 'react';
 import { Employee } from '@/services/hhrr.service';
-import { CONTRACT_TYPES, domainOptions } from '@/services/hhrr/hrLogic';
+import { CONTRACT_TYPES, domainOptions, matchesPerson } from '@/services/hhrr/hrLogic';
+import { daysBetweenYMD, todayNZST } from '@/utils/nzst';
+import PersonRef from './PersonRef';
 import FilterBar from '@/components/ui/FilterBar';
 import { formatNZDate } from '@/utils/nzFormat';
 import { roleLabel } from '@/i18n/roleLabel';
@@ -26,38 +28,27 @@ const SeasonalPlanningTab: React.FC<SeasonalPlanningTabProps> = ({ employees }) 
         [employees]
     );
 
-    const today = new Date();
-    const in30 = new Date(today.getTime() + 30 * 86400000);
-    const in60 = new Date(today.getTime() + 60 * 86400000);
-    const in90 = new Date(today.getTime() + 90 * 86400000);
+    // Días de calendario NZ: lo que acaba hoy cuenta todo el día (0 días)
+    const today = todayNZST();
+    const daysUntil = (ymd: string) => daysBetweenYMD(today, ymd);
+    const endsWithin = (from: number, to: number) => (e: Employee) => {
+        const days = e.contract_end ? daysUntil(e.contract_end) : -1;
+        return days >= from && days <= to;
+    };
 
     // En plantilla: activos, de permiso y con el alta a medias (fuera solo las bajas)
     const activeEmployees = useMemo(() => employees.filter(e => {
         const matchActive = e.status !== 'terminated';
         const matchSearch = !searchQuery ||
-            e.full_name.toLowerCase().includes(searchQuery.toLowerCase());
+            matchesPerson(e, searchQuery);
         const matchType = !activeFilters.contract_type || e.contract_type === activeFilters.contract_type;
         return matchActive && matchSearch && matchType;
     }), [employees, searchQuery, activeFilters]);
 
     // Contract expiry forecasts
-    const expiring30 = activeEmployees.filter(e => {
-        if (!e.contract_end) return false;
-        const end = new Date(e.contract_end);
-        return end >= today && end <= in30;
-    });
-
-    const expiring60 = activeEmployees.filter(e => {
-        if (!e.contract_end) return false;
-        const end = new Date(e.contract_end);
-        return end > in30 && end <= in60;
-    });
-
-    const expiring90 = activeEmployees.filter(e => {
-        if (!e.contract_end) return false;
-        const end = new Date(e.contract_end);
-        return end > in60 && end <= in90;
-    });
+    const expiring30 = activeEmployees.filter(endsWithin(0, 30));
+    const expiring60 = activeEmployees.filter(endsWithin(31, 60));
+    const expiring90 = activeEmployees.filter(endsWithin(61, 90));
 
     const permanentCount = activeEmployees.filter(e => e.contract_type === 'permanent').length;
     const seasonalCount = activeEmployees.filter(e => e.contract_type === 'seasonal').length;
@@ -67,14 +58,9 @@ const SeasonalPlanningTab: React.FC<SeasonalPlanningTabProps> = ({ employees }) 
     const visasUnread = employees.some(e => e.documents_unread);
     const visaExpiring = activeEmployees.filter(e => {
         if (!e.visa_expiry || e.visa_status === 'not_recorded') return false;
-        const exp = new Date(e.visa_expiry);
-        return exp >= today && exp <= in90;
+        const days = daysUntil(e.visa_expiry);
+        return days >= 0 && days <= 90;
     });
-
-    const daysUntil = (dateStr: string) => {
-        const days = Math.ceil((new Date(dateStr).getTime() - today.getTime()) / 86400000);
-        return days;
-    };
 
     const urgencyColor = (days: number) => {
         if (days <= 14) return 'text-red-600 bg-red-50 border-red-200';
@@ -128,7 +114,7 @@ const SeasonalPlanningTab: React.FC<SeasonalPlanningTabProps> = ({ employees }) 
 
                 <div className="grid grid-cols-3 gap-4 mb-5">
                     <div className="rounded-2xl bg-red-50/50 border border-red-200/60 p-4 text-center shadow-[0_4px_12px_rgb(239,68,68,0.05)]">
-                        <p className="text-2xl font-black text-red-600 tracking-tight">{expiring30.length}</p>
+                        <p data-testid="expiring-30" className="text-2xl font-black text-red-600 tracking-tight">{expiring30.length}</p>
                         <p className="text-[10px] font-bold text-red-500 uppercase tracking-widest mt-1">{t('hr.plan.next_30')}</p>
                     </div>
                     <div className="rounded-2xl bg-amber-50/50 border border-amber-200/60 p-4 text-center shadow-[0_4px_12px_rgb(245,158,11,0.05)]">
@@ -151,9 +137,9 @@ const SeasonalPlanningTab: React.FC<SeasonalPlanningTabProps> = ({ employees }) 
                             .map(emp => {
                                 const days = daysUntil(emp.contract_end!);
                                 return (
-                                    <div key={emp.id} className={`flex items-center gap-4 p-3.5 rounded-2xl border bg-white/50 backdrop-blur-sm ${urgencyColor(days)} shadow-sm`}>
+                                    <div key={emp.id} data-testid="expiring-contract" className={`flex items-center gap-4 p-3.5 rounded-2xl border bg-white/50 backdrop-blur-sm ${urgencyColor(days)} shadow-sm`}>
                                         <div className="flex-1">
-                                            <p className="text-sm font-extrabold tracking-tight">{emp.full_name}</p>
+                                            <p className="text-sm font-extrabold tracking-tight">{emp.full_name}<PersonRef person={emp} /></p>
                                             <p className="text-[10px] font-bold uppercase tracking-widest opacity-80 mt-0.5">{roleLabel(t, emp.role)} • {statusLabel(t, emp.contract_type)}</p>
                                         </div>
                                         <div className="text-right">
@@ -187,7 +173,7 @@ const SeasonalPlanningTab: React.FC<SeasonalPlanningTabProps> = ({ employees }) 
                                     <div key={emp.id} className={`flex items-center gap-4 p-3.5 rounded-2xl border bg-white/50 backdrop-blur-sm ${urgencyColor(days)} shadow-sm`}>
                                         <span aria-hidden="true" className="material-symbols-outlined text-[20px] opacity-80">badge</span>
                                         <div className="flex-1">
-                                            <p className="text-sm font-extrabold tracking-tight">{emp.full_name}</p>
+                                            <p className="text-sm font-extrabold tracking-tight">{emp.full_name}<PersonRef person={emp} /></p>
                                             <p className="text-[10px] font-bold uppercase tracking-widest opacity-80 mt-0.5">{statusLabel(t, emp.visa_status)}</p>
                                         </div>
                                         <div className="text-right">

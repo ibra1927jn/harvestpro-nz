@@ -4,7 +4,6 @@ const shared: TranslationDict = {
     'common.avatar': 'Avatar',
     'common.back': 'Back',
     'common.go_back': 'Go back',
-    'common.online': 'Online',
     'roles.admin': 'Admin',
     'roles.manager': 'Manager',
     'roles.team_leader': 'Team Leader',

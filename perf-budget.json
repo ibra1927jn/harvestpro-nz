@@ -1,12 +1,12 @@
 {
-  "comment": "Límites ~12% por encima de lo medido el 2026-10-13 (scripts/perf-budget.mjs, npm run perf:budget tras vite build). Si un cambio los supera, justificarlo o recortar.",
+  "comment": "Límites ~12% por encima de lo medido el 2026-10-13 (scripts/perf-budget.mjs, npm run perf:budget tras vite build). Si un cambio los supera, justificarlo o recortar. 2026-12-24: /runner 297 → 301 y precache 2560 → 2610 KB por la vuelta 4 de la revisión (escaneo guardado al leerlo, avisos de fila y de lo que cambió otra persona, diálogos al alcance en pantallas de 360 px).",
   "routes": {
     "/login": {
       "maxJsGzipKB": 285,
       "maxCssGzipKB": 29
     },
     "/runner": {
-      "maxJsGzipKB": 297,
+      "maxJsGzipKB": 301,
       "maxCssGzipKB": 29
     }
   },
@@ -39,7 +39,7 @@
     }
   ],
   "precache": {
-    "maxKB": 2560,
+    "maxKB": 2610,
     "forbidden": [
       "stats\\.html",
       "mockServiceWorker",

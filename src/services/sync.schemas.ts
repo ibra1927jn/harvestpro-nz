@@ -114,6 +114,8 @@ export const BinPayloadSchema = z
 
 export const UnlinkPayloadSchema = z.object({
   userId: z.string(),
+  // Huerto del que se saca (las bajas guardadas por versiones anteriores no lo llevan)
+  orchardId: z.string().optional(),
 });
 
 // Ausencia pedida por el team leader sin red (tipo LEAVE_REQUEST). Mismas

@@ -6,7 +6,11 @@
  */
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
-import type { NewLeaveRequest } from '@/schemas/zod.schemas';
+import type { NewLeaveRequest, ValidatedLeaveRequest } from '@/schemas/zod.schemas';
+import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
+
+type LeaveRequestStatus = ValidatedLeaveRequest['status'];
+const DUPLICATE_KEY = '23505';
 
 // Un solo literal: el tipado de supabase-js no entiende una cadena concatenada
 const COLUMNS = 'id, orchard_id, picker_id, type, start_date, end_date, half_day, reason, status, requested_by, decided_by, decided_at, decision_note, created_at, updated_at';
@@ -79,33 +83,50 @@ export const leaveRepository = {
             .range(start, end));
     },
 
-    /** Nueva ausencia. Lanza el error para que la pantalla lo diga. */
+    /**
+     * Nueva ausencia. Lanza el error para que la pantalla lo diga. Si ya estaba con
+     * ese id (se guardó y se perdió la respuesta) está hecha: se devuelve esa fila.
+     */
     async insert(row: NewLeaveRequest): Promise<LeaveRequestRow> {
         const { data, error } = await supabase
             .from('leave_requests')
             .insert([row])
             .select(COLUMNS)
             .single();
+        if (error && row.id && error.code === DUPLICATE_KEY) {
+            const { data: saved } = await supabase.from('leave_requests').select(COLUMNS).eq('id', row.id).maybeSingle();
+            if (saved) return saved as LeaveRequestRow;
+        }
         if (error) throw error;
         return data as LeaveRequestRow;
     },
 
     /**
-     * Cambia el estado por el id. Si la política RLS no deja (p. ej. la propia
-     * ausencia) no vuelve fila: se avisa en vez de decir que se guardó.
+     * Cambia el estado por el id, solo si sigue en el que enseñaba la pantalla: el
+     * «no» de otra persona de RRHH, con su motivo, se perdía al aprobarla desde una
+     * agenda vieja. Si la política RLS no deja (p. ej. la propia ausencia) no
+     * vuelve fila: se avisa en vez de decir que se guardó.
      */
     async setStatus(
         id: string,
         updates: { status: 'approved' | 'rejected' | 'cancelled'; decided_by: string | null; decided_at: string; decision_note: string | null },
+        shownStatus: LeaveRequestStatus,
     ): Promise<LeaveRequestRow> {
         const { data, error } = await supabase
             .from('leave_requests')
             .update(updates)
             .eq('id', id)
+            .eq('status', shownStatus)
             .select(COLUMNS)
             .maybeSingle();
         if (error) throw error;
-        if (!data) throw new Error('Leave request not found or not allowed');
+        if (!data) {
+            const now = (await supabase.from('leave_requests').select(COLUMNS).eq('id', id).maybeSingle()).data as LeaveRequestRow | null;
+            // La misma decisión de la misma persona: la guardó el intento cuya respuesta se perdió
+            if (now?.status === updates.status && now.decided_by === updates.decided_by && now.decision_note === updates.decision_note) return now;
+            if (now && now.status !== shownStatus) throw new ChangedMeanwhileError();
+            throw new Error('Leave request not found or not allowed');
+        }
         return data as LeaveRequestRow;
     },
 };

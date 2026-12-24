@@ -139,6 +139,8 @@ export interface MessagingContextType extends MessagingState {
     setConversationMuted: (conversationId: string, muted: boolean) => Promise<boolean>;
     /** Reintentar un mensaje propio que no se pudo enviar (mismo id: nunca duplica) */
     retryMessage: (messageId: string) => Promise<void>;
+    /** Borrar un mensaje propio que no se pudo enviar */
+    discardMessage: (messageId: string) => Promise<void>;
     /** Refresh broadcasts and conversations from server */
     refreshMessages: () => Promise<void>;
     /** Set active orchard ID for filtering */

@@ -16,6 +16,8 @@ export interface StaffMember {
     orchard_id?: string;
     /** Código de picker (LOC-001...), si está en la plantilla */
     code?: string;
+    /** Su team leader (null = sin equipo) */
+    team_leader_id?: string | null;
     /** staff = plantilla de campo; office = solo cuenta de la app */
     source: 'staff' | 'office';
 }
@@ -82,12 +84,20 @@ export const userRepository2 = {
         if (!data) throw new Error('Not allowed to change this person');
     },
 
+    /** Cambia de equipo (null = sin equipo). Sin permiso la RLS no da error: no vuelve la fila */
+    async setTeamLeader(id: string, teamLeaderId: string | null): Promise<void> {
+        const { data, error } = await supabase
+            .from('pickers').update({ team_leader_id: teamLeaderId }).eq('id', id).select('id').maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error('Not allowed to change this person');
+    },
+
     async getStaff(): Promise<StaffMember[]> {
         // Por páginas: la lista incluye las bajas de otras temporadas y, al pasar de
         // 1000, los que desaparecían eran los recién contratados
         const [staff, users] = await Promise.all([
             fetchAllRows((from, to) =>
-                supabase.from('pickers').select('id, name, role, status, created_at, orchard_id, picker_id').is('deleted_at', null).order('id').range(from, to)),
+                supabase.from('pickers').select('id, name, role, status, created_at, orchard_id, picker_id, team_leader_id').is('deleted_at', null).order('id').range(from, to)),
             fetchAllRows((from, to) =>
                 supabase.from('users').select('id, full_name, email, role, is_active, created_at, orchard_id').order('id').range(from, to)),
         ]);
@@ -102,6 +112,7 @@ export const userRepository2 = {
             created_at: p.created_at ?? undefined,
             orchard_id: p.orchard_id ?? undefined,
             code: p.picker_id,
+            team_leader_id: p.team_leader_id,
             source: 'staff',
         }));
         const inStaff = new Set(out.map(s => s.id));

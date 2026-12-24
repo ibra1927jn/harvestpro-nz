@@ -3,29 +3,42 @@
  * bandeja de salida (offline), avisos (broadcasts) y mensajes nuevos.
  */
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { translate } from '@/i18n';
 import { supabase } from '../services/supabase';
 import { messageOutbox } from '@/services/message-outbox.service';
+import { notificationService } from '@/services/notification.service';
+import { PUSH_ENDPOINT_KEY } from '@/services/deviceOwner';
 import { showSystemNotification } from '@/utils/systemNotification';
 import type { Broadcast } from '../types';
 import { logger } from '@/utils/logger';
 import { reloadWhenLiveAgain } from '@/utils/liveAgain';
 import { messagingRepository } from '@/repositories/messaging.repository';
-import type { MessagingState } from './messaging.types';
+import type { ChatGroup, MessagingState } from './messaging.types';
 import { withUnreadCounts } from './messagingLogic';
 
 /** Espera para juntar varios mensajes nuevos en una sola consulta de contadores */
 export const UNREAD_REFRESH_DEBOUNCE_MS = 2000;
 
+/**
+ * Aviso del sistema desde la app abierta: solo con el interruptor de avisos puesto (el
+ * permiso es del navegador y dura más que la persona). Con push en este móvil ya lo da el
+ * servidor, y saldría dos veces.
+ */
+function alertPerson(title: string, body: string, tag: string): void {
+  if (!notificationService.getPrefs().enabled || localStorage.getItem(PUSH_ENDPOINT_KEY)) return;
+  void showSystemNotification(title, body, tag);
+}
+
 export function useMessagingRealtime(params: {
   setState: Dispatch<SetStateAction<MessagingState>>;
   userIdRef: MutableRefObject<string | null>;
   orchardIdRef: MutableRefObject<string | null>;
-  /** Conversaciones silenciadas por mí: sin notificación del sistema */
-  mutedIdsRef?: MutableRefObject<Set<string>>;
+  /** Mis conversaciones: su nombre va en el aviso y las silenciadas no avisan */
+  chatGroupsRef: MutableRefObject<ChatGroup[]>;
   /** Avisos, conversaciones y contadores otra vez (estable) */
   refresh: () => Promise<void>;
 }): void {
-  const { setState, userIdRef, orchardIdRef, mutedIdsRef, refresh } = params;
+  const { setState, userIdRef, orchardIdRef, chatGroupsRef, refresh } = params;
 
   // Mensajes que no salieron: se envían al abrir la app y al volver la conexión
   useEffect(() => {
@@ -67,7 +80,7 @@ export function useMessagingRealtime(params: {
             if (navigator.vibrate) {
               navigator.vibrate([200, 100, 200, 100, 500]);
             }
-            void showSystemNotification(`📢 ${newBroadcast.title}`, newBroadcast.content, `broadcast-${newBroadcast.id}`);
+            alertPerson(`📢 ${newBroadcast.title}`, newBroadcast.content, `broadcast-${newBroadcast.id}`);
           } catch (e) {
             logger.warn('[MessagingContext] Feedback trigger failed', e);
           }
@@ -103,13 +116,12 @@ export function useMessagingRealtime(params: {
     const channel = supabase
       .channel('my-chat-messages')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, payload => {
-        const msg = payload.new as { sender_id?: string; content?: string; conversation_id?: string };
+        const msg = payload.new as { sender_id?: string; conversation_id?: string };
         if (!userIdRef.current || msg.sender_id === userIdRef.current) return;
         refreshUnread();
-        if (msg.conversation_id && mutedIdsRef?.current.has(msg.conversation_id)) return;
-        if (document.hidden && msg.content) {
-          void showSystemNotification('New message', msg.content.slice(0, 120), `chat-${msg.conversation_id}`);
-        }
+        const chat = chatGroupsRef.current.find(g => g.id === msg.conversation_id);
+        // Nunca el texto: la pantalla bloqueada la ve cualquiera
+        if (document.hidden && !chat?.muted) alertPerson(translate('chat.new_message'), chat?.name ?? '', `chat-${msg.conversation_id}`);
       })
       // Tras un corte: también los avisos, que van por la misma conexión
       .subscribe(reloadWhenLiveAgain(() => void refresh()));
@@ -117,5 +129,5 @@ export function useMessagingRealtime(params: {
       if (unreadTimer) clearTimeout(unreadTimer);
       supabase.removeChannel(channel);
     };
-  }, [setState, userIdRef, mutedIdsRef, refresh]);
+  }, [setState, userIdRef, chatGroupsRef, refresh]);
 }

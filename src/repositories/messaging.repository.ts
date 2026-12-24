@@ -62,7 +62,7 @@ export const messagingRepository = {
         opts?: { id?: string; createdAt?: string; attachment?: ChatAttachment; replyToId?: string | null }
     ) {
         // id y hora del móvil: un reenvío no duplica y conserva cuándo se escribió
-        const { data, error } = await supabase
+        const { data, error, status } = await supabase
             .from('chat_messages')
             .insert([{
                 conversation_id: conversationId,
@@ -81,7 +81,8 @@ export const messagingRepository = {
             }])
             .select()
             .single();
-        if (error) throw error;
+        // El estado HTTP dice a la bandeja de salida si vale la pena repetirlo
+        if (error) throw Object.assign(error, { status });
         return data;
     },
 
@@ -216,7 +217,8 @@ export const messagingRepository = {
     async insertBroadcast(broadcast: Record<string, unknown>) {
         // Antes se ignoraba el error y el aviso "se enviaba" sin guardarse
         const { error } = await supabase.from('broadcasts').insert([broadcast]);
-        if (error) throw new Error(`Broadcast not saved: ${error.message}`);
+        // 23505: ya está (se guardó y se perdió la respuesta)
+        if (error && error.code !== '23505') throw new Error(`Broadcast not saved: ${error.message}`);
     },
 
     /** Find direct conversation with two participants */

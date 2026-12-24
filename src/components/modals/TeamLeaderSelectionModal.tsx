@@ -3,6 +3,8 @@ import { userService } from '../../services/user.service';
 import { logger } from '@/utils/logger';
 import { useToast } from '@/hooks/useToast';
 import ModalOverlay from '@/components/ui/ModalOverlay';
+import Toast from '@/components/ui/Toast';
+import { PersonElsewhereError } from '@/utils/personElsewhereError';
 import {
     batchAssignToast,
     countRole,
@@ -22,7 +24,8 @@ interface TeamLeaderSelectionModalProps {
     isOpen?: boolean;
     onClose: () => void;
     orchardId?: string;
-    onAdd: (userId: string) => void;
+    /** Terminó de vincular: el aviso lo enseña la pantalla (esta ventana se cierra) */
+    onAdd: (result: ReturnType<typeof batchAssignToast>) => void;
     onRemoveUser?: (userId: string) => Promise<void>;
     selectedLeaderIds?: string[];
     onSave?: (ids: string[]) => void;
@@ -46,7 +49,7 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
     const [confirmUnlinkId, setConfirmUnlinkId] = useState<string | null>(null);
-    const { showToast } = useToast();
+    const { toast, showToast, hideToast } = useToast();
     const searchRef = useRef<HTMLInputElement>(null);
 
     // Focus search input after mount (delayed to override ModalOverlay's dialog focus)
@@ -117,11 +120,8 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
             }
         }
 
-        const toast = batchAssignToast(successCount, failCount);
-        showToast(toast.message, toast.type);
-
         setAssigning(false);
-        onAdd(''); // trigger refresh
+        onAdd(batchAssignToast(successCount, failCount));
         onClose();
     };
 
@@ -143,7 +143,7 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
             if (onRemoveUser) {
                 await onRemoveUser(userId);
             } else {
-                await userService.unassignUserFromOrchard(userId);
+                await userService.unassignUserFromOrchard(userId, orchardId);
             }
             // Update local state to reflect the change
             setStaff(prev => prev.map(s =>
@@ -152,7 +152,9 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
             showToast(t('staff.unlinked'), 'success');
         } catch (err) {
             logger.error('Failed to unlink from modal:', err);
-            showToast(t('staff.unlink_failed'), 'error');
+            const elsewhere = err instanceof PersonElsewhereError;
+            showToast(t(elsewhere ? 'staff.works_elsewhere' : 'staff.unlink_failed'), 'error');
+            if (elsewhere) setReloadKey(k => k + 1);
         } finally {
             setUnlinkingId(null);
         }
@@ -160,6 +162,7 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
 
     return (
         <ModalOverlay onClose={onClose}>
+            {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
             <div className="max-h-[85vh] flex flex-col">
                 {/* Header */}
                 <div className="flex items-center justify-between p-6 border-b border-border-light">

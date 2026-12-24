@@ -91,4 +91,61 @@ describe('messageOutbox', () => {
         expect(shown.map(m => [m.id, m.status])).toEqual([['a', 'failed'], ['b', 'failed']]);
         expect(shown[0].failure_reason).toMatch(/row-level security/);
     });
+
+    // Lo que contesta un servidor saturado o reiniciándose: antes quedaba «No enviado» para siempre
+    it.each([
+        { status: 503, message: 'Please reduce your request rate' },
+        { status: 500, message: 'internal error', code: 'XX000' },
+        { status: 429, message: 'Too many requests' },
+        { status: 502, message: '<html>Bad gateway</html>' },
+        { message: "Unexpected token '<'" },
+    ])('a passing server error keeps the message waiting and it goes out next time (%o)', async error => {
+        await messageOutbox.queue(msg('a', '2026-10-13T10:01:00+13:00'));
+        sendMessage.mockRejectedValueOnce(error).mockResolvedValue({});
+        expect(await messageOutbox.flush()).toBe(0);
+        expect((await messageOutbox.forConversation('conv-1'))[0].status).toBe('pending');
+        expect(await messageOutbox.flush()).toBe(1);
+    });
+
+    it('tries again by itself, with good signal and nobody touching anything', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            await messageOutbox.queue(msg('a', '2026-10-13T10:01:00+13:00'));
+            sendMessage.mockRejectedValueOnce({ status: 503, message: 'busy' }).mockResolvedValue({});
+            await messageOutbox.flush();
+            expect(sendMessage).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(20_000);
+            await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2));
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('one message the server cannot take does not hold the others, and in the end it is shown as not sent', async () => {
+        await messageOutbox.queue(msg('bad', '2026-10-13T10:01:00+13:00'));
+        await messageOutbox.queue(msg('good', '2026-10-13T10:02:00+13:00'));
+        sendMessage.mockImplementation(async (_c, _s, _t, { id }: { id: string }) => {
+            if (id === 'bad') throw { status: 500, message: 'internal error' };
+            return {};
+        });
+        expect(await messageOutbox.flush()).toBe(1);
+        for (let i = 0; i < 60; i++) await messageOutbox.flush();
+        const [bad] = await messageOutbox.forConversation('conv-1');
+        expect(bad).toMatchObject({ id: 'bad', status: 'failed', failure_reason: 'internal error' });
+        // «Reintentar» le da otra tanda completa
+        await messageOutbox.retry('bad');
+        expect((await messageOutbox.forConversation('conv-1'))[0].status).toBe('pending');
+    });
+
+    it('a message refused for good can be deleted by who wrote it', async () => {
+        await messageOutbox.queue(msg('a', '2026-10-13T10:01:00+13:00'));
+        sendMessage.mockRejectedValue({ status: 403, code: '42501', message: 'row-level security' });
+        await messageOutbox.flush();
+        const changed = vi.fn();
+        const stop = messageOutbox.subscribe(changed);
+        await messageOutbox.discard('a');
+        stop();
+        expect(await messageOutbox.forConversation('conv-1')).toEqual([]);
+        expect(changed).toHaveBeenCalled();
+    });
 });

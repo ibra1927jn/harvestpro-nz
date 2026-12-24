@@ -246,11 +246,11 @@ describe('alerts', () => {
   });
 
   it('contract expiry: days left, name fallback', () => {
-    const nowMs = Date.parse('2026-10-13T00:00:00Z');
     const [a] = contractExpiryAlerts(
       [{ id: 'c1', employee_id: 'p1', type: 'seasonal', end_date: '2026-10-23' }],
       {},
-      nowMs
+      '2026-10-13',
+      NOW
     );
     expect(a).toMatchObject({
       id: 'contract-c1',

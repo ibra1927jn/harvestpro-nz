@@ -68,4 +68,26 @@ describe('SeasonalPlanningTab', () => {
         // 3 iniciales + pending + on_leave; la baja no cuenta
         expect(screen.getByText('Active Headcount').previousSibling?.textContent).toBe('5');
     });
+
+    // A las 15:00 el contrato que acaba hoy ya no salía: se comparaba con la hora, en UTC
+    it('a contract or visa ending today is still in the 30-day list in the afternoon, with 0 days', () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-31T15:00:00+13:00') });
+        try {
+            render(<SeasonalPlanningTab employees={[
+                { ...makeEmployee('e1', 'Alice', 'seasonal', '2027-01-31'), visa_status: 'work_visa', visa_expiry: '2027-01-31' },
+                makeEmployee('e2', 'Bob', 'seasonal', '2027-02-07'),
+                makeEmployee('e3', 'Charlie', 'seasonal', '2027-03-02'),
+                makeEmployee('e4', 'Dana', 'seasonal', '2027-01-30'),
+            ]} />);
+            expect(screen.getAllByText('Alice')).toHaveLength(2);
+            expect(screen.queryByText('Dana')).toBeNull();
+            // Alice, Bob y Charlie (dentro de 30 días justos)
+            expect(screen.getByTestId('expiring-30').textContent).toBe('3');
+            const days = (name: string) => screen.getAllByText(name)[0].closest('[data-testid="expiring-contract"]')?.textContent;
+            expect(days('Alice')).toMatch(/Seasonal0d/);
+            expect(days('Bob')).toMatch(/Seasonal7d/);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });

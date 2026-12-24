@@ -62,6 +62,14 @@ describe('hrDocumentsRepository.upload', () => {
         ).rejects.toThrow(/demasiado grande/);
     });
 
+    it('an empty file (failed scan, still downloading) is not a document', async () => {
+        const store = vi.spyOn(supabase.storage, 'from');
+        await expect(hrDocumentsRepository.upload(new File([], 'signed.pdf', { type: 'application/pdf' }), {
+            orchardId: 'o1', pickerId: 'p1', documentType: 'employment_agreement', title: 'Agreement', contractId: 'c1',
+        })).rejects.toThrow(/empty/);
+        expect(store).not.toHaveBeenCalled();
+    });
+
     it('rechaza cuando no hay picker_id ni user_id', async () => {
         const file = new File(['x'], 'x.pdf');
         await expect(

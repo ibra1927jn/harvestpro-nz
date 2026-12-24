@@ -26,8 +26,11 @@ import { db } from '@/services/db';
 import { supabase } from '@/services/supabase';
 import { useOfflineQueue } from './useOfflineQueue';
 
+/** La primera pasada carga la cola entera: con la máquina ocupada tarda más de 1 s */
+const SLOW_MACHINE = { timeout: 10_000 };
+
 async function queueUnlink(id: string, userId: string): Promise<void> {
-    await db.sync_queue.put({ id, type: 'UNLINK', payload: { userId }, timestamp: Date.now(), retryCount: 0 });
+    await db.sync_queue.put({ id, type: 'UNLINK', payload: { userId, orchardId: 'o1' }, timestamp: Date.now(), retryCount: 0 });
 }
 
 /** Vuelve la conexión y espera a que la pasada del hook termine (refresca los datos al acabar) */
@@ -36,7 +39,7 @@ async function reconnect(fetchGlobalData: ReturnType<typeof vi.fn>): Promise<voi
     await act(async () => {
         window.dispatchEvent(new Event('online'));
     });
-    await vi.waitFor(() => expect(fetchGlobalData.mock.calls.length).toBeGreaterThan(before));
+    await vi.waitFor(() => expect(fetchGlobalData.mock.calls.length).toBeGreaterThan(before), SLOW_MACHINE);
 }
 
 describe('useOfflineQueue', () => {
@@ -56,7 +59,7 @@ describe('useOfflineQueue', () => {
         const fetchGlobalData = vi.fn();
         renderHook(() => useOfflineQueue(fetchGlobalData));
 
-        await vi.waitFor(() => expect(fetchGlobalData).toHaveBeenCalledTimes(1));
+        await vi.waitFor(() => expect(fetchGlobalData).toHaveBeenCalledTimes(1), SLOW_MACHINE);
         expect(mockUnassign.mock.calls.map(c => c[0]).sort()).toEqual(['u1', 'u2']);
         expect(await db.sync_queue.count()).toBe(0);
     });
@@ -73,7 +76,7 @@ describe('useOfflineQueue', () => {
 
         Object.defineProperty(navigator, 'onLine', { value: true, writable: true, configurable: true });
         await reconnect(fetchGlobalData);
-        expect(mockUnassign).toHaveBeenCalledWith('u1');
+        expect(mockUnassign).toHaveBeenCalledWith('u1', 'o1');
         expect(await db.sync_queue.count()).toBe(0);
     });
 
@@ -83,7 +86,7 @@ describe('useOfflineQueue', () => {
         await queueUnlink('q1', 'u1');
         const fetchGlobalData = vi.fn();
         renderHook(() => useOfflineQueue(fetchGlobalData));
-        await vi.waitFor(() => expect(fetchGlobalData).toHaveBeenCalledTimes(1));
+        await vi.waitFor(() => expect(fetchGlobalData).toHaveBeenCalledTimes(1), SLOW_MACHINE);
         expect(mockUnassign).toHaveBeenCalledTimes(1);
 
         for (let i = 0; i < 8; i++) {
@@ -96,7 +99,7 @@ describe('useOfflineQueue', () => {
 
         const dead = await db.dead_letter_queue.get('q1');
         expect(dead?.type).toBe('UNLINK');
-        expect(dead?.payload).toEqual({ userId: 'u1' });
+        expect(dead?.payload).toEqual({ userId: 'u1', orchardId: 'o1' });
         expect(dead?.failureReason).toMatch(/max retries/);
         expect(await db.sync_queue.get('q1')).toBeUndefined();
     });

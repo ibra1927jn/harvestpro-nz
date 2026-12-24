@@ -37,6 +37,7 @@ vi.mock('@/components/ui/InlineEdit', () => ({
 }));
 
 import ContractsTab from './ContractsTab';
+import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
 
 const makeEmployee = (id: string, name: string, contractType: string, contractEnd: string, status = 'active', withContract = true) => ({
     id, full_name: name, name, orchard_id: 'o1', ...(withContract ? { contract_id: `c-${id}` } : {}), email: `${name.toLowerCase()}@test.com`, role: 'picker',
@@ -113,7 +114,7 @@ describe('ContractsTab', () => {
         fireEvent.click(screen.getAllByText('Renew')[0]);
         // Sin PDF: se renueva igual y se avisa de que falta la copia firmada
         fireEvent.click(screen.getByText('Confirm renewal'));
-        await waitFor(() => expect(mockChangeContract).toHaveBeenCalledWith('c-e1', expect.objectContaining({ status: 'active' })));
+        await waitFor(() => expect(mockChangeContract).toHaveBeenCalledWith('c-e1', expect.objectContaining({ status: 'active' }), undefined));
         await waitFor(() => expect(defaultProps.onRefresh).toHaveBeenCalled());
         expect(mockUploadSignedContract).not.toHaveBeenCalled();
         expect(screen.getByRole('status').textContent).toMatch(/No signed copy/);
@@ -133,7 +134,7 @@ describe('ContractsTab', () => {
             expect.any(File),
             expect.objectContaining({ contractId: 'c-e1', orchardId: 'o1', endDate: '2028-06-30', uploadedBy: 'hr-1' })
         ));
-        expect(mockChangeContract).toHaveBeenCalledWith('c-e1', { status: 'active', end_date: '2028-06-30' });
+        expect(mockChangeContract).toHaveBeenCalledWith('c-e1', { status: 'active', end_date: '2028-06-30' }, undefined);
     });
 
     it('shows the error when the renewal is not saved', async () => {
@@ -143,6 +144,36 @@ describe('ContractsTab', () => {
         fireEvent.click(screen.getByText('Confirm renewal'));
         await waitFor(() => expect(screen.getByText(/permission denied/)).toBeTruthy());
         expect(defaultProps.onRefresh).not.toHaveBeenCalled();
+    });
+
+    // offices-7: la lista abierta desde antes de que un compañero lo terminara
+    it('a contract changed by somebody else meanwhile: says so and reads the list again', async () => {
+        mockChangeContract.mockRejectedValue(new ChangedMeanwhileError());
+        render(<ContractsTab {...defaultProps} employees={[{ ...employees[0], contract_updated_at: 'v1' }]} />);
+        fireEvent.click(screen.getByText('Renew'));
+        fireEvent.click(screen.getByText('Confirm renewal'));
+        await waitFor(() => expect(mockChangeContract).toHaveBeenCalledWith('c-e1', expect.objectContaining({ status: 'active' }), 'v1'));
+        expect((await screen.findByRole('status')).textContent).toMatch(/Somebody else changed this/);
+        expect(defaultProps.onRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('two changes in a row here are not taken for a change of somebody else', async () => {
+        mockChangeContract.mockResolvedValueOnce('v2').mockResolvedValueOnce('v3');
+        render(<ContractsTab {...defaultProps} employees={[{ ...employees[0], contract_updated_at: 'v1' }]} />);
+        const renew = async (times: number) => {
+            fireEvent.click(screen.getByText('Renew'));
+            fireEvent.click(screen.getByText('Confirm renewal'));
+            await waitFor(() => expect(defaultProps.onRefresh).toHaveBeenCalledTimes(times));
+        };
+        await renew(1);
+        await renew(2);
+        expect(mockChangeContract.mock.calls.map(c => c[2])).toEqual(['v1', 'v2']);
+    });
+
+    it('a contract that already ended still offers to renew it', () => {
+        render(<ContractsTab {...defaultProps} employees={[{ ...employees[1], status: 'pending', missing_items: ['contract'] }]} />);
+        expect(screen.getByText('Renew')).toBeTruthy();
+        expect(screen.queryByText('Create contract')).toBeNull();
     });
 
     it('lets HR create a contract for someone without one', async () => {
@@ -198,6 +229,8 @@ describe('ContractsTab', () => {
             const big = new File([new Uint8Array(11 * 1024 * 1024)], 'big.pdf', { type: 'application/pdf' });
             fireEvent.change(fileInput, { target: { files: [big] } });
             expect(screen.getByRole('alert').textContent).toBe('The PDF is larger than 10 MB');
+            fireEvent.change(fileInput, { target: { files: [new File([], 'signed.pdf', { type: 'application/pdf' })] } });
+            expect(screen.getByRole('alert').textContent).toMatch(/file is empty/);
         });
 
         it('warns "no signed copy" on contracts without a linked PDF and lets HR upload it', async () => {
@@ -221,15 +254,36 @@ describe('ContractsTab', () => {
 
         it('shows "View PDF" (signed URL) when the contract has its signed copy', async () => {
             mockSignedDocumentUrl.mockResolvedValue('https://signed.example/doc.pdf');
-            const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+            const tab = { opener: window, location: { href: '' }, close: vi.fn() };
+            const open = vi.spyOn(window, 'open').mockReturnValue(tab as never);
             const emp = { ...makeEmployee('e1', 'Alice', 'permanent', '2027-12-31'), contract_document: { id: 'd1', storage_path: 'o1/employment_agreement/x.pdf' } };
             render(<ContractsTab {...defaultProps} employees={[emp]} />);
             expect(screen.queryByTestId('no-signed-copy-e1')).toBeNull();
             fireEvent.click(screen.getByText('View PDF'));
-            await waitFor(() => expect(mockSignedDocumentUrl).toHaveBeenCalledWith('o1/employment_agreement/x.pdf'));
-            await waitFor(() => expect(open).toHaveBeenCalledWith('https://signed.example/doc.pdf', '_blank', 'noopener'));
+            // La pestaña, en el propio toque (tras esperar al enlace el navegador la bloquea) y sin acceso a la app
+            expect(open).toHaveBeenCalledWith('', '_blank');
+            expect(tab.opener).toBeNull();
+            await waitFor(() => expect(tab.location.href).toBe('https://signed.example/doc.pdf'));
+            expect(mockSignedDocumentUrl).toHaveBeenCalledWith('o1/employment_agreement/x.pdf');
             open.mockRestore();
         });
+    });
+
+    it('"View PDF": says it when the browser blocks the tab, and closes it when there is no link', async () => {
+        const emp = { ...makeEmployee('e1', 'Alice', 'permanent', '2027-12-31'), contract_document: { id: 'd1', storage_path: 'x.pdf' } };
+        const open = vi.spyOn(window, 'open').mockReturnValue(null);
+        mockSignedDocumentUrl.mockResolvedValue('https://signed.example/doc.pdf');
+        render(<ContractsTab {...defaultProps} employees={[emp]} />);
+        fireEvent.click(screen.getByText('View PDF'));
+        expect((await screen.findByRole('status')).textContent).toMatch(/blocked/);
+
+        const tab = { opener: window, location: { href: '' }, close: vi.fn() };
+        open.mockReturnValue(tab as never);
+        mockSignedDocumentUrl.mockRejectedValue(new Error('Failed to fetch'));
+        fireEvent.click(screen.getByText('View PDF'));
+        await waitFor(() => expect(tab.close).toHaveBeenCalled());
+        expect(screen.getByRole('status').textContent).toMatch(/Couldn't open the PDF/);
+        open.mockRestore();
     });
 
     it('banner counts pending contracts (renewal or signed copy missing)', () => {

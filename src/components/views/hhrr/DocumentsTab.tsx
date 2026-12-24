@@ -20,17 +20,17 @@ import { useHarvestStore } from '@/stores/useHarvestStore';
 import { useOrchardLoad } from '@/hooks/useOrchardLoad';
 import { NotReadYet, isUnread } from '@/components/common/LoadState';
 import { logger } from '@/utils/logger';
+import { daysBetweenYMD, todayNZST } from '@/utils/nzst';
 import { userRepository2, type StaffMember } from '@/repositories/user.repository';
 import { useAuth } from '@/context/AuthContext';
 import FilterBar from '@/components/ui/FilterBar';
+import { openWhenReady } from '@/utils/openWhenReady';
 import { docTypeLabel } from './docTypeLabel';
+import { personWithRef } from '@/services/hhrr/hrLogic';
+import { bringIntoView } from '@/utils/bringIntoView';
 import { useTranslation } from '@/i18n';
 
-function daysUntil(iso: string | null): number | null {
-    if (!iso) return null;
-    const ms = new Date(iso).getTime() - Date.now();
-    return Math.ceil(ms / (24 * 3600 * 1000));
-}
+const daysUntil = (ymd: string | null): number | null => (ymd ? daysBetweenYMD(todayNZST(), ymd) : null);
 
 function formatBytes(bytes: number | null): string {
     if (!bytes) return '—';
@@ -57,7 +57,7 @@ const DocumentsTab: React.FC = () => {
     const { status: orchardStatus, retry: reloadOrchard } = useOrchardLoad('team');
     // Plantilla de la empresa: a quién pertenece cada documento
     const [staff, setStaff] = useState<StaffMember[]>([]);
-    const nameById = useMemo(() => new Map(staff.map(s => [s.id, s.full_name])), [staff]);
+    const nameById = useMemo(() => new Map(staff.map(s => [s.id, personWithRef(s)])), [staff]);
     const nameOf = useCallback(
         (d: HRDocumentRow) => nameById.get(d.picker_id || d.user_id || '') ?? '—',
         [nameById]
@@ -114,8 +114,8 @@ const DocumentsTab: React.FC = () => {
 
     const handleDownload = async (doc: HRDocumentRow) => {
         try {
-            const url = await hrDocumentsRepository.getSignedUrl(doc.storage_path);
-            window.open(url, '_blank');
+            const opened = await openWhenReady(() => hrDocumentsRepository.getSignedUrl(doc.storage_path));
+            if (!opened) setErr(t('hr.docs.tab_blocked'));
         } catch (e) {
             logger.error('[DocumentsTab] download failed:', e);
             setErr(e instanceof Error ? e.message : t('hr.docs.download_failed'));
@@ -134,7 +134,7 @@ const DocumentsTab: React.FC = () => {
     return (
         <div className="space-y-4">
             {err && (
-                <div role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-red-800 text-sm">
+                <div ref={bringIntoView} role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-red-800 text-sm">
                     {err}
                     {loadFailed && <button type="button" onClick={() => void reload()} className="min-h-11 px-3 font-bold underline">{t('common.retry')}</button>}
                 </div>
@@ -284,6 +284,7 @@ const UploadModal: React.FC<UploadModalProps> = ({ orchardId, staff, onClose, on
             setErr(t('hr.docs.required'));
             return;
         }
+        if (file.size === 0) { setErr(t('hr.contracts.pdf_empty')); return; }
         setUploading(true);
         setErr(null);
         try {
@@ -323,7 +324,7 @@ const UploadModal: React.FC<UploadModalProps> = ({ orchardId, staff, onClose, on
                     >
                         <option value="">{t('hr.docs.choose_person')}</option>
                         {[...staff].sort((a, b) => a.full_name.localeCompare(b.full_name)).map(s => (
-                            <option key={s.id} value={s.id}>{s.full_name}{s.code ? ` (${s.code})` : ''}</option>
+                            <option key={s.id} value={s.id}>{personWithRef(s)}</option>
                         ))}
                     </select>
                 </label>

@@ -29,6 +29,7 @@ import { useHarvestStore } from './useHarvestStore';
 import { fetchOrchardData, setupRealtimeSubscriptions, type StoreSetter } from './storeSync';
 import { storeSyncRepository } from '@/repositories/store-sync.repository';
 import { RELOAD_SPREAD_MS } from '@/utils/liveAgain';
+import { queryClient, queryKeys } from '@/config/queryClient';
 import { todayNZST } from '@/utils/nzst';
 
 const NOW = '2026-04-15T02:00:00.000Z';
@@ -143,6 +144,34 @@ describe('what changed while the phone was locked', () => {
     await vi.advanceTimersByTimeAsync(5000);
     await done;
     expect(useHarvestStore.getState().settings).toMatchObject({ piece_rate: 9 });
+  });
+});
+
+describe('HR moves a person to another team', () => {
+  const person = (over: Row) => ({ picker_id: 'P1', name: 'TEST Ana', role: 'picker', status: 'active', team_leader_id: 'tl1', ...over });
+  const catchUpWith = async (people: Row[]) => {
+    vi.spyOn(storeSyncRepository, 'getPickersQuery').mockImplementation(() => query(() => people));
+    await fetchOrchardData(useHarvestStore.getState, set, undefined, { catchUp: true });
+    await vi.advanceTimersByTimeAsync(5000);
+  };
+
+  it('the roll call list of the team leader is read again, once', async () => {
+    useHarvestStore.setState({ crew: [person({ id: 'p1' })] as never });
+    const reread = vi.spyOn(queryClient, 'invalidateQueries');
+    const rosters = () => reread.mock.calls.filter(c => c[0]?.queryKey?.[0] === queryKeys.pickers.all[0]).length;
+    await catchUpWith([person({ id: 'p1', harness_number: '7' })]);
+    expect(rosters()).toBe(0);
+    await catchUpWith([person({ id: 'p1', team_leader_id: 'tl2' })]);
+    expect(rosters()).toBe(1);
+    await catchUpWith([person({ id: 'p1', team_leader_id: 'tl2' })]);
+    expect(rosters()).toBe(1);
+    // Alguien nuevo en el equipo, y alguien que se va
+    await catchUpWith([person({ id: 'p2' })]);
+    expect(rosters()).toBe(2);
+    await catchUpWith([person({ id: 'p2', status: 'archived' })]);
+    expect(rosters()).toBe(3);
+    await catchUpWith([person({ id: 'p2', status: 'archived' })]);
+    expect(rosters()).toBe(3);
   });
 });
 

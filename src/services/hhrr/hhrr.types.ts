@@ -6,6 +6,8 @@ export interface Employee {
   id: string;
   full_name: string;
   email: string;
+  /** Código de la pegatina; las cuentas de oficina no tienen */
+  code?: string;
   role: string;
   status: 'active' | 'on_leave' | 'terminated' | 'pending';
   contract_type: 'permanent' | 'seasonal' | 'casual';
@@ -30,7 +32,8 @@ export interface Employee {
   emergency_contact?: string;
   hire_date: string;
   orchard_id?: string;
-  team_id?: string;
+  /** Su team leader (null = sin equipo) */
+  team_leader_id?: string | null;
   documents_count?: number;
 }
 
@@ -38,6 +41,8 @@ export interface PayrollEntry {
   id: string;
   employee_id: string;
   employee_name: string;
+  /** Lo que distingue a dos con el mismo nombre (personRef) */
+  employee_ref?: string;
   role: string;
   hours_worked: number;
   buckets_picked: number;

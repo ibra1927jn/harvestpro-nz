@@ -78,9 +78,9 @@ describe('userService — E2E tests', () => {
     describe('unassignUserFromOrchard keeps the person', () => {
         it('archives the person and finishes', async () => {
             vi.mocked(userServiceRepository.verifyPickerState).mockResolvedValueOnce({ id: 'u1', orchard_id: null, status: 'archived' });
-            await expect(userService.unassignUserFromOrchard('u1')).resolves.toBeUndefined();
-            expect(userServiceRepository.clearUserOrchard).toHaveBeenCalledWith('u1');
-            expect(userServiceRepository.updatePicker).toHaveBeenCalledWith('u1', { orchard_id: null, team_leader_id: null, status: 'archived' });
+            await expect(userService.unassignUserFromOrchard('u1', 'o1')).resolves.toBeUndefined();
+            expect(userServiceRepository.clearUserOrchard).toHaveBeenCalledWith('u1', 'o1');
+            expect(userServiceRepository.updatePicker).toHaveBeenCalledWith('u1', { orchard_id: null, team_leader_id: null, status: 'archived' }, 'o1');
         });
 
         it('fails visibly instead of deleting when the change had no effect', async () => {

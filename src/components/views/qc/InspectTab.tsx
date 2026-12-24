@@ -138,7 +138,7 @@ export default function InspectTab({
     const [searchQuery, setSearchQuery] = React.useState('');
     const [turboMode, setTurboMode] = React.useState(false);
     const [showAll, setShowAll] = React.useState(false);
-    const { capturePhoto, photoBlob, photoPreview, isCapturing, clearPhoto } = usePhotoCapture();
+    const { capturePhoto, photoBlob, photoPreview, photoError, isCapturing, clearPhoto } = usePhotoCapture();
 
     // Lista: solo pickers, fichados primero, por fila; con la marca de «ya inspeccionado hoy»
     const inspectedIds = useMemo(() => new Set(inspections.map(i => i.picker_id)), [inspections]);
@@ -209,18 +209,17 @@ export default function InspectTab({
     const selectedNow = useRef(selectedId);
     selectedNow.current = selectedId;
     useEffect(() => {
-        // Lo marcado era de otra persona: no se arrastra al siguiente picker
+        // Lo marcado (y su foto) era de otra persona: no se arrastra al siguiente picker
         if (selectedId && prevPickerId.current && prevPickerId.current !== selectedId) {
+            clearPhoto();
             setCriteria({});
             setInformed(null);
             setComfortable(null);
             setWellbeingNotes('');
             setNotes('');
-            clearPhoto();
         }
         if (selectedId) prevPickerId.current = selectedId;
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar de persona
-    }, [selectedId]);
+    }, [selectedId, clearPhoto, setNotes]);
 
     // Segundo toque en el mismo estado lo desmarca
     const setCriterion = (key: QcCriterionKey, state: QcCriterionState) =>
@@ -238,7 +237,7 @@ export default function InspectTab({
 
     // Tocar una nota final guarda la inspección (haptic en Turbo, avance si los 6 criterios están marcados)
     const handleTurboGrade = async (grade: QualityGrade) => {
-        if (!selectedPicker || gradesBusy.current) return;
+        if (!selectedPicker || gradesBusy.current || isCapturing) return;
         gradesBusy.current = true;
         const currentId = selectedPicker.id;
         const advance = turboMode && complete;
@@ -519,7 +518,7 @@ export default function InspectTab({
                     <button
                         type="button"
                         onClick={capturePhoto}
-                        disabled={isCapturing}
+                        disabled={!selectedPicker || isCapturing}
                         className="w-full flex justify-center items-center gap-2 px-4 py-3.5 text-[12px] uppercase tracking-widest font-bold text-slate-600 bg-white border border-slate-200 rounded-2xl hover:bg-slate-50 hover:text-slate-800 transition-all shadow-sm disabled:opacity-50 active:scale-[0.98]"
                     >
                         <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
@@ -527,6 +526,7 @@ export default function InspectTab({
                         </span>
                         {isCapturing ? t('qc.processing') : t('qc.attach_photo')}
                     </button>
+                    {photoError && <p role="alert" className="text-sm font-bold text-red-700">{t('qc.photo_unreadable')}</p>}
                     {photoPreview && (
                         <div className="relative inline-block mt-2">
                             <img

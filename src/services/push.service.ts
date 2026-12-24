@@ -14,7 +14,7 @@
  */
 import { pushRepository, type PushMuteType } from '@/repositories/push.repository';
 import { logger } from '@/utils/logger';
-import { PUSH_ENDPOINT_KEY } from './deviceOwner';
+import { mayHavePush, PUSH_ENDPOINT_KEY } from './deviceOwner';
 
 const VAPID_PUBLIC_KEY: string = import.meta.env.VITE_VAPID_PUBLIC_KEY || '';
 const READY_TIMEOUT_MS = 8000;
@@ -172,7 +172,7 @@ async function disable(): Promise<void> {
 
 /** Al cerrar sesión (con la sesión aún válida): este móvil deja de avisar a esta cuenta */
 async function forgetDevice(): Promise<void> {
-    if (rememberedEndpoint()) await disable();
+    if (mayHavePush()) await disable();
 }
 
 /**
