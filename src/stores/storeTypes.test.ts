@@ -57,10 +57,9 @@ describe('storeTypes — Shape Validation', () => {
       'currentUser',
       'inventory',
       'orchard',
-      'simulationMode',
     ];
     // Can't test at runtime since mockState is empty, but verifies types compile
-    expect(stateKeys.length).toBe(9);
+    expect(stateKeys.length).toBe(8);
   });
 
   it('quality grades are constrained to valid values', () => {

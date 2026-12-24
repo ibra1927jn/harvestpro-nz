@@ -226,12 +226,6 @@ describe('Day Lifecycle — Integration', () => {
         expect(useHarvestStore.getState().buckets.length).toBe(0);
     });
 
-    it('simulation mode toggle works', () => {
-        useHarvestStore.getState().setSimulationMode(true);
-        expect(useHarvestStore.getState().simulationMode).toBe(true);
-        useHarvestStore.getState().setSimulationMode(false);
-        expect(useHarvestStore.getState().simulationMode).toBe(false);
-    });
 });
 
 // ── STORE PERSISTENCE INTEGRATION TESTS ─────────
@@ -242,7 +236,6 @@ describe('Store Persistence — Integration', () => {
             crew: [{ id: 'p1', name: 'A', status: 'active' }],
             settings: { piece_rate: 5.00, min_wage_rate: 23.95 },
             orchard: { id: 'o1', name: 'My Orchard' },
-            simulationMode: true,
         });
 
         // Usa el partialize real del persist (antes solo leía el estado recién puesto)
@@ -251,7 +244,6 @@ describe('Store Persistence — Integration', () => {
         expect(persisted.settings).toEqual({ piece_rate: 5.00, min_wage_rate: 23.95 });
         expect(persisted.orchard).toEqual({ id: 'o1', name: 'My Orchard' });
         expect(persisted.crew).toEqual([{ id: 'p1', name: 'A', status: 'active' }]);
-        expect(persisted.simulationMode).toBe(true);
         // Los datos de escaneo viven en Dexie, nunca en localStorage
         expect(persisted).not.toHaveProperty('buckets');
     });

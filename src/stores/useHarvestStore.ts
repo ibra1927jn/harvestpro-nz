@@ -148,7 +148,6 @@ export const useHarvestStore = create<HarvestStoreState>()(
       dataStatus: 'loading',
       serverTimestamp: null,
       clockSkew: 0,
-      simulationMode: false,
       dayClosed: false,
       dayClosedOn: null,
       lastSyncAt: null,
@@ -161,10 +160,6 @@ export const useHarvestStore = create<HarvestStoreState>()(
       setGlobalState: data => set(data),
       setDayClosed: closed => set({ dayClosed: closed, dayClosedOn: todayNZST() }),
       reset: () => set({ buckets: [], lastScanTime: null }),
-      setSimulationMode: enabled => {
-        set({ simulationMode: enabled });
-        logger.info(`[Store] Simulation mode ${enabled ? 'ENABLED' : 'DISABLED'}`);
-      },
 
       // === FETCH GLOBAL DATA ===
       fetchGlobalData: async (orchardId?: string) => {
@@ -198,7 +193,6 @@ export const useHarvestStore = create<HarvestStoreState>()(
         orchard: state.orchard,
         crew: state.crew,
         currentUser: state.currentUser,
-        simulationMode: state.simulationMode,
         clockSkew: state.clockSkew,
         lastSyncAt: state.lastSyncAt,
         rowAssignments: state.rowAssignments,

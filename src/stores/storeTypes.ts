@@ -123,7 +123,6 @@ export interface OrchestratorSlice {
     orchard: { id: string; name?: string; total_rows?: number } | null;
     serverTimestamp: number | null;
     clockSkew: number;
-    simulationMode: boolean;
     dayClosed: boolean;
     /** Día (NZ) al que se refiere dayClosed; null = aún no se sabe */
     dayClosedOn: string | null;
@@ -139,7 +138,6 @@ export interface OrchestratorSlice {
     // Orchestrator actions
     setGlobalState: (data: Partial<HarvestStoreState>) => void;
     fetchGlobalData: (orchardId?: string) => Promise<void>;
-    setSimulationMode: (enabled: boolean) => void;
     setDayClosed: (closed: boolean) => void;
     reset: () => void;
 }

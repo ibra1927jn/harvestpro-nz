@@ -106,10 +106,6 @@ vi.mock('@/components/ui/ComponentErrorBoundary', () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('../../SimulationBanner', () => ({
-  SimulationBanner: () => <div data-testid="simulation-banner" />,
-}));
-
 vi.mock('../../common/TrustBadges', () => ({
   TrustBadges: () => <div data-testid="trust-badges" />,
 }));

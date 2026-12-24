@@ -20,7 +20,6 @@ import PerformanceFocus from './PerformanceFocus';
 import TeamLeadersSidebar from './TeamLeadersSidebar';
 import { selectPickers, selectPresentPickers } from '@/services/harvestMetrics/roster';
 import { bucketsPerHour } from '@/services/harvestMetrics/buckets';
-import { SimulationBanner } from '../../SimulationBanner';
 import { TrustBadges } from '../../common/TrustBadges';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
 import { useAnimatedCounter } from '@/hooks/useAnimatedCounter';
@@ -35,6 +34,7 @@ import { UnclosedShiftsAlert } from '@/components/common/UnclosedShiftsAlert';
 import RejectedScansAlert from '@/components/common/RejectedScansAlert';
 import { formatNZD, formatNZDateTime, formatNZTime } from '@/utils/nzFormat';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
+import { canSaveFiles } from '@/utils/saveFile';
 
 interface DashboardViewProps {
   stats: HarvestState['stats'];
@@ -165,7 +165,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto pb-24 animate-fade-in">
-      <SimulationBanner />
       <TrustBadges />
       <OrchardReadNotice />
       <ContractRatesNotice />
@@ -188,13 +187,15 @@ const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <button
-            onClick={handleExport}
-            className="bg-white border border-primary/30 text-primary px-4 py-2.5 rounded-xl font-bold text-sm hover:bg-primary/5 hover:border-primary/50 transition-all flex items-center gap-2 shadow-sm"
-          >
-            <span aria-hidden="true" className="material-symbols-outlined text-lg">download</span>
-            {t('dashboard.export')}
-          </button>
+          {canSaveFiles() && (
+            <button
+              onClick={handleExport}
+              className="bg-white border border-primary/30 text-primary px-4 py-2.5 rounded-xl font-bold text-sm hover:bg-primary/5 hover:border-primary/50 transition-all flex items-center gap-2 shadow-sm"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-lg">download</span>
+              {t('dashboard.export')}
+            </button>
+          )}
           <button
             onClick={() => setActiveTab('map')}
             className="gradient-primary glow-primary text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-lg hover:scale-105 transition-all flex items-center gap-2"

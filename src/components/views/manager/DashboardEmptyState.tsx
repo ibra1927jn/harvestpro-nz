@@ -3,7 +3,6 @@
  */
 import React from 'react';
 import { Tab } from '../../../types';
-import { SimulationBanner } from '../../SimulationBanner';
 import { TrustBadges } from '../../common/TrustBadges';
 import { useTranslation } from '@/i18n';
 
@@ -15,7 +14,6 @@ const DashboardEmptyState: React.FC<DashboardEmptyStateProps> = ({ setActiveTab 
     const { t } = useTranslation();
     return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto pb-24 animate-fade-in">
-        <SimulationBanner />
         <TrustBadges />
         <div className="flex flex-col items-center justify-center py-16 text-center">
             <div className="w-20 h-20 rounded-full bg-indigo-50 flex items-center justify-center mb-6">

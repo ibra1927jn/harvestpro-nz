@@ -5,10 +5,6 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
-vi.mock('../../SimulationBanner', () => ({
-    SimulationBanner: () => <div data-testid="simulation-banner">Sim</div>,
-}));
-
 vi.mock('../../common/TrustBadges', () => ({
     TrustBadges: () => <div data-testid="trust-badges">Trust</div>,
 }));
@@ -26,11 +22,6 @@ describe('DashboardEmptyState', () => {
     it('renders description text', () => {
         render(<DashboardEmptyState setActiveTab={setActiveTab} />);
         expect(screen.getByText(/Add your crew and start scanning/)).toBeTruthy();
-    });
-
-    it('renders SimulationBanner', () => {
-        render(<DashboardEmptyState setActiveTab={setActiveTab} />);
-        expect(screen.getByTestId('simulation-banner')).toBeTruthy();
     });
 
     it('renders TrustBadges', () => {
