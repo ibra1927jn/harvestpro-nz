@@ -1,7 +1,7 @@
 /**
  * Supabase falso (en memoria) con lo justo para ejecutar computePayroll de la
  * Edge Function en Vitest: from().select().is().eq().in().gte().lte().lt().gt()
- * .order().range(), rpc('piece_rates_as_of') y await. Los filtros comparan fechas/timestamps como
+ * .order().range().limit(), .or() para seguir desde una fila, rpc('piece_rates_as_of') y await. Los filtros comparan fechas/timestamps como
  * instantes (igual que Postgres), no como texto.
  */
 type Row = Record<string, unknown>;
@@ -16,7 +16,8 @@ class Query implements PromiseLike<{ data: Row[]; error: null }> {
     private filters: Array<(r: Row) => boolean> = [];
     private from = 0;
     private to = Infinity;
-    constructor(private rows: Row[], private columns: string[] | null, private maxRows = Infinity) {}
+    private sortBy: string[] = [];
+    constructor(private rows: Row[], private columns: string[] | null, private maxRows = Infinity, private afterRead?: () => void) {}
 
     select(cols?: string): this {
         this.columns = cols && cols !== '*' ? cols.split(',').map(c => c.trim()) : null;
@@ -29,11 +30,26 @@ class Query implements PromiseLike<{ data: Row[]; error: null }> {
     lte(col: string, v: unknown): this { this.filters.push(r => r[col] != null && cmpValue(r[col]) <= cmpValue(v)); return this; }
     lt(col: string, v: unknown): this { this.filters.push(r => r[col] != null && cmpValue(r[col]) < cmpValue(v)); return this; }
     gt(col: string, v: unknown): this { this.filters.push(r => r[col] != null && cmpValue(r[col]) > cmpValue(v)); return this; }
-    order(): this { return this; }
+    order(col: string): this { this.sortBy.push(col); return this; }
     range(from: number, to: number): this { this.from = from; this.to = to; return this; }
+    limit(n: number): this { this.to = this.from + n - 1; return this; }
+    /** Solo la forma «después de esta fila»: a.gt."X",and(a.eq."X",b.gt.Y) */
+    or(filter: string): this {
+        const m = /^(\w+)\.gt\."([^"]+)",and\(\1\.eq\."\2",(\w+)\.gt\.([^)]+)\)$/.exec(filter);
+        if (!m) throw new Error(`fakeSupabase: unsupported or(${filter})`);
+        const [, a, x, b, y] = m;
+        this.filters.push(r => cmpValue(r[a]) > cmpValue(x) || (cmpValue(r[a]) === cmpValue(x) && cmpValue(r[b]) > cmpValue(y)));
+        return this;
+    }
 
     private result(): Row[] {
-        const out = this.rows.filter(r => this.filters.every(f => f(r))).slice(this.from, Math.min(this.to + 1, this.from + this.maxRows));
+        const found = this.rows.filter(r => this.filters.every(f => f(r)));
+        const compare = (a: Row, b: Row) => {
+            const col = this.sortBy.find(c => cmpValue(a[c]) !== cmpValue(b[c]));
+            return !col ? 0 : cmpValue(a[col]) < cmpValue(b[col]) ? -1 : 1;
+        };
+        if (this.sortBy.length > 0) found.sort(compare);
+        const out = found.slice(this.from, Math.min(this.to + 1, this.from + this.maxRows));
         const cols = this.columns;
         return cols ? out.map(r => Object.fromEntries(cols.map(c => [c, r[c] ?? null]))) : out;
     }
@@ -42,7 +58,9 @@ class Query implements PromiseLike<{ data: Row[]; error: null }> {
         ok?: ((v: { data: Row[]; error: null }) => A | PromiseLike<A>) | null,
         fail?: ((e: unknown) => B | PromiseLike<B>) | null,
     ): PromiseLike<A | B> {
-        return Promise.resolve({ data: this.result(), error: null as null }).then(ok, fail);
+        const data = this.result();
+        this.afterRead?.();
+        return Promise.resolve({ data, error: null as null }).then(ok, fail);
     }
 }
 
@@ -69,11 +87,14 @@ export function fakeSupabaseError(message: string, code?: string): unknown {
     return query;
 }
 
-/** maxRows: tope de filas por petición, como el max_rows de PostgREST */
-export function fakeSupabase(tables: Record<string, Row[]>, opts: { maxRows?: number } = {}) {
+/**
+ * maxRows: tope de filas por petición, como el max_rows de PostgREST.
+ * afterRead: lo que pasa en la base justo después de cada lectura de una tabla.
+ */
+export function fakeSupabase(tables: Record<string, Row[]>, opts: { maxRows?: number; afterRead?: (table: string) => void } = {}) {
     return {
         from(table: string) {
-            return new Query(tables[table] ?? [], null, opts.maxRows);
+            return new Query(tables[table] ?? [], null, opts.maxRows, () => opts.afterRead?.(table));
         },
         async rpc(name: string, args: Record<string, unknown>) {
             if (name !== 'piece_rates_as_of') return { data: null, error: { message: `unknown rpc ${name}` } };

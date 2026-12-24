@@ -11,6 +11,7 @@ import {
 import { attendanceRowOf, payForRange, pieceRateOn, nzDateOf, isNZPublicHoliday, round2, PAY_RULES } from '../_shared/pay-rules.ts'
 import { dbFailure } from '../_shared/errors.ts'
 import { fetchAllRows } from '../_shared/fetch-all-rows.ts'
+import { afterScan, fetchAllAfter } from '../_shared/fetch-after.ts'
 import { loadDailyPieceRates } from '../_shared/piece-rates.ts'
 import { pieceRatesReader } from '../_shared/rates-client.ts'
 import { orchardDayView } from '../_shared/payroll-orchard.ts'
@@ -48,7 +49,7 @@ interface ComplianceViolation {
 }
 
 type AttRow = { picker_id: string; orchard_id: string | null; check_in: string | null; check_out: string | null; break_start: string | null; break_minutes: number | null; date: string; corrected_at: string | null }
-type BktRow = { picker_id: string; orchard_id: string | null; variety: string | null; scanned_at: string; quality_grade: string | null }
+type BktRow = { id: string; picker_id: string; orchard_id: string | null; variety: string | null; scanned_at: string; quality_grade: string | null }
 
 interface PickerCompliance {
     picker_id: string
@@ -133,15 +134,15 @@ serve(async (req) => {
             .range(from, to))
 
         // Cubetas del día NZ (todos los huertos); los rechazos los quita el cálculo
-        const bucketCounts = await fetchAllRows<BktRow>((from, to) => rates
+        const bucketCounts = await fetchAllAfter<BktRow>(last => afterScan(rates
             .from('bucket_records')
-            .select('picker_id, orchard_id, variety, scanned_at, quality_grade')
+            .select('id, picker_id, orchard_id, variety, scanned_at, quality_grade')
             .is('deleted_at', null)
             .gte('scanned_at', `${today}T00:00:00${nzOffset}`)
             .lte('scanned_at', `${today}T23:59:59.999${nzOffset}`)
-            .in('picker_id', picker_ids)
+            .in('picker_id', picker_ids), last)
             .order('scanned_at').order('id')
-            .range(from, to))
+            .limit(1000))
 
         // Precio de cada cubeta: el de hoy de su variedad en su huerto (piece_rates);
         // sin él, el general del huerto de hoy; si no, harvest_settings.piece_rate

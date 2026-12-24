@@ -28,7 +28,7 @@ function database(failing?: string) {
   const broken: Record<string, unknown> = {
     then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: null, error }).then(ok),
   };
-  for (const m of ['select', 'is', 'eq', 'in', 'gt', 'gte', 'lt', 'lte', 'order', 'range']) broken[m] = () => broken;
+  for (const m of ['select', 'is', 'eq', 'in', 'gt', 'gte', 'lt', 'lte', 'order', 'range', 'limit']) broken[m] = () => broken;
   return { rpc: db.rpc, from: (table: string) => (table === failing ? broken : db.from(table)) };
 }
 
