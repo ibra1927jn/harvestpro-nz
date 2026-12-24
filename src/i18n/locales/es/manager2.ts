@@ -2,13 +2,12 @@ import type { TranslationDict } from '../../types';
 
 const manager2: TranslationDict = {
     'close.title': 'Cerrar y bloquear el día',
-    'close.warning': 'Una vez cerrado, los registros de esta fecha <b>no se pueden editar ni añadir</b>. Este cierre es <b>permanente e inalterable</b> por cumplimiento legal.',
+    'close.warning': 'Una vez cerrado, los registros de esta fecha <b>no se pueden editar ni añadir</b>. <b>Solo un administrador puede reabrir</b> el día.',
     'close.day_summary': 'Resumen del día',
     'close.wage_top_up': 'Complemento salarial',
     'close.total_cost': 'Coste total',
     'close.workers': '{n} trabajadores',
     'close.required_top_up': '{n} necesitaron complemento',
-    'close.compliance_rate': '{pct}% de cumplimiento',
     'close.closing': 'Cerrando...',
     'close.confirm': 'Confirmar cierre',
     'close.summary_failed': 'Error al obtener el resumen del día. Inténtalo de nuevo.',

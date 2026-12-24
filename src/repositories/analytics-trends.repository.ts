@@ -79,16 +79,18 @@ export const analyticsTrendsRepository = {
         return data || [];
     },
 
-    /** Get distinct attendance dates for a date range */
-    async getAttendanceDates(orchardId: string, startDate: string, endDate: string) {
-        const { data, error } = await supabase
-            .from('daily_attendance')
-            .select('date, picker_id')
-            .eq('orchard_id', orchardId)
-            .gte('date', startDate)
-            .lte('date', endDate);
-        if (error) throw error;
-        return data || [];
+    /** Fecha y persona de cada fichaje del rango (paginado: 14 días pasan de 1000) */
+    async getAttendanceDates(orchardId: string, startDate: string, endDate: string): Promise<{ date: string; picker_id: string }[]> {
+        return fetchAllRows((from, to) =>
+            supabase
+                .from('daily_attendance')
+                .select('date, picker_id')
+                .eq('orchard_id', orchardId)
+                .is('deleted_at', null)
+                .gte('date', startDate)
+                .lte('date', endDate)
+                .order('id')
+                .range(from, to));
     },
 
     /**

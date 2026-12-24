@@ -66,6 +66,7 @@ const dashboard: TranslationDict = {
     'dashboard.predictions.avg_day': 'Moy./jour',
     'dashboard.predictions.crew_needed': 'Effectif nécessaire',
     'dashboard.predictions.quality': 'Tendance qualité',
+    'dashboard.predictions.not_enough': 'Pas encore assez de jours de récolte pour une prévision.',
     // Team Leaders sidebar
     'dashboard.team_leaders.title': 'Chefs d’équipe',
     'dashboard.team_leaders.picker_count': '{n} cueilleurs',

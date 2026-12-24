@@ -10,6 +10,7 @@ import Toast from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n';
 import { formatNZD } from '@/utils/nzFormat';
 import { withBold } from '@/i18n/withBold';
+import { round2 } from '@/services/harvestMetrics/pay';
 
 interface ClosureConfirmModalProps {
     summary: PayrollResult;
@@ -20,6 +21,9 @@ interface ClosureConfirmModalProps {
 
 const ClosureConfirmModal = ({ summary, onConfirm, onCancel, isLoading }: ClosureConfirmModalProps) => {
     const { t } = useTranslation();
+    const { total_earnings, total_piece_rate_earnings, total_top_up } = summary.summary;
+    // En festivo las líneas no sumaban el total: faltaba el plus
+    const premium = round2(total_earnings - total_piece_rate_earnings - total_top_up);
     return (
         <div className="modal-overlay">
             <div className="modal-content day-closure-modal">
@@ -46,17 +50,24 @@ const ClosureConfirmModal = ({ summary, onConfirm, onCancel, isLoading }: Closur
 
                         <div className="summary-item">
                             <span className="label">{t('pay.piece_rate')}</span>
-                            <span className="value">{formatNZD(summary.summary.total_piece_rate_earnings)}</span>
+                            <span className="value">{formatNZD(total_piece_rate_earnings)}</span>
                         </div>
+
+                        {premium > 0 && (
+                            <div className="summary-item">
+                                <span className="label">{t('insights.holiday.title')}</span>
+                                <span className="value">{formatNZD(premium)}</span>
+                            </div>
+                        )}
 
                         <div className="summary-item">
                             <span className="label">{t('close.wage_top_up')}</span>
-                            <span className="value top-up">{formatNZD(summary.summary.total_top_up)}</span>
+                            <span className="value top-up">{formatNZD(total_top_up)}</span>
                         </div>
 
                         <div className="summary-item total">
                             <span className="label">{t('close.total_cost')}</span>
-                            <span className="value">{formatNZD(summary.summary.total_earnings)} NZD</span>
+                            <span className="value">{formatNZD(total_earnings)} NZD</span>
                         </div>
                     </div>
 
@@ -70,10 +81,6 @@ const ClosureConfirmModal = ({ summary, onConfirm, onCancel, isLoading }: Closur
                             <div className={`stat ${summary.compliance.workers_below_minimum > 0 ? 'warning' : 'success'}`}>
                                 <span className="icon">⚠️</span>
                                 <span>{t('close.required_top_up', { n: summary.compliance.workers_below_minimum })}</span>
-                            </div>
-                            <div className="stat success">
-                                <span className="icon">✅</span>
-                                <span>{t('close.compliance_rate', { pct: summary.compliance.compliance_rate.toFixed(0) })}</span>
                             </div>
                         </div>
                     </div>

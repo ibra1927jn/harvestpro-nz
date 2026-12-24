@@ -1,20 +1,14 @@
 /**
- * Predictions Service — Yield forecasting and labour demand estimation
- *
- * Uses historical harvest data with linear regression and moving averages
- * to predict:
- * - Daily yield per orchard/block
- * - Labour demand for upcoming days
- * - Quality grade trend trajectory
- *
- * No external ML needed — uses simple statistical methods that work
- * well with seasonal agricultural data patterns.
+ * Predictions Service — previsión de cubetas de los próximos días, con regresión
+ * lineal y media móvil sobre los días de cosecha COMPLETOS de las dos últimas semanas.
  *
  * @module services/predictions.service
  */
 import { supabase } from '@/services/supabase';
 import { logger } from '@/utils/logger';
-import { addDaysYMD, dateInNZST, todayNZST } from '@/utils/nzst';
+import { addDaysYMD, dateInNZST, nzMidnight, todayNZST } from '@/utils/nzst';
+import { analyticsTrendsRepository } from '@/repositories/analytics-trends.repository';
+import { countsAsBucket } from '@/services/harvestMetrics/buckets';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 
 // =============================================
@@ -25,38 +19,25 @@ export interface YieldPrediction {
   date: string;
   predicted_buckets: number;
   confidence: number; // 0-1
-  actual_buckets?: number;
-  variance_pct?: number;
 }
 
-export interface LabourDemand {
-  date: string;
-  recommended_pickers: number;
-  recommended_runners: number;
-  expected_buckets: number;
-  picker_target_per_day: number;
-}
-
-export interface QualityTrend {
-  date: string;
-  grade_a_pct: number;
-  grade_b_pct: number;
-  grade_c_pct: number;
-  reject_pct: number;
-  trend: 'improving' | 'stable' | 'declining';
-}
+export type QualityTrajectory = 'improving' | 'stable' | 'declining';
 
 export interface PredictionDashboard {
+  /** Vacío: aún no hay MIN_DAYS días completos de cosecha para prever nada */
   yield_predictions: YieldPrediction[];
-  labour_demand: LabourDemand[];
-  quality_trends: QualityTrend[];
   summary: {
     predicted_total_7d: number;
     avg_daily_yield: number;
-    recommended_crew_size: number;
-    quality_trajectory: 'improving' | 'stable' | 'declining';
+    /** null = no se sabe (sin previsión o sin fichajes de esos días) */
+    recommended_crew_size: number | null;
+    quality_trajectory: QualityTrajectory | null;
   };
 }
+
+const LOOKBACK_DAYS = 14;
+const DAYS_AHEAD = 7;
+const MIN_DAYS = 3;
 
 // =============================================
 // STATISTICAL HELPERS
@@ -101,6 +82,7 @@ function movingAverage(values: number[], window: number): number[] {
   return result;
 }
 
+interface DayGrade { day: string; grade: string | null; n: number }
 
 /**
  * Cubetas por día NZ y nota de un huerto desde una fecha. Lo cuenta el servidor
@@ -108,7 +90,7 @@ function movingAverage(values: number[], window: number): number[] {
  * pedían sin paginar → PostgREST devolvía las 1000 más antiguas y la
  * predicción salía con medio día de datos (prueba de carga 2026-10-21).
  */
-async function dailyGradeCounts(orchardId: string, sinceIso: string): Promise<{ day: string; grade: string | null; n: number }[]> {
+async function dailyGradeCounts(orchardId: string, sinceIso: string): Promise<DayGrade[]> {
   const { data, error } = await supabase.rpc('bucket_daily_grades', { p_orchard_id: orchardId, p_since: sinceIso });
   if (!error && data) {
     return (data as { day: string; quality_grade: string | null; buckets: number }[]).map(r => ({
@@ -127,7 +109,7 @@ async function dailyGradeCounts(orchardId: string, sinceIso: string): Promise<{ 
       .gte('scanned_at', sinceIso)
       .order('id')
       .range(from, to)
-  ).catch(() => []);
+  );
   const counts = new Map<string, number>();
   for (const r of rows) {
     const key = `${dateInNZST(r.scanned_at)}|${r.quality_grade ?? ''}`;
@@ -139,169 +121,75 @@ async function dailyGradeCounts(orchardId: string, sinceIso: string): Promise<{ 
   });
 }
 
+/** Próximos días a partir de los totales de cada día de cosecha (regresión 40% + media móvil de 3 días 60%) */
+function predictYield(dailyTotals: number[]): YieldPrediction[] {
+  if (dailyTotals.length < MIN_DAYS) return [];
+  const { slope, intercept } = linearRegression(dailyTotals.map((y, x) => ({ x, y })));
+  const lastSmoothed = movingAverage(dailyTotals, 3)[dailyTotals.length - 1];
+  return Array.from({ length: DAYS_AHEAD }, (_, k) => {
+    const i = k + 1;
+    const regressionValue = slope * (dailyTotals.length + i - 1) + intercept;
+    return {
+      date: addDaysYMD(todayNZST(), i),
+      predicted_buckets: Math.max(0, Math.round(regressionValue * 0.4 + lastSmoothed * 0.6)),
+      // Confidence decreases with distance
+      confidence: Math.round(Math.max(0.3, 1 - i * 0.08) * 100) / 100,
+    };
+  });
+}
+
+/** Cómo cambia el % de nota A en los 3 últimos días con cubetas revisadas (las que no tienen nota no cuentan) */
+function qualityTrajectory(counts: DayGrade[]): QualityTrajectory | null {
+  const byDay = new Map<string, { a: number; graded: number }>();
+  for (const c of counts) {
+    if (!c.grade) continue;
+    const d = byDay.get(c.day) ?? { a: 0, graded: 0 };
+    byDay.set(c.day, { a: d.a + (c.grade.toUpperCase() === 'A' ? c.n : 0), graded: d.graded + c.n });
+  }
+  const recent = [...byDay].sort(([a], [b]) => a.localeCompare(b)).slice(-MIN_DAYS).map(([, d]) => (d.a / d.graded) * 100);
+  if (recent.length < MIN_DAYS) return null;
+  const delta = recent[MIN_DAYS - 1] - recent[0];
+  if (delta > 5) return 'improving';
+  return delta < -5 ? 'declining' : 'stable';
+}
+
 // =============================================
 // SERVICE
 // =============================================
 
 export const predictionsService = {
-  /**
-   * Predict daily yield for the next N days based on historical data.
-   * Uses 14-day lookback with linear regression + 3-day moving average smoothing.
-   */
-  async predictYield(orchardId: string, daysAhead: number = 7): Promise<YieldPrediction[]> {
-    logger.info(`[Predictions] Predicting yield for ${orchardId}, ${daysAhead} days ahead`);
-
-    // Get last 14 days of bucket records
-    const lookbackDays = 14;
-    const startDate = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000);
-
-    const counts = await dailyGradeCounts(orchardId, startDate.toISOString());
-
-    if (!counts.length) {
-      return Array.from({ length: daysAhead }, (_, i) => ({
-        date: addDaysYMD(todayNZST(), i + 1),
-        predicted_buckets: 0,
-        confidence: 0,
-      }));
-    }
-
-    // Aggregate by day (día NZ)
-    const dailyCounts = new Map<string, number>();
-    for (const c of counts) dailyCounts.set(c.day, (dailyCounts.get(c.day) || 0) + c.n);
-
-    // Build regression points
-    const sortedDays = Array.from(dailyCounts.entries()).sort();
-    const points = sortedDays.map(([, count], i) => ({ x: i, y: count }));
-    const { slope, intercept } = linearRegression(points);
-
-    // Smooth with moving average
-    const values = sortedDays.map(([, count]) => count);
-    const smoothed = movingAverage(values, 3);
-    const lastSmoothed = smoothed[smoothed.length - 1] || 0;
-
-    // Predict future days (blend regression + last smoothed value)
-    const predictions: YieldPrediction[] = [];
-    for (let i = 1; i <= daysAhead; i++) {
-      const regressionValue = slope * (points.length + i - 1) + intercept;
-      const blended = Math.round(regressionValue * 0.4 + lastSmoothed * 0.6);
-      const predicted = Math.max(0, blended);
-
-      // Confidence decreases with distance
-      const confidence = Math.max(0.3, 1 - i * 0.08);
-
-      predictions.push({
-        date: addDaysYMD(todayNZST(), i),
-        predicted_buckets: predicted,
-        confidence: Math.round(confidence * 100) / 100,
-      });
-    }
-
-    return predictions;
-  },
-
-  /**
-   * Estimate labour demand based on predicted yield.
-   * Assumes each picker handles ~80 buckets/day on average.
-   */
-  async predictLabourDemand(orchardId: string, daysAhead: number = 7): Promise<LabourDemand[]> {
-    const yieldPredictions = await this.predictYield(orchardId, daysAhead);
-    const pickerTargetPerDay = 80; // Average buckets per picker per day
-
-    return yieldPredictions.map(yp => {
-      const recommendedPickers = Math.max(1, Math.ceil(yp.predicted_buckets / pickerTargetPerDay));
-      const recommendedRunners = Math.max(1, Math.ceil(recommendedPickers / 8)); // 1 runner per 8 pickers
-
-      return {
-        date: yp.date,
-        recommended_pickers: recommendedPickers,
-        recommended_runners: recommendedRunners,
-        expected_buckets: yp.predicted_buckets,
-        picker_target_per_day: pickerTargetPerDay,
-      };
-    });
-  },
-
-  /**
-   * Analyze quality grade trends over time.
-   * Groups by day and calculates grade distribution percentages.
-   */
-  async analyzeQualityTrends(orchardId: string, lookbackDays: number = 7): Promise<QualityTrend[]> {
-    const startDate = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000);
-
-    const counts = await dailyGradeCounts(orchardId, startDate.toISOString());
-
-    if (!counts.length) return [];
-
-    // Group by day (día NZ)
-    const dailyGrades = new Map<string, Map<string, number>>();
-    for (const c of counts) {
-      if (!dailyGrades.has(c.day)) dailyGrades.set(c.day, new Map());
-      const grade = (c.grade || 'ungraded').toUpperCase();
-      const normalized = grade === 'A' ? 'A' : grade === 'B' ? 'B' : grade === 'C' ? 'C' : 'reject';
-      const grades = dailyGrades.get(c.day)!;
-      grades.set(normalized, (grades.get(normalized) || 0) + c.n);
-    }
-
-    const trends: QualityTrend[] = [];
-    const gradeAHistory: number[] = [];
-
-    for (const [day, grades] of Array.from(dailyGrades.entries()).sort()) {
-      const total = Array.from(grades.values()).reduce((a, b) => a + b, 0);
-      const pct = (g: string) => Math.round(((grades.get(g) || 0) / total) * 100);
-      const gradeA = pct('A');
-      gradeAHistory.push(gradeA);
-
-      // Determine trend based on 3-day window
-      let trend: 'improving' | 'stable' | 'declining' = 'stable';
-      if (gradeAHistory.length >= 3) {
-        const recent = gradeAHistory.slice(-3);
-        const delta = recent[2] - recent[0];
-        if (delta > 5) trend = 'improving';
-        else if (delta < -5) trend = 'declining';
-      }
-
-      trends.push({
-        date: day,
-        grade_a_pct: gradeA,
-        grade_b_pct: pct('B'),
-        grade_c_pct: pct('C'),
-        reject_pct: pct('reject'),
-        trend,
-      });
-    }
-
-    return trends;
-  },
-
-  /**
-   * Get full prediction dashboard.
-   */
+  /** Previsión del huerto. Si no se puede leer, falla: un 0 parecería una previsión. */
   async getDashboard(orchardId: string): Promise<PredictionDashboard> {
-    const [yieldPredictions, labourDemand, qualityTrends] = await Promise.all([
-      this.predictYield(orchardId, 7),
-      this.predictLabourDemand(orchardId, 7),
-      this.analyzeQualityTrends(orchardId, 14),
+    const today = todayNZST();
+    const since = addDaysYMD(today, -LOOKBACK_DAYS);
+    logger.info(`[Predictions] ${orchardId}, ${DAYS_AHEAD} days ahead`);
+
+    const [allCounts, attendance] = await Promise.all([
+      dailyGradeCounts(orchardId, nzMidnight(since)),
+      analyticsTrendsRepository.getAttendanceDates(orchardId, since, addDaysYMD(today, -1)),
     ]);
 
-    const predicted7d = yieldPredictions.reduce((sum, p) => sum + p.predicted_buckets, 0);
-    const avgDaily = Math.round(predicted7d / 7);
-    const avgCrew =
-      labourDemand.length > 0
-        ? Math.round(
-            labourDemand.reduce((s, l) => s + l.recommended_pickers, 0) / labourDemand.length
-          )
-        : 0;
-    const lastTrend = qualityTrends[qualityTrends.length - 1]?.trend || 'stable';
+    // Hoy no ha acabado: contarlo como un día entero hundía la previsión
+    const counts = allCounts.filter(c => c.day < today);
+    const byDay = new Map<string, number>();
+    for (const c of counts) if (countsAsBucket({ quality_grade: c.grade })) byDay.set(c.day, (byDay.get(c.day) ?? 0) + c.n);
+    const dailyTotals = [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([, n]) => n);
+
+    const predictions = predictYield(dailyTotals);
+    const total = predictions.reduce((sum, p) => sum + p.predicted_buckets, 0);
+    const avgDaily = Math.round(total / DAYS_AHEAD);
+
+    // Gente que haría falta al ritmo real de esos días: cubetas por persona y jornada
+    const workdays = new Set(attendance.filter(a => byDay.has(a.date)).map(a => `${a.date}|${a.picker_id}`)).size;
+    const perWorkday = workdays > 0 ? dailyTotals.reduce((a, b) => a + b, 0) / workdays : 0;
 
     return {
-      yield_predictions: yieldPredictions,
-      labour_demand: labourDemand,
-      quality_trends: qualityTrends,
+      yield_predictions: predictions,
       summary: {
-        predicted_total_7d: predicted7d,
+        predicted_total_7d: total,
         avg_daily_yield: avgDaily,
-        recommended_crew_size: avgCrew,
-        quality_trajectory: lastTrend,
+        recommended_crew_size: predictions.length > 0 && perWorkday > 0 ? Math.ceil(avgDaily / perWorkday) : null,
+        quality_trajectory: qualityTrajectory(counts),
       },
     };
   },
