@@ -19,6 +19,7 @@
 import { attendanceService } from './attendance.service';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { logger } from '@/utils/logger';
+import { appliedSkew, correctedNow } from '@/utils/phoneClock';
 import { orderGroupOf, personGroup } from './sync-queue/orderGroup';
 import { personFromPayload } from './rosterCache';
 import type { AttendancePayload, PickerPayload } from './sync-processors/types';
@@ -40,19 +41,6 @@ export interface RollCallResult {
     state: 'saved' | 'queued';
     /** Tramo (el del servidor si se guardó, el del móvil si quedó en la cola) */
     attendanceId: string;
-}
-
-/** Desfase a partir del cual se corrige la hora y se avisa (como las cubetas) */
-export const CLOCK_SKEW_WARN_MS = 2 * 60 * 1000;
-
-/** Corrección que se aplica a la hora del móvil: el desfase medido si es grande */
-export function appliedSkew(skewMs: number): number {
-    return Math.abs(skewMs) > CLOCK_SKEW_WARN_MS ? skewMs : 0;
-}
-
-/** Hora «buena»: la del móvil más el desfase medido si es grande */
-export function correctedNow(skewMs: number, nowMs = Date.now()): string {
-    return new Date(nowMs + appliedSkew(skewMs)).toISOString();
 }
 
 /**

@@ -121,7 +121,8 @@ export interface MessagingContextType extends MessagingState {
     /** Load all chat groups for current user */
     loadChatGroups: () => Promise<void>;
     /** Load all messages in a conversation (incl. own messages not sent yet, marked) */
-    loadConversation: (conversationId: string) => Promise<DBMessage[]>;
+    /** onScreen: lo que ya se ve; se queda si no se puede leer del servidor */
+    loadConversation: (conversationId: string, onScreen?: DBMessage[]) => Promise<DBMessage[]>;
     /**
      * Enviar foto, PDF o nota de voz. Sin red se guarda (cifrado) en el móvil y
      * sale al volver la conexión. error: 'queue_full' si no cabe en la cola.

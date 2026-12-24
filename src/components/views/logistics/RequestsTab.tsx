@@ -68,29 +68,35 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
 
     const availableTractors = vehiclesForTransport(tractors, vehicleType);
 
-    const handleAssign = (requestId: string, updatedAt?: string) => {
-        if (!selectedVehicle || !appUser?.id) return;
-        // Quién asigna: el usuario real (antes se mandaba el texto 'current_user' y la BD lo rechazaba)
-        assignVehicleToRequest(requestId, selectedVehicle, appUser.id, updatedAt);
-        showToast(t('logi.toast.assigned'));
-        setAssigningId(null);
-        setSelectedVehicle('');
+    /** «Hecho» solo cuando el cambio quedó guardado en el dispositivo (la cola lo sube) */
+    const save = async (action: Promise<string>, ok: string, type: 'success' | 'error' = 'success') => {
+        try {
+            await action;
+        } catch (e) {
+            showToast(t('logi.bins.save_failed', { error: e instanceof Error ? e.message : String(e) }), 'error');
+            return;
+        }
+        showToast(ok, type);
         onRefresh?.();
     };
 
+    const handleAssign = (requestId: string, updatedAt?: string) => {
+        if (!selectedVehicle || !appUser?.id) return;
+        // Quién asigna: el usuario real (antes se mandaba el texto 'current_user' y la BD lo rechazaba)
+        void save(assignVehicleToRequest(requestId, selectedVehicle, appUser.id, updatedAt), t('logi.toast.assigned'));
+        setAssigningId(null);
+        setSelectedVehicle('');
+    };
+
     const handleComplete = (requestId: string, updatedAt?: string) => {
-        completeTransportRequest(requestId, updatedAt);
-        showToast(t('logi.toast.completed'));
-        onRefresh?.();
+        void save(completeTransportRequest(requestId, updatedAt), t('logi.toast.completed'));
     };
 
     const handleCancel = (requestId: string, updatedAt?: string) => {
         // Cancelar no se deshace: se pregunta antes (auditoría 2026-10-23, E)
         const req = requests.find(r => r.id === requestId);
         if (!window.confirm(t('logi.req.confirm_cancel', { zone: req?.zone ?? '', bins: req?.bins_count ?? 0 }))) return;
-        cancelTransportRequest(requestId, updatedAt);
-        showToast(t('logi.toast.cancelled'), 'error');
-        onRefresh?.();
+        void save(cancelTransportRequest(requestId, updatedAt), t('logi.toast.cancelled'), 'error');
     };
 
     return (
@@ -161,7 +167,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
                             {req.assigned_tractor && (
                                 <>
                                     <span>•</span>
-                                    <span className="text-indigo-600 font-medium">{t('logi.assigned_to', { name: req.assigned_tractor })}</span>
+                                    <span className="text-indigo-600 font-medium">{t('logi.assigned_to', { name: tractors.find(v => v.id === req.assigned_tractor)?.name ?? t('common.unknown') })}</span>
                                 </>
                             )}
                         </div>

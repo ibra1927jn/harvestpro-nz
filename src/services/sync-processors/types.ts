@@ -130,6 +130,8 @@ export type BinPayload = {
     status?: 'empty' | 'partial' | 'full' | 'collected';
     /** Hora en que se llenó (la del móvil al marcarlo, no la de la subida) */
     filled_at?: string | null;
+    /** Hora del cambio en el móvil: uno que llega tarde no pisa otro posterior */
+    at?: string;
 };
 
 // Ausencia pedida por el team leader desde el móvil (decisión del dueño 23-10):

@@ -119,12 +119,14 @@ export type Database = {
           block_id: string | null
           created_at: string | null
           deleted_at: string | null
+          fill_started_at: string | null
           filled_at: string | null
           id: string
           location: Json | null
           movement_history: Json[] | null
           orchard_id: string | null
           status: string | null
+          status_at: string | null
           updated_at: string | null
           variety: string | null
         }
@@ -133,12 +135,14 @@ export type Database = {
           block_id?: string | null
           created_at?: string | null
           deleted_at?: string | null
+          fill_started_at?: string | null
           filled_at?: string | null
           id?: string
           location?: Json | null
           movement_history?: Json[] | null
           orchard_id?: string | null
           status?: string | null
+          status_at?: string | null
           updated_at?: string | null
           variety?: string | null
         }
@@ -147,12 +151,14 @@ export type Database = {
           block_id?: string | null
           created_at?: string | null
           deleted_at?: string | null
+          fill_started_at?: string | null
           filled_at?: string | null
           id?: string
           location?: Json | null
           movement_history?: Json[] | null
           orchard_id?: string | null
           status?: string | null
+          status_at?: string | null
           updated_at?: string | null
           variety?: string | null
         }

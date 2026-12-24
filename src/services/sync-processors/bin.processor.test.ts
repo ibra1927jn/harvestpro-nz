@@ -5,10 +5,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const insert = vi.fn();
 const updateStatus = vi.fn();
+const reviveRetired = vi.fn();
 vi.mock('@/repositories/bin.repository', () => ({
     binRepository: {
         insert: (...a: unknown[]) => insert(...a),
         updateStatus: (...a: unknown[]) => updateStatus(...a),
+        reviveRetired: (...a: unknown[]) => reviveRetired(...a),
     },
 }));
 
@@ -23,6 +25,7 @@ const ORCH = 'e1337e6a-54cc-431c-9c00-980e8ea270a4';
 beforeEach(() => {
     insert.mockReset();
     updateStatus.mockReset();
+    reviveRetired.mockReset().mockResolvedValue(false);
 });
 
 describe('processBin', () => {
@@ -30,6 +33,12 @@ describe('processBin', () => {
         insert.mockResolvedValue(undefined);
         await processBin({ action: 'register', bin_id: BIN, orchard_id: ORCH, bin_code: 'BIN-042', status: 'partial' });
         expect(insert).toHaveBeenCalledWith({ id: BIN, orchard_id: ORCH, bin_code: 'BIN-042', status: 'partial' });
+    });
+
+    it('a bin that the office had retired is used again when its sticker is scanned', async () => {
+        insert.mockRejectedValue({ code: '23505' });
+        await processBin({ action: 'register', bin_id: BIN, orchard_id: ORCH, bin_code: 'BIN-042', status: 'partial', at: '2026-10-23T09:00:00+13:00' });
+        expect(reviveRetired).toHaveBeenCalledWith(BIN, 'partial', '2026-10-23T09:00:00+13:00');
     });
 
     it('a register that already arrived (lost response) is not an error', async () => {
@@ -45,9 +54,15 @@ describe('processBin', () => {
     it('a status change keeps the time it was filled on the phone', async () => {
         updateStatus.mockResolvedValue(undefined);
         await processBin({ action: 'status', bin_id: BIN, status: 'full', filled_at: '2026-10-23T09:12:00+13:00' });
-        expect(updateStatus).toHaveBeenCalledWith(BIN, 'full', '2026-10-23T09:12:00+13:00');
+        expect(updateStatus).toHaveBeenCalledWith(BIN, 'full', '2026-10-23T09:12:00+13:00', undefined);
         await processBin({ action: 'status', bin_id: BIN, status: 'collected' });
-        expect(updateStatus).toHaveBeenLastCalledWith(BIN, 'collected', null);
+        expect(updateStatus).toHaveBeenLastCalledWith(BIN, 'collected', null, undefined);
+    });
+
+    it('sends the time of the change, so that a late one does not overwrite a newer one', async () => {
+        updateStatus.mockResolvedValue(undefined);
+        await processBin({ action: 'status', bin_id: BIN, status: 'collected', at: '2026-10-23T09:30:00+13:00' });
+        expect(updateStatus).toHaveBeenCalledWith(BIN, 'collected', null, '2026-10-23T09:30:00+13:00');
     });
 });
 

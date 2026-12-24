@@ -1,106 +1,65 @@
 /**
- * useLogisticsHealth.test.ts — Tests para el hook de salud logística
+ * useLogisticsHealth — el resumen del manager sale de las solicitudes de
+ * transporte reales. Antes se inventaban recogidas con las horas de cada
+ * runner: el semáforo quedaba en rojo desde el primer bin y el «tiempo de
+ * recogida» eran las horas trabajadas.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
 import { useLogisticsHealth } from './useLogisticsHealth';
+import type { TransportLog, TransportRequest } from '@/services/logistics-dept.service';
 
-// Mock del store de cosecha — estado vacío por defecto
 vi.mock('@/stores/useHarvestStore', () => ({
-  useHarvestStore: vi.fn((selector) => {
-    const state = {
-      crew: [],
-      bucketRecords: [],
-      settings: {
-        shift_start_time: '07:00',
-        shift_end_time: '17:00',
-        min_wage_rate: 23.95,
-        piece_rate: 6.5,
-        min_buckets_per_hour: 3,
-        target_tons: 10,
-      },
-    };
-    return selector ? selector(state) : state;
-  }),
+  useHarvestStore: (selector: (s: unknown) => unknown) => selector({ settings: { shift_start_time: '07:00' } }),
 }));
 
-// Mock del hook de logística — datos vacíos por defecto
-vi.mock('@/hooks/useLogistics', () => ({
-  useLogistics: vi.fn(() => ({
-    summary: { fullBins: 0, emptyBins: 0, activeTractors: 0, pendingRequests: 0, binsInTransit: 0 },
-    tractors: [],
-    bins: [],
-    requests: [],
-    history: [],
-    isLoading: false,
-    reload: vi.fn(),
-  })),
-}));
-
-// Mock del logger para silenciar output en tests
-vi.mock('@/utils/logger', () => ({
-  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
-}));
+const at = (hhmm: string) => `2026-04-14T${hhmm}:00+12:00`;
+const trip = (id: string, who: string, from: string, to: string, bins: number): TransportLog => ({
+  id, requested_by: who, requester_name: who.toUpperCase(), tractor_id: 'v1', tractor_name: 'T1', driver_name: 'Dana',
+  from_zone: 'A1', to_zone: 'Warehouse', bins_count: bins, started_at: at(from), completed_at: at(to),
+  duration_minutes: Math.round((Date.parse(at(to)) - Date.parse(at(from))) / 60000),
+});
+const waiting = (id: string, from: string, bins: number, status: TransportRequest['status'] = 'pending'): TransportRequest => ({
+  id, requested_by: 'ana', requester_name: 'ANA', zone: 'A1', bins_count: bins, priority: 'normal', status, created_at: at(from),
+});
+const use = (requests: TransportRequest[], history: TransportLog[]) =>
+  renderHook(() => useLogisticsHealth({ requests, history, isLoading: false }));
 
 describe('useLogisticsHealth', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+  beforeEach(() => { vi.useFakeTimers({ now: new Date(at('09:30')) }); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('sin solicitudes: verde, sin tiempos ni ranking', () => {
+    const { result } = use([], []);
+    expect(result.current).toMatchObject({ health: 'green', avgPickup: 0, runnerLeaderboard: [], recentEvents: [], isLoading: false });
   });
 
-  it('renderiza sin crash con estado del store vacío', () => {
-    expect(() => renderHook(() => useLogisticsHealth())).not.toThrow();
+  it('el tiempo medio va de pedir la recogida a completarla', () => {
+    const { result } = use([], [trip('1', 'ana', '08:00', '08:10', 4), trip('2', 'ben', '08:00', '08:20', 4)]);
+    expect(result.current.avgPickup).toBe(15 * 60);
   });
 
-  it('devuelve la forma correcta del objeto', () => {
-    const { result } = renderHook(() => useLogisticsHealth());
-    const data = result.current;
-
-    expect(data).toHaveProperty('health');
-    expect(data).toHaveProperty('backlogSeries');
-    expect(data).toHaveProperty('avgPickup');
-    expect(data).toHaveProperty('avgCycle');
-    expect(data).toHaveProperty('runnerLeaderboard');
-    expect(data).toHaveProperty('recentEvents');
-    expect(data).toHaveProperty('isLoading');
+  it('el ranking cuenta los bins de los viajes hechos hoy por quien los pidió', () => {
+    const { result } = use([waiting('9', '09:20', 50)], [
+      trip('1', 'ana', '08:00', '08:10', 4), trip('2', 'ben', '08:00', '08:20', 7), trip('3', 'ana', '09:00', '09:20', 2),
+    ]);
+    expect(result.current.runnerLeaderboard.map(r => [r.name, r.cyclesToday, r.avgCycleSec])).toEqual([['BEN', 7, 1200], ['ANA', 6, 900]]);
   });
 
-  it('health=green cuando backlog=0 y no hay runners', () => {
-    const { result } = renderHook(() => useLogisticsHealth());
+  it('la gráfica enseña los bins pedidos y sin recoger', () => {
+    const { result } = use([waiting('9', '09:20', 5, 'assigned')], [trip('1', 'ana', '07:30', '08:10', 4)]);
+    expect(Object.fromEntries(result.current.backlogSeries.map(p => [p.hour, p.pending]))).toEqual({ 7: 4, 8: 0, 9: 5 });
+  });
 
+  it('el semáforo avanza solo con el paso del tiempo', () => {
+    const { result } = use([waiting('9', '09:20', 1)], []);
     expect(result.current.health).toBe('green');
+    act(() => { vi.advanceTimersByTime(90 * 60_000); });
+    expect(result.current.health).toBe('red');
   });
 
-  it('isLoading refleja el estado de useLogistics', () => {
-    const { result } = renderHook(() => useLogisticsHealth());
-
-    // El mock devuelve isLoading=false
-    expect(result.current.isLoading).toBe(false);
-  });
-
-  it('backlogSeries es un array', () => {
-    const { result } = renderHook(() => useLogisticsHealth());
-
-    expect(Array.isArray(result.current.backlogSeries)).toBe(true);
-  });
-
-  it('runnerLeaderboard es un array vacío con crew vacío', () => {
-    const { result } = renderHook(() => useLogisticsHealth());
-
-    expect(Array.isArray(result.current.runnerLeaderboard)).toBe(true);
-    expect(result.current.runnerLeaderboard).toHaveLength(0);
-  });
-
-  it('recentEvents es un array vacío cuando no hay requests', () => {
-    const { result } = renderHook(() => useLogisticsHealth());
-
-    expect(Array.isArray(result.current.recentEvents)).toBe(true);
-    expect(result.current.recentEvents).toHaveLength(0);
-  });
-
-  it('avgPickup y avgCycle son números', () => {
-    const { result } = renderHook(() => useLogisticsHealth());
-
-    expect(typeof result.current.avgPickup).toBe('number');
-    expect(typeof result.current.avgCycle).toBe('number');
+  it('eventos: las cinco solicitudes más nuevas', () => {
+    const { result } = use(['08:00', '08:10', '08:20', '08:30', '08:40', '08:50'].map((h, i) => waiting(String(i), h, 1)), []);
+    expect(result.current.recentEvents.map(e => e.id)).toEqual(['5', '4', '3', '2', '1']);
   });
 });

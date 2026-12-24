@@ -81,20 +81,20 @@ describe('binService.updateBinStatus', () => {
 
     it('pasa filled_at con timestamp cuando status=full', async () => {
         await binService.updateBinStatus('b1', 'full');
-        expect(binRepository.updateStatus).toHaveBeenCalledWith('b1', 'full', '2026-04-18T09:00:00+12:00');
+        expect(binRepository.updateStatus).toHaveBeenCalledWith('b1', 'full', '2026-04-18T09:00:00+12:00', '2026-04-18T09:00:00+12:00');
         expect(nowNZST).toHaveBeenCalled();
     });
 
     it('pasa filled_at null cuando status!=full', async () => {
         await binService.updateBinStatus('b1', 'empty');
-        expect(binRepository.updateStatus).toHaveBeenCalledWith('b1', 'empty', null);
+        expect(binRepository.updateStatus).toHaveBeenCalledWith('b1', 'empty', null, '2026-04-18T09:00:00+12:00');
     });
 
     it('pasa filled_at null para in-progress y collected', async () => {
         await binService.updateBinStatus('b1', 'in-progress');
         await binService.updateBinStatus('b1', 'collected');
-        expect(binRepository.updateStatus).toHaveBeenNthCalledWith(1, 'b1', 'partial', null);
-        expect(binRepository.updateStatus).toHaveBeenNthCalledWith(2, 'b1', 'collected', null);
+        expect(binRepository.updateStatus).toHaveBeenNthCalledWith(1, 'b1', 'partial', null, '2026-04-18T09:00:00+12:00');
+        expect(binRepository.updateStatus).toHaveBeenNthCalledWith(2, 'b1', 'collected', null, '2026-04-18T09:00:00+12:00');
     });
 });
 

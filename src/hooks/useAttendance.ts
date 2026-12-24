@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { databaseService } from '../services/database.service';
 import { attendanceService } from '../services/attendance.service';
-import { rollCallService, applyQueuedRollCall, CLOCK_SKEW_WARN_MS, type RollCallAction, type RollCallResult, type RollCallRecord, type QueuedRollCall } from '../services/rollCall.service';
+import { rollCallService, applyQueuedRollCall, type RollCallAction, type RollCallResult, type RollCallRecord, type QueuedRollCall } from '../services/rollCall.service';
+import { attendanceOnPhone, rosterOnPhone } from '../services/phoneRoster';
+import { CLOCK_SKEW_WARN_MS } from '../utils/phoneClock';
 import { Picker, AppUser, AttendanceRecord } from '../types';
 import { queryKeys } from '@/config/queryClient';
 import { PAY_RULES, mealBreakMissing } from '@/services/harvestMetrics/pay';
@@ -67,19 +69,21 @@ export const useAttendance = (appUser: AppUser | undefined) => {
   });
 
   const { rollCalls: queued, people: queuedPeople } = queuedQuery.data ?? NOTHING_QUEUED;
+  // Mientras no se pueda leer del servidor (sin señal), lo que ya está en el móvil
+  const crew = useHarvestStore(s => s.crew);
   // Con las dadas de alta sin red: se las puede fichar ya, su entrada va detrás del alta
   const roster = useMemo(() => {
-    const team = rosterQuery.data ?? [];
+    const team = rosterQuery.data ?? rosterOnPhone(crew, appUser?.id);
     return [...team, ...queuedPeople.filter(p => !team.some(q => q.id === p.id))];
-  }, [rosterQuery.data, queuedPeople]);
+  }, [rosterQuery.data, crew, appUser?.id, queuedPeople]);
   // Con la app abierta desde ayer y sin cobertura, quien no fichó la salida seguía
   // «presente» y no se le podía fichar la entrada
   const today = todayNZST();
   const nowHour = Math.floor(Date.now() / HOUR_MS); // cambia una vez por hora: no rehace la lista en cada render
-  const attendance = useMemo<RollCallRecord[]>(
-    () => applyQueuedRollCall(((attendanceQuery.data ?? []) as AttendanceRecord[]).filter(a => isCurrentShift(a, today, nowHour)), queued),
-    [attendanceQuery.data, queued, today, nowHour]
-  );
+  const attendance = useMemo<RollCallRecord[]>(() => {
+    const known = (attendanceQuery.data as AttendanceRecord[] | undefined) ?? attendanceOnPhone(crew);
+    return applyQueuedRollCall(known.filter(a => isCurrentShift(a, today, nowHour)), queued);
+  }, [attendanceQuery.data, crew, queued, today, nowHour]);
   const loading = rosterQuery.isLoading || attendanceQuery.isLoading;
 
   // La cola se vació (se envió todo): volver a leer los fichajes del servidor

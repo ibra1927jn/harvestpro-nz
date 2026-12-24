@@ -1,5 +1,5 @@
 /**
- * PickupSlaCard — Tarjeta de tiempo promedio de pickup y ciclo completo.
+ * PickupSlaCard — Tarjeta de tiempo promedio desde que se pide una recogida hasta que se completa.
  * Muestra métricas de SLA logístico formateadas como mm:ss.
  */
 import React from 'react';
@@ -7,7 +7,6 @@ import { useTranslation } from '@/i18n';
 
 interface PickupSlaCardProps {
   avgPickupSec: number;
-  avgCycleSec: number;
 }
 
 function formatMMSS(sec: number): string {
@@ -16,7 +15,7 @@ function formatMMSS(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-const PickupSlaCard: React.FC<PickupSlaCardProps> = ({ avgPickupSec, avgCycleSec }) => {
+const PickupSlaCard: React.FC<PickupSlaCardProps> = ({ avgPickupSec }) => {
   const { t } = useTranslation();
   const noData = avgPickupSec === 0;
 
@@ -35,12 +34,6 @@ const PickupSlaCard: React.FC<PickupSlaCardProps> = ({ avgPickupSec, avgCycleSec
             <p className="text-[10px] text-slate-300 mt-0.5">
               {t('logistics.sla.vs_week')}: <span className="font-semibold">—</span>
             </p>
-          </div>
-
-          {/* Cycle */}
-          <div className="border-l border-slate-100 pl-4">
-            <p className="text-xl font-bold text-slate-600">{formatMMSS(avgCycleSec)}</p>
-            <p className="text-xs text-slate-400 mt-0.5">{t('logistics.sla.cycle')}</p>
           </div>
         </div>
       )}

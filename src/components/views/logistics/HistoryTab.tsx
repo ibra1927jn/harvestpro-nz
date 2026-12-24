@@ -26,7 +26,7 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ history }) => {
                     <div className="flex items-center justify-between mb-1">
                         <div className="flex items-center gap-2">
                             <span className="font-bold text-text-primary text-sm">{log.tractor_name}</span>
-                            <span className="text-xs text-text-secondary">• {log.driver_name}</span>
+                            {log.driver_name && <span className="text-xs text-text-secondary">• {log.driver_name}</span>}
                         </div>
                         <span className="text-xs font-mono text-text-muted">
                             {formatNZTime(log.started_at)}

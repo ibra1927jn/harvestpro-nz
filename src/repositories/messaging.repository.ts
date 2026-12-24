@@ -2,6 +2,7 @@
  * Messaging Repository — chat_messages + conversations queries
  */
 import { supabase } from '@/services/supabase';
+import { reloadWhenLiveAgain } from '@/utils/liveAgain';
 import { nowNZST } from '@/utils/nzst';
 import type { ChatAttachment } from '@/services/chat-attachments.service';
 import { fetchInChunks } from '@/utils/fetchInChunks';
@@ -30,6 +31,8 @@ export type ConversationSubscription = (() => void) & {
 export interface ConversationHandlers {
     onReaction?: (event: ReactionEvent) => void;
     onTyping?: (userId: string) => void;
+    /** El canal volvió tras un corte: lo enviado mientras tanto no se reenvía */
+    onLiveAgain?: () => void;
 }
 
 const isReactionEvent = (p: unknown): p is ReactionEvent => {
@@ -141,7 +144,7 @@ export const messagingRepository = {
                 const userId = (payload as { user_id?: unknown } | null)?.user_id;
                 if (typeof userId === 'string') handlers.onTyping?.(userId);
             })
-            .subscribe();
+            .subscribe(reloadWhenLiveAgain(() => handlers.onLiveAgain?.()));
         const unsubscribe = (() => { supabase.removeChannel(channel); }) as ConversationSubscription;
         unsubscribe.sendTyping = (userId: string) => {
             // Sin red o sin canal: se pierde, es solo un aviso

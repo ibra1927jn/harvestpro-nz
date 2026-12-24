@@ -1,19 +1,16 @@
 /**
- * logisticsMetrics/backlog.ts — Serie temporal de cubetas pendientes por hora de turno.
+ * logisticsMetrics/backlog.ts — Bins pedidos y aún sin recoger, por hora de turno.
  *
- * Módulo puro sin React. Usa buildShiftSlotsUntilNow de @/utils/time.
+ * Módulo puro sin React. Los datos son las solicitudes de transporte reales.
  */
 import { buildShiftSlotsUntilNow } from '@/utils/time';
 
 // ── Tipos compartidos del módulo ──────────────────────────────────────────────
 
-export interface BinFillEvent {
-  binId: string;
-  filledAt: string; // ISO timestamp
-}
-
+/** Una solicitud de transporte: pendiente (completedAt null) o ya recogida */
 export interface PickupRun {
   id: string;
+  /** Quien pidió la recogida */
   runnerId: string;
   runnerName: string;
   requestedAt: string;  // ISO — cuando se solicitó el pickup
@@ -34,52 +31,33 @@ export interface RunnerStats {
   avgCycleSec: number;
 }
 
+/** Solicitudes ya hechas y todavía sin recoger en un momento dado */
+export function waitingAt(runs: ReadonlyArray<PickupRun>, atMs: number): PickupRun[] {
+  return runs.filter(r =>
+    Date.parse(r.requestedAt) <= atMs && (!r.completedAt || Date.parse(r.completedAt) > atMs)
+  );
+}
+
+export function sumBins(runs: ReadonlyArray<PickupRun>): number {
+  return runs.reduce((sum, r) => sum + r.binsCount, 0);
+}
+
 // ── Función principal ─────────────────────────────────────────────────────────
 
-/**
- * binBacklogSeries — conteo acumulado de cubetas pendientes de pickup por hora del turno.
- * Usa el mismo stream de BucketRecord que harvestMetrics (sin rutas de datos nuevas).
- */
+/** Bins pendientes al acabar cada hora del turno (la hora en curso, ahora mismo) */
 export function binBacklogSeries(params: {
-  fills: BinFillEvent[];
-  runs: PickupRun[];
+  runs: ReadonlyArray<PickupRun>;
   shiftStart: string; // "07:00"
   now: Date;
 }): BacklogPoint[] {
-  const { fills, runs, shiftStart, now } = params;
+  const { runs, shiftStart, now } = params;
+  const nowMs = now.getTime();
 
   // Tramos desde el inicio de turno hasta la hora actual (no hay hora de fin de turno)
-  const allSlots = buildShiftSlotsUntilNow(shiftStart, now);
-
-  // Filtrar solo slots que ya comenzaron (slotStartMs <= now)
-  const nowMs = now.getTime();
-  const activeSlots = allSlots.filter(s => s.slotStartMs <= nowMs);
-
-  if (activeSlots.length === 0) return [];
-
-  let pendingRunning = 0;
-  const series: BacklogPoint[] = [];
-
-  for (const slot of activeSlots) {
-    // Cubetas llenadas en este slot
-    const fillsInSlot = fills.filter(f => {
-      const ts = new Date(f.filledAt).getTime();
-      return ts >= slot.slotStartMs && ts < slot.slotEndMs;
-    }).length;
-
-    // Pickups completados en este slot (cada run aporta binsCount cubetas recogidas)
-    const pickupsInSlot = runs
-      .filter(r => {
-        if (!r.completedAt) return false;
-        const ts = new Date(r.completedAt).getTime();
-        return ts >= slot.slotStartMs && ts < slot.slotEndMs;
-      })
-      .reduce((sum, r) => sum + r.binsCount, 0);
-
-    // Acumular: nunca negativo
-    pendingRunning = Math.max(0, pendingRunning + fillsInSlot - pickupsInSlot);
-    series.push({ hour: slot.hour, pending: pendingRunning });
-  }
-
-  return series;
+  return buildShiftSlotsUntilNow(shiftStart, now)
+    .filter(slot => slot.slotStartMs <= nowMs)
+    .map(slot => ({
+      hour: slot.hour,
+      pending: sumBins(waitingAt(runs, Math.min(slot.slotEndMs - 1, nowMs))),
+    }));
 }

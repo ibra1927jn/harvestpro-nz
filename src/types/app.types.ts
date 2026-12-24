@@ -93,6 +93,8 @@ export interface Bin {
   assignedRunner?: string;
   row?: string;
   sunExposureStart?: number; // Timestamp
+  /** Inicio del llenado en curso (ms): solo cuentan las cubetas desde entonces */
+  fillStartedAt?: number;
   bin_code?: string;
 }
 
@@ -138,6 +140,7 @@ export interface AttendanceShift {
   check_in: string | null;
   check_out?: string | null;
   break_start?: string | null;
+  break_end?: string | null;
   break_minutes?: number | null;
   /** Corrección a mano: solo cubre el tramo si es posterior a la salida (correctionCovers) */
   corrected_at?: string | null;

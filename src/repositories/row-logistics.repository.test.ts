@@ -10,7 +10,7 @@ function mockChain(result: { data?: unknown; error?: unknown }) {
     const chain: Record<string, unknown> = {
         select: vi.fn(() => chain), eq: vi.fn(() => chain), in: vi.fn(() => chain),
         update: vi.fn(() => chain), order: vi.fn(() => chain), limit: vi.fn(() => chain),
-        is: vi.fn(() => chain), range: vi.fn(() => chain),
+        is: vi.fn(() => chain), gte: vi.fn(() => chain), range: vi.fn(() => chain),
         then: (onF?: (v: unknown) => unknown, onR?: (r: unknown) => unknown) =>
             Promise.resolve(result).then(onF, onR),
     };
@@ -89,7 +89,7 @@ describe('logisticsRepository', () => {
     it('getVehicleNames returns map', async () => {
         fromSpy.mockReturnValue(mockChain({ data: [{ id: 'v1', name: 'Truck 1', driver_name: 'Jim' }], error: null }) as never);
         const result = await logisticsRepository.getVehicleNames(['v1']);
-        expect(result).toEqual({ 'v1': 'Truck 1' });
+        expect(result).toEqual({ v1: { name: 'Truck 1', driver_name: 'Jim' } });
     });
 
     it('getPendingRequestStatuses returns data', async () => {

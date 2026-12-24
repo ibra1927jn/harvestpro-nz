@@ -35,6 +35,8 @@ const msg = (id: string, conv = 'c1', extra: Partial<DBMessage> = {}): DBMessage
     id, sender_id: 'u2', content: id, priority: 'normal', read_by: [], conversation_id: conv, created_at: '2026-10-23T10:00:00+13:00', ...extra,
 });
 
+const ONE = [msg('m1')];
+
 beforeEach(() => {
     vi.clearAllMocks();
     handlers = {};
@@ -60,6 +62,15 @@ function setup(initial: { conversationId: string | null; messages: DBMessage[] }
 }
 
 describe('useConversationLive', () => {
+    it('after a cut asks for the messages and the reactions again', async () => {
+        const onLiveAgain = vi.fn();
+        renderHook(() => useConversationLive({ conversationId: 'c1', me: 'me', messages: ONE, onIncomingMessage: vi.fn(), onLiveAgain }));
+        await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+        await act(async () => { handlers.onLiveAgain?.(); });
+        expect(onLiveAgain).toHaveBeenCalledWith('c1');
+        expect(list).toHaveBeenCalledTimes(2);
+    });
+
     it('opens one channel per conversation and closes it when leaving', () => {
         const { rerender, unmount } = setup({ conversationId: 'c1', messages: [] });
         expect(subscribeToConversation).toHaveBeenCalledTimes(1);

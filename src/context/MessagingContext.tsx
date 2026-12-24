@@ -86,8 +86,6 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
   const mutedIdsRef = useRef<Set<string>>(new Set());
   mutedIdsRef.current = mutedIdsOf(state.chatGroups);
 
-  useMessagingRealtime({ setState, userIdRef, orchardIdRef, mutedIdsRef });
-
   const sendMessage = async (
     conversationId: string,
     content: string,
@@ -399,12 +397,16 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
     // For now, just return empty - groups are managed locally
   };
 
-  const loadConversation = async (conversationId: string): Promise<DBMessage[]> => {
-    let serverMessages: DBMessage[] = [];
+  // Estable: si cambiara en cada render, el chat abierto se bajaría otra vez con
+  // cada aviso o contador nuevo
+  const loadConversation = useCallback(async (conversationId: string, onScreen: DBMessage[] = []): Promise<DBMessage[]> => {
+    let serverMessages: DBMessage[];
     try {
       serverMessages = (await messagingRepository.getConversationMessages(conversationId)) || [];
     } catch (error) {
       logger.error('[MessagingContext] Error loading conversation:', error);
+      // Sin cobertura se queda lo que ya se veía (lo propio sin enviar sale de la bandeja)
+      serverMessages = onScreen.filter(m => m.conversation_id === conversationId && !m.delivery);
     }
     // Lo propio que aún no llegó (sin red o rechazado) también se ve, marcado
     try {
@@ -414,7 +416,7 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
       logger.warn('[MessagingContext] Outbox not readable:', error);
       return serverMessages;
     }
-  };
+  }, []);
 
   const retryMessage = useCallback(async (messageId: string) => {
     await messageOutbox.retry(messageId);
@@ -470,6 +472,8 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
   // refs son estables — no necesita deps
   }, []);
+
+  useMessagingRealtime({ setState, userIdRef, orchardIdRef, mutedIdsRef, refresh: refreshMessages });
 
   // =============================================
   // CONTEXT VALUE

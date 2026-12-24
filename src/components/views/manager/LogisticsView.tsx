@@ -8,6 +8,7 @@
  * (2026-04-14) la había partido en dos y el dueño pidió volver a una (21-10).
  */
 import React, { useState } from 'react';
+import { useLogistics } from '@/hooks/useLogistics';
 import { useLogisticsHealth } from '@/hooks/useLogisticsHealth';
 import { useTranslation } from '@/i18n';
 import CardSkeleton from '@/components/ui/CardSkeleton';
@@ -20,16 +21,17 @@ import LogisticsWorkspace, { type LogisticsTabId } from '@/components/views/logi
 
 const LogisticsView: React.FC = () => {
   const { t } = useTranslation();
+  // Una sola carga y un solo canal en vivo para el resumen y la logística
+  const logistics = useLogistics();
   const [activeTab, setActiveTab] = useState<LogisticsTabId>('requests');
   const {
     health,
     backlogSeries,
     avgPickup,
-    avgCycle,
     runnerLeaderboard,
     recentEvents,
     isLoading,
-  } = useLogisticsHealth();
+  } = useLogisticsHealth(logistics);
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6 max-w-6xl mx-auto pb-24 animate-fade-in">
@@ -44,7 +46,7 @@ const LogisticsView: React.FC = () => {
           <LogisticsHealthBanner health={health} />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <BinBacklogChart series={backlogSeries} />
-            <PickupSlaCard avgPickupSec={avgPickup} avgCycleSec={avgCycle} />
+            <PickupSlaCard avgPickupSec={avgPickup} />
             <RunnerLeaderboard runners={runnerLeaderboard} />
             <LogisticsEventFeed events={recentEvents} />
           </div>
@@ -57,7 +59,7 @@ const LogisticsView: React.FC = () => {
           <span aria-hidden="true" className="material-symbols-outlined text-base text-teal-600">local_shipping</span>
           {t('logistics.operations')}
         </h2>
-        <LogisticsWorkspace activeTab={activeTab} onTabChange={setActiveTab} showTabBar />
+        <LogisticsWorkspace logistics={logistics} activeTab={activeTab} onTabChange={setActiveTab} showTabBar />
       </section>
     </div>
   );

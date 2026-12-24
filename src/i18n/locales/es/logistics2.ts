@@ -4,6 +4,7 @@ const logistics2: TranslationDict = {
     'logi.transit': 'Tránsito',
     'logi.subtitle': 'Flota y bins',
     'logi.live_status': '{tractors} tractores activos • {bins} bins en tránsito',
+    'logi.load_failed': 'No se pudo actualizar la logística. Se muestra lo último cargado.',
     'logi.full_bins': 'Bins llenos',
     'logi.active_tractors': 'Tractores activos',
     'logi.transport_requests': 'Pedidos de transporte',

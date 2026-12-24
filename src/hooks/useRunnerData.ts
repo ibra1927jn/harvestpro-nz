@@ -14,6 +14,7 @@ import { offlineService } from '@/services/offline.service';
 import { onLocalDbChange } from '@/services/dbChanges';
 import { feedbackService } from '@/services/feedback.service';
 import { nowNZST } from '@/utils/nzst';
+import { correctedNow } from '@/utils/phoneClock';
 import { logger } from '@/utils/logger';
 import { type Bin, type Picker } from '@/types/app.types';
 import { createTransportRequest } from '@/services/logistics-dept.service';
@@ -60,6 +61,10 @@ export interface UseRunnerDataResult {
   handleScanComplete: (scannedData: string | string[]) => void;
 }
 
+/** Hora de un cambio de bin: al segundo y corregida, como la de las cubetas */
+const scanTime = (clockSkew: number | undefined) =>
+  correctedNow(clockSkew || 0, Math.floor(Date.now() / 1000) * 1000);
+
 export function useRunnerData(): UseRunnerDataResult {
   const { t } = useTranslation();
   const rawInventory = useHarvestStore(state => state.inventory);
@@ -74,15 +79,22 @@ export function useRunnerData(): UseRunnerDataResult {
   // Cambia el estado de un bin en pantalla al momento; al servidor va por la cola offline
   const setBinStatus = useCallback(
     (binId: string, status: Bin['status']) => {
-      const inv = useHarvestStore.getState().inventory;
+      const { inventory: inv, clockSkew } = useHarvestStore.getState();
+      const at = scanTime(clockSkew);
       setGlobalState({
         inventory: inv.map(b =>
           b.id === binId
-            ? { ...b, status, ...(status === 'full' ? { sunExposureStart: Date.now() } : {}) }
+            ? {
+                ...b,
+                status,
+                ...(status === 'full' ? { sunExposureStart: Date.now() } : {}),
+                // Estaba vacío: empieza otro llenado y las cubetas de antes ya no cuentan
+                ...(b.status === 'empty' ? { fillStartedAt: Date.parse(at) } : {}),
+              }
             : b
         ),
       });
-      binService.updateBinStatus(binId, status).catch(e =>
+      binService.updateBinStatus(binId, status, at).catch(e =>
         logger.warn('[Runner] Bin status not queued:', e)
       );
     },
@@ -253,7 +265,7 @@ export function useRunnerData(): UseRunnerDataResult {
           }
         } else if (orchard?.id && binCode) {
           // Bin nuevo (pegatina sin registrar): se da de alta ya en uso
-          binService.registerBin(orchard.id, binCode).then(newBin => {
+          binService.registerBin(orchard.id, binCode, scanTime(useHarvestStore.getState().clockSkew)).then(newBin => {
             setGlobalState({ inventory: [...useHarvestStore.getState().inventory, newBin] });
             setSelectedBinId(newBin.id);
             feedbackService.vibrate(100);
@@ -316,9 +328,10 @@ export function useRunnerData(): UseRunnerDataResult {
   // Llenado del bin activo: al llegar a la capacidad pasa a lleno y se suelta
   const localBuckets = useHarvestStore(state => state.buckets);
   const bucketRecords = useHarvestStore(state => state.bucketRecords);
+  const activeFillStart = rawInventory?.find(b => b.id === selectedBinId)?.fillStartedAt;
   const bucketsInActiveBin = useMemo(
-    () => bucketsInBin(selectedBinId, localBuckets, bucketRecords),
-    [selectedBinId, localBuckets, bucketRecords]
+    () => bucketsInBin(selectedBinId, localBuckets, bucketRecords, activeFillStart),
+    [selectedBinId, localBuckets, bucketRecords, activeFillStart]
   );
   useEffect(() => {
     if (!selectedBinId || bucketsInActiveBin < MAX_BUCKETS_PER_BIN) return;

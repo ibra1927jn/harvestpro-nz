@@ -8,7 +8,7 @@ import { logisticsRepository } from './logistics.repository';
 function mockChain(result: { data?: unknown; error?: unknown }) {
     const chain: Record<string, unknown> = {
         select: vi.fn(() => chain), eq: vi.fn(() => chain), in: vi.fn(() => chain),
-        order: vi.fn(() => chain), limit: vi.fn(() => chain), is: vi.fn(() => chain), range: vi.fn(() => chain),
+        order: vi.fn(() => chain), limit: vi.fn(() => chain), gte: vi.fn(() => chain), is: vi.fn(() => chain), range: vi.fn(() => chain),
         then: (onF?: (v: unknown) => unknown, onR?: (r: unknown) => unknown) =>
             Promise.resolve(result).then(onF, onR),
     };
@@ -40,6 +40,12 @@ describe('logisticsRepository', () => {
             fromSpy.mockReturnValue(mockChain({ data: null, error: null }) as never);
             expect(await logisticsRepository.getBinStatuses()).toEqual([]);
         });
+
+        it.each(['getBinStatuses', 'getFleetStatuses', 'getPendingRequestStatuses'] as const)(
+            '%s says it failed instead of counting zero', async method => {
+                fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'offline' } }) as never);
+                await expect(logisticsRepository[method]()).rejects.toBeTruthy();
+            });
     });
 
     describe('getBinInventory', () => {
@@ -92,12 +98,12 @@ describe('logisticsRepository', () => {
             expect(await logisticsRepository.getVehicleNames([])).toEqual({});
         });
 
-        it('returns id-to-name map', async () => {
+        it('returns the name and the driver of each vehicle', async () => {
             fromSpy.mockReturnValue(mockChain({
                 data: [{ id: 'v1', name: 'Truck A', driver_name: 'John' }],
                 error: null,
             }) as never);
-            expect(await logisticsRepository.getVehicleNames(['v1'])).toEqual({ 'v1': 'Truck A' });
+            expect(await logisticsRepository.getVehicleNames(['v1'])).toEqual({ v1: { name: 'Truck A', driver_name: 'John' } });
         });
     });
 
@@ -124,6 +130,22 @@ describe('logisticsRepository', () => {
     });
 
     describe('getCompletedRequests', () => {
+        it('reads only the trips finished today in New Zealand, all of them', async () => {
+            vi.useFakeTimers({ now: new Date('2026-12-24T20:00:00Z') }); // 25 dic, 09:00 en NZ
+            try {
+                const chain = mockChain({ data: [], error: null });
+                fromSpy.mockReturnValue(chain as never);
+                await logisticsRepository.getCompletedRequests('o1');
+                // Las canceladas no tienen hora de fin: iban primero y tapaban los viajes
+                expect(chain.eq).toHaveBeenCalledWith('status', 'completed');
+                expect(chain.gte).toHaveBeenCalledWith('completed_at', '2026-12-25T00:00:00+13:00');
+                expect(chain.limit).not.toHaveBeenCalled();
+                expect(chain.range).toHaveBeenCalledWith(0, 999);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
         it('returns completed requests', async () => {
             const reqs = [{ id: 'r1', status: 'completed' }];
             fromSpy.mockReturnValue(mockChain({ data: reqs, error: null }) as never);

@@ -4,13 +4,14 @@
  * Re-exporta tipos y funciones públicas. Sin lógica.
  */
 
-export type { BinFillEvent, PickupRun, BacklogPoint, RunnerStats } from './backlog';
+export type { PickupRun, BacklogPoint, RunnerStats } from './backlog';
 export { binBacklogSeries } from './backlog';
 
-export { avgPickupTime, avgCycleTime } from './cycleTime';
+export { avgCycleTime } from './cycleTime';
 
 export {
   logisticsHealth,
+  backlogHours,
   AMBER_RATIO,
   RED_RATIO,
   AMBER_SUSTAIN_MINUTES,

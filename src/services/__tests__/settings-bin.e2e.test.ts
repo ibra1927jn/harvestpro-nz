@@ -111,12 +111,12 @@ describe('binService — E2E tests', () => {
     describe('updateBinStatus', () => {
         it('sets filled_at for full bins', async () => {
             await binService.updateBinStatus('b1', 'full');
-            expect(mockUpdateStatus).toHaveBeenCalledWith('b1', 'full', '2026-03-10T14:00:00+13:00');
+            expect(mockUpdateStatus).toHaveBeenCalledWith('b1', 'full', '2026-03-10T14:00:00+13:00', '2026-03-10T14:00:00+13:00');
         });
 
         it('passes null filled_at for non-full bins', async () => {
             await binService.updateBinStatus('b1', 'empty');
-            expect(mockUpdateStatus).toHaveBeenCalledWith('b1', 'empty', null);
+            expect(mockUpdateStatus).toHaveBeenCalledWith('b1', 'empty', null, '2026-03-10T14:00:00+13:00');
         });
     });
 });

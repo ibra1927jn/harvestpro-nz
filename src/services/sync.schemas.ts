@@ -104,6 +104,7 @@ export const BinPayloadSchema = z
     bin_code: z.string().min(1).max(100).optional(),
     status: z.enum(['empty', 'partial', 'full', 'collected']).optional(),
     filled_at: z.string().nullable().optional(),
+    at: z.string().optional(),
   })
   .refine(p => p.action !== 'register' || (!!p.orchard_id && !!p.bin_code), {
     message: 'register needs orchard_id and bin_code',

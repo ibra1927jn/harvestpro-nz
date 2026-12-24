@@ -9,7 +9,6 @@
  */
 import { safeUUID } from '@/utils/uuid';
 import { syncService } from '@/services/sync.service';
-import { logger } from '@/utils/logger';
 import { logisticsRepository, type VehicleWrite, type BinDbStatus } from '@/repositories/logistics.repository';
 
 export type { VehicleWrite, BinDbStatus };
@@ -71,7 +70,11 @@ export interface TransportLog {
     id: string;
     tractor_id: string;
     tractor_name: string;
+    /** Conductor del vehículo ('' si no tiene) */
     driver_name: string;
+    /** Quien pidió la recogida */
+    requested_by: string;
+    requester_name: string;
     from_zone: string;
     to_zone: string;
     bins_count: number;
@@ -89,25 +92,23 @@ export interface LogisticsSummary {
 }
 
 // ── Service Functions ──────────────────────────
+// Las lecturas lanzan si fallan. Antes devolvían listas vacías y sin cobertura
+// la flota, los bins y las solicitudes desaparecían de la pantalla: quien llama
+// conserva lo último que tenía y lo avisa.
 
 export async function fetchLogisticsSummary(orchardId?: string): Promise<LogisticsSummary> {
-    try {
-        const bins = await logisticsRepository.getBinStatuses(orchardId);
-        const fullBins = bins.filter(b => b.status === 'full').length;
-        const emptyBins = bins.filter(b => b.status === 'empty').length;
-        const binsInTransit = bins.filter(b => b.status === 'collected').length;
+    const bins = await logisticsRepository.getBinStatuses(orchardId);
+    const fullBins = bins.filter(b => b.status === 'full').length;
+    const emptyBins = bins.filter(b => b.status === 'empty').length;
+    const binsInTransit = bins.filter(b => b.status === 'collected').length;
 
-        const fleet = await logisticsRepository.getFleetStatuses(orchardId);
-        const activeTractors = fleet.filter(f => f.status === 'active').length;
+    const fleet = await logisticsRepository.getFleetStatuses(orchardId);
+    const activeTractors = fleet.filter(f => f.status === 'active').length;
 
-        const requests = await logisticsRepository.getPendingRequestStatuses(orchardId);
-        const pendingRequests = requests.length;
+    const requests = await logisticsRepository.getPendingRequestStatuses(orchardId);
+    const pendingRequests = requests.length;
 
-        return { fullBins, emptyBins, activeTractors, pendingRequests, binsInTransit };
-    } catch (error) {
-        logger.error('[Logistics] Error fetching summary:', error);
-        return { fullBins: 0, emptyBins: 0, activeTractors: 0, pendingRequests: 0, binsInTransit: 0 };
-    }
+    return { fullBins, emptyBins, activeTractors, pendingRequests, binsInTransit };
 }
 
 const VEHICLE_TYPES: readonly VehicleType[] = ['tractor', 'forklift', 'truck', 'ute'];
@@ -117,50 +118,40 @@ export function vehicleTypeOf(raw: unknown): VehicleType {
 }
 
 export async function fetchFleet(orchardId?: string): Promise<Tractor[]> {
-    try {
-        const data = await logisticsRepository.getFleetAll(orchardId);
-        return data.map(v => ({
-            id: v.id,
-            name: v.name,
-            type: vehicleTypeOf(v.type),
-            registration: v.registration || undefined,
-            zone: v.zone || 'Unassigned',
-            driver_id: v.driver_id || undefined,
-            driver_name: v.driver_name || 'No driver',
-            status: v.status,
-            load_status: v.load_status,
-            bins_loaded: v.bins_loaded,
-            max_capacity: v.max_capacity,
-            fuel_level: v.fuel_level || undefined,
-            wof_expiry: v.wof_expiry || undefined,
-            cof_expiry: v.cof_expiry || undefined,
-            next_service_date: v.next_service_date || undefined,
-            last_update: v.updated_at,
-        }));
-    } catch (error) {
-        logger.error('[Logistics] Error fetching fleet:', error);
-        return [];
-    }
+    const data = await logisticsRepository.getFleetAll(orchardId);
+    return data.map(v => ({
+        id: v.id,
+        name: v.name,
+        type: vehicleTypeOf(v.type),
+        registration: v.registration || undefined,
+        zone: v.zone || 'Unassigned',
+        driver_id: v.driver_id || undefined,
+        driver_name: v.driver_name || 'No driver',
+        status: v.status,
+        load_status: v.load_status,
+        bins_loaded: v.bins_loaded,
+        max_capacity: v.max_capacity,
+        fuel_level: v.fuel_level || undefined,
+        wof_expiry: v.wof_expiry || undefined,
+        cof_expiry: v.cof_expiry || undefined,
+        next_service_date: v.next_service_date || undefined,
+        last_update: v.updated_at,
+    }));
 }
 
 export async function fetchBinInventory(orchardId?: string): Promise<BinInventory[]> {
-    try {
-        const data = await logisticsRepository.getBinInventory(orchardId);
-        return data.map(bin => ({
-            id: bin.id,
-            bin_code: bin.bin_code || bin.id.slice(0, 6),
-            status: mapBinStatus(bin.status),
-            zone: (bin.location as { zone?: string })?.zone || 'A1',
-            fill_percentage: calculateFillPercentage(bin.status),
-            assigned_tractor: undefined,
-            last_scan: bin.filled_at || bin.created_at || new Date().toISOString(),
-            variety: bin.variety,
-            db_status: toBinDbStatus(bin.status),
-        }));
-    } catch (error) {
-        logger.error('[Logistics] Error fetching bin inventory:', error);
-        return [];
-    }
+    const data = await logisticsRepository.getBinInventory(orchardId);
+    return data.map(bin => ({
+        id: bin.id,
+        bin_code: bin.bin_code || bin.id.slice(0, 6),
+        status: mapBinStatus(bin.status),
+        zone: (bin.location as { zone?: string })?.zone || 'A1',
+        fill_percentage: calculateFillPercentage(bin.status),
+        assigned_tractor: undefined,
+        last_scan: bin.filled_at || bin.created_at || new Date().toISOString(),
+        variety: bin.variety,
+        db_status: toBinDbStatus(bin.status),
+    }));
 }
 
 function toBinDbStatus(s: string): BinDbStatus {
@@ -190,43 +181,35 @@ function calculateFillPercentage(status: string): number {
 }
 
 export async function fetchTransportRequests(orchardId?: string): Promise<TransportRequest[]> {
-    try {
-        const data = await logisticsRepository.getActiveRequests(orchardId);
-        return data.map(mapTransportRequest);
-    } catch (error) {
-        logger.error('[Logistics] Error fetching transport requests:', error);
-        return [];
-    }
+    const data = await logisticsRepository.getActiveRequests(orchardId);
+    return data.map(mapTransportRequest);
 }
 
 export async function fetchTransportHistory(orchardId?: string): Promise<TransportLog[]> {
-    try {
-        const data = await logisticsRepository.getCompletedRequests(orchardId);
-        const vehicleIds = [...new Set(data.map(r => r.assigned_vehicle).filter(Boolean))] as string[];
-        const vehicleNames = await logisticsRepository.getVehicleNames(vehicleIds);
+    const data = await logisticsRepository.getCompletedRequests(orchardId);
+    const vehicleIds = [...new Set(data.map(r => r.assigned_vehicle).filter(Boolean))] as string[];
+    const vehicles = await logisticsRepository.getVehicleNames(vehicleIds);
 
-        return data
-            .filter(r => r.completed_at)
-            .map(r => {
-                const started = new Date(r.created_at).getTime();
-                const completed = new Date(r.completed_at!).getTime();
-                return {
-                    id: r.id,
-                    tractor_id: r.assigned_vehicle || '',
-                    tractor_name: vehicleNames[r.assigned_vehicle || ''] || 'Unknown',
-                    driver_name: r.requester_name,
-                    from_zone: r.zone,
-                    to_zone: 'Warehouse',
-                    bins_count: r.bins_count,
-                    started_at: r.created_at,
-                    completed_at: r.completed_at!,
-                    duration_minutes: Math.round((completed - started) / 60000),
-                };
-            });
-    } catch (error) {
-        logger.error('[Logistics] Error fetching transport history:', error);
-        return [];
-    }
+    return data
+        .filter(r => r.completed_at)
+        .map(r => {
+            const started = new Date(r.created_at).getTime();
+            const completed = new Date(r.completed_at!).getTime();
+            return {
+                id: r.id,
+                tractor_id: r.assigned_vehicle || '',
+                tractor_name: vehicles[r.assigned_vehicle || '']?.name || 'Unknown',
+                driver_name: vehicles[r.assigned_vehicle || '']?.driver_name || '',
+                requested_by: r.requested_by,
+                requester_name: r.requester_name,
+                from_zone: r.zone,
+                to_zone: 'Warehouse',
+                bins_count: r.bins_count,
+                started_at: r.created_at,
+                completed_at: r.completed_at!,
+                duration_minutes: Math.round((completed - started) / 60000),
+            };
+        });
 }
 
 // ── Flota y bins (Logística, B6) ───────────────

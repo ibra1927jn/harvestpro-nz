@@ -17,6 +17,7 @@ import type { HarvestStoreState, ScannedBucket } from './storeTypes';
 import { storeSyncRepository } from '@/repositories/store-sync.repository';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { dayClosureRepository } from '@/repositories/day-closure.repository';
+import { reloadWhenLiveAgain } from '@/utils/liveAgain';
 import { pieceRateOn } from '@/services/harvestMetrics/pay';
 import { flushLiveRecalculation, scheduleLiveRecalculation } from './liveRecalculation';
 import {
@@ -500,7 +501,9 @@ const CLOSED_CHANNEL: ReadonlySet<string> = new Set(['leaving', 'closed']);
 export function setupRealtimeSubscriptions(
   orchardId: string,
   get: StoreGetter,
-  set: StoreSetter
+  set: StoreSetter,
+  /** El canal volvió tras un corte: hay que ponerse al día */
+  onLiveAgain: () => void = () => undefined
 ): void {
   logger.info('[Store] Setting up real-time subscriptions (single channel)...');
   // Lo que llegó por el canal que se va a sustituir, contado antes de cortarlo
@@ -532,6 +535,7 @@ export function setupRealtimeSubscriptions(
       recalculate: () => get().recalculateIntelligence(),
     });
 
+  const onStatus = reloadWhenLiveAgain(onLiveAgain);
   channel
     .on(
       'postgres_changes',
@@ -678,6 +682,9 @@ export function setupRealtimeSubscriptions(
         get().recalculateIntelligence();
       }
     )
-    .subscribe(status => logger.info(`[Store] Realtime subscription: ${status}`));
+    .subscribe(status => {
+      logger.info(`[Store] Realtime subscription: ${status}`);
+      onStatus(status);
+    });
 }
 

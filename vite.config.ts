@@ -8,6 +8,7 @@ import { checkIconSubset } from './scripts/icons/check-icons.mjs';
 import { routePreloadPlugin } from './scripts/route-preload.mjs';
 import { compactLocalesPlugin } from './scripts/i18n/compact-locales.mjs';
 import { apiCacheRoute } from './scripts/pwa/api-cache-route';
+import { cspPlugin } from './scripts/csp.mjs';
 
 /** Falla el build si el código usa un icono que no está en la fuente subconjunto. */
 function iconSubsetGuard(): Plugin {
@@ -103,6 +104,10 @@ export default defineConfig(() => {
             // «Mi cuenta» (foto, datos, contraseña): todo lo que hace necesita red, así que
             // no se precachea; se guarda en caché la primera vez que se abre (CacheFirst abajo)
             'assets/AccountSheet-*.js',
+            // Registro de auditoría, invitaciones y alta de la empresa: solo sirven con red
+            'assets/AuditLogViewer-*.js',
+            'assets/InvitationsPanel-*.js',
+            'assets/OnboardingPage-*.js',
           ],
           runtimeCaching: [
             // API: solo las tablas de campo, por persona y con caducidad (public/sw-api-cache.js)
@@ -111,13 +116,13 @@ export default defineConfig(() => {
               // Chunks con hash excluidos del precache: inmutables → CacheFirst
               urlPattern: ({ url, sameOrigin }) =>
                 sameOrigin &&
-                /^\/assets\/(vendor-(sentry|analytics)|HHRR|EmployeesTab|ContractsTab|PayrollTab|DocumentsTab|CalendarTab|SeasonalPlanningTab|AccountSheet)-[\w-]+\.js$/.test(url.pathname),
+                /^\/assets\/(vendor-(sentry|analytics)|HHRR|EmployeesTab|ContractsTab|PayrollTab|DocumentsTab|CalendarTab|SeasonalPlanningTab|AccountSheet|AuditLogViewer|InvitationsPanel|OnboardingPage)-[\w-]+\.js$/.test(url.pathname),
               handler: 'CacheFirst',
               options: {
                 cacheName: 'deferred-vendor-chunks',
                 cacheableResponse: { statuses: [200] },
-                // 2 vendor + 7 de RRHH + Mi cuenta (y una versión anterior de cada uno tras un deploy)
-                expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 90 },
+                // 2 vendor + 7 de RRHH + 4 más (y una versión anterior de cada uno tras un deploy)
+                expiration: { maxEntries: 26, maxAgeSeconds: 60 * 60 * 24 * 90 },
               },
             },
             {
@@ -138,6 +143,8 @@ export default defineConfig(() => {
         gzipSize: true,
         brotliSize: true,
       }),
+      // El último: calcula la huella de los scripts que incrustan los demás
+      cspPlugin(),
     ],
     build: {
       // manifest.json: lo usa scripts/perf-budget.mjs para calcular el JS inicial por ruta

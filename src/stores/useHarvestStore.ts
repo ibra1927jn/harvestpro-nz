@@ -56,8 +56,9 @@ interface OrchardLoad { orchardId?: string; done: boolean }
  * Ponerse al día al desbloquear el móvil y al volver la red. Mientras el huerto
  * del usuario no se haya cargado nunca se vuelve a pedir ese (el que quedó
  * guardado en el móvil puede ser otro); después, el que esté en el store.
+ * Devuelve lo que hay que hacer cuando el canal en vivo vuelve tras un corte.
  */
-function registerCatchUpHandlers(get: StoreGetter, set: StoreSetter, load: OrchardLoad): void {
+function registerCatchUpHandlers(get: StoreGetter, set: StoreSetter, load: OrchardLoad): { onLiveAgain: () => void } {
   const catchUp = async (light: boolean): Promise<void> => {
     try {
       const active = await fetchOrchardData(get, set, load.done ? undefined : load.orchardId, { catchUp: light });
@@ -65,10 +66,15 @@ function registerCatchUpHandlers(get: StoreGetter, set: StoreSetter, load: Orcha
       if (load.done || !active?.id) return;
       // Primera carga que sale bien (la inicial falló): ahora sí, tiempo real
       load.done = true;
-      if (!document.hidden) setupRealtimeSubscriptions(active.id, get, set);
+      if (!document.hidden) setupRealtimeSubscriptions(active.id, get, set, onLiveAgain);
     } catch (e) {
       logger.warn('[Store] Catch-up failed, will retry on the next unlock or reconnection:', e);
     }
+  };
+
+  const onLiveAgain = (): void => {
+    logger.info('[Store] Live channel back — catching up');
+    void catchUp(false);
   };
 
   if (_visibilityHandler) document.removeEventListener('visibilitychange', _visibilityHandler);
@@ -89,7 +95,7 @@ function registerCatchUpHandlers(get: StoreGetter, set: StoreSetter, load: Orcha
         .forEach(ch => supabase.removeChannel(ch));
     } else {
       logger.info('[Store] Tab visible — reconnecting realtime');
-      if (id) setupRealtimeSubscriptions(id, get, set);
+      if (id) setupRealtimeSubscriptions(id, get, set, onLiveAgain);
       // Ponerse al día solo con lo que cambia (cubetas, fichajes, filas, bins)
       void catchUp(true);
     }
@@ -102,7 +108,7 @@ function registerCatchUpHandlers(get: StoreGetter, set: StoreSetter, load: Orcha
   _onlineHandler = () => {
     logger.info('[Store] Back online — catching up');
     const id = get().orchard?.id;
-    if (id && !document.hidden) setupRealtimeSubscriptions(id, get, set);
+    if (id && !document.hidden) setupRealtimeSubscriptions(id, get, set, onLiveAgain);
     void catchUp(false);
   };
   window.addEventListener('online', _onlineHandler);
@@ -120,6 +126,7 @@ function registerCatchUpHandlers(get: StoreGetter, set: StoreSetter, load: Orcha
     loadingDay = true;
     void catchUp(false).finally(() => { loadingDay = false; });
   }, DAY_CHECK_MS);
+  return { onLiveAgain };
 }
 
 export const useHarvestStore = create<HarvestStoreState>()(
@@ -168,13 +175,13 @@ export const useHarvestStore = create<HarvestStoreState>()(
         // al volver la red o desbloquear el móvil se intenta otra vez. Antes solo se
         // registraban con la carga hecha y había que cerrar y abrir la app.
         const load: OrchardLoad = { orchardId, done: false };
-        registerCatchUpHandlers(get, set, load);
+        const { onLiveAgain } = registerCatchUpHandlers(get, set, load);
         try {
           const activeOrchard = await fetchOrchardData(get, set, orchardId);
           get().recalculateIntelligence();
           if (activeOrchard?.id) {
             load.done = true;
-            setupRealtimeSubscriptions(activeOrchard.id, get, set);
+            setupRealtimeSubscriptions(activeOrchard.id, get, set, onLiveAgain);
           }
         } catch (error) {
           logger.error('[Store] Error fetching global data:', error);

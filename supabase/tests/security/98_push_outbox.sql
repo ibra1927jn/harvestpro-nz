@@ -121,6 +121,14 @@ SELECT sec_test.exec_as('A.logistics',
 SELECT sec_test.record(sec_test.outbox_for('A.team_leader', 'transport_assigned') = 1, 'event: transport assigned → requester', NULL);
 SELECT sec_test.exec_as('A.logistics', $$UPDATE transport_requests SET status = 'completed' WHERE id = {A.transport}$$);
 SELECT sec_test.record(sec_test.outbox_for('A.team_leader', 'transport_completed') = 1, 'event: transport completed → requester', NULL);
+-- Sin nadie de logística en el huerto la petición no se queda sin avisar: va al manager
+SELECT sec_test.record(sec_test.outbox_for('A.manager', 'transport_new') = 0, 'event: with logistics staff the manager is not notified', NULL);
+UPDATE public.users SET is_active = false WHERE role = 'logistics' AND orchard_id = sec_test.id_of('A');
+SELECT sec_test.exec_as('A.team_leader',
+    $$INSERT INTO transport_requests (orchard_id, requested_by, requester_name, zone)
+      VALUES ({A}, auth.uid(), 'SecTest TL', 'Z10')$$);
+SELECT sec_test.record(sec_test.outbox_for('A.manager', 'transport_new') = 1, 'event: without logistics staff → manager', NULL);
+UPDATE public.users SET is_active = true WHERE id = sec_test.id_of('A.logistics');
 
 -- Nómina rechaza una hoja de horas → team leader del picker
 UPDATE public.daily_attendance SET rejected_by = sec_test.id_of('A.payroll_admin'), rejected_at = now(),

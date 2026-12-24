@@ -14,7 +14,7 @@ import React, { Suspense } from 'react';
 import SummaryCard from '@/components/ui/SummaryCard';
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
-import { useLogistics } from '@/hooks/useLogistics';
+import type { UseLogisticsResult } from '@/hooks/useLogistics';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import {
     updateVehicle, addVehicle, retireVehicle, setBinStatus, addBin, retireBin,
@@ -43,6 +43,8 @@ const TabLoader = () => (
 );
 
 interface LogisticsWorkspaceProps {
+    /** Datos de `useLogistics`: los carga la página, una sola vez */
+    logistics: UseLogisticsResult;
     activeTab: LogisticsTabId;
     onTabChange: (tab: LogisticsTabId) => void;
     /** Pestañas dentro de la página (manager). La página de Logística las lleva en su navegación. */
@@ -51,9 +53,9 @@ interface LogisticsWorkspaceProps {
     onPendingRequests?: (n: number) => void;
 }
 
-const LogisticsWorkspace: React.FC<LogisticsWorkspaceProps> = ({ activeTab, onTabChange, showTabBar = false, onPendingRequests }) => {
+const LogisticsWorkspace: React.FC<LogisticsWorkspaceProps> = ({ logistics, activeTab, onTabChange, showTabBar = false, onPendingRequests }) => {
     const { t } = useTranslation();
-    const { summary, tractors, bins, requests, history, isLoading, reload, refreshFleet, refreshBins } = useLogistics();
+    const { summary, tractors, bins, requests, history, isLoading, loadFailed, reload, refreshFleet, refreshBins } = logistics;
     // Huerto donde dar de alta vehículos y bins: el cargado (el de la cuenta)
     const orchardId = useHarvestStore(s => s.orchard?.id) ?? null;
     const requireOrchard = (): string => {
@@ -101,13 +103,19 @@ const LogisticsWorkspace: React.FC<LogisticsWorkspaceProps> = ({ activeTab, onTa
 
     return (
         <div>
-            {/* Estado en vivo */}
-            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 flex items-center gap-3 mb-4">
-                <span className="size-2.5 bg-emerald-500 rounded-full" />
-                <p className="text-sm font-medium text-emerald-800">
-                    {t('logi.live_status', { tractors: summary.activeTractors, bins: summary.binsInTransit })}
+            {/* Estado en vivo, o aviso de que lo que se ve no está al día */}
+            {loadFailed ? (
+                <p role="alert" className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm font-medium text-amber-800 mb-4">
+                    {t('logi.load_failed')}
                 </p>
-            </div>
+            ) : (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 flex items-center gap-3 mb-4">
+                    <span className="size-2.5 bg-emerald-500 rounded-full" />
+                    <p className="text-sm font-medium text-emerald-800">
+                        {t('logi.live_status', { tractors: summary.activeTractors, bins: summary.binsInTransit })}
+                    </p>
+                </div>
+            )}
 
             {/* Resumen */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">

@@ -5,18 +5,17 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 
 vi.mock('@/context/AuthContext', () => ({
     useAuth: () => ({ appUser: { id: '00000000-0000-4000-8000-000000000001' } }),
 }));
-vi.mock('@/services/logistics-dept.service', () => ({
-  logisticsService: {
-    assignTractor: vi.fn(),
-    completeRequest: vi.fn(),
-    cancelRequest: vi.fn(),
-  },
+const svc = vi.hoisted(() => ({
+  assignVehicleToRequest: vi.fn(),
+  completeTransportRequest: vi.fn(),
+  cancelTransportRequest: vi.fn(),
 }));
+vi.mock('@/services/logistics-dept.service', () => svc);
 
 vi.mock('@/components/ui/EmptyState', () => ({
   default: ({ title, subtitle }: any) => (
@@ -110,5 +109,24 @@ describe('RequestsTab', () => {
     render(<RequestsTab {...defaultProps} />);
     const cancelBtns = screen.getAllByTitle('Cancel request');
     expect(cancelBtns.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('says «completed» only when it was stored on the device', async () => {
+    svc.completeTransportRequest.mockResolvedValue('q1');
+    const { unmount } = render(<RequestsTab {...defaultProps} />);
+    fireEvent.click(screen.getAllByText(/Mark Completed/)[0]);
+    expect(await screen.findByText('Transport request completed')).toBeTruthy();
+    unmount();
+
+    svc.completeTransportRequest.mockRejectedValue(new Error('QuotaExceededError'));
+    render(<RequestsTab {...defaultProps} />);
+    fireEvent.click(screen.getAllByText(/Mark Completed/)[0]);
+    expect(await screen.findByText('Not saved: QuotaExceededError')).toBeTruthy();
+    expect(screen.queryByText('Transport request completed')).toBeNull();
+  });
+
+  it('names the assigned vehicle, not its internal id', () => {
+    render(<RequestsTab {...defaultProps} requests={[{ ...requests[1], assigned_tractor: 't1' }]} />);
+    expect(screen.getByText(/Assigned to Tractor A/)).toBeTruthy();
   });
 });

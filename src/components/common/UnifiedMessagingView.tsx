@@ -2,7 +2,7 @@
  * UnifiedMessagingView — Orchestrator
  * Sub-components: MessagingSidebar, ChatWindow, NewChatModal
  */
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useMessaging, ChatGroup, DBMessage } from '../../context/MessagingContext';
 import { useAuth } from '../../context/AuthContext';
 import { Role, MessagePriority } from '../../types';
@@ -96,24 +96,33 @@ const UnifiedMessagingView = () => {
   }, [refreshMessages]);
 
   // ── Load messages + subscribe to real-time ──
+  const openChatIdRef = useRef<string | null>(null);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  const loadOpenChat = useCallback(async (chatId: string) => {
+    const loaded = await loadConversation(chatId, messagesRef.current);
+    // Mientras llegaba se abrió otra conversación: sus mensajes no se mezclan
+    if (openChatIdRef.current === chatId) setMessages(loaded);
+  }, [loadConversation]);
   useEffect(() => {
+    openChatIdRef.current = selectedChat?.id ?? null;
     if (!selectedChat) {
       setMessages([]);
       return;
     }
-    loadConversation(selectedChat.id).then(setMessages);
+    void loadOpenChat(selectedChat.id);
     if (window.innerWidth < 768) setIsSidebarOpen(false);
     // Bandeja de salida: al enviarse, fallar o reintentar un mensaje propio,
     // la conversación se recarga (sale como enviado / "Not sent")
     const chatId = selectedChat.id;
     const unsubscribeOutbox = messageOutbox.subscribe(() => {
-      loadConversation(chatId).then(setMessages);
+      void loadOpenChat(chatId);
     });
     return () => {
       unsubscribeOutbox();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedChat?.id, loadConversation]);
+  }, [selectedChat?.id, loadOpenChat]);
 
   // ── En vivo (canal único de la conversación): mensajes, reacciones, «Escribiendo…» ──
   const handleIncoming = useCallback((newMsg: ChatMessage) => {
@@ -144,6 +153,7 @@ const UnifiedMessagingView = () => {
     me: appUser?.id || '',
     messages,
     onIncomingMessage: handleIncoming,
+    onLiveAgain: loadOpenChat,
   });
 
   // ── Sidebar: red de seguridad por si se pierde algún evento de realtime ──
