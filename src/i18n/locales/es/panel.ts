@@ -72,6 +72,7 @@ const panel: TranslationDict = {
     'panel.history.col.earned': 'GANADO',
     'panel.history.earned_other_orchard': 'Incluye cubetas de otro huerto cuyo precio no puedes ver',
     'panel.history.earned_part_elsewhere': 'Ese día también trabajó en otro huerto: solo la parte de este huerto. El pago está en Nómina.',
+    'panel.history.earned_contract_unread': 'No se pudo leer el contrato y por eso no se calcula el pago. Ábrelo de nuevo con señal.',
     'panel.history.daily_output_title': 'Producción diaria (últimos {n} días)',
     // Quality
     'panel.quality.overall': 'Puntaje de Calidad General',

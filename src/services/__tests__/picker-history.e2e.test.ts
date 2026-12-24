@@ -43,6 +43,7 @@ vi.mock('@/repositories/picker-history.repository', () => ({
         getBucketRecordsSince: (...a: unknown[]) => mockGetBucketRecordsSince(...a),
         getInspectionsSince: (...a: unknown[]) => mockGetInspectionsSince(...a),
         getDaySetupsSince: (...a: unknown[]) => mockGetDaySetupsSince(...a),
+        getContracts: async () => [],
     },
 }));
 

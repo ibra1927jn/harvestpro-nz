@@ -42,6 +42,11 @@ export interface DailyRecord {
    * aquí y el pago no se calcula (earnings null); el pago está en Nómina
    */
   partElsewhere?: boolean;
+  /**
+   * No se pudieron leer sus contratos (sin señal no hay copia de ellos en el móvil):
+   * con tarifa por encima del mínimo el pago saldría corto, así que no se calcula
+   */
+  contractUnread?: boolean;
   /** Horas estimadas (turno sin cerrar) */
   estimated?: boolean;
   variety: string | null;
@@ -137,10 +142,12 @@ class PickerHistoryService {
         .catch(() => new Set<string>());
       // Mínimo por hora como en nómina: el de la empresa o, si es mayor, la tarifa
       // del contrato ESE día (el legal lo pone pay.ts)
+      let contractUnread = false;
       const contracts = await Promise.resolve()
         .then(() => pickerHistoryRepository.getContracts(pickerId))
         .catch((err): ContractRate[] => {
-          logger.warn('[PickerHistory] Contracts not available, using the minimum wage:', err);
+          logger.warn('[PickerHistory] Contracts not available, the pay is not worked out:', err);
+          contractUnread = true;
           return [];
         });
       const companyMinWage = priceBook?.companyMinWage ?? 0;
@@ -188,7 +195,7 @@ class PickerHistoryService {
         const partElsewhere = daysElsewhere.has(date)
           && !shifts.some(s => !!s.orchard_id && s.orchard_id !== orchardId)
           && !dayBuckets.some(b => !!b.orchard_id && b.orchard_id !== orchardId);
-        const noPay = unpriced || partElsewhere;
+        const noPay = unpriced || partElsewhere || contractUnread;
         dailyMap.set(date, {
           date,
           buckets: pay.buckets,
@@ -196,6 +203,7 @@ class PickerHistoryService {
           earnings: noPay ? null : pay.total,
           topUp: noPay ? undefined : pay.topUp,
           ...(partElsewhere ? { partElsewhere: true } : {}),
+          ...(contractUnread ? { contractUnread: true } : {}),
           estimated: pay.estimatedDays > 0,
           // Variedades recogidas ese día y huertos donde trabajó (puede ser más de uno)
           variety: [...new Set(dayBuckets.map(b => b.variety).filter((v): v is string => !!v))].join(', ') || setup?.variety || null,
