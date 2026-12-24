@@ -242,6 +242,20 @@ pantallas de oficina.
 - **Las pruebas de navegador podían mandar contraseñas de prueba a tres direcciones web antiguas.** Ya no hay ninguna
   escrita: contra un servidor remoto hay que decir cuál.
 - **La prueba del móvil avisa si una pantalla enseña una clave en vez de su texto.**
+- **Desvincular a alguien sin señal en un móvil compartido.** Se guardaba sin el nombre de quien lo pidió y lo enviaba la
+  siguiente persona que entrase. Ahora espera a su dueño, como todo lo demás.
+- **Un precio de 0 $ por cubeta** (huerto que paga por horas) salía como 6,50 $ en el panel cuando faltaba la tabla de
+  precios. La nómina lo calculaba bien.
+- **El panel de avisos se salía de la pantalla** en móviles de 360 px y no se podía leer.
+- **Al cerrar el escáner se perdía el sitio** con teclado o lector de pantalla (error de la vuelta 4).
+- **Con dos ventanas abiertas**, cerrarlas en otro orden podía dejar la página de detrás bloqueada o suelta antes de tiempo.
+- **Diecisiete ficheros de pruebas no probaban la app:** comprobaban una copia de la lógica escrita en la propia prueba, así
+  que seguían en verde aunque la app se rompiera. Borrados; lo que cubrían ya lo miran otras pruebas. Una comprobación
+  impide añadir más. También se han borrado dos cálculos de horas y de semana que ninguna pantalla usaba.
+
+**Ensayos repetidos con la vuelta 4 dentro:** actualizar una base antigua con datos sucios (38 migraciones en 1,3 s, sin
+perder filas); un móvil con la app vieja y trabajo sin enviar (llegó todo); copia y restauración tras un desastre (tablas,
+permisos, documento y nómina idénticos); empresa desde cero (6 de 6); y la app en otras zonas horarias (6.874 pruebas).
 
 ## Decisiones tomadas por prudencia (Ibra puede cambiarlas)
 
@@ -313,6 +327,9 @@ pantallas de oficina.
 12. **Quién puede coger a una persona de otro huerto.** Un manager puede vincularla al suyo, y desde ahí desvincularla.
     La otra opción es que solo lo hagan RR. HH. y administración.
 13. **Un modo de prácticas de verdad**, para enseñar la app sin tocar datos reales. Hoy no existe.
+14. **Código terminado que no sale en ninguna pantalla:** el control de descansos y de mínimos del servidor
+    (`check-compliance`), las claves de API, la exportación para MPI, la exportación de datos y el contrato de trabajo.
+    ¿Se conecta a una pantalla o se borra?
 
 ## Pendiente
 
