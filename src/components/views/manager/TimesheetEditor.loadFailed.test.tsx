@@ -74,7 +74,7 @@ describe('TimesheetEditor when the hours cannot be read', () => {
         api.byDate.mockRejectedValue(new Error('500'));
         api.correct.mockResolvedValue(undefined);
         fireEvent.click(screen.getByRole('button', { name: /Edit/ }));
-        fireEvent.change(screen.getByPlaceholderText(/Reason/i), { target: { value: 'fix' } });
+        fireEvent.change(screen.getByPlaceholderText(/Reason/i), { target: { value: 'fixed it' } });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })); });
         expect(await screen.findByTestId('saved-copy')).toBeInTheDocument();
         expect(screen.getByText('Alice')).toBeInTheDocument();
@@ -86,7 +86,7 @@ describe('TimesheetEditor when the hours cannot be read', () => {
         await screen.findByText('Alice');
         api.correct.mockRejectedValue(new Error('DAY_CLOSED'));
         fireEvent.click(screen.getByRole('button', { name: /Edit/ }));
-        fireEvent.change(screen.getByPlaceholderText(/Reason/i), { target: { value: 'fix' } });
+        fireEvent.change(screen.getByPlaceholderText(/Reason/i), { target: { value: 'fixed it' } });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })); });
         expect(await screen.findByText(/The day was already closed/)).toBeInTheDocument();
     });

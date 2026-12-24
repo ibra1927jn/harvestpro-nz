@@ -71,6 +71,7 @@ const sync: TranslationDict = {
     'srverr.unknown': 'Le serveur ne l’a pas accepté. Réessayez et, si cela se répète, prévenez le responsable.',
     'sync.orchard_moved': 'Vous travaillez maintenant à {orchard}. Les écrans affichent ce verger.',
     'sync.orchard_unassigned': 'Vous n’êtes affecté à aucun verger. Demandez à votre responsable ou aux RH de vous ajouter.',
+    'srverr.shift_overlap': 'Cette personne a déjà un poste à cette heure, ici ou dans un autre verger. Corrigez celui-là.',
 };
 
 export default sync;

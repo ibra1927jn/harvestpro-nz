@@ -163,6 +163,21 @@ export const CorrectBatchResponseSchema = z.object({
 });
 export type CorrectBatchResponse = z.infer<typeof CorrectBatchResponseSchema>;
 
+/** manage-attendance `add_shift`: turno de un día en que nadie fichó a esa persona */
+export const AddShiftResponseSchema = z.object({
+    id: z.string().min(1),
+    /** Ya estaba añadido con ese id (se perdió la respuesta anterior) */
+    already_added: z.boolean(),
+    hours_worked: z.number().nonnegative(),
+});
+export type AddShiftResponse = z.infer<typeof AddShiftResponseSchema>;
+
+/** manage-attendance `remove_shift`; success false con HAS_BUCKETS: no se quitó nada */
+export const RemoveShiftResponseSchema = z.object({
+    success: z.boolean(),
+    buckets: z.number().int().nonnegative().optional(),
+});
+
 // ── Compliance Boundaries ──────────────────────────
 
 const ComplianceViolationSchema = z.object({

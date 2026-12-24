@@ -131,6 +131,12 @@ const manager3: TranslationDict = {
     'msetup.err.save': 'Non enregistré : {error}',
     'staff.load_failed': 'Impossible de charger le personnel. Vérifiez la connexion et réessayez.',
     'tse.add_missing': 'Ajouter un poste manquant',
+    'tse.reason_short': 'Écrivez un motif plus long, d’au moins 5 caractères : il reste dans le registre.',
+    'tse.add.choose': 'Choisissez la personne et saisissez l’arrivée et le départ.',
+    'tse.add.done': '{name} : poste ajouté ({date}). La Paie doit encore l’approuver.',
+    'tse.left': 'Ne travaille plus ici',
+    'tse.elsewhere': 'D’un autre verger',
+    'tse.elsewhere_hint': 'Quelqu’un d’un autre verger ? Saisissez son code exact ou son nom complet.',
 };
 
 export default manager3;

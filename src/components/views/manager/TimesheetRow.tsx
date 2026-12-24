@@ -6,6 +6,9 @@ import { AttendanceRow, BREAK_MAX_MINUTES, CorrectionForm, buildCorrectionUpdate
 import { statusLabel } from '@/i18n/statusLabel';
 import { useTranslation } from '@/i18n';
 
+/** 44 px al dedo; en la tabla de escritorio, más pequeño */
+const iconButton = 'min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0 lg:p-2 rounded-lg transition-colors';
+
 interface TimesheetRowProps {
   record: AttendanceRow;
   isEditing: boolean;
@@ -35,26 +38,32 @@ export default function TimesheetRow({
     ? { date: record.date, check_out: buildCorrectionUpdates(record, form).check_out ?? record.check_out }
     : record);
 
+  // Por debajo de lg la fila es una ficha: casilla, nombre y lápiz arriba; entrada, salida,
+  // descanso y horas, cada una con su nombre, debajo. Corrigiendo, los campos van de dos en dos
+  const cell = 'block lg:table-cell lg:px-4 lg:py-3';
+  const captioned = `${cell} before:block before:content-[attr(data-label)] before:whitespace-nowrap before:text-[11px] before:font-semibold before:text-text-muted lg:before:hidden`;
+  const timeInput = 'w-full lg:w-24 min-h-[44px] lg:min-h-0 px-2 py-1 border border-amber-300 rounded-lg bg-white text-sm focus:ring-2 focus:ring-amber-500 outline-none disabled:opacity-50';
+
   return (
     <tr
-      className={`border-t border-border-light ${abnormal ? 'bg-red-50' : ''} ${isEditing || selected ? 'bg-amber-50' : ''}`}
+      className={`relative grid items-start gap-x-2 gap-y-2 px-3 py-3 lg:table-row ${isEditing ? 'grid-cols-2' : 'grid-cols-[1fr_1fr_1.6fr_1fr]'} border-t border-border-light first:border-t-0 lg:first:border-t ${abnormal ? 'bg-red-50' : ''} ${isEditing || selected ? 'bg-amber-50' : ''}`}
     >
       {/* Casilla de selección (lote) */}
       {onToggleSelect && (
-        <td className="pl-4 pr-1 py-3">
+        <td className={`${isEditing ? 'hidden' : 'absolute left-0.5 top-1 size-11 flex items-center justify-center'} lg:static lg:table-cell lg:size-auto lg:pl-4 lg:pr-1 lg:py-3`}>
           <input
             type="checkbox"
             checked={selected}
             onChange={() => onToggleSelect(record)}
             disabled={saving}
             aria-label={t('tse.select_of', { name: record.picker?.name ?? '' })}
-            className="size-4 accent-amber-600"
+            className="size-5 lg:size-4 accent-amber-600"
           />
         </td>
       )}
 
       {/* Picker Name */}
-      <td className="px-4 py-3">
+      <td className={`${cell} ${isEditing ? 'col-span-2' : 'col-span-4 min-h-10 pl-9 pr-10'}`}>
         <div className="font-medium text-text-main">
           {record.picker?.name || t('common.unknown')}
         </div>
@@ -77,14 +86,14 @@ export default function TimesheetRow({
       </td>
 
       {/* Check-In */}
-      <td className="px-4 py-3">
+      <td data-label={t('tse.check_in')} className={captioned}>
         {isEditing ? (
           <input
             type="time"
             value={form.checkIn}
             onChange={e => onChangeForm({ checkIn: e.target.value })}
             title={t('tse.check_in_time')}
-            className="px-2 py-1 border border-amber-300 rounded-lg text-sm w-24 focus:ring-2 focus:ring-amber-500 outline-none"
+            className={timeInput}
           />
         ) : (
           <span className="font-mono">{formatTime(record.check_in)}</span>
@@ -92,14 +101,14 @@ export default function TimesheetRow({
       </td>
 
       {/* Check-Out */}
-      <td className="px-4 py-3">
+      <td data-label={t('tse.check_out')} className={captioned}>
         {isEditing ? (
           <input
             type="time"
             value={form.checkOut}
             onChange={e => onChangeForm({ checkOut: e.target.value })}
             title={t('tse.check_out_time')}
-            className="px-2 py-1 border border-amber-300 rounded-lg text-sm w-24 focus:ring-2 focus:ring-amber-500 outline-none"
+            className={timeInput}
           />
         ) : (
           <span
@@ -119,15 +128,15 @@ export default function TimesheetRow({
       </td>
 
       {/* Break (descanso de 30 min no pagado, lo anota el team leader; solo se descuenta si está anotado) */}
-      <td className="px-4 py-3">
+      <td data-label={t('tse.break')} className={`${captioned} ${isEditing ? 'col-span-2' : ''}`}>
         {isEditing ? (
-          <div className="flex flex-col gap-1">
+          <div className="flex gap-3 lg:flex-col lg:gap-1">
             <input
               type="time"
               value={form.breakStart}
               onChange={e => onChangeForm({ breakStart: e.target.value })}
               title={t('tse.break_start')}
-              className="px-2 py-1 border border-amber-300 rounded-lg text-sm w-24 focus:ring-2 focus:ring-amber-500 outline-none"
+              className={timeInput}
             />
             <input
               type="number"
@@ -140,7 +149,7 @@ export default function TimesheetRow({
               title={t('tse.break_minutes')}
               aria-label={t('tse.break_minutes')}
               placeholder="30"
-              className="px-2 py-1 border border-amber-300 rounded-lg text-sm w-24 focus:ring-2 focus:ring-amber-500 outline-none disabled:opacity-50"
+              className={timeInput}
             />
           </div>
         ) : record.break_start ? (
@@ -169,7 +178,7 @@ export default function TimesheetRow({
       </td>
 
       {/* Hours */}
-      <td className="px-4 py-3">
+      <td data-label={t('pay.col.hours')} className={isEditing ? 'hidden lg:table-cell lg:px-4 lg:py-3' : captioned}>
         <span
           className={`font-mono font-bold ${abnormal || unclosed ? 'text-red-600' : 'text-text-sub'}`}
           title={unclosed ? t('tse.unclosed_title') : undefined}
@@ -183,8 +192,8 @@ export default function TimesheetRow({
         )}
       </td>
 
-      {/* Status */}
-      <td className="px-4 py-3">
+      {/* Status (en la ficha del móvil, solo si dice algo: con turno ya se sabe que vino) */}
+      <td className={isEditing || (!record.corrected_at && record.status === 'present') ? 'hidden lg:table-cell lg:px-4 lg:py-3' : `${cell} col-span-4`}>
         {record.corrected_at ? (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-xs font-medium">
             <span aria-hidden="true" className="material-symbols-outlined text-xs">edit</span>
@@ -196,7 +205,7 @@ export default function TimesheetRow({
       </td>
 
       {/* Actions */}
-      <td className="px-4 py-3 text-right">
+      <td className={isEditing ? `${cell} col-span-2 text-right` : 'absolute right-1 top-1 lg:static lg:table-cell lg:px-4 lg:py-3 text-right whitespace-nowrap'}>
         {isEditing ? (
           <div className="space-y-2">
             <input
@@ -204,12 +213,12 @@ export default function TimesheetRow({
               placeholder={t('tse.reason_placeholder')}
               value={form.reason}
               onChange={e => onChangeForm({ reason: e.target.value })}
-              className="w-full px-2 py-1 border border-amber-300 rounded-lg text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+              className="w-full min-h-[44px] lg:min-h-0 px-2 py-1 border border-amber-300 rounded-lg bg-white text-sm focus:ring-2 focus:ring-amber-500 outline-none"
             />
-            <div className="flex gap-1 justify-end">
+            <div className="flex gap-3 lg:gap-1 justify-end">
               <button
                 onClick={onCancel}
-                className="p-1.5 text-text-muted hover:text-text-sub rounded-lg"
+                className={`${iconButton} text-text-muted hover:text-text-sub`}
                 aria-label={t('tse.cancel_edit')}
                 disabled={saving}
               >
@@ -218,7 +227,7 @@ export default function TimesheetRow({
               <button
                 onClick={() => onSave(record)}
                 disabled={saving || !form.reason.trim()}
-                className="p-1.5 text-green-600 hover:text-green-700 rounded-lg disabled:opacity-50"
+                className={`${iconButton} text-green-700 hover:text-green-800 disabled:opacity-50`}
                 aria-label={t('tse.save_correction')}
               >
                 {saving ? (
@@ -234,7 +243,7 @@ export default function TimesheetRow({
         ) : (
           <button
             onClick={() => onStartEdit(record)}
-            className="p-2 text-text-muted hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+            className={`${iconButton} text-text-muted hover:text-amber-600 hover:bg-amber-50`}
             aria-label={t('tse.edit_of', { name: record.picker?.name ?? '' })}
           >
             <span aria-hidden="true" className="material-symbols-outlined text-base">edit</span>

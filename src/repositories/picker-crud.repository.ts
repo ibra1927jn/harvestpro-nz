@@ -3,6 +3,22 @@
  * Extends the simpler pickerRepository with write operations.
  */
 import { supabase } from '@/services/supabase';
+import { fetchAllRows } from '@/utils/fetchAllRows';
+import { nzMidnight } from '@/utils/nzst';
+
+/** Persona a la que se le puede añadir un turno: solo lo que hace falta para reconocerla */
+export interface ShiftPerson {
+    id: string;
+    name: string;
+    picker_id: string | null;
+    role: string | null;
+    team_leader_id: string | null;
+    orchard_id: string | null;
+    status: string;
+    archived_at: string | null;
+}
+
+const SHIFT_PERSON = 'id, name, picker_id, role, team_leader_id, orchard_id, status, archived_at';
 
 export const pickerCrudRepository = {
     /** Query pickers with OR logic */
@@ -18,6 +34,19 @@ export const pickerCrudRepository = {
         const { data, error } = await query;
         if (error) throw error;
         return data || [];
+    },
+
+    /**
+     * Quién pudo trabajar en este huerto ese día: la plantilla y quien se dio de baja ese día
+     * o después (desvincular a alguien le quita también el huerto)
+     */
+    async listForShift(orchardId: string, ymd: string): Promise<ShiftPerson[]> {
+        return fetchAllRows<ShiftPerson>((from, to) => supabase.from('pickers').select(SHIFT_PERSON)
+            .or(`orchard_id.eq.${orchardId},orchard_id.is.null`)
+            .or(`status.eq.active,archived_at.gte."${nzMidnight(ymd)}"`)
+            .is('deleted_at', null)
+            .order('name').order('id')
+            .range(from, to));
     },
 
     /** ¿Ya está dada de alta esta persona (por id)? */

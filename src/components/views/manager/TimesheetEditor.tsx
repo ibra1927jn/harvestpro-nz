@@ -16,7 +16,7 @@ import Toast from '@/components/ui/Toast';
 import { NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
 import { useOrchardLoad } from '@/hooks/useOrchardLoad';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
 import { attendanceService } from '@/services/attendance.service';
 import { payrollService, DailyTimesheetRecord } from '@/services/payroll.service';
@@ -29,14 +29,13 @@ import {
   buildBatchItems,
   buildCorrectionUpdates,
   correctionFormFor,
+  correctionProblem,
   endsNextDay,
   isBreakMinutesValid,
-  isBreakOutsideShift,
-  isCheckOutBeforeCheckIn,
   isFlagged,
   isMealBreakMissing,
-  isOvernightTooLong,
   isTimeInFuture,
+  reasonProblem,
 } from './timesheet-utils';
 import TimesheetRow from './TimesheetRow';
 import TimesheetBatchPanel from './TimesheetBatchPanel';
@@ -46,8 +45,14 @@ import { useTranslation } from '@/i18n';
 import { serverErrorText } from '@/i18n/serverErrorText';
 import { useAttendanceLiveRefresh } from '@/hooks/useAttendanceLiveRefresh';
 import { isPayWeekClosing } from '@/utils/payWeekClosing';
+import { matchesSearch } from '@/utils/searchText';
+
+const AddShiftModal = lazy(() => import('./AddShiftModal'));
 
 const NO_ROWS: AttendanceRow[] = [];
+
+/** A partir de cuántas hojas se ofrece buscar (un equipo cabe en la pantalla; un huerto no) */
+const SEARCH_FROM = 10;
 
 interface TimesheetEditorProps {
   orchardId: string;
@@ -84,15 +89,19 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   const [batchValues, setBatchValues] = useState<CorrectionForm>(EMPTY_CORRECTION);
   const [batchSaving, setBatchSaving] = useState(false);
   const { toast, showToast, hideToast } = useToast();
+  const [adding, setAdding] = useState(false);
+  const [search, setSearch] = useState('');
+  // Buscar solo esconde filas: lo seleccionado sigue seleccionado aunque no se vea
+  const visible = records.filter(r => matchesSearch(search, r.picker?.name, r.picker?.picker_id));
   const breaksMissing = records.filter(r => isMealBreakMissing(r)).length;
-  const flaggedCount = records.filter(r => isFlagged(r)).length;
+  const flagged = visible.filter(r => isFlagged(r));
   const selectedRecords = records.filter(r => selectedIds.has(r.id));
   // Salidas del lote que caen en el día siguiente (turnos que pasan de medianoche)
   const batchNextDay = batchValues.checkOut
     ? buildBatchItems(selectedRecords, batchValues)
       .filter((item, i) => endsNextDay({ date: selectedRecords[i].date, check_out: item.check_out ?? null })).length
     : 0;
-  const allSelected = records.length > 0 && selectedRecords.length === records.length;
+  const allSelected = visible.length > 0 && visible.every(r => selectedIds.has(r.id));
 
   // Alcance: clave estable para no recargar si el padre pasa un array nuevo cada render
   const pickerKey = pickerIds ? pickerIds.join(',') : null;
@@ -161,11 +170,12 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   };
 
   const selectAll = (on: boolean) => {
-    setSelectedIds(on ? new Set(records.map(r => r.id)) : new Set());
+    const ids = new Set(visible.map(r => r.id));
+    setSelectedIds(prev => new Set(on ? [...prev, ...ids] : [...prev].filter(id => !ids.has(id))));
   };
 
   const selectFlagged = () => {
-    setSelectedIds(new Set(records.filter(r => isFlagged(r)).map(r => r.id)));
+    setSelectedIds(new Set(flagged.map(r => r.id)));
   };
 
   const clearSelection = () => {
@@ -180,8 +190,9 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
 
   const applyBatch = async () => {
     if (!appUser?.id || selectedRecords.length === 0) return;
-    if (!batchValues.reason.trim()) {
-      showToast(t('tse.reason_required'), 'warning');
+    const reasonWrong = reasonProblem(batchValues.reason);
+    if (reasonWrong) {
+      showToast(t(reasonWrong), 'warning');
       return;
     }
     if (!isBreakMinutesValid(batchValues.breakMinutes)) {
@@ -231,37 +242,16 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   };
 
   const saveCorrection = async (record: AttendanceRow) => {
-    if (!editValues.reason.trim()) {
-      showToast(t('tse.reason_required'), 'warning');
-      return;
-    }
-
-    if (!isBreakMinutesValid(editValues.breakMinutes)) {
-      showToast(t('tse.break_minutes_invalid'), 'warning');
+    // Horas NZ de ese día → instante UTC (desfase correcto en verano e invierno)
+    const seen = opened.current ?? record;
+    const updates = buildCorrectionUpdates(seen, editValues);
+    const problem = correctionProblem(seen, editValues, updates);
+    if (problem) {
+      showToast(t(problem), 'warning');
       return;
     }
 
     if (!appUser?.id) return;
-
-    // Horas NZ de ese día → instante UTC (desfase correcto en verano e invierno)
-    const seen = opened.current ?? record;
-    const updates = buildCorrectionUpdates(seen, editValues);
-    if (isCheckOutBeforeCheckIn(seen, updates)) {
-      showToast(t('tse.check_out_before_check_in'), 'warning');
-      return;
-    }
-    if (isOvernightTooLong(seen, updates)) {
-      showToast(t('tse.overnight_too_long'), 'warning');
-      return;
-    }
-    if (isTimeInFuture(updates)) {
-      showToast(t('tse.time_in_future'), 'warning');
-      return;
-    }
-    if (isBreakOutsideShift(seen, updates)) {
-      showToast(t('tse.break_outside_shift'), 'warning');
-      return;
-    }
 
     setSaving(true);
     try {
@@ -294,9 +284,9 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
     <div className="space-y-4">
       {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center">
+          <div className="w-10 h-10 shrink-0 bg-amber-100 rounded-xl flex items-center justify-center">
             <span aria-hidden="true" className="material-symbols-outlined text-xl text-amber-600">schedule</span>
           </div>
           <div>
@@ -321,7 +311,36 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
             className="px-3 py-2 border border-border-light rounded-xl text-sm font-medium text-text-sub bg-white focus:ring-2 focus:ring-amber-500 outline-none"
           />
         </div>
+        {orchardId && (
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="min-h-[44px] flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 text-sm font-bold text-amber-800 hover:bg-amber-50"
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
+            {t('tse.add_missing')}
+          </button>
+        )}
       </div>
+
+      {adding && (
+        <Suspense fallback={null}>
+          <AddShiftModal
+            orchardId={orchardId}
+            date={selectedDate}
+            pickerIds={pickerIds}
+            onClose={() => setAdding(false)}
+            onAdded={(name, date) => {
+              setAdding(false);
+              setSuccessMsg(t('tse.add.done', { name, date: formatNZDate(date, 'medium', locale) }));
+              setTimeout(() => setSuccessMsg(''), 5000);
+              // El turno añadido se ve en su día
+              if (date === selectedDate) void loadRecords(true);
+              else setSelectedDate(date);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Success Banner */}
       {successMsg && (
@@ -366,13 +385,33 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
       {/* Selección para corregir en lote */}
       {!loading && records.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
+          {(records.length > SEARCH_FROM || search) && (
+            <input
+              type="search"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder={t('qc.search_placeholder')}
+              aria-label={t('qc.search_placeholder')}
+              className="w-full sm:w-64 min-h-[44px] rounded-xl border border-border-light bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-amber-500"
+            />
+          )}
           <button
             type="button"
             onClick={selectFlagged}
-            disabled={flaggedCount === 0 || batchSaving}
-            className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-amber-800 font-semibold text-xs hover:bg-amber-50 disabled:opacity-50"
+            disabled={flagged.length === 0 || batchSaving}
+            className="min-h-[36px] px-3 rounded-lg border border-amber-300 bg-white text-amber-800 font-semibold text-xs hover:bg-amber-50 disabled:opacity-50"
           >
-            {t('tse.batch.select_flagged', { n: flaggedCount })}
+            {t('tse.batch.select_flagged', { n: flagged.length })}
+          </button>
+          {/* En el móvil no hay cabecera de tabla con su casilla */}
+          <button
+            type="button"
+            onClick={() => selectAll(!allSelected)}
+            disabled={batchSaving}
+            aria-pressed={allSelected}
+            className="lg:hidden min-h-[36px] px-3 rounded-lg border border-border-light bg-white text-text-sub font-semibold text-xs disabled:opacity-50"
+          >
+            {t('staff.select_all')}
           </button>
           {selectedRecords.length > 0 && (
             <span className="text-xs text-text-muted">{t('tse.batch.selected', { n: selectedRecords.length })}</span>
@@ -395,10 +434,14 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
       )}
 
       {/* Table */}
-      {!loading && records.length > 0 && (
+      {!loading && records.length > 0 && visible.length === 0 && (
+        <p className="py-8 text-center text-sm text-text-muted">{t('staff.no_results', { q: search })}</p>
+      )}
+      {!loading && visible.length > 0 && (
+        // Por debajo de lg cada hoja es una ficha: en 360 px la tabla cortaba el botón de corregir
         <div className="bg-white rounded-xl border border-border-light overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50">
+          <table className="block lg:table w-full text-sm">
+            <thead className="hidden lg:table-header-group bg-slate-50">
               <tr>
                 <th className="pl-4 pr-1 py-3">
                   <input
@@ -419,8 +462,8 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
                 <th className="text-right px-4 py-3 text-text-sub font-semibold">{t('tse.action')}</th>
               </tr>
             </thead>
-            <tbody>
-              {records.map(record => (
+            <tbody className="block lg:table-row-group">
+              {visible.map(record => (
                 <TimesheetRow
                   key={record.id}
                   record={record}

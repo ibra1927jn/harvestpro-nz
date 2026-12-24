@@ -131,6 +131,12 @@ const manager3: TranslationDict = {
     'msetup.err.save': 'No se guardó: {error}',
     'staff.load_failed': 'No se pudo cargar el personal. Revisa la conexión y reinténtalo.',
     'tse.add_missing': 'Añadir un turno que falta',
+    'tse.reason_short': 'Escribe un motivo más largo, de al menos 5 caracteres: queda en el registro.',
+    'tse.add.choose': 'Elige a la persona y pon la entrada y la salida.',
+    'tse.add.done': '{name}: turno añadido ({date}). Falta que Nóminas lo apruebe.',
+    'tse.left': 'Ya no trabaja aquí',
+    'tse.elsewhere': 'De otro huerto',
+    'tse.elsewhere_hint': '¿Alguien de otro huerto? Escribe su código exacto o su nombre completo.',
 };
 
 export default manager3;

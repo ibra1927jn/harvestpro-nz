@@ -131,6 +131,12 @@ const manager3: TranslationDict = {
     'msetup.err.save': 'Not saved: {error}',
     'staff.load_failed': 'Could not load staff. Check the connection and try again.',
     'tse.add_missing': 'Add missing shift',
+    'tse.reason_short': 'Write a longer reason, at least 5 characters: it stays in the record.',
+    'tse.add.choose': 'Choose the person and enter the check-in and the check-out.',
+    'tse.add.done': '{name}: shift added ({date}). Payroll still has to approve it.',
+    'tse.left': 'No longer works here',
+    'tse.elsewhere': 'From another orchard',
+    'tse.elsewhere_hint': 'Someone from another orchard? Type their exact code or full name.',
 };
 
 export default manager3;
