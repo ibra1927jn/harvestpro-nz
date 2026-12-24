@@ -29,6 +29,9 @@ export interface UserRecord {
     created_at: string;
 }
 
+/** done = quitado; none = no tenía 2FA; failed = no se pudo (sin red, sin permiso…) */
+export type Reset2faResult = 'done' | 'none' | 'failed';
+
 export const adminService = {
     /**
      * Fetch all orchards with aggregated stats (read-only)
@@ -107,6 +110,24 @@ export const adminService = {
         } catch (error) {
             logger.error('[AdminService] Failed to reactivate user:', (error as Error).message);
             return false;
+        }
+    },
+
+    /**
+     * Quitar el 2FA a quien perdió el móvil del autenticador: el servidor cierra
+     * sus sesiones y, al entrar con su contraseña, la app le pide configurarlo otra vez
+     */
+    async resetTwoFactor(userId: string): Promise<Reset2faResult> {
+        try {
+            const { data, error } = await edgeFunctionsRepository.invoke<{ factors_removed?: number }>('manage-admin', {
+                action: 'reset_2fa',
+                user_id: userId,
+            });
+            if (error) throw new Error(error.message);
+            return (data?.factors_removed ?? 0) > 0 ? 'done' : 'none';
+        } catch (error) {
+            logger.error('[AdminService] Failed to reset 2FA:', (error as Error).message);
+            return 'failed';
         }
     },
 };

@@ -18,6 +18,7 @@ import { dbFailure } from '../_shared/errors.ts'
  * - update_role:  Change a user's role
  * - deactivate:   Soft-delete a user
  * - reactivate:   Restore a user
+ * - reset_2fa:    Remove a person's authenticator (lost phone) and close their sessions
  *
  * Security: OWNER ONLY — prevents privilege escalation
  *
@@ -142,6 +143,22 @@ serve(async (req) => {
             console.info(`[manage-admin] User reactivated: user=${user_id}, by=${user.id}`)
 
             return jsonResponse({ success: true, user_id, is_active: true }, origin)
+        }
+
+        // ── RESET 2FA ────────────────────────────────
+        if (input.action === 'reset_2fa') {
+            const { user_id } = input
+
+            // Factores, sesiones y auditoría en una sola transacción, con la sesión de
+            // quien llama: la función vuelve a exigir admin, aal2 y que no sea uno mismo
+            const { data: removed, error: resetErr } = await supabase.rpc('admin_reset_2fa', { p_user_id: user_id })
+            if (resetErr?.code === 'P0002') throw new AuthError('User not found', 404)
+            if (resetErr?.code === '42501') throw new AuthError('Two-factor authentication required: verify your 2FA code and try again', 403)
+            if (resetErr) throw dbFailure('Failed to reset 2FA', resetErr)
+
+            console.info(`[manage-admin] 2FA reset: user=${user_id}, factors=${removed}, by=${user.id}`)
+
+            return jsonResponse({ success: true, user_id, factors_removed: removed }, origin)
         }
 
         throw new Error('Unknown action')

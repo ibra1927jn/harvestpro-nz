@@ -1,12 +1,13 @@
 /**
  * AdminUsersTab — User management panel for Admin page
  */
-import React from 'react';
-import type { UserRecord } from '@/services/admin.service';
+import React, { useState } from 'react';
+import type { Reset2faResult, UserRecord } from '@/services/admin.service';
 import EmptyState from '@/components/ui/EmptyState';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
 import { useTranslation } from '@/i18n';
 import { roleLabel } from '@/i18n/roleLabel';
+import { isMfaRole } from '@/config/mfa';
 import InvitationsPanel from '@/components/common/invitations/InvitationsPanel';
 
 // Color de cada rol (el nombre sale de roleLabel, en el idioma de la app)
@@ -30,14 +31,31 @@ interface AdminUsersTabProps {
     onRoleFilterChange: (value: string) => void;
     onRoleChange: (userId: string, newRole: string) => void;
     onToggleActive: (user: UserRecord) => void;
+    /** Quitar el 2FA a quien perdió el móvil del autenticador */
+    onReset2fa: (user: UserRecord) => Promise<Reset2faResult>;
+    /** Quien mira la pantalla: su propio 2FA se cambia en Mi cuenta */
+    currentUserId?: string;
     actionError?: string | null;
 }
 
 const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
     users, userSearch, roleFilter,
-    onSearchChange, onRoleFilterChange, onRoleChange, onToggleActive, actionError,
+    onSearchChange, onRoleFilterChange, onRoleChange, onToggleActive, onReset2fa, currentUserId, actionError,
 }) => {
     const { t } = useTranslation();
+    const [reset, setReset] = useState<{ result: Reset2faResult; name: string } | null>(null);
+    const [resettingId, setResettingId] = useState<string | null>(null);
+
+    const handleReset2fa = async (user: UserRecord) => {
+        const name = user.full_name || user.email;
+        if (!window.confirm(t('admin.reset_2fa_confirm', { name }))) return;
+        setReset(null);
+        setResettingId(user.id);
+        const result = await onReset2fa(user);
+        setResettingId(null);
+        setReset({ result, name });
+    };
+
     return (
     <ComponentErrorBoundary componentName="Users">
         <div className="space-y-4">
@@ -45,6 +63,14 @@ const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
             <InvitationsPanel canInviteAdmin />
             {actionError && (
                 <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">{actionError}</div>
+            )}
+            {reset && (
+                <div
+                    role={reset.result === 'failed' ? 'alert' : 'status'}
+                    className={`rounded-lg border px-4 py-2 text-sm ${reset.result === 'failed' ? 'border-red-200 bg-red-50 text-red-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}
+                >
+                    {t(`admin.reset_2fa_${reset.result}`, { name: reset.name })}
+                </div>
             )}
             <div className="flex flex-col md:flex-row gap-3">
                 <div className="relative flex-1">
@@ -92,6 +118,18 @@ const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                                     {roleInfo.label}
                                 </span>
                                 <div className="flex items-center gap-1">
+                                    {isMfaRole(user.role) && user.id !== currentUserId && (
+                                        <button
+                                            type="button"
+                                            onClick={() => void handleReset2fa(user)}
+                                            disabled={resettingId === user.id}
+                                            title={t('admin.reset_2fa', { name: user.full_name || user.email })}
+                                            aria-label={t('admin.reset_2fa', { name: user.full_name || user.email })}
+                                            className="p-1.5 rounded-md transition-colors text-text-muted hover:text-indigo-600 hover:bg-indigo-50 disabled:opacity-50"
+                                        >
+                                            <span aria-hidden="true" className="material-symbols-outlined text-base">security</span>
+                                        </button>
+                                    )}
                                     <button
                                         onClick={() => onToggleActive(user)}
                                         title={user.is_active ? t('admin.deactivate') : t('admin.reactivate')}

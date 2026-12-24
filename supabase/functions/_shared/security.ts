@@ -372,10 +372,16 @@ export const AdminReactivateSchema = z.object({
   user_id: z.string().uuid('user_id must be a valid UUID'),
 });
 
+export const AdminReset2faSchema = z.object({
+  action: z.literal('reset_2fa'),
+  user_id: z.string().uuid('user_id must be a valid UUID'),
+});
+
 export const AdminInputSchema = z.discriminatedUnion('action', [
   AdminUpdateRoleSchema,
   AdminDeactivateSchema,
   AdminReactivateSchema,
+  AdminReset2faSchema,
 ]);
 
 // Compliance Check

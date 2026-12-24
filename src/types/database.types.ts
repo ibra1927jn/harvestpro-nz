@@ -1660,6 +1660,7 @@ export type Database = {
           elsewhere_orchard_name: string | null
         }[]
       }
+      admin_reset_2fa: { Args: { p_user_id: string }; Returns: number }
       check_in_picker: {
         Args: {
           p_orchard_id: string

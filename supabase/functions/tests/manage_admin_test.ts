@@ -2,7 +2,8 @@
  * manage-admin: solo admin cambia roles y da de baja / alta; el cambio se
  * aplica de verdad (y si no hay nadie a quien aplicarlo, no se responde
  * "success"); una cuenta dada de baja queda baneada en Auth, sin sesiones,
- * y deja de pasar requireRole.
+ * y deja de pasar requireRole. reset_2fa quita el autenticador de otra persona
+ * y cierra sus sesiones.
  */
 import { assert, assertEquals, assertRejects } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
 import { call, cleanupAll, loginAal1, makeOrchard, makeUser, must, service, show, testOpts } from './_helpers.ts'
@@ -38,12 +39,39 @@ Deno.test({ name: 'manage-admin', ...testOpts, fn: async t => {
         })
 
         await t.step('unknown user → 404, not success', async () => {
-            for (const action of ['update_role', 'deactivate', 'reactivate']) {
+            for (const action of ['update_role', 'deactivate', 'reactivate', 'reset_2fa']) {
                 const r = await call('manage-admin', {
                     token: admin.token, body: { action, user_id: crypto.randomUUID(), new_role: 'runner' },
                 })
                 assertEquals(r.status, 404, `${action}: ${show(r)}`)
             }
+        })
+
+        await t.step('reset_2fa: only an admin with 2FA, never on oneself', async () => {
+            const factors = async (id: string) =>
+                must(await service.auth.admin.mfa.listFactors({ userId: id }), 'factors').data!.factors.length
+            const has = await factors(manager.id)
+            assert(has > 0, 'the manager has an authenticator')
+            const aal1 = await loginAal1(admin.email, admin.password)
+            for (const [token, user_id, status] of [
+                [aal1, manager.id, 403], [manager.token, admin.id, 403], [admin.token, admin.id, 400],
+            ] as const) {
+                const r = await call('manage-admin', { token, body: { action: 'reset_2fa', user_id } })
+                assertEquals(r.status, status, show(r))
+            }
+            assertEquals(await factors(manager.id), has)
+
+            const r = await call('manage-admin', { token: admin.token, body: { action: 'reset_2fa', user_id: manager.id } })
+            assertEquals(r.status, 200, show(r))
+            assertEquals(await factors(manager.id), 0)
+            // La sesión que tenía abierta ya no vale
+            const old = await call('manage-admin', { token: manager.token, body: { action: 'deactivate', user_id: target.id } })
+            assertEquals(old.status, 401, show(old))
+            // Entra con su contraseña, sin 2FA: la app le pide configurarlo otra vez
+            assert(await loginAal1(manager.email, manager.password))
+            const { data } = must(await service.from('audit_logs').select('user_id')
+                .eq('record_id', manager.id).eq('new_values->>event', 'user_2fa_reset'), 'audit')
+            assertEquals(data!.map(a => a.user_id), [admin.id])
         })
 
         await t.step('deactivate → banned in Auth, sessions closed, locked out; reactivate → can sign in again', async () => {
