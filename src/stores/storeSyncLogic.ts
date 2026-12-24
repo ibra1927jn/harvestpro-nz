@@ -21,6 +21,7 @@ export interface AttendanceRecord {
   check_in: string | null;
   check_out?: string | null;
   break_start?: string | null;
+  break_end?: string | null;
   break_minutes?: number | null;
   corrected_at?: string | null;
   orchard_id: string;
@@ -338,6 +339,7 @@ export function applyAttendanceRecord(p: Picker, record: AttendanceRecord): Pick
     check_in: record.check_in,
     check_out: record.check_out,
     break_start: record.break_start,
+    break_end: record.break_end,
     break_minutes: record.break_minutes,
     corrected_at: record.corrected_at ?? null,
   };

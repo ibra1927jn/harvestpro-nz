@@ -140,6 +140,7 @@ export interface AttendanceShift {
   check_in: string | null;
   check_out?: string | null;
   break_start?: string | null;
+  break_end?: string | null;
   break_minutes?: number | null;
   /** Corrección a mano: solo cubre el tramo si es posterior a la salida (correctionCovers) */
   corrected_at?: string | null;

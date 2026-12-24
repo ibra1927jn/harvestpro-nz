@@ -3,6 +3,7 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { databaseService } from '../services/database.service';
 import { attendanceService } from '../services/attendance.service';
 import { rollCallService, applyQueuedRollCall, type RollCallAction, type RollCallResult, type RollCallRecord } from '../services/rollCall.service';
+import { attendanceOnPhone, rosterOnPhone } from '../services/phoneRoster';
 import { CLOCK_SKEW_WARN_MS } from '../utils/phoneClock';
 import { Picker, AppUser, AttendanceRecord } from '../types';
 import { queryKeys } from '@/config/queryClient';
@@ -54,11 +55,16 @@ export const useAttendance = (appUser: AppUser | undefined) => {
     refetchInterval: q => ((q.state.data?.length ?? 0) > 0 ? QUEUED_POLL_MS : false),
   });
 
-  const roster = useMemo(() => rosterQuery.data ?? [], [rosterQuery.data]);
+  // Mientras no se pueda leer del servidor (sin señal), lo que ya está en el móvil
+  const crew = useHarvestStore(s => s.crew);
+  const lastSyncAt = useHarvestStore(s => s.lastSyncAt);
+  const phoneRoster = useMemo(() => rosterOnPhone(crew, appUser?.id), [crew, appUser?.id]);
+  const phoneAttendance = useMemo(() => attendanceOnPhone(crew, lastSyncAt), [crew, lastSyncAt]);
+  const roster = rosterQuery.data ?? phoneRoster;
   const queued = useMemo(() => queuedQuery.data ?? [], [queuedQuery.data]);
   const attendance = useMemo<RollCallRecord[]>(
-    () => applyQueuedRollCall((attendanceQuery.data ?? []) as AttendanceRecord[], queued),
-    [attendanceQuery.data, queued]
+    () => applyQueuedRollCall((attendanceQuery.data ?? phoneAttendance ?? []) as AttendanceRecord[], queued),
+    [attendanceQuery.data, phoneAttendance, queued]
   );
   const loading = rosterQuery.isLoading || attendanceQuery.isLoading;
 
