@@ -39,7 +39,7 @@ const logistics2: TranslationDict = {
     'logi.minutes_n': '{n} min',
     'logi.no_orchard': 'Aucun verger chargé pour l’instant.',
     'logi.read_only': 'Lecture seule',
-    'logi.fleet.search': 'Rechercher véhicule, conducteur, zone…',
+    'logi.fleet.search': 'Rechercher véhicule, chauffeur, zone…',
     'logi.req.search': 'Rechercher par zone ou bins…',
     'logi.fleet.title': 'Véhicules',
     'logi.fleet.add': 'Ajouter un véhicule',

@@ -163,6 +163,7 @@ export const RETIRED = {
         // Los del teléfono y el navegador sí son «réglages»
         [/(?<!\p{L})réglages(?! du (?:téléphone|navigateur))/iu, 'Paramètres'],
         [word('bacs?'), 'bin'],
+        [word('conducteurs?'), 'chauffeur'],
         [word('ton|ta|tes'), 'votre'],
     ],
 };

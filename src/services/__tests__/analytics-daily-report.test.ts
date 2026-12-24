@@ -52,7 +52,8 @@ describe('analyticsService.generateDailyReport', () => {
         }, contracts);
         const cols = csv.split('\n').find(l => l.startsWith('Ana,'))!.split(',');
         expect([cols[7], cols[8], cols[9]]).toEqual(['240.00', '240.00', '240.00']);
-        expect(csv).toContain('# TOP-UP: 1 pickers needed a top-up to the minimum wage');
+        expect(csv).toContain('# SUMMARY: 1 picker, 0 buckets, $240.00 total earnings');
+        expect(csv).toContain('# TOP-UP: 1 picker needed a top-up to the minimum wage');
         expect(csv).not.toContain('COMPLIANCE');
     });
 

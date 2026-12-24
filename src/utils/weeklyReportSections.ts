@@ -10,6 +10,7 @@ import { TeamRanking } from '@/hooks/useWeeklyReport';
 import { findTeamLeader } from '@/services/harvestMetrics/roster';
 import type { Picker } from '@/types';
 import { escapeHtml } from '@/utils/escape';
+import { countOf } from '@/utils/nzFormat';
 
 // Re-export chart builders from dedicated module
 export { buildSparkline, buildChartSection, buildDistribution, buildCostAnalysis, buildDailySummary, buildDailySummaryTable } from './weeklyReportCharts';
@@ -96,14 +97,14 @@ export function buildTeamRows(teamRankings: TeamRanking[], avgBPA: number): stri
             </td>
             <td style="padding: 5px 8px; text-align: right; font-weight: 700; color: ${t.bpa >= avgBPA ? '#059669' : '#dc2626'}; font-size: 11px;">${t.bpa.toFixed(1)}/hr</td>
             <td style="padding: 5px 8px; text-align: right; font-weight: 800; font-size: 11px; color: #1e293b;">$${t.earnings.toFixed(0)}</td>
-            <td style="padding: 5px 8px; text-align: right; font-size: 10px; color: #64748b;">${t.count} pickers</td>
+            <td style="padding: 5px 8px; text-align: right; font-size: 10px; color: #64748b;">${countOf(t.count, 'picker')}</td>
         </tr>`;
     }).join('');
 }
 
 export function buildTeamSection(teamRowsHtml: string, teamCount: number): string {
     return `<div style="margin: 10px 30px 0;">
-    <div class="section-title">🏆 Team Rankings <span style="font-weight: 400; color: #94a3b8; font-size: 9px; margin-left: 4px;">${teamCount} teams</span></div>
+    <div class="section-title">🏆 Team Rankings <span style="font-weight: 400; color: #94a3b8; font-size: 9px; margin-left: 4px;">${countOf(teamCount, 'team')}</span></div>
     <table style="border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden;">
         <thead><tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
             <th style="padding: 4px 8px; font-size: 8px; text-transform: uppercase; color: #94a3b8; width: 30px;"></th>
@@ -156,7 +157,7 @@ export function buildPickerSection(pickerRows: string, pickerCount: number, belo
     const thStyle = 'padding: 5px 6px; font-size: 8px; text-transform: uppercase; color: #94a3b8;';
     return `<div style="margin: 10px 30px;">
     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-        <div class="section-title" style="border: none; padding-bottom: 0; margin-bottom: 0;">📋 Picker Performance Detail <span style="font-weight: 400; color: #94a3b8; font-size: 9px; margin-left: 4px;">${pickerCount} pickers</span></div>
+        <div class="section-title" style="border: none; padding-bottom: 0; margin-bottom: 0;">📋 Picker Performance Detail <span style="font-weight: 400; color: #94a3b8; font-size: 9px; margin-left: 4px;">${countOf(pickerCount, 'picker')}</span></div>
         <div style="display: flex; gap: 8px; font-size: 9px;">
             <span style="color: #dc2626; font-weight: 700;">Needed top-up: ${belowMinCount}</span>
             <span style="color: #6366f1; font-weight: 700;">Top-Up: $${totalTopUp.toFixed(2)}</span>
@@ -184,7 +185,7 @@ export function buildPickerSection(pickerRows: string, pickerCount: number, belo
         <tbody>${pickerRows || '<tr><td colspan="16" style="padding: 20px; text-align: center; color: #94a3b8;">No picker data</td></tr>'}</tbody>
         <tfoot><tr style="background: #0f172a; color: white; font-weight: 700;">
             <td style="width: 3px; background: #6366f1;"></td>
-            <td colspan="4" style="padding: 6px 8px; font-size: 10px;">TOTALS — ${pickerCount} pickers</td>
+            <td colspan="4" style="padding: 6px 8px; font-size: 10px;">TOTALS — ${countOf(pickerCount, 'picker')}</td>
             <td style="padding: 6px; text-align: center; font-size: 10px;">${totalDays > 0 ? `${totalDays}d` : '—'}</td>
             <td style="padding: 6px; text-align: right; font-size: 10px; font-weight: 800;">${totalBuckets}</td>
             <td style="padding: 6px; text-align: right; font-size: 10px;">${avgBinsPerDay}</td>
@@ -241,10 +242,10 @@ export function buildTeamBreakdown(teamRankings: TeamRanking[], sortedPickers: P
                 <div style="display:flex;align-items:center;gap:8px;">
                     <span style="font-size:16px;">${ti === 0 ? '🥇' : ti === 1 ? '🥈' : ti === 2 ? '🥉' : '👤'}</span>
                     <span style="font-size:14px;font-weight:800;color:#1e293b;">${escapeHtml(team.name)}'s Team</span>
-                    <span style="font-size:10px;color:#94a3b8;">${teamPickers.length} pickers</span>
+                    <span style="font-size:10px;color:#94a3b8;">${countOf(teamPickers.length, 'picker')}</span>
                 </div>
                 <div style="display:flex;gap:8px;font-size:9px;">
-                    <span style="background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:4px;font-weight:700;">${tBins} buckets</span>
+                    <span style="background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:4px;font-weight:700;">${countOf(tBins, 'bucket')}</span>
                     <span style="background:${tAvgBpa >= avgBPA ? '#dcfce7' : '#fef2f2'};color:${tAvgBpa >= avgBPA ? '#059669' : '#dc2626'};padding:2px 8px;border-radius:4px;font-weight:700;">${tAvgBpa.toFixed(1)} buckets/hr</span>
                     <span style="font-weight:800;color:#1e293b;">$${tErn.toFixed(0)}</span>
                     ${tTopUp > 0 ? `<span style="color:#dc2626;font-weight:700;">Top-Up: $${tTopUp.toFixed(2)}</span>` : ''}
