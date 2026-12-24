@@ -27,7 +27,7 @@ describe('DaySettingsModal', () => {
 
     it('renders bucket rate input with default value', () => {
         render(<DaySettingsModal settings={defaultSettings} onClose={onClose} onSave={onSave} />);
-        const input = screen.getByLabelText('Bucket Rate in dollars') as HTMLInputElement;
+        const input = screen.getByLabelText('Price per bucket in dollars') as HTMLInputElement;
         expect(input.value).toBe('6.5');
     });
 
@@ -44,7 +44,7 @@ describe('DaySettingsModal', () => {
 
     it('calls onSave with updated values', () => {
         render(<DaySettingsModal settings={defaultSettings} onClose={onClose} onSave={onSave} />);
-        fireEvent.change(screen.getByLabelText('Bucket Rate in dollars'), { target: { value: '7.00' } });
+        fireEvent.change(screen.getByLabelText('Price per bucket in dollars'), { target: { value: '7.00' } });
         fireEvent.click(screen.getByText('Save Settings'));
         expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ bucketRate: 7, targetTons: 40 }));
     });

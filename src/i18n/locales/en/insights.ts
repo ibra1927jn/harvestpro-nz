@@ -23,7 +23,7 @@ const insights: TranslationDict = {
     'insights.holiday.title': 'Public holiday premium',
     'insights.holiday.subtitle': 'Extra half on piece rate',
     'insights.min_wage.title': 'Minimum Wage Top-Up',
-    'insights.min_wage.subtitle': 'Legal compliance cost',
+    'insights.min_wage.subtitle': 'Added when the buckets do not reach the minimum',
     // 7-day trend
     'insights.trend.title': 'Cost Per Bucket: 7 Day Trend',
     'insights.trend.subtitle': 'Red dots = above break-even threshold',

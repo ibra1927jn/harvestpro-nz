@@ -87,9 +87,9 @@ describe.each(DAYS)('figures on screen: $name', ({ now, holiday }) => {
       const team = p.teamLeaderId ? 'Leader ' + p.teamLeaderId.slice(2) : 'Unassigned';
       teams.set(team, (teams.get(team) ?? 0) + p.topUp);
     }
-    const list = screen.getByText('Bleed by Team').parentElement as HTMLElement;
+    const list = screen.getByText('Top-up by team').parentElement as HTMLElement;
     for (const [team, cents] of teams) {
-      expect(within(list).getByText(team).nextSibling?.textContent).toBe('-$' + money(cents));
+      expect(within(list).getByText(team).nextSibling?.textContent).toBe('$' + money(cents));
     }
   });
 

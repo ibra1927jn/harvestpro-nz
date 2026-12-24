@@ -87,7 +87,7 @@ describe('CalendarTab (Agenda)', () => {
         // Lo viejo ya no está
         expect(screen.queryByText("Today's Schedule")).toBeNull();
         expect(screen.queryByText('17:00')).toBeNull();
-        expect(screen.getByTestId('breaks-reminder').textContent).toMatch(/10-min rest every 2 h.*30-min meal break at 4 h/);
+        expect(screen.getByTestId('breaks-reminder').textContent).toMatch(/10-min rest every 2 h.*30-min meal break \(unpaid\) after 4 h of work/);
     });
 
     it('navigates months and jumps back to today', async () => {

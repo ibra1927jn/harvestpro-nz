@@ -101,6 +101,28 @@ describe('SyncStatusMonitor', () => {
         expect(screen.getByText(/^Change — the server did not accept it/)).toBeInTheDocument();
     });
 
+    it('many failed attempts: says the work is still on the phone, on screen and to a screen reader', async () => {
+        mocks.getMaxRetryCount.mockResolvedValue(12);
+        mocks.getPendingCount.mockResolvedValue(3);
+        resetAnnouncerForTests();
+        const heard: string[] = [];
+        const off = subscribeAnnouncer(m => heard.push(m));
+        render(<SyncStatusMonitor />);
+        expect(await screen.findByText('3 changes not sent yet: they stay on this phone')).toBeInTheDocument();
+        await waitFor(() => expect(heard).toContain('3 changes not sent yet: they stay on this phone'));
+        off();
+        mocks.getMaxRetryCount.mockResolvedValue(0);
+    });
+
+    // «Sync Stale» sale cuando no hay nada por enviar: sonaba a avería
+    it('nothing sent for a while: says that nothing is waiting', async () => {
+        mocks.getLastSyncTime.mockResolvedValue(Date.now() - 45 * 60_000);
+        render(<SyncStatusMonitor />);
+        expect(await screen.findByText('No changes waiting')).toBeInTheDocument();
+        expect(screen.getByText('Last synced 45m ago')).toBeInTheDocument();
+        mocks.getLastSyncTime.mockResolvedValue(null);
+    });
+
     it('a roll call queued before the day was closed and sent after says so clearly', async () => {
         mocks.getDeadLetters.mockResolvedValue([
             { id: 'q3', type: 'ATTENDANCE', failureReason: 'DAY_CLOSED: this day is closed. Only an admin can change its timesheets.', movedAt: Date.parse('2026-10-13T01:00:00Z') },

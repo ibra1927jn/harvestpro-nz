@@ -1,12 +1,8 @@
 /**
  * components/views/manager/WageShieldPanel.tsx
- * Wage Bleeding Dashboard — Phase 6
- *
- * Upgraded from compliance-only view to a $$$ focused panel:
- * - Total bleed KPI (how much money being lost today to min-wage top-ups)
- * - Team bleed breakdown (which TL's team costs the most)
- * - 7-day bleed trend sparkline
- * - Critical pickers list (clickable → drawer)
+ * Complemento hasta el salario mínimo: lo que hay que añadir hoy a la paga de quien no
+ * llega con sus cubetas (total, por equipo, últimos 7 días y personas). Es dinero que se
+ * suma a la paga, no una pérdida: las cantidades van sin signo menos.
  */
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from '@/i18n';
@@ -207,7 +203,7 @@ const WageShieldPanel: React.FC<WageShieldPanelProps> = ({
                                 <div key={idx}>
                                     <div className="flex justify-between text-sm font-semibold mb-1">
                                         <span className="text-slate-700">{team.team}</span>
-                                        <span className="text-rose-600 tabular-nums">-{formatNZD(team.deficit)}</span>
+                                        <span className="text-rose-600 tabular-nums">{formatNZD(team.deficit)}</span>
                                     </div>
                                     <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                                         <div
@@ -265,8 +261,8 @@ const WageShieldPanel: React.FC<WageShieldPanelProps> = ({
                                     </div>
                                     <div className="flex items-center gap-3 shrink-0">
                                         <div className="text-right">
-                                            <p className="text-sm font-bold text-rose-600 tabular-nums">-{formatNZD(result.deficit)}</p>
-                                            <p className="text-[10px] text-slate-400 font-bold uppercase">{result.pace} b/hr</p>
+                                            <p className="text-sm font-bold text-rose-600 tabular-nums">{formatNZD(result.deficit)}</p>
+                                            <p className="text-[10px] text-slate-400 font-bold uppercase">{result.pace} {t('dashboard.kpi.bins_per_hour')}</p>
                                         </div>
                                         <span aria-hidden="true" className="material-symbols-outlined text-slate-300 group-hover:text-rose-500 text-lg">
                                             chevron_right

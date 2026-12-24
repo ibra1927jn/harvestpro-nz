@@ -53,7 +53,7 @@ export function buildKpiStrip(totalBuckets: number, totalTons: number, totalHour
         <td class="kpi-cell"><div class="kpi-label">Cost / Bucket</div><div class="kpi-value" style="color: #be123c;">$${costPerBin.toFixed(2)}</div></td>
         <td class="kpi-cell"><div class="kpi-label">Avg Buckets/Hr</div><div class="kpi-value" style="color: #0d9488;">${avgBPA.toFixed(1)}</div></td>
         <td class="kpi-cell"><div class="kpi-label">Workforce</div><div class="kpi-value" style="color: #4338ca;">${pickerCount}</div></td>
-        <td class="kpi-cell" style="background: ${totalTopUp > 0 ? '#fef2f2' : '#f0fdf4'};"><div class="kpi-label" style="color: ${totalTopUp > 0 ? '#991b1b' : '#166534'};">Top-Up Bleed</div><div class="kpi-value" style="color: ${totalTopUp > 0 ? '#dc2626' : '#059669'};">$${totalTopUp.toFixed(0)}</div></td>
+        <td class="kpi-cell" style="background: ${totalTopUp > 0 ? '#fef2f2' : '#f0fdf4'};"><div class="kpi-label" style="color: ${totalTopUp > 0 ? '#991b1b' : '#166534'};">Top-Up</div><div class="kpi-value" style="color: ${totalTopUp > 0 ? '#dc2626' : '#059669'};">$${totalTopUp.toFixed(0)}</div></td>
     </tr></table>
 </div>`;
 }
@@ -67,7 +67,7 @@ export function buildInsightStrip(bestPicker: PickerBreakdown | undefined, total
     </div>
     <div style="flex: 1; background: ${totalTopUp > 0 ? '#fef2f2' : '#f0fdf4'}; border: 1px solid ${totalTopUp > 0 ? '#fecdd3' : '#bbf7d0'}; border-radius: 6px; padding: 6px 10px; display: flex; align-items: center; gap: 6px;">
         <span style="font-size: 14px;">${totalTopUp > 0 ? '💸' : '✅'}</span>
-        <span style="font-weight: 800; color: ${totalTopUp > 0 ? '#dc2626' : '#059669'};">Wage Bleeding: $${totalTopUp.toFixed(2)}</span>
+        <span style="font-weight: 800; color: ${totalTopUp > 0 ? '#dc2626' : '#059669'};">Minimum wage top-up: $${totalTopUp.toFixed(2)}</span>
         <span style="color: ${totalTopUp > 0 ? '#b91c1c' : '#16a34a'}; margin-left: auto;">${belowMinCount} needed a top-up</span>
     </div>
     <div style="flex: 1; background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 6px; padding: 6px 10px; display: flex; align-items: center; gap: 6px;">

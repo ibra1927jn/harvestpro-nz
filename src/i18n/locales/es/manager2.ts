@@ -4,7 +4,7 @@ const manager2: TranslationDict = {
     'close.title': 'Cerrar y bloquear el día',
     'close.warning': 'Una vez cerrado, los registros de esta fecha <b>no se pueden editar ni añadir</b>. <b>Solo un administrador puede reabrir</b> el día.',
     'close.day_summary': 'Resumen del día',
-    'close.wage_top_up': 'Complemento salarial',
+    'close.wage_top_up': 'Complemento hasta el mínimo',
     'close.total_cost': 'Coste total',
     'close.workers_one': '{n} trabajador',
     'close.workers_other': '{n} trabajadores',

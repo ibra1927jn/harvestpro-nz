@@ -135,7 +135,6 @@ export const CANONICAL_TRANSLATIONS: SmellEntry[] = [
  * nombres propios, símbolos) — excluidas del smell check.
  */
 export const EXEMPT_FROM_DIFF_CHECK = new Set<string>([
-    'common.per_hour',     // '/hr' es igual en ambos idiomas
     'common.nzd',          // 'NZD' — código de moneda
     'common.hours_short',  // 'h' — abreviatura universal
     'common.bins',         // puede coincidir según traducción

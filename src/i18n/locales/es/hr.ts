@@ -168,7 +168,7 @@ const hr: TranslationDict = {
     'hr.agenda.cancelled': 'Ausencia cancelada',
     'hr.agenda.load_failed': 'No se pudo cargar la agenda',
     'hr.agenda.not_saved': 'No se pudo guardar la ausencia',
-    'hr.agenda.breaks_reminder': 'Descansos: {rest} min pagados cada {restEvery} h y comida de {meal} min a las {mealAt} h. No hay fin de turno: cada persona ficha su salida.',
+    'hr.agenda.breaks_reminder': 'Descansos: {rest} min pagados cada {restEvery} h, y comida de {meal} min (sin pagar) tras {mealAt} h de trabajo. No hay hora fija de fin: el turno acaba cuando se ficha la salida.',
     'hr.file.open': 'Abrir la ficha de {name}',
     'hr.file.contract': 'Contrato',
     'hr.file.from': 'Desde',

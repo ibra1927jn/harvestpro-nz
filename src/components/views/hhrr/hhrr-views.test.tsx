@@ -42,7 +42,7 @@ describe('CalendarTab', () => {
         render(<CalendarTab employees={[]} />);
         const reminder = screen.getByTestId('breaks-reminder').textContent ?? '';
         expect(reminder).toMatch(/10-min rest every 2 h/);
-        expect(reminder).toMatch(/30-min meal break at 4 h/);
+        expect(reminder).toMatch(/30-min meal break \(unpaid\) after 4 h of work/);
         expect(reminder).not.toMatch(/\d{2}:\d{2}/);
     });
 

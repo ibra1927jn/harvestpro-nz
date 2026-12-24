@@ -168,7 +168,7 @@ const hr: TranslationDict = {
     'hr.agenda.cancelled': 'Absence annulée',
     'hr.agenda.load_failed': 'Impossible de charger l’agenda',
     'hr.agenda.not_saved': 'Impossible d’enregistrer l’absence',
-    'hr.agenda.breaks_reminder': 'Pauses : {rest} min de repos payé toutes les {restEvery} h et une pause repas de {meal} min à {mealAt} h. Pas d’heure de fin de poste : chacun pointe lui-même son départ.',
+    'hr.agenda.breaks_reminder': 'Pauses : {rest} min de repos payé toutes les {restEvery} h, et une pause repas de {meal} min (non payée) après {mealAt} h de travail. Pas d’heure de fin fixe : le poste se termine quand le départ est pointé.',
     'hr.file.open': 'Ouvrir la fiche de {name}',
     'hr.file.contract': 'Contrat',
     'hr.file.from': 'Du',

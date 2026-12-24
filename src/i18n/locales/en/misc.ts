@@ -7,7 +7,7 @@ const misc: TranslationDict = {
     // Sync Errors
     'sync.all_clear': 'All Clear!',
     // PWA
-    'pwa.storage_warning': 'Non-persistent storage: install the app from your browser to protect offline data.',
+    'pwa.storage_warning': 'This device may delete work that has not been sent yet. Install the app from the browser menu.',
 };
 
 export default misc;

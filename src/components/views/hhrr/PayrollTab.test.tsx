@@ -40,12 +40,12 @@ describe('PayrollTab', () => {
         const totalLabels = screen.getAllByText('Total');
         expect(totalLabels.length).toBeGreaterThanOrEqual(1);
         expect(screen.getByText('Above Min')).toBeTruthy();
-        expect(screen.getAllByText('Wage Shield').length).toBeGreaterThanOrEqual(1);
+        expect(screen.getAllByText('With top-up').length).toBeGreaterThanOrEqual(1);
     });
 
     it('renders Above Min count (non-shield)', () => {
         render(<PayrollTab payroll={payroll} summary={summary} />);
-        // 2 employees without wage shield (Alice, Charlie)
+        // 2 employees without a top-up (Alice, Charlie)
         expect(screen.getByText('2')).toBeTruthy();
     });
 
@@ -75,10 +75,10 @@ describe('PayrollTab', () => {
         expect(screen.getByText('220 buckets')).toBeTruthy();
     });
 
-    it('shows Wage Shield badge for protected employees', () => {
+    it('marks who needed a top-up', () => {
         render(<PayrollTab payroll={payroll} summary={summary} />);
         // Bob has wage_shield_applied = true
-        const shieldBadges = screen.getAllByText('Wage Shield');
+        const shieldBadges = screen.getAllByText('With top-up');
         expect(shieldBadges.length).toBeGreaterThanOrEqual(2); // 1 in summary + 1 on entry
     });
 

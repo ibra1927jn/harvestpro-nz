@@ -612,7 +612,7 @@ describe('TimesheetEditor', () => {
             expect((selectOf('Alice Smith') as HTMLInputElement).checked).toBe(false);
         });
 
-        it('disables the batch button offline and explains that batches are not queued', async () => {
+        it('disables the batch button offline and says that these corrections are not kept on the phone', async () => {
             network.isOnline = false;
             render(<TimesheetEditor orchardId="o1" />);
             await waitFor(() => screen.getByText('Alice Smith'));
@@ -621,7 +621,7 @@ describe('TimesheetEditor', () => {
             fireEvent.change(within(panel).getByLabelText('Check-In'), { target: { value: '07:30' } });
             fireEvent.change(screen.getByPlaceholderText('Reason for all corrections *'), { target: { value: 'Late clock-in fixed' } });
             expect(screen.getByRole('button', { name: 'Apply to 1' })).toHaveProperty('disabled', true);
-            expect(within(panel).getByRole('status').textContent).toContain('not queued');
+            expect(within(panel).getByRole('status').textContent).toContain('not kept on the phone');
             expect(mockCorrectAttendanceBatch).not.toHaveBeenCalled();
         });
 

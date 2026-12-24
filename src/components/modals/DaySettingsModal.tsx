@@ -80,7 +80,7 @@ const DaySettingsModal: React.FC<DaySettingsModalProps> = ({ settings, onClose, 
                             <p className="text-xs text-text-muted">{t('dayset.min_wage')}</p>
                         </div>
                         <div>
-                            <p className="text-lg font-bold text-text-main">{(minWage / parseFloat(bucketRate || '6.50')).toFixed(1)} {t('dayset.bkt_per_hr')}</p>
+                            <p className="text-lg font-bold text-text-main">{(minWage / parseFloat(bucketRate || '6.50')).toFixed(1)} {t('dashboard.kpi.bins_per_hour')}</p>
                             <p className="text-xs text-text-muted">{t('dayset.min_rate')}</p>
                         </div>
                     </div>

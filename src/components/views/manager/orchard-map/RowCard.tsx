@@ -118,7 +118,7 @@ const RowCard: React.FC<RowCardProps> = ({ rd, index, rowAssignments, onRowClick
             </div>
             {/* Bins per hour rate */}
             <div className={`text-[10px] tabular-nums mt-0.5 ${rd.progress > 0.5 ? 'text-white/60' : 'text-text-muted'}`}>
-                {rd.binsPerHour !== null ? `${rd.binsPerHour}/hr` : '—'}
+                {rd.binsPerHour !== null ? `${rd.binsPerHour}${t('common.per_hour')}` : '—'}
             </div>
 
             {/* Progress bar */}

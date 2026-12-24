@@ -1,5 +1,5 @@
 /**
- * WageShieldPanel.test.tsx — Tests for wage bleeding dashboard
+ * WageShieldPanel.test.tsx — complemento hasta el salario mínimo, en el panel del encargado
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -41,9 +41,9 @@ describe('WageShieldPanel', () => {
         getDailyBleed.mockResolvedValue([]);
     });
 
-    it('nobody working: neither "100%" nor "all safe"', () => {
+    it('nobody working: neither "100%" nor "everyone reaches the minimum"', () => {
         const { container } = render(<WageShieldPanel crew={[]} teamLeaders={[]} settings={defaultSettings} />);
-        expect(container.textContent).not.toMatch(/%|All Safe|above minimum|ompliance/);
+        expect(container.textContent).not.toMatch(/%|Everyone reaches|above minimum|ompliance/);
         expect(screen.getByText('No data yet')).toBeTruthy();
     });
 
@@ -75,8 +75,18 @@ describe('WageShieldPanel', () => {
             const ana = { ...makePicker('p1', 'Ana'), check_in: new Date(nowMs - 8 * 3_600_000).toISOString(), check_out: new Date(nowMs).toISOString() } as Picker;
             storeState.contractRates = new Map([['p1', [{ hourly_rate: 30, start_date: '2026-01-01', end_date: null, status: 'active' }]]]);
             render(<WageShieldPanel crew={[ana]} teamLeaders={[]} settings={defaultSettings} />);
-            expect(screen.getByText('$240.00')).toBeTruthy(); // 8 h × 30; con el mínimo salían 191.60
+            expect(screen.getAllByText('$240.00')).toHaveLength(3); // total, equipo y persona: 8 h × 30; con el mínimo salían 191.60
             expect(screen.getByText('0% reach the minimum')).toBeTruthy();
+        });
+
+        // Es dinero que se añade a la paga: el panel lo daba por perdido
+        it('the top-up is shown as money to add: no minus sign, no "lost" or "bleeding"', () => {
+            const nowMs = Date.parse(ORDINARY_WORKDAY);
+            const ana = { ...makePicker('p1', 'Ana'), check_in: new Date(nowMs - 8 * 3_600_000).toISOString(), check_out: new Date(nowMs).toISOString() } as Picker;
+            const { container } = render(<WageShieldPanel crew={[ana]} teamLeaders={[]} settings={defaultSettings} />);
+            expect(screen.getAllByText('$191.60')).toHaveLength(3); // total, equipo y persona
+            expect(container.textContent).not.toMatch(/-\$|lost|bleed|critical/i);
+            expect(screen.getByText('With a top-up today')).toBeTruthy();
         });
 
         it('someone below the minimum can be opened with the keyboard', () => {
@@ -90,7 +100,7 @@ describe('WageShieldPanel', () => {
         });
     });
 
-    it('renders Wage Shield heading', () => {
+    it('renders its heading', () => {
         render(
             <WageShieldPanel
                 crew={[]}
@@ -98,7 +108,7 @@ describe('WageShieldPanel', () => {
                 settings={defaultSettings}
             />
         );
-        expect(screen.getByText(/Wage Bleeding/i)).toBeTruthy();
+        expect(screen.getByText('Minimum wage top-up')).toBeTruthy();
     });
 
     it('renders with crew data', () => {
@@ -114,7 +124,7 @@ describe('WageShieldPanel', () => {
             />
         );
         // Should render without crashing
-        expect(screen.getByText(/Wage Bleeding/i)).toBeTruthy();
+        expect(screen.getByText('Minimum wage top-up')).toBeTruthy();
     });
 
     it('renders at-risk pickers', () => {
@@ -129,7 +139,7 @@ describe('WageShieldPanel', () => {
                 settings={defaultSettings}
             />
         );
-        expect(screen.getByText(/Wage Bleeding/i)).toBeTruthy();
+        expect(screen.getByText('Minimum wage top-up')).toBeTruthy();
     });
 
     it('handles empty crew', () => {
@@ -140,7 +150,7 @@ describe('WageShieldPanel', () => {
                 settings={defaultSettings}
             />
         );
-        expect(screen.getByText(/Wage Bleeding/i)).toBeTruthy();
+        expect(screen.getByText('Minimum wage top-up')).toBeTruthy();
     });
 
     // Antes todas las cubetas iban al precio general: señalaba a gente que gana de
@@ -170,7 +180,7 @@ describe('WageShieldPanel', () => {
 
         it('shows who really is below when the variety pays less (28 × $5 for 8 h)', () => {
             renderWith(9, 5);
-            expect(screen.getByText('$51.60')).toBeTruthy();
+            expect(screen.getAllByText('$51.60')).toHaveLength(3);
             expect(screen.getByText('Ana')).toBeTruthy();
         });
 

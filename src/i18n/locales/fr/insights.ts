@@ -21,9 +21,9 @@ const insights: TranslationDict = {
     'insights.piece_rate.title': 'Gains au tarif à la pièce',
     'insights.piece_rate.subtitle': 'Rémunération au rendement',
     'insights.holiday.title': 'Majoration jour férié',
-    'insights.holiday.subtitle': 'Demi-tarif en plus à la pièce',
+    'insights.holiday.subtitle': 'Moitié en plus sur les gains à la pièce',
     'insights.min_wage.title': 'Complément au salaire minimum',
-    'insights.min_wage.subtitle': 'Coût de la conformité légale',
+    'insights.min_wage.subtitle': 'Ajouté quand les seaux n’atteignent pas le minimum',
     // 7-day trend
     'insights.trend.title': 'Coût par seau : tendance sur 7 jours',
     'insights.trend.subtitle': 'Points rouges = au-dessus du seuil de rentabilité',

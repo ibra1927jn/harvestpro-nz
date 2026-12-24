@@ -4,7 +4,7 @@ const manager2: TranslationDict = {
     'close.title': 'End & Lock Day',
     'close.warning': 'Once closed, records for this date <b>cannot be edited or added</b>. <b>Only an admin can reopen</b> the day.',
     'close.day_summary': 'Day Summary',
-    'close.wage_top_up': 'Wage Top-Up',
+    'close.wage_top_up': 'Minimum wage top-up',
     'close.total_cost': 'Total Cost',
     'close.workers_one': '{n} worker',
     'close.workers_other': '{n} workers',

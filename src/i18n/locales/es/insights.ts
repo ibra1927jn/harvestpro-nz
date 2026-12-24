@@ -16,14 +16,14 @@ const insights: TranslationDict = {
     'insights.kpi.min_wage_topup': 'COMPLEMENTO SALARIO MÍN.',
     // Cost breakdown
     'insights.cost_breakdown.title': 'Desglose de Costos',
-    'insights.cost_breakdown.subtitle': 'Tarifa por pieza vs complemento de salario mínimo',
+    'insights.cost_breakdown.subtitle': 'Pago por cubetas y complemento hasta el mínimo',
     'insights.cost_breakdown.empty': 'Esperando datos de escaneo',
-    'insights.piece_rate.title': 'Ganancias por Tarifa',
+    'insights.piece_rate.title': 'Pago por cubetas',
     'insights.piece_rate.subtitle': 'Pago basado en rendimiento',
     'insights.holiday.title': 'Plus de festivo',
-    'insights.holiday.subtitle': 'La mitad extra de las cubetas',
-    'insights.min_wage.title': 'Complemento Salario Mínimo',
-    'insights.min_wage.subtitle': 'Costo de cumplimiento legal',
+    'insights.holiday.subtitle': 'La mitad más sobre lo pagado por cubetas',
+    'insights.min_wage.title': 'Complemento hasta el mínimo',
+    'insights.min_wage.subtitle': 'Se suma cuando las cubetas no llegan al mínimo',
     // Trend
     'insights.trend.title': 'Costo por Cubeta: Tendencia 7 Días',
     'insights.trend.subtitle': 'Puntos rojos = por encima del umbral de equilibrio',
@@ -64,7 +64,7 @@ const insights: TranslationDict = {
     // Sufijos y conteos
     'insights.weekly.pickers_suffix': 'recolectores',
     'insights.weekly.bins_suffix': 'cubetas',
-    'insights.weekly.bins_hr_suffix': 'cubetas/hr',
+    'insights.weekly.bins_hr_suffix': 'cubetas/h',
     'insights.weekly.pickers_count_one': '{n} recolector',
     'insights.weekly.pickers_count_other': '{n} recolectores',
     'insights.weekly.bins_count_one': '{n} cubeta',

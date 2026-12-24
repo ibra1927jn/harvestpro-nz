@@ -23,7 +23,7 @@ const settings: TranslationDict = {
     'settings.harvest.daily_target': 'Daily Target (tons)',
     'settings.harvest.shift_hours': 'SHIFT HOURS',
     'settings.harvest.shift_start': 'Shift Start',
-    'settings.harvest.min_warning': 'Minimum to meet ${wage}/hr at ${rate}/bucket = {floor} b/hr',
+    'settings.harvest.min_warning': 'Minimum to meet ${wage}/hr at ${rate}/bucket = {floor} bkt/hr',
     // Orchard Details
     'settings.orchard.title': 'Orchard Details',
     'settings.orchard.subtitle': 'Farm information',

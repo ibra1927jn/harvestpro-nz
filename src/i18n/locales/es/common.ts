@@ -19,7 +19,7 @@ const common: TranslationDict = {
     'common.sign_out': 'Cerrar Sesión',
     'common.broadcast': 'Transmitir',
     'common.active': 'Activo',
-    'common.per_hour': '/hr',
+    'common.per_hour': '/h',
     'common.nzd': 'NZD',
     'common.bins': 'cubetas',
     'common.hours_short': 'h',

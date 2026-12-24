@@ -7,7 +7,7 @@ const comms: TranslationDict = {
     'comms.tl_quality_title': 'Qualité de mon équipe aujourd’hui',
     'comms.tl_quality_count_one': '{n} contrôle · {bad} avec alerte',
     'comms.tl_quality_count_other': '{n} contrôles · {bad} avec alerte',
-    'comms.tl_quality_empty': 'Aucun contrôle qualité de ton équipe aujourd’hui',
+    'comms.tl_quality_empty': 'Aucun contrôle qualité de votre équipe aujourd’hui',
     'comms.worst_bad': 'Mauvais : {criterion}',
     'comms.worst_warn': 'Moyen : {criterion}',
     'comms.worst_none': 'Tous les critères sont bons',
