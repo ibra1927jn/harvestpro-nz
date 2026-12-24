@@ -111,13 +111,14 @@ describe('SyncStatusMonitor', () => {
         expect(screen.getByText(/the day was already closed when it was sent/)).toBeInTheDocument();
     });
 
-    it('a person who could not be added: says that what was recorded for them must be entered by hand', async () => {
+    // No existe pantalla para «apuntar a mano las cubetas»: la hoja de horas y nómina sí
+    it('a person who could not be added: says where to put their shift and who takes their buckets', async () => {
         mocks.getDeadLetters.mockResolvedValue([
             { id: 'p1', type: 'PICKER', failureReason: 'BADGE_TAKEN: ID P001 is already used by another person (TEST was not added)', movedAt: 1, personName: 'TEST New' },
         ]);
         render(<SyncStatusMonitor />);
         fireEvent.click(await screen.findByRole('button', { name: /could not be sent/ }));
-        expect(screen.getByRole('listitem')).toHaveTextContent(/by hand the hours and buckets/);
+        expect(screen.getByRole('listitem')).toHaveTextContent(/add their shift in Timesheet and give the manager the day and how many buckets, for payroll/);
     });
 
     describe('try again (nothing else on screen could send them again)', () => {

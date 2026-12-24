@@ -2,7 +2,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { I18nProvider, loadLocale, setCurrentLocale, translate } from '@/i18n';
+import { I18nProvider, loadLocale, setCurrentLocale, translate, type Locale } from '@/i18n';
 import { serverErrorText } from './serverErrorText';
 import { syncFailureReason } from '@/components/common/syncTypeLabel';
 import { logger } from '@/utils/logger';
@@ -86,6 +86,16 @@ describe('server errors in the language of the person', () => {
         expect(en('Conflict: record modified by another user (expected v1, got v2)')).not.toMatch(/shift/);
     });
 
+    // Mandaban al encargado (con el día cerrado también se le rechaza) y a apuntar cubetas «a mano»: ninguna pantalla lo hace
+    it.each<Locale>(['en', 'es', 'fr'])('sends to somebody who can do it, in %s', locale => {
+        const say = (code: string) => serverErrorText((k, p) => translate(k, p, locale), code);
+        expect(say('DAY_CLOSED: this day is closed.')).toMatch(/admin/);
+        expect(say('DAY_CLOSED: this day is closed.')).not.toMatch(/manager|encargado|responsable|timesheet|hoja de horas|feuille/i);
+        for (const code of ['PAY_WEEK_CLOSED: closed', 'BADGE_TAKEN: ID P1 is taken', 'OTHER_ORCHARD']) {
+            expect(say(code)).not.toMatch(/by hand|a mano|à la main/);
+        }
+    });
+
     it('the list of failed changes also knows the roll call errors', () => {
         expect(syncFailureReason(fr, 'Picker belongs to another team')).toBe(fr('sync.reason.other_team'));
         expect(syncFailureReason(fr, 'something new')).toBe(fr('sync.reason.unknown'));
@@ -97,7 +107,7 @@ describe('server errors in the language of the person', () => {
         const press = (label: string) => fireEvent.click(screen.getAllByRole('button').find(b => (b.getAttribute('aria-label') ?? b.textContent ?? '').includes(label))!);
         failure.error = new Error(SERVER[0]);
         press(fr('tl.attendance.check_in'));
-        await waitFor(() => expect(document.body.textContent).toContain('Demandez au responsable'));
+        await waitFor(() => expect(document.body.textContent).toContain('Demandez à un admin'));
         expect(document.body.textContent).not.toMatch(/DAY_CLOSED|this day is closed/);
         failure.error = new Error('Picker belongs to another team');
         press(fr('tl.attendance.check_out'));
