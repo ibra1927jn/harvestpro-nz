@@ -25,6 +25,8 @@
 # Restaurar / comprobar: scripts/restore-local.sh  ·  Guía: docs/backups-local.md
 # =============================================================================
 set -euo pipefail
+# La copia lleva nóminas, teléfonos y contraseñas cifradas: solo para quien la hace
+umask 077
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKUP_DIR="${BACKUP_DIR:-$ROOT/backups}"
@@ -82,7 +84,6 @@ for pair in '.env.local:env.local' '.env:env' 'supabase/functions/.env:functions
   src="${pair%%:*}"; dst="${pair##*:}"
   if [ -f "$ROOT/$src" ]; then cp "$ROOT/$src" "$PARTIAL/secrets/$dst"; fi
 done
-chmod -R go-rwx "$PARTIAL/secrets" 2>/dev/null || true
 
 # Archivos de Storage (los documentos están en el volumen del contenedor, no en la base)
 if docker inspect "$STORAGE" >/dev/null 2>&1; then
@@ -91,6 +92,10 @@ if docker inspect "$STORAGE" >/dev/null 2>&1; then
 else
   log "No Storage container $STORAGE: skipping files"
 fi
+
+# docker cp trae los archivos con los permisos del contenedor (database.dump llegaba
+# como 666: cualquier usuario del equipo podía leerla y cambiarla)
+chmod -R go-rwx "$PARTIAL" || log "WARNING: could not restrict the permissions of $PARTIAL (other users of this computer may read it)"
 
 {
   echo "created_at=$(date -Iseconds)"

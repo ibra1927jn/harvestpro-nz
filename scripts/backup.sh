@@ -25,6 +25,8 @@
 # =============================================================================
 
 set -euo pipefail
+# La copia lleva nóminas, teléfonos y contraseñas cifradas: solo para quien la hace
+umask 077
 
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
