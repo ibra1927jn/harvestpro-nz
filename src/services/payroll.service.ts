@@ -12,8 +12,8 @@ import { supabase } from '@/services/supabase';
 import { todayNZST, nzMidnight, nzEndOfDay } from '@/utils/nzst';
 import { PayrollResultSchema, validateResponse } from '@/schemas/api.schemas';
 import { analytics } from '@/config/analytics';
-import { payForRange, companyMinWageOn, contractRateOn, correctionCovers, payWeekOf, pieceRateOn, nzDateOf, isNZPublicHoliday, type ContractRate, type MinWageSetting, type PayDay } from '@/services/harvestMetrics/pay';
-import type { DailyTimesheetRecord, PayrollResult, TimesheetEntry } from './payroll/payroll.types';
+import { payForRange, companyMinWageOn, contractRateOn, correctionCovers, payWeekOf, pieceRateOn, nzDateOf, isNZPublicHoliday, shiftReviewIssue, type ContractRate, type MinWageSetting, type PayDay } from '@/services/harvestMetrics/pay';
+import type { DailyTimesheetRecord, PayrollResult, TimesheetEntry, WeekTimesheet } from './payroll/payroll.types';
 import {
   assignBucketsToSegments,
   buildDailyRecord,
@@ -29,7 +29,7 @@ import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 
 // Tipos en payroll/payroll.types.ts; se re-exportan para no cambiar los imports
-export type { PickerBreakdown, PayrollResult, TimesheetEntry, DailyTimesheetRecord } from './payroll/payroll.types';
+export type { PickerBreakdown, PayrollResult, TimesheetEntry, WeekTimesheet, MissingShift, DailyTimesheetRecord } from './payroll/payroll.types';
 
 /**
  * Día completo de cada persona (todos sus tramos y cubetas de cualquier huerto)
@@ -222,6 +222,20 @@ export const payrollService = {
   async fetchTimesheets(orchardId: string, date?: string): Promise<TimesheetEntry[]> {
     const targetDate = date || todayNZST();
     return timesheetsOf(orchardId, targetDate, () => serverDaysOf(this.calculatePayroll(orchardId, targetDate, targetDate), targetDate));
+  },
+
+  /**
+   * Hojas de horas de una semana de pago, de un huerto o de toda la empresa, con lo
+   * que impide cerrarla (misma regla que el cierre). Las horas son las del propio
+   * tramo: withPayrollHours pone las de la nómina. Lanza si no se pueden leer: vacío
+   * se enseñaba como «todas aprobadas».
+   */
+  async fetchWeekTimesheets(week: { start: string; end: string }, orchardId?: string): Promise<WeekTimesheet[]> {
+    // Una ausencia (sin entrada) no tiene horas que aprobar
+    const rows = (await payrollRepository.fetchWeekAttendance(week, orchardId)).filter(r => r.check_in);
+    const names = await payrollRepository.fetchPickerNames([...new Set(rows.map(r => r.picker_id))]);
+    const today = todayNZST();
+    return rows.map(r => ({ ...buildTimesheetEntry(r, names[r.picker_id], undefined, today), review_issue: shiftReviewIssue(r) }));
   },
 
   /**

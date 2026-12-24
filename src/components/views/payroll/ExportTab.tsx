@@ -10,7 +10,7 @@ import { logExportToHistory } from './ExportHistoryTab';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { loadOrchardNames } from '@/repositories/pay-rates.repository';
 import { payrollRepository } from '@/repositories/payroll.repository';
-import { namePreview } from './payrollTabsLogic';
+import { correctionTabs, namePreview } from './payrollTabsLogic';
 import { useTranslation } from '@/i18n';
 import { formatNZD, formatNZDate } from '@/utils/nzFormat';
 import { CouldNotLoad } from '@/components/common/LoadState';
@@ -131,7 +131,7 @@ export const ExportTab: React.FC<{
                         {t(toReview.length === 1 ? 'pay.exp.estimated_one' : 'pay.exp.estimated_other', { n: toReview.length })}
                     </p>
                     <p className="text-[12px] text-amber-800 mt-1">
-                        {t('pay.exp.estimated_body', { names: namePreview(toReview.map(p => p.name)) })}
+                        {t('pay.exp.estimated_body', { ...correctionTabs(t), names: namePreview(toReview.map(p => p.name)) })}
                     </p>
                 </div>
             )}

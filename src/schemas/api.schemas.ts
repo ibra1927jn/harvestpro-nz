@@ -72,6 +72,8 @@ export const PickerBreakdownSchema = z.object({
         belowMinimum: z.boolean(),
         estimated: z.boolean(),
         isPublicHoliday: z.boolean(),
+        // Cubetas y ningún turno en ningún huerto: hay que añadirlo
+        noShift: z.literal(true).optional(),
         // Cubetas de bastante después de la salida: revisar las horas
         lateBuckets: z.literal(true).optional(),
     })).optional(),

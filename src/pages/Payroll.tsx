@@ -16,6 +16,7 @@ import { usePayroll } from '@/hooks/usePayroll';
 import { SummaryCard, PayrollDashboard, TimesheetsTab, WageCalculatorTab, ExportTab } from '@/components/views/payroll/PayrollTabs';
 import ExportHistoryTab from '@/components/views/payroll/ExportHistoryTab';
 import { PayWeekCloseBar } from '@/components/views/payroll/PayWeekCloseBar';
+import { correctionTabs } from '@/components/views/payroll/payrollTabsLogic';
 import { LateBucketsNotice, MissingRulesNotice, WeekendHolidayNotice } from '@/components/views/payroll/WeekendHolidayNotice';
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
@@ -111,7 +112,7 @@ const Payroll: React.FC = () => {
             />}
 
             <div className="mb-4">
-                <UnclosedShiftsAlert hint={t('pay.unclosed_hint')} />
+                <UnclosedShiftsAlert hint={t('pay.unclosed_hint', correctionTabs(t))} />
             </div>
 
             {pay.error && (
@@ -162,7 +163,7 @@ const Payroll: React.FC = () => {
 
             <div key={activeTab} className="animate-fade-in">
                 {activeTab === 'dashboard' && <ComponentErrorBoundary componentName="Payroll Dashboard">{unread ? notRead : <PayrollDashboard pickers={pay.pickers} settings={pay.settings} />}</ComponentErrorBoundary>}
-                {activeTab === 'timesheets' && <ComponentErrorBoundary componentName="Timesheets"><TimesheetsTab orchardId={pay.orchardId} /></ComponentErrorBoundary>}
+                {activeTab === 'timesheets' && <ComponentErrorBoundary componentName="Timesheets"><TimesheetsTab week={pay.week} orchardId={pay.orchardId} orchardOnly={pay.orchardOnly} payroll={pay} /></ComponentErrorBoundary>}
                 {activeTab === 'wages' && <ComponentErrorBoundary componentName="Wage Calculator">{unread ? notRead : <WageCalculatorTab settings={pay.settings} />}</ComponentErrorBoundary>}
                 {/* El fichero es lo que se paga: con cifras sin refrescar no sale */}
                 {activeTab === 'export' && pay.canExport && <ComponentErrorBoundary componentName="Export">{unread ? notRead : pay.status === 'stale' ? <CouldNotLoad onRetry={pay.reload} title={t('pay.err.calc')} /> : <ExportTab pickers={pay.pickers} week={pay.week} isLoading={pay.isLoading} closedAt={pay.closedInfo?.closed_at ?? null} />}</ComponentErrorBoundary>}

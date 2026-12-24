@@ -5,7 +5,7 @@
  * cubetas a tramos y fila de la hoja diaria con pago. La usa payroll.service.
  */
 import { shiftHours, shiftNeedsReview, correctionCovers, dayPay, PAY_RULES, minWageFloorOn, round2, type PayDay } from '@/services/harvestMetrics/pay';
-import type { DailyTimesheetRecord, TimesheetEntry } from './payroll.types';
+import type { DailyTimesheetRecord, MissingShift, PickerBreakdown, TimesheetEntry } from './payroll.types';
 
 /** Horas por encima de las cuales una hoja de horas pide revisión */
 const REVIEW_HOURS_THRESHOLD = PAY_RULES.maxUnreviewedShiftHours;
@@ -53,6 +53,40 @@ export function splitOrchardDayBySegment(
     out.set(shift.id, weight > 0 ? round2(day.hours * (seg.grossHours + seg.travelHours) / weight) : 0);
   }
   return out;
+}
+
+type PersonDays = Pick<PickerBreakdown, 'picker_id' | 'picker_name' | 'days'>;
+
+/**
+ * Las hojas de una semana con las horas de la nómina ya calculada: la parte de
+ * cada tramo en el día de su persona. Sin ese día (nómina sin leer, o el tramo
+ * es más nuevo que ella) se quedan las horas del propio tramo.
+ */
+export function withPayrollHours<T extends TimesheetEntry>(entries: T[], people: ReadonlyArray<PersonDays>): T[] {
+  const days = new Map<string, PayDay>(people.flatMap(p => (p.days ?? []).map(d => [`${p.picker_id}|${d.date}`, d] as const)));
+  const closed = new Map<string, T[]>();
+  for (const e of entries) {
+    if (!e.check_out) continue;
+    const key = `${e.picker_id}|${e.date}`;
+    closed.set(key, [...(closed.get(key) ?? []), e]);
+  }
+  const hours = new Map<string, number>();
+  for (const [key, shifts] of closed) {
+    splitOrchardDayBySegment(shifts, days.get(key))?.forEach((h, id) => hours.set(id, h));
+  }
+  return entries.map(e => ({ ...e, hours_worked: hours.get(e.id) ?? e.hours_worked }));
+}
+
+/** Días de la semana con cubetas y sin turno (el cálculo los marca `noShift`), por día y nombre */
+export function missingShiftsOf(people: ReadonlyArray<PersonDays>): MissingShift[] {
+  return people
+    .flatMap(p => (p.days ?? []).filter(d => d.noShift).map(d => ({
+      picker_id: p.picker_id,
+      picker_name: p.picker_name,
+      date: d.date,
+      orchard_id: d.byOrchard.find(o => o.buckets > 0)?.orchardId ?? null,
+    })))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.picker_name.localeCompare(b.picker_name));
 }
 
 export interface AttendanceForTimesheet {

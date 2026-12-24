@@ -130,6 +130,7 @@ const manager3: TranslationDict = {
     'msetup.err.no_orchard': 'Aún no hay huerto cargado. Vuelve a intentarlo en un momento.',
     'msetup.err.save': 'No se guardó: {error}',
     'staff.load_failed': 'No se pudo cargar el personal. Revisa la conexión y reinténtalo.',
+    'tse.add_missing': 'Añadir un turno que falta',
 };
 
 export default manager3;

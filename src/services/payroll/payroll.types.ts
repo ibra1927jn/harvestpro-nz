@@ -1,7 +1,7 @@
 /**
  * Tipos de nómina: resultado de calculate-payroll y hojas de horas.
  */
-import type { PayDay } from '@/services/harvestMetrics/pay';
+import type { PayDay, ShiftReviewIssue } from '@/services/harvestMetrics/pay';
 
 export interface PickerBreakdown {
   picker_id: string;
@@ -86,6 +86,20 @@ export interface TimesheetEntry {
    * y solo se pagan 14 h (PAY_RULES.maxUnreviewedShiftHours)
    */
   long_shift?: boolean;
+}
+
+/** Hoja de horas de la semana: por qué impide cerrarla (misma regla que el cierre); null si está lista */
+export interface WeekTimesheet extends TimesheetEntry {
+  review_issue: ShiftReviewIssue | null;
+}
+
+/** Día con cubetas y ningún turno: sus horas son estimadas y la semana no se cierra hasta añadirlo */
+export interface MissingShift {
+  picker_id: string;
+  picker_name: string;
+  date: string;
+  /** Huerto de las cubetas; null si no consta */
+  orchard_id: string | null;
 }
 
 /** Registro completo de timesheet diario con produccion y earnings */

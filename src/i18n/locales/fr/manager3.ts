@@ -130,6 +130,7 @@ const manager3: TranslationDict = {
     'msetup.err.no_orchard': 'Aucun verger n’est encore chargé. Réessayez dans un instant.',
     'msetup.err.save': 'Non enregistré : {error}',
     'staff.load_failed': 'Impossible de charger le personnel. Vérifiez la connexion et réessayez.',
+    'tse.add_missing': 'Ajouter un poste manquant',
 };
 
 export default manager3;

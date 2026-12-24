@@ -224,3 +224,26 @@ describe('computePayroll — mínimo por hora de la empresa por día', () => {
         expect(await perDay(24.5, null)).toEqual([196, 196, 196, 196]);
     });
 });
+
+// undo-1: quien tiene cubetas y ningún turno impide cerrar la semana y no salía en ninguna lista
+describe('computePayroll — días con cubetas y sin turno (noShift)', () => {
+    const range = { start_date: '2026-10-12', end_date: '2026-10-18' };
+    const buckets = [9, 10, 11].map(h => ({ picker_id: 'p1', orchard_id: 'o1', scanned_at: nz('2026-10-14', `${String(h).padStart(2, '0')}:00`) }));
+    const dayOf = async (attendance: object[], orchard_id?: string) => {
+        const r = await computePayroll(fakeSupabase(tables({ attendance, buckets })), { ...range, orchard_id });
+        return r.picker_breakdown[0].days[0];
+    };
+
+    it('sin ningún turno ese día: marcado, también en la vista del huerto', async () => {
+        expect(await dayOf([])).toMatchObject({ estimated: true, noShift: true, segments: [], hours: 2 });
+        expect(await dayOf([], 'o1')).toMatchObject({ estimated: true, noShift: true });
+    });
+
+    it('turno abierto en OTRO huerto: el manager de este no lo ve, pero no le falta turno', async () => {
+        const elsewhere = [{ picker_id: 'p1', orchard_id: 'o2', date: '2026-10-14', check_in: nz('2026-10-14', '08:00'), check_out: null }];
+        const here = await dayOf(elsewhere, 'o1');
+        expect(here.segments).toEqual([]);
+        expect(here.estimated).toBe(true);
+        expect(here.noShift).toBeUndefined();
+    });
+});

@@ -241,14 +241,26 @@ export interface ReviewableShift extends DbShift {
 }
 
 /**
+ * Por qué este tramo todavía no se puede pagar; null si se puede (o si no tiene
+ * entrada: una ausencia no tiene horas). Un problema por tramo, el más grave
+ * primero. Un tramo abierto no se puede aprobar: sale como 'needs_correction'
+ * si ya pasó del tope y si no como 'not_approved'.
+ */
+export function shiftReviewIssue(r: ReviewableShift, now: Date = new Date()): ShiftReviewIssue | null {
+    if (toMs(r.check_in) === null) return null;
+    if (shiftNeedsReview({ checkIn: r.check_in, checkOut: r.check_out, corrected: correctionCovers(r.corrected_at, r.check_out) }, now)) {
+        return 'needs_correction';
+    }
+    if (r.rejected_at) return 'rejected';
+    return r.verified_at ? null : 'not_approved';
+}
+
+/**
  * Tramos de un rango de días [start, end] (fechas NZ) que todavía no se pueden
  * pagar: ninguna hora se paga sin revisar (Fase 2). Un tramo se puede pagar
  * cuando está aprobado (verified_at), no rechazado y, si pasa del tope de horas,
  * corregido a mano. Corregir una hoja ya aprobada le quita la aprobación (BD,
- * 20261023012000), así que lo aprobado es siempre lo que se paga. Los fichajes
- * sin entrada (ausencias) no tienen horas: no cuentan. Un tramo abierto no se
- * puede aprobar: sale como 'needs_correction' si ya pasó del tope y si no como
- * 'not_approved'. Un problema por tramo, el más grave primero.
+ * 20261023012000), así que lo aprobado es siempre lo que se paga.
  */
 export function unreviewedShifts(
     rows: ReadonlyArray<ReviewableShift>,
@@ -258,15 +270,8 @@ export function unreviewedShifts(
     const out: Array<{ pickerId: string; date: string; issue: ShiftReviewIssue }> = [];
     for (const r of rows) {
         const date = r.date.slice(0, 10);
-        if (date < range.start || date > range.end || toMs(r.check_in) === null) continue;
-        let issue: ShiftReviewIssue | null = null;
-        if (shiftNeedsReview({ checkIn: r.check_in, checkOut: r.check_out, corrected: correctionCovers(r.corrected_at, r.check_out) }, now)) {
-            issue = 'needs_correction';
-        } else if (r.rejected_at) {
-            issue = 'rejected';
-        } else if (!r.verified_at) {
-            issue = 'not_approved';
-        }
+        if (date < range.start || date > range.end) continue;
+        const issue = shiftReviewIssue(r, now);
         if (issue) out.push({ pickerId: r.picker_id, date, issue });
     }
     return out.sort((a, b) => a.pickerId.localeCompare(b.pickerId) || a.date.localeCompare(b.date));
@@ -722,6 +727,11 @@ export interface PayDay {
      */
     needsReview?: true;
     /**
+     * Cubetas y ningún tramo en ningún huerto: alguien tiene que añadir el turno
+     * (solo aparece cuando es true)
+     */
+    noShift?: true;
+    /**
      * Hay cubetas de bastante después de la salida (más de una hora): se pagan
      * igual, pero conviene revisar las horas (solo aparece cuando es true)
      */
@@ -1089,6 +1099,7 @@ function payDayOf(date: string, rows: AttendanceRow[], dayScans: ScanForPay[], c
         estimated: h.estimated || hasStaleOpen,
         isPublicHoliday: holiday,
         ...(h.needsReview ? { needsReview: true as const } : {}),
+        ...(h.segments.length === 0 && dayScans.length > 0 ? { noShift: true as const } : {}),
         ...(hasLateBuckets(rows, dayScans) ? { lateBuckets: true as const } : {}),
     };
 }

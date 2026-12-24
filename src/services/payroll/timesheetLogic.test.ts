@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PAY_RULES, type PaySegment } from '@/services/harvestMetrics/pay';
+import { PAY_RULES, payForRange, type PaySegment } from '@/services/harvestMetrics/pay';
 import type { TimesheetEntry } from './payroll.types';
 import {
   assignBucketsToSegments,
@@ -7,8 +7,10 @@ import {
   buildTimesheetEntry,
   dayTopUpFor,
   groupSegmentsByPicker,
+  missingShiftsOf,
   splitDayHoursBySegment,
   splitOrchardDayBySegment,
+  withPayrollHours,
   type AttendanceForTimesheet,
   type DayBucket,
 } from './timesheetLogic';
@@ -34,6 +36,41 @@ describe('splitOrchardDayBySegment', () => {
   it('null without a server day or when a closed shift is not in it', () => {
     expect(splitOrchardDayBySegment([{ id: 'a', check_in: '2026-10-12T07:00:00Z' }], undefined)).toBeNull();
     expect(splitOrchardDayBySegment([{ id: 'a', check_in: '2026-10-12T08:00:00Z' }], { hours: 2, segments: [s('2026-10-12T07:00:00Z', 2)] })).toBeNull();
+  });
+});
+
+describe('week timesheets with the payroll already calculated', () => {
+  const at = (hhmm: string) => new Date(`2026-10-13T${hhmm}:00+13:00`).toISOString();
+  const [ana, ben] = ['p1', 'p2'].map(id => payForRange({
+    // Ana: 07-11 en A y 12-15 en B (una hora de trayecto, pagada). Ben: cubetas y ningún turno
+    attendance: id === 'p1' ? [
+      { pickerId: id, date: '2026-10-13', orchardId: 'A', checkIn: at('07:00'), checkOut: at('11:00') },
+      { pickerId: id, date: '2026-10-13', orchardId: 'B', checkIn: at('12:00'), checkOut: at('15:00') },
+    ] : [],
+    buckets: id === 'p2' ? ['09:00', '10:00'].map(h => ({ pickerId: id, orchardId: 'B', scannedAt: at(h) })) : [],
+    pieceRate: 6.5, minWage: 23.95,
+  })[0]);
+  const people = [
+    { picker_id: 'p1', picker_name: 'Ana', days: ana.dayDetails },
+    { picker_id: 'p2', picker_name: 'Ben', days: ben.dayDetails },
+  ];
+  const sheet = (id: string, from: string, to: string | null): TimesheetEntry => buildTimesheetEntry(
+    { id, picker_id: 'p1', date: '2026-10-13', check_in: at(from), check_out: to && at(to), verified_by: null, orchard_id: 'A' }, 'Ana', undefined, '2026-10-14');
+
+  it('each shift gets its share of the paid hours of the day, travel included', () => {
+    const out = withPayrollHours([sheet('b', '12:00', '15:00'), sheet('a', '07:00', '11:00')], people);
+    expect(out.map(e => [e.id, e.hours_worked])).toEqual([['b', 3.5], ['a', 4.5]]);
+  });
+
+  it('without that day in the payroll, or an open shift: its own hours', () => {
+    expect(withPayrollHours([sheet('a', '07:00', '11:00')], [])[0].hours_worked).toBe(4);
+    // Más nuevo que la nómina leída: no se reparte a medias
+    expect(withPayrollHours([sheet('c', '08:00', '11:00')], people)[0].hours_worked).toBe(3);
+    expect(withPayrollHours([sheet('d', '07:00', null)], people)[0].hours_worked).toBe(0);
+  });
+
+  it('lists who has buckets and no shift, with the day and the orchard of the buckets', () => {
+    expect(missingShiftsOf(people)).toEqual([{ picker_id: 'p2', picker_name: 'Ben', date: '2026-10-13', orchard_id: 'B' }]);
   });
 });
 
