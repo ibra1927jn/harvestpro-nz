@@ -248,6 +248,17 @@ describe('dataExportService.downloadAsJSON', () => {
         expect(mockAnchor.click).toHaveBeenCalledOnce();
     });
 
+    it('names the file with the New Zealand date, also in the morning', async () => {
+        // 9:00 del 5 de enero en NZ: en UTC todavía es día 4
+        vi.useFakeTimers({ now: new Date('2027-01-04T20:00:00Z'), toFake: ['Date'] });
+        try {
+            await dataExportService.downloadAsJSON('u1');
+            expect(mockAnchor.download).toBe('harvestpro-data-export-2027-01-05.json');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('sets download filename with today date', async () => {
         await dataExportService.downloadAsJSON('u1');
         expect(mockAnchor.download).toContain('harvestpro-data-export');

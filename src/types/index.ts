@@ -1,5 +1,5 @@
 /**
- * types/ barrel — STR-03: Single authoritative source for all app types.
+ * types/ barrel â€” STR-03: Single authoritative source for all app types.
  * 
  * Import from '@/types' to get all types:
  *   - app.types.ts     ? application domain types (Picker, HarvestSettings, etc.)

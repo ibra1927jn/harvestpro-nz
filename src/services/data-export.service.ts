@@ -16,6 +16,7 @@
 import { supabase } from './supabase';
 import { logger } from '@/utils/logger';
 import { fetchAllRows } from '@/utils/fetchAllRows';
+import { todayNZST } from '@/utils/nzst';
 
 export interface UserDataExport {
   exportedAt: string;
@@ -190,7 +191,7 @@ export const dataExportService = {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `harvestpro-data-export-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `harvestpro-data-export-${todayNZST()}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
