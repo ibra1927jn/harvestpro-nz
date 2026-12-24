@@ -37,9 +37,6 @@ vi.mock('@/context/AuthContext', () => ({
     }),
 }));
 
-vi.mock('@/context/MessagingContext', () => ({
-    useMessaging: () => ({ sendBroadcast: vi.fn() }),
-}));
 
 vi.mock('@/services/offline.service', () => ({
     offlineService: {
@@ -202,6 +199,5 @@ describe('useRunnerData', () => {
         const { result } = renderHook(() => useRunnerData());
         expect(typeof result.current.handleScanClick).toBe('function');
         expect(typeof result.current.handleScanComplete).toBe('function');
-        expect(typeof result.current.handleBroadcast).toBe('function');
     });
 });

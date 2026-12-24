@@ -37,8 +37,6 @@ const runner: TranslationDict = {
     'runner.warehouse.request_transport': 'Demander un transport',
     'runner.warehouse.full_bins': 'Bins de cerises pleins',
     'runner.warehouse.critical': 'Critique',
-    'runner.toast.broadcast_sent': 'Diffusion envoyée !',
-    'runner.toast.broadcast_failed': 'Diffusion non envoyée — vérifiez votre connexion',
     'runner.toast.no_orchard_for_request': 'Impossible de demander des bins — verger non chargé',
     'runner.toast.bin_request_sent': 'Demande de bins envoyée ({zone})',
     'runner.toast.bin_request_failed': 'Échec de la demande de bins — réessayez',
