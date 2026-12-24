@@ -63,7 +63,8 @@ const SeasonalPlanningTab: React.FC<SeasonalPlanningTabProps> = ({ employees }) 
     const seasonalCount = activeEmployees.filter(e => e.contract_type === 'seasonal').length;
     const casualCount = activeEmployees.filter(e => e.contract_type === 'casual').length;
 
-    // Visa expiry alerts
+    // Visa expiry alerts (los visados son documentos: sin leerlos no se sabe si caduca alguno)
+    const visasUnread = employees.some(e => e.documents_unread);
     const visaExpiring = activeEmployees.filter(e => {
         if (!e.visa_expiry || e.visa_status === 'not_recorded') return false;
         const exp = new Date(e.visa_expiry);
@@ -175,7 +176,7 @@ const SeasonalPlanningTab: React.FC<SeasonalPlanningTabProps> = ({ employees }) 
                 </h3>
                 <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-5">{t('hr.plan.visas_90')}</p>
                 {visaExpiring.length === 0 ? (
-                    <p className="text-center text-slate-400 py-6 text-sm font-bold tracking-tight bg-slate-50/50 rounded-2xl border border-slate-100">{t('hr.plan.no_visas_90')} ✅</p>
+                    <p className="text-center text-slate-400 py-6 text-sm font-bold tracking-tight bg-slate-50/50 rounded-2xl border border-slate-100">{visasUnread ? '—' : `${t('hr.plan.no_visas_90')} ✅`}</p>
                 ) : (
                     <div className="space-y-2">
                         {visaExpiring

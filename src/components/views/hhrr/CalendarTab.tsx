@@ -284,7 +284,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
                                     )}
                                 </div>
                                 {dayEvents.filter(e => e.kind !== 'holiday').length === 0 ? (
-                                    <p className="text-xs text-slate-400">{error || loading ? '—' : t('hr.agenda.nothing_this_day')}</p>
+                                    <p className="text-xs text-slate-400">{error || loading || employees.some(e => e.documents_unread) ? '—' : t('hr.agenda.nothing_this_day')}</p>
                                 ) : (
                                     <ul className="space-y-1.5">
                                         {dayEvents.filter(e => e.kind !== 'holiday').map(ev => {

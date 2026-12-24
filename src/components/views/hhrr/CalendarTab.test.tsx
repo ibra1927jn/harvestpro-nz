@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import type { Employee } from '@/services/hhrr/hhrr.types';
 import type { LeaveRequest } from '@/services/leave.service';
 
@@ -222,6 +222,14 @@ describe('CalendarTab (Agenda)', () => {
         expect(screen.queryByText('Cancel leave')).toBeNull();
         fireEvent.click(screen.getByText('New leave'));
         expect(screen.queryByLabelText('Register as already approved')).toBeNull();
+    });
+
+    it('documents not read: a day without entries is not "Nothing scheduled" (a visa may expire)', async () => {
+        render(<CalendarTab employees={employees.map(e => ({ ...e, documents_unread: true }))} />);
+        fireEvent.click(await screen.findByTestId('agenda-day-2026-10-07'));
+        await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+        expect(mockListInRange).toHaveBeenCalled();
+        expect(screen.queryByText('Nothing scheduled')).toBeNull();
     });
 
     it('says so when the agenda cannot be loaded', async () => {

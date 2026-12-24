@@ -45,6 +45,13 @@ describe('SeasonalPlanningTab', () => {
         expect(screen.getByText('Contract Expiry Forecast')).toBeTruthy();
     });
 
+    it('documents not read: does not say that no visa expires', () => {
+        const { rerender } = render(<SeasonalPlanningTab employees={employees.map(e => ({ ...e, documents_unread: true }))} />);
+        expect(screen.queryByText(/No visa expiries/)).toBeNull();
+        rerender(<SeasonalPlanningTab employees={employees} />);
+        expect(screen.getByText(/No visa expiries/)).toBeTruthy();
+    });
+
     it('offers every contract type with its count and counts pending / on-leave people in the headcount', () => {
         render(<SeasonalPlanningTab employees={[
             ...employees,
