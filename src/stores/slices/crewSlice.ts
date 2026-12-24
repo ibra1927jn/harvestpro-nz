@@ -6,6 +6,7 @@
  */
 import { StateCreator } from 'zustand';
 import { pickerCrudRepository } from '@/repositories/picker-crud.repository';
+import { addToRoster } from '@/services/rosterCache';
 import { syncService } from '@/services/sync.service';
 import type { PickerPayload } from '@/services/sync-processors/types';
 import { auditService } from '@/services/audit.service';
@@ -87,6 +88,7 @@ export const createCrewSlice: StateCreator<
             set(state => ({
                 crew: state.crew.map(p => p.id === stableId ? { ...newPicker, ...data } : p)
             }));
+            addToRoster(newPicker);
             logger.info('✅ [Store] Picker added via repository');
         } catch (e) {
             // 🔧 L26: On network error, queue instead of destroying

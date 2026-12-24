@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { databaseService } from '../services/database.service';
 import { attendanceService } from '../services/attendance.service';
-import { rollCallService, applyQueuedRollCall, CLOCK_SKEW_WARN_MS, type RollCallAction, type RollCallResult, type RollCallRecord } from '../services/rollCall.service';
+import { rollCallService, applyQueuedRollCall, CLOCK_SKEW_WARN_MS, type RollCallAction, type RollCallResult, type RollCallRecord, type QueuedRollCall } from '../services/rollCall.service';
 import { Picker, AppUser, AttendanceRecord } from '../types';
 import { queryKeys } from '@/config/queryClient';
 import { mealBreakMissing } from '@/services/harvestMetrics/pay';
@@ -13,6 +13,8 @@ const QUEUED_KEY = ['attendance', 'queued'] as const;
 
 /** Mientras haya algo en la cola, se mira cada pocos segundos si ya se envió */
 const QUEUED_POLL_MS = 4000;
+
+const NOTHING_QUEUED: { rollCalls: QueuedRollCall[]; people: Picker[] } = { rollCalls: [], people: [] };
 
 interface RollCallVars {
   action: RollCallAction;
@@ -37,24 +39,30 @@ export const useAttendance = (appUser: AppUser | undefined) => {
     enabled: !!appUser?.orchard_id,
   });
 
-  // 3. Lo que sigue en la cola de este móvil (fichajes y descansos sin red)
+  // 3. Lo que sigue en la cola de este móvil (fichajes, descansos y altas sin red)
   const queuedQuery = useQuery({
-    queryKey: QUEUED_KEY,
+    queryKey: [...QUEUED_KEY, appUser?.id],
     queryFn: async () => {
       try {
-        return await rollCallService.listQueued();
+        const [rollCalls, people] = await Promise.all([rollCallService.listQueued(), rollCallService.listQueuedPeople(appUser!.id)]);
+        return { rollCalls, people };
       } catch (e) {
         logger.warn('[useAttendance] Could not read the offline queue:', e);
-        return [];
+        return NOTHING_QUEUED;
       }
     },
     networkMode: 'always',
+    staleTime: 0, // es la base del móvil: al volver a esta pestaña se lee otra vez
     enabled: !!appUser?.id,
-    refetchInterval: q => ((q.state.data?.length ?? 0) > 0 ? QUEUED_POLL_MS : false),
+    refetchInterval: q => ((q.state.data?.rollCalls.length || q.state.data?.people.length) ? QUEUED_POLL_MS : false),
   });
 
-  const roster = useMemo(() => rosterQuery.data ?? [], [rosterQuery.data]);
-  const queued = useMemo(() => queuedQuery.data ?? [], [queuedQuery.data]);
+  const { rollCalls: queued, people: queuedPeople } = queuedQuery.data ?? NOTHING_QUEUED;
+  // Con las dadas de alta sin red: se las puede fichar ya, su entrada va detrás del alta
+  const roster = useMemo(() => {
+    const team = rosterQuery.data ?? [];
+    return [...team, ...queuedPeople.filter(p => !team.some(q => q.id === p.id))];
+  }, [rosterQuery.data, queuedPeople]);
   const attendance = useMemo<RollCallRecord[]>(
     () => applyQueuedRollCall((attendanceQuery.data ?? []) as AttendanceRecord[], queued),
     [attendanceQuery.data, queued]
@@ -143,7 +151,7 @@ export const useAttendance = (appUser: AppUser | undefined) => {
         // Descanso empezado y sin terminar en el tramo abierto
         onBreak: isPresent && !!record?.break_start && !record?.break_end,
         // Algo de esta persona sigue en la cola del móvil
-        pending: records.some(r => r.pending),
+        pending: records.some(r => r.pending) || queuedPeople.some(p => p.id === picker.id),
         // Trabajando hoy más de 4 h sin descanso de comida anotado: avisar al
         // team leader (el pago solo descuenta descansos anotados)
         breakMissing: isPresent && mealBreakMissing(records.map(r => ({
@@ -151,7 +159,7 @@ export const useAttendance = (appUser: AppUser | undefined) => {
         }))),
       };
     });
-  }, [roster, attendance]);
+  }, [roster, attendance, queuedPeople]);
 
   const stats = useMemo(() => {
     const present = mergedList.filter(p => p.isPresent).length;

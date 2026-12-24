@@ -25,6 +25,11 @@ vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error
 
 import { useAttendance } from './useAttendance';
 import { db } from '../services/db';
+import { databaseService } from '../services/database.service';
+import { syncService } from '../services/sync.service';
+import { queryClient } from '@/config/queryClient';
+import { useHarvestStore } from '@/stores/useHarvestStore';
+import { pickerCrudRepository } from '@/repositories/picker-crud.repository';
 
 const setOnline = (v: boolean) => Object.defineProperty(navigator, 'onLine', { value: v, writable: true, configurable: true });
 
@@ -63,5 +68,75 @@ describe('useAttendance without signal', () => {
         });
         await waitFor(() => expect(result.current.mergedList[0].onBreak).toBe(true));
         expect(result.current.queuedCount).toBe(2);
+    });
+});
+
+describe('a person added to the team', () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    const rollCall = () => renderHook(() => useAttendance({ id: 'tl1', orchard_id: 'o1' } as never), { wrapper });
+    const names = (r: ReturnType<typeof rollCall>['result']) => r.current.mergedList.map(p => p.name);
+    const add = (extra = {}) => useHarvestStore.getState().addPicker({ picker_id: 'T-9', name: 'Bea New', team_leader_id: 'tl1', ...extra });
+    const signal = (up: boolean) => { onlineManager.setOnline(up); setOnline(up); };
+    const queuedTypes = async () => (await db.sync_queue.orderBy('timestamp').toArray()).map(i => i.type);
+
+    beforeEach(async () => {
+        queryClient.clear();
+        await db.dead_letter_queue.clear();
+        vi.spyOn(pickerCrudRepository, 'existsById').mockResolvedValue(false);
+        useHarvestStore.setState({ orchard: { id: 'o1', name: 'North' } as never, crew: [], currentUser: null });
+        vi.mocked(databaseService.getPickersByTeam).mockReset().mockResolvedValue([{ id: 'p1', name: 'Ana' }] as never);
+        const first = rollCall(); // el pase de lista ya se había abierto hoy con señal
+        await waitFor(() => expect(names(first.result)).toEqual(['Ana']));
+        first.unmount();
+    });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it('without signal: can be clocked in at once, behind their own registration', async () => {
+        signal(false);
+        await add();
+        await add({ picker_id: 'T-10', name: 'From another team', team_leader_id: 'tl2' });
+        const { result } = rollCall();
+        await waitFor(() => expect(names(result)).toEqual(['Ana', 'Bea New']));
+        expect(result.current.mergedList[1].pending).toBe(true);
+
+        await act(async () => { await result.current.checkIn(result.current.mergedList[1].id); });
+        await waitFor(() => expect(result.current.mergedList[1].isPresent).toBe(true));
+        expect(await queuedTypes()).toEqual(['PICKER', 'PICKER', 'ATTENDANCE']);
+    });
+
+    it('stays in the list once registered, even if the list cannot be read again yet', async () => {
+        signal(false);
+        await add();
+        vi.mocked(databaseService.getPickersByTeam).mockClear().mockRejectedValue(new Error('timeout'));
+        vi.spyOn(pickerCrudRepository, 'insert').mockResolvedValue({} as never);
+        useHarvestStore.setState({ crew: [] }); // la app se recargó con señal antes de enviar el alta
+        signal(true);
+        await syncService._doProcessQueue();
+        expect(await queuedTypes()).toEqual([]);
+
+        const { result } = rollCall();
+        await waitFor(() => expect(names(result)).toEqual(['Ana', 'Bea New']));
+        expect(result.current.mergedList[1].pending).toBe(false);
+        expect(databaseService.getPickersByTeam).toHaveBeenCalled();
+        expect(useHarvestStore.getState().crew.map(p => p.name)).toEqual(['Bea New']);
+    });
+
+    it('is not in the list when the server refused the registration', async () => {
+        signal(false);
+        await add();
+        vi.spyOn(pickerCrudRepository, 'insert').mockRejectedValue({ code: '23505', message: 'duplicate key "pickers_picker_id_key"' });
+        signal(true);
+        await syncService._doProcessQueue();
+        expect(await db.dead_letter_queue.count()).toBe(1);
+        const { result } = rollCall();
+        await waitFor(() => expect(names(result)).toEqual(['Ana']));
+    });
+
+    it('with signal: is in the list without refreshing it by hand', async () => {
+        vi.mocked(databaseService.getPickersByTeam).mockRejectedValue(new Error('timeout'));
+        vi.spyOn(pickerCrudRepository, 'insert').mockResolvedValue({ created_at: '2026-12-18T00:00:00Z' } as never);
+        await add();
+        const { result } = rollCall();
+        await waitFor(() => expect(names(result)).toEqual(['Ana', 'Bea New']));
     });
 });
