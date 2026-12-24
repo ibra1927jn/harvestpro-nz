@@ -6,6 +6,8 @@ import { describe, it, expect } from 'vitest';
 import en from './locales/en/legal';
 import es from './locales/es/legal';
 import fr from './locales/fr/legal';
+import { PRIVACY_POLICY_VERSION } from '@/config/privacyPolicy';
+import policy from '../../docs/legal/PRIVACY_POLICY.md?raw';
 
 describe.each([
     ['en', en, 'Not encrypted', /encrypted IndexedDB|fields are encrypted at rest/],
@@ -21,5 +23,15 @@ describe.each([
     it('says what is not encrypted on the device and does not claim more', () => {
         expect(legal['privacy.section3.body']).toContain(notEncrypted);
         expect(legal['privacy.section3.body']).not.toMatch(oldClaim);
+    });
+});
+
+describe('the privacy policy document', () => {
+    it('is the version people are recorded as having accepted', () => {
+        expect(policy).toContain(`**Version:** ${PRIVACY_POLICY_VERSION}\n`);
+    });
+
+    it('does not promise that the session ends by itself: it does not', () => {
+        expect(policy).not.toMatch(/session expiry after inactivity/i);
     });
 });

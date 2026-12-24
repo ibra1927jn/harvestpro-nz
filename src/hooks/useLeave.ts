@@ -10,6 +10,7 @@
  * El pase de lista y Equipos solo saben que la persona está de permiso: el tipo
  * lo pide Nómina, y el motivo y la nota de RRHH no se descargan aquí.
  */
+import { ON_LEAVE_KEY } from '@/services/deviceOwner';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { LeaveOnDay, LeaveRequest, QueuedLeaveRequest } from '@/services/leave.service';
 import { leaveByPickerOn } from '@/services/leaveLogic';
@@ -62,7 +63,6 @@ const EMPTY_LEAVES: LeaveOnDay[] = [];
  * Última lista leída en este móvil, para el pase de lista sin señal (el service
  * worker no guarda ausencias). Solo quién y qué días, y solo para quien la leyó.
  */
-const SAVED_KEY = 'harvestpro_on_leave';
 interface SavedLeaveList { userId: string; orchardId: string; leaves: LeaveOnDay[] }
 const currentUserId = () => useHarvestStore.getState().currentUser?.id;
 
@@ -71,13 +71,13 @@ function saveList(orchardId: string, leaves: LeaveOnDay[]): void {
     if (!userId) return;
     const saved: SavedLeaveList = { userId, orchardId, leaves };
     try {
-        localStorage.setItem(SAVED_KEY, JSON.stringify(saved));
+        localStorage.setItem(ON_LEAVE_KEY, JSON.stringify(saved));
     } catch { /* sin sitio: solo se pierde la marca sin señal */ }
 }
 
 function readSavedList(orchardId: string): LeaveOnDay[] {
     try {
-        const saved = JSON.parse(localStorage.getItem(SAVED_KEY) ?? 'null') as SavedLeaveList | null;
+        const saved = JSON.parse(localStorage.getItem(ON_LEAVE_KEY) ?? 'null') as SavedLeaveList | null;
         return saved && saved.userId === currentUserId() && saved.orchardId === orchardId ? saved.leaves : EMPTY_LEAVES;
     } catch {
         return EMPTY_LEAVES;

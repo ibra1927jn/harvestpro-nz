@@ -15,9 +15,11 @@ de antes. El repositorio es público: aquí lo que sigue abierto se describe sin
 | Permisos en la base de datos | 1 | Arreglado, salvo lo de «Pendiente» |
 | Funciones del servidor | 1 | Arreglado, salvo lo de «Pendiente» |
 | Cálculo de nómina y horas | 1 | Arreglado, salvo festivos (ver decisiones) |
-| Sesión, 2FA y móviles compartidos | 2 | Revisado; arreglos en curso |
-| Velocidad con una temporada de datos | 2 | Revisado; arreglos en curso |
-| Privacidad y protección de la página | 2 | Lo que salía a terceros, arreglado; el resto en curso |
+| Sesión, 2FA y móviles compartidos | 2 | Arreglado, salvo lo de «Pendiente» |
+| Velocidad con una temporada de datos | 2 | Arreglado |
+| Privacidad y protección de la página | 2 | Arreglado; cifrar la cola del móvil necesita decisión |
+| Invitaciones y altas | 2 | Arreglado |
+| Logística, bins, chat y conexión en vivo | 2 | Arreglado |
 | Uso real por rol en móvil y escritorio | 2 | Pendiente |
 
 ## Vuelta 1 (24 dic 2026)
@@ -42,9 +44,11 @@ olvidada de 24 horas.
 
 El detalle de cada arreglo está en el mensaje de su commit y en su prueba.
 
-## Vuelta 2 (24 dic 2026, en curso)
+## Vuelta 2 (24 dic 2026)
 
-28 hallazgos en sesión, velocidad y privacidad. Ya arreglado:
+28 hallazgos en sesión, velocidad y privacidad (27 confirmados), más los que salieron al usar la app con dos
+móviles. Cada grupo de arreglos lo repasó después otro revisor, que encontró 20 huecos más; los importantes
+están cerrados.
 
 - **La sesión salía hacia Sentry y PostHog.** El enlace de «cambiar contraseña» lleva la sesión en la
   dirección, y las trazas de velocidad la mandaban entera. Comprobado con una captura de red de la
@@ -53,6 +57,31 @@ El detalle de cada arreglo está en el mensaje de su commit y en su prueba.
 - **La analítica se encendía sola.** Ahora solo funciona con `VITE_ENABLE_ANALYTICS=true`.
 - **Fichajes perdidos antes del 2FA.** La cola salía a los 5 segundos de abrir la app; si el encargado aún
   no había puesto el código, el servidor los rechazaba y se daban por fallidos. Ahora esperan.
+- **La app se quedaba fuera de juego.** Una sesión perdida la dejaba congelada; con el token caducado y sin
+  señal no abría; un servidor ocupado (429 o 500) borraba la sesión y los datos del móvil. Ahora abre con lo
+  guardado (7 días como mucho) y manda lo pendiente cuando vuelve la sesión.
+- **El enlace de «olvidé mi contraseña»** dejaba entrar sin poner una nueva. Ahora la pide antes que nada.
+- **Cambiar a alguien de huerto o de rol** no llegaba a su móvil hasta cerrar sesión, y podía apuntar cubetas
+  en el huerto equivocado.
+- **Invitaciones.** El alta depende de un enlace de un solo uso, no de saber el email de otra persona.
+- **Móvil compartido.** Las copias de una persona (respuestas de la API, equipo, quién está de permiso) no se
+  quedan para la siguiente. El equipo ve «de permiso», no el motivo.
+- **La pantalla se congelaba** con 300 personas: cada cubeta en vivo recalculaba toda la plantilla (de 470 ms
+  a 21 ms el peor parón) y un lote escaneado se perdía si la app se cerraba en los primeros segundos.
+- **Trabajo rechazado** por el servidor se quedaba en un aviso rojo sin salida. Ahora dice qué, de quién y por
+  qué, y se puede volver a enviar.
+- **Cambio de día con la pantalla abierta.** Las cubetas y horas de ayer se sumaban a las de hoy.
+- **Conexión en vivo con mala señal.** Lo que pasaba durante un corte no llegaba nunca hasta recargar. Ahora la
+  app se pone al día sola al volver el canal.
+- **Chat.** Al cambiar rápido de conversación podían verse los mensajes de una dentro de otra; sin señal, la
+  conversación abierta se vaciaba.
+- **Bins.** Dos móviles sin señal creaban dos bins con la misma pegatina, y un cambio atrasado deshacía uno más
+  nuevo.
+- **Logística.** El panel mostraba recogidas que no existían, y pedir una recogida podía no avisar a nadie.
+- **Pase de lista sin señal.** Si la señal se iba antes de abrirlo, decía que no había equipo y no se podía
+  fichar a nadie.
+- **Página.** La CSP cubre también los scripts incrustados, y el paquete que se guarda para trabajar sin señal
+  baja de 2.570 a 2.500 KB: nómina, administración y RR. HH. ya no se descargan en los móviles del campo.
 - **Festivos en fin de semana.** La semana de pago avisa y dice a quién hay que revisar a mano. La paga no
   cambia hasta que Ibra decida (punto 1 de abajo).
 
@@ -72,6 +101,13 @@ El detalle de cada arreglo está en el mensaje de su commit y en su prueba.
 | Descanso cerrado con horas de retraso | Resta lo apuntado (máximo 120 min) y se marca para revisar | Restar 30 minutos |
 | Turno de más de 14 horas | Solo cuenta entero si alguien corrige o confirma la salida | — |
 | Estadísticas de uso (PostHog) | Apagadas salvo que se enciendan a propósito | Pedir un sí o no a cada persona |
+| Permisos de otra persona | El equipo ve «de permiso»; solo RR. HH. ve el tipo y el motivo | Que lo vea también el manager |
+| Aviso de privacidad | Se pregunta con señal y se puede dejar para luego | Obligarlo pasados unos días |
+| Trabajo apuntado en el huerto anterior | No se pasa al nuevo ni se reenvía solo; se dice a quién avisar | Aceptarlo por el huerto que tenía al escanear |
+| Trabajo rechazado | No se puede descartar desde el móvil: puede ser un fichaje | Que lo descarte un manager con motivo |
+| Turno abierto desde anoche | Sigue «presente» en el pase de lista hasta 14 horas | Un límite más corto |
+| Perder el móvil del 2FA | Un administrador lo restablece desde la app, y queda registrado | — |
+| Pegatina de un bin retirado | Escanearla lo devuelve al servicio, vacío | Pedir confirmación |
 | Semana de pago cerrándose | Unos segundos en los que los móviles esperan y reintentan | — |
 
 ## Necesita una decisión de Ibra
@@ -85,16 +121,25 @@ El detalle de cada arreglo está en el mensaje de su commit y en su prueba.
    conoce. Hace falta la región de cada huerto. En Otago el día lo acuerdan empresa y empleados
    ([lista oficial][dates]).
 3. **¿Puede alguien escanearse cubetas a sí mismo?** Hoy sí. Queda registrado quién las sube.
+4. **Cifrar la cola del móvil.** Hoy el trabajo sin enviar se guarda sin cifrar. Cifrarlo tiene un riesgo: si
+   se pierde la clave, se pierden horas y cubetas sin enviar.
+5. **Cerrar la sesión sola** tras un tiempo sin uso. No existe (la política de privacidad lo prometía y se ha
+   corregido). En el campo obligaría a entrar con señal.
+6. **«Confirm email» en Supabase Auth.** Conviene activarlo antes de abrir las invitaciones.
+7. **Contraseña olvidada en la app de Android.** El enlace del correo se abre en el navegador, no en la app.
+   Hace falta un enlace de app o un código de 6 cifras.
 
 ## Pendiente
 
-- Invitaciones: enlace con un código de un solo uso (prioridad alta).
-- Quien se añade sin señal no se puede fichar hasta que vuelve la señal y se actualiza la lista.
+- Pantallas que dicen «no hay nada» cuando en realidad no se ha podido leer (horas, chat y otras).
+- Dos pestañas de la misma persona: cerrar sesión o cambiar la contraseña en una no refresca la otra.
 - Hojas antiguas que ya tenían la corrección o el descanso mal puestos: no se reescriben solas.
 
 ## Antes de desplegar
 
 - Aplicar las migraciones **antes** de publicar las funciones, y las funciones antes que la app.
+- La app nueva necesita `20261224061000` (columnas nuevas de los bins) y `20261224045000` (invitaciones).
+- Las invitaciones pendientes necesitan un enlace nuevo; las versiones viejas de la app no pueden dar altas.
 - `20261224011000` cierra las cuentas de quien ya estaba de baja (`inactive`): contar cuántas son antes.
 - Quien quiera estadísticas de uso tiene que poner `VITE_ENABLE_ANALYTICS=true`: hasta ahora daba igual.
 - `PUSH_TEST_HOST` es solo para pruebas; en producción no se pone.

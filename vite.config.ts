@@ -108,6 +108,10 @@ export default defineConfig(() => {
             'assets/AuditLogViewer-*.js',
             'assets/InvitationsPanel-*.js',
             'assets/OnboardingPage-*.js',
+            // Nómina y administración: oficina con conexión (leen y escriben en directo)
+            'assets/Payroll-*.js',
+            'assets/Admin-*.js',
+            'assets/AdminUsersTab-*.js',
           ],
           runtimeCaching: [
             // API: solo las tablas de campo, por persona y con caducidad (public/sw-api-cache.js)
@@ -116,13 +120,13 @@ export default defineConfig(() => {
               // Chunks con hash excluidos del precache: inmutables → CacheFirst
               urlPattern: ({ url, sameOrigin }) =>
                 sameOrigin &&
-                /^\/assets\/(vendor-(sentry|analytics)|HHRR|EmployeesTab|ContractsTab|PayrollTab|DocumentsTab|CalendarTab|SeasonalPlanningTab|AccountSheet|AuditLogViewer|InvitationsPanel|OnboardingPage)-[\w-]+\.js$/.test(url.pathname),
+                /^\/assets\/(vendor-(sentry|analytics)|HHRR|EmployeesTab|ContractsTab|PayrollTab|DocumentsTab|CalendarTab|SeasonalPlanningTab|AccountSheet|AuditLogViewer|InvitationsPanel|OnboardingPage|Payroll|Admin|AdminUsersTab)-[\w-]+\.js$/.test(url.pathname),
               handler: 'CacheFirst',
               options: {
                 cacheName: 'deferred-vendor-chunks',
                 cacheableResponse: { statuses: [200] },
-                // 2 vendor + 7 de RRHH + 4 más (y una versión anterior de cada uno tras un deploy)
-                expiration: { maxEntries: 26, maxAgeSeconds: 60 * 60 * 24 * 90 },
+                // 2 vendor + 7 de RRHH + 7 más (y una versión anterior de cada uno tras un deploy)
+                expiration: { maxEntries: 32, maxAgeSeconds: 60 * 60 * 24 * 90 },
               },
             },
             {

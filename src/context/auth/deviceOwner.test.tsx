@@ -40,6 +40,7 @@ async function leftByHr({ ownerKey = false } = {}) {
     state: { currentUser: { id: hr.id, name: hr.full_name, role: 'hr_admin' }, crew: [{ id: 'p1', name: 'TEST Picker' }], orchard: { id: 'o1' } },
     version: 0,
   }));
+  localStorage.setItem('harvestpro_on_leave', JSON.stringify({ userId: hr.id, orchardId: 'o1', leaves: [{ pickerId: 'p1' }] }));
   if (ownerKey) localStorage.setItem('harvestpro_data_owner', hr.id);
   cacheNames = new Set(['supabase-api-cache', 'images', 'workbox-precache-v2']);
 }
@@ -63,6 +64,7 @@ async function expectNothingOfHr({ db, store }: App) {
   expect(store.getState().crew).toEqual([]);
   expect(store.getState().currentUser).toBeNull();
   expect(localStorage.getItem(STORE_KEY) ?? '').not.toContain('TEST');
+  expect(localStorage.getItem('harvestpro_on_leave')).toBeNull(); // quién está de permiso
 }
 async function expectUnsentWorkKept({ db }: App) {
   expect(await db.sync_queue.get('q1')).toMatchObject({ owner_id: hr.id });

@@ -16,6 +16,9 @@ const OWNER_KEY = 'harvestpro_data_owner';
 /** La única caché del service worker con datos de personas (vite.config.ts) */
 const API_CACHE = 'supabase-api-cache';
 
+/** Quién está de permiso, para el pase de lista sin señal (lo guarda useLeave.ts) */
+export const ON_LEAVE_KEY = 'harvestpro_on_leave';
+
 /** Import diferido: el store importa la cola, y la cola la sesión */
 const getStore = async () => (await import('@/stores/useHarvestStore')).useHarvestStore;
 
@@ -61,6 +64,7 @@ async function clearAll(keepProfileOf: string): Promise<void> {
   await attempt('the data copies', () =>
     Promise.all([db.user_cache.clear(), db.settings_cache.clear(), db.runners_cache.clear()])
   );
+  await attempt('who is on leave', () => localStorage.removeItem(ON_LEAVE_KEY));
   await attempt('the owner', () => localStorage.removeItem(OWNER_KEY));
 }
 

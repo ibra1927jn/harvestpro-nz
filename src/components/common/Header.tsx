@@ -12,7 +12,7 @@ import { LazyAccountSheet as AccountSheet } from './account/lazyAccountSheet';
 import { logger } from '@/utils/logger';
 import { useNotificationBadge } from '@/hooks/useNotificationBadge';
 import { useNavigate } from 'react-router-dom';
-import NotificationPanel from './NotificationPanel';
+import NotificationPanel from './lazyNotificationPanel';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import OrchardSwitcher from './OrchardSwitcher';
 import { useTranslation } from '@/i18n';

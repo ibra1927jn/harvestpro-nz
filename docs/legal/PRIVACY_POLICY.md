@@ -136,7 +136,7 @@ We implement the following security controls:
 - Role-based access control (RBAC) — managers see only their orchard's data
 - Two-factor authentication available for all admin accounts
 - Row-level security policies on all database tables
-- Automatic session expiry after inactivity
+- Signing out removes the data kept on the device; copies kept for working without signal stop being used after 7 days
 - All API endpoints authenticated and rate-limited
 - Regular security scanning via automated tools
 

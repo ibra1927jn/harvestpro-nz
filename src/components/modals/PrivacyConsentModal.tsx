@@ -13,6 +13,7 @@
  * @module components/modals/PrivacyConsentModal
  * @see https://www.legislation.govt.nz/act/public/2020/0031/latest/LMS23223.html
  */
+import { PRIVACY_POLICY_VERSION } from '@/config/privacyPolicy';
 import React, { useState, useCallback, useRef } from 'react';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { supabase } from '@/services/supabase';
@@ -80,7 +81,7 @@ const PrivacyConsentModal: React.FC<PrivacyConsentModalProps> = ({
         const { error: logError } = await supabase.from('privacy_consent_log').insert({
           user_id: userId,
           consent_type: 'privacy_policy',
-          policy_version: '1.0',
+          policy_version: PRIVACY_POLICY_VERSION,
           consent_given: true,
           user_agent: navigator?.userAgent || null,
         });

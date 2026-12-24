@@ -6,9 +6,12 @@ import { syncService } from '../../services/sync.service';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { announce } from '../../services/announcer';
 import { useTranslation } from '@/i18n';
-import FailedChangesBanner, { type FailedChange } from './FailedChangesBanner';
+import type { FailedChange } from './FailedChangesBanner';
 import { onLocalDbChange } from '../../services/dbChanges';
 import { OTHER_ORCHARD } from '../../services/sync-queue/failureReasons';
+
+/** Casi nunca hace falta: no va con la primera pantalla (está en el precache, abre sin señal) */
+const FailedChangesBanner = React.lazy(() => import('./FailedChangesBanner'));
 
 const SyncStatusMonitor: React.FC = () => {
     const { t } = useTranslation();
@@ -236,12 +239,14 @@ const SyncStatusMonitor: React.FC = () => {
     // 2b. Cambios que no se enviaron (no se reintentan solos): visibles, con motivo
     if (deadLetters.length > 0) {
         return (
-            <FailedChangesBanner
-                items={deadLetters}
-                retrying={retryingFailed}
-                refusedAgain={refusedAgain}
-                onRetry={ids => { void handleRetryFailed(ids); }}
-            />
+            <React.Suspense fallback={null}>
+                <FailedChangesBanner
+                    items={deadLetters}
+                    retrying={retryingFailed}
+                    refusedAgain={refusedAgain}
+                    onRetry={ids => { void handleRetryFailed(ids); }}
+                />
+            </React.Suspense>
         );
     }
 
