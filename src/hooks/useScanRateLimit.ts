@@ -38,7 +38,9 @@ export function useScanRateLimit(
         globalDebounceMs = 500,
     } = options;
 
-    const lastScanTime = useRef<number>(0);
+    // performance.now(), no Date.now(): si el móvil corrige su hora con el escáner abierto
+    // (2 minutos atrás), nada se aceptaba hasta que el reloj volvía a pasar por ahí
+    const lastScanTime = useRef<number>(-Infinity);
     // Por código, no solo el último: con dos pegatinas a la vista la cámara lee A, B, A, B…
     const times = useRef(new Map<string, { accepted: number; seen: number }>());
     // Los que esperan su turno, una vez cada uno: la cámara lee ~10 veces por segundo y el
@@ -50,7 +52,7 @@ export function useScanRateLimit(
 
     const accept = useCallback((code: string) => {
         waiting.current.delete(code);
-        const now = Date.now();
+        const now = performance.now();
         lastScanTime.current = now;
         times.current.set(code, { accepted: now, seen: now });
         logger.info(`[Scanner] Scan accepted: "${code}"`);
@@ -59,7 +61,7 @@ export function useScanRateLimit(
     }, []);
 
     const handleScan = useCallback((code: string) => {
-        const now = Date.now();
+        const now = performance.now();
         const known = times.current.get(code);
         const stillInView = !!known && now - known.seen < OUT_OF_VIEW_MS;
         if (known) known.seen = now;
