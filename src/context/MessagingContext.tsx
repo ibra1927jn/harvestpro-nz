@@ -464,7 +464,7 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
         ...prev,
         broadcasts: broadcasts === null ? prev.broadcasts : broadcasts || [],
         loadFailed: {
-          chats: convData === null || !!savedCopyAt('conversations') || (convIds.length > 0 && (unreadMap === null || lastMsgs === null)),
+          chats: convData === null || profileMap === null || !!savedCopyAt('conversations') || (convIds.length > 0 && (unreadMap === null || lastMsgs === null)),
           alerts: broadcasts === null || !!savedCopyAt('broadcasts'),
         },
       };

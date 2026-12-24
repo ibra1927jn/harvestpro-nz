@@ -313,6 +313,12 @@ export async function fetchComplianceAlerts(orchardId?: string): Promise<Complia
 async function readAlerts(orchardId?: string): Promise<Alerts> {
   const alerts: ComplianceAlert[] = [];
   let complete = true;
+  // Sin los nombres el aviso sale igual (un visado caducado importa), y se dice que falta algo
+  const namesOf = (ids: string[]) => userRepository2.getNamesByIds(ids).catch((error: unknown): Record<string, string> => {
+    logger.warn('[HHRR] Could not read the names of the alerts:', error);
+    complete = false;
+    return {};
+  });
 
   try {
     // Días de NZ (antes fecha UTC: por la mañana "hoy" era ayer)
@@ -321,13 +327,13 @@ async function readAlerts(orchardId?: string): Promise<Alerts> {
 
     const expiringContracts = await contractRepository2.getExpiringSoon(orchardId, today, thirtyDaysFromNow);
     if (expiringContracts.length > 0) {
-      const names = await userRepository2.getNamesByIds(expiringContracts.map(c => c.employee_id));
+      const names = await namesOf(expiringContracts.map(c => c.employee_id));
       alerts.push(...contractExpiryAlerts(expiringContracts, names, Date.now()));
     }
 
     const expired = await contractRepository2.getExpiredButActive(orchardId);
     if (expired.length > 0) {
-      const names = await userRepository2.getNamesByIds(expired.map(c => c.employee_id));
+      const names = await namesOf(expired.map(c => c.employee_id));
       alerts.push(...expiredContractAlerts(expired, names, new Date().toISOString()));
     }
   } catch (error) {
@@ -340,7 +346,7 @@ async function readAlerts(orchardId?: string): Promise<Alerts> {
     const docs = await hrDocumentsRepository.listExpiringCompany(30);
     if (docs.length > 0) {
       const ids = docs.map(d => (d.picker_id || d.user_id) as string).filter(Boolean);
-      const names = await userRepository2.getNamesByIds(ids);
+      const names = await namesOf(ids);
       alerts.push(...documentExpiryAlerts(docs, names, todayNZST(), HR_DOCUMENT_TYPE_LABELS, new Date().toISOString()));
     }
   } catch (error) {

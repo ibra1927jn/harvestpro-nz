@@ -79,6 +79,14 @@ describe('loadHRDashboard, part of it not read', () => {
         expect(d.summary.complianceAlerts).toBeNull();
     });
 
+    it('names: the alert is still shown, and the screen says something could not be read', async () => {
+        contracts.getExpiredButActive.mockResolvedValue([{ id: 'c1', employee_id: 'p1', type: 'seasonal', end_date: '2026-01-02' }]);
+        users.getNamesByIds.mockRejectedValue(down);
+        const d = await loadHRDashboard();
+        expect(d.alerts).toHaveLength(1);
+        expect(d.incomplete).toBe(true);
+    });
+
     it('pay of the week: neither the server nor the rows', async () => {
         pay.calculatePayroll.mockRejectedValue(down);
         rows.getHoursSummary.mockRejectedValue(down);
