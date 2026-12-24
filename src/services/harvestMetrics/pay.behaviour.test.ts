@@ -451,7 +451,17 @@ describe('payForRange — segments, breaks and orchard split details', () => {
         expect(r.dayDetails[0].breakMinutes).toBe(30);
     });
 
-    it('break length comes from the first row that has one; in-progress break counts only the elapsed part', () => {
+    // money-2: la BD pone 30 en todas las filas; mandaba la del primer tramo aunque el descanso fuera de otro
+    it('break length is the one recorded on the shift that has the break, not the first shift\'s default', () => {
+        const day = (breakMinutes: number) => run([
+            { pickerId: 'p1', date: d, orchardId: 'A', checkIn: t(d, '07:00'), checkOut: t(d, '11:00'), breakMinutes: 30 },
+            { pickerId: 'p1', date: d, orchardId: 'B', checkIn: t(d, '11:00'), checkOut: t(d, '16:00'), breakMinutes, breakStart: t(d, '12:00') },
+        ])[0];
+        expect([day(60).hours, day(60).total]).toEqual([8, 191.6]); // antes 8.5 h / 203.58
+        expect([day(10).hours, day(10).total]).toEqual([8.83, 211.48]); // antes 8.5 h / 203.58
+    });
+
+    it('break length missing on that shift: the standard 30 min; in-progress break counts only the elapsed part', () => {
         const [r] = run([
             { pickerId: 'p1', date: d, orchardId: 'A', checkIn: t(d, '07:00'), checkOut: t(d, '10:00') },
             { pickerId: 'p1', date: d, orchardId: 'A', checkIn: t(d, '10:30'), checkOut: t(d, '13:00'), breakMinutes: 45, breakStart: t(d, '12:50') },
@@ -463,8 +473,9 @@ describe('payForRange — segments, breaks and orchard split details', () => {
             { pickerId: 'p1', date: d, orchardId: 'A', checkIn: t(d, '07:00'), checkOut: t(d, '10:00'), breakMinutes: 45 },
             { pickerId: 'p1', date: d, orchardId: 'A', checkIn: t(d, '10:30'), checkOut: t(d, '13:00'), breakStart: t(d, '11:00') },
         ]);
-        expect(q.dayDetails[0].breakMinutes).toBe(45);
-        expect(q.hours).toBe(4.75);
+        // Los 45 min son de un tramo sin descanso anotado: no valen para el otro
+        expect(q.dayDetails[0].breakMinutes).toBe(30);
+        expect(q.hours).toBe(5);
         // Una duración sin hora anotada no descuenta nada
         const [n] = run([
             { pickerId: 'p1', date: d, orchardId: 'A', checkIn: t(d, '07:00'), checkOut: t(d, '10:00'), breakMinutes: 45 },

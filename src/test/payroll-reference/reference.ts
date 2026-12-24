@@ -12,7 +12,8 @@
  *      DISTINTOS (hueco entre un tramo y el siguiente) − UN descanso de comida
  *      no pagado al día.
  *  R3  Descanso: SOLO si el team leader anotó la hora dentro de un tramo se
- *      descuenta (como mucho lo que quedaba del tramo). Sin anotar (o anotado
+ *      descuenta, con la duración de ESE tramo (30 min si no la tiene; como
+ *      mucho lo que quedaba del tramo). Sin anotar (o anotado
  *      fuera de todo tramo) no se descuenta nada, ni en días sin fichaje
  *      (decisión del dueño 2026-10-14). Descansos cortos: pagados.
  *  R4  Tramo abierto hoy: hasta ahora (sin pisar el siguiente tramo). Abierto
@@ -279,7 +280,6 @@ export function referencePay(shifts: ReadonlyArray<RefShift>, buckets: ReadonlyA
                     }
                     prev = i;
                 });
-                const mealSetting = segs.find(s => s.shift.breakMinutes != null)?.shift.breakMinutes ?? DEFAULT_MEAL_MIN;
                 const withBreak = clipped.find(s => {
                     const bs = ms(s.shift.breakStart);
                     return bs !== null && bs >= s.start && bs < s.end;
@@ -287,7 +287,7 @@ export function referencePay(shifts: ReadonlyArray<RefShift>, buckets: ReadonlyA
                 // R3: solo el descanso anotado; nunca uno supuesto
                 if (withBreak) {
                     const bs = ms(withBreak.shift.breakStart) as number;
-                    breakMin = Math.min(mealSetting, (withBreak.end - bs) / MIN_MS);
+                    breakMin = Math.min(withBreak.shift.breakMinutes ?? DEFAULT_MEAL_MIN, (withBreak.end - bs) / MIN_MS);
                 }
                 weights = clipped.map((s, i) => ({ orchardId: s.shift.orchardId, w: (s.end - s.start) + travelBySeg[i] }));
             } else {

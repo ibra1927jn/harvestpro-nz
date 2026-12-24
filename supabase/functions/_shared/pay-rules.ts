@@ -761,7 +761,6 @@ function dayHours(
 
     const grossMs = ranges.reduce((sum, x) => sum + (x.end - x.start), 0) + totalTravelMs;
     const grossHours = grossMs / MS_PER_HOUR;
-    const breakMinutesSetting = sorted.find(r => r.breakMinutes != null)?.breakMinutes ?? PAY_RULES.mealBreakMinutes;
 
     let deducted = 0;
     const withBreak = ranges.find(x => {
@@ -770,7 +769,8 @@ function dayHours(
     });
     if (withBreak) {
         const b = toMs(withBreak.row.breakStart) as number;
-        deducted = Math.min(breakMinutesSetting, (withBreak.end - b) / 60_000);
+        // La duración anotada en ESE tramo (los demás llevan el 30 por defecto de la BD)
+        deducted = Math.min(withBreak.row.breakMinutes ?? PAY_RULES.mealBreakMinutes, (withBreak.end - b) / 60_000);
     }
 
     const segments: PaySegment[] = ranges.map((x, i) => ({
