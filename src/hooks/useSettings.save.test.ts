@@ -81,6 +81,30 @@ describe('useSettings — handleSave', () => {
         expect(useHarvestStore.getState().settings.variety).toBeUndefined();
     });
 
+    // «1,500» no se entiende y el campo vuelve a lo que había: decía «guardado» y lo mandaba otra vez
+    it('un campo que vuelve a lo guardado no tiene nada que guardar', () => {
+        const { result } = renderHook(() => useSettings());
+        act(() => result.current.handleChange('target_tons', 1));
+        expect(result.current.hasChanges).toBe(true);
+        act(() => result.current.handleChange('target_tons', 40));
+        expect(result.current.hasChanges).toBe(false);
+        act(() => result.current.handleChange('shift_start_time', '06:30'));
+        act(() => result.current.handleChange('target_tons', 40));
+        expect(result.current.hasChanges).toBe(true);
+    });
+
+    it('volver al de antes mientras se guarda otro sigue pendiente', async () => {
+        let finish: (v: { ok: true }) => void = () => {};
+        updateHarvestSettings.mockReturnValue(new Promise(r => { finish = r; }));
+        const { result } = renderHook(() => useSettings());
+        act(() => result.current.handleChange('target_tons', 50));
+        let saving: Promise<void> = Promise.resolve();
+        act(() => { saving = result.current.handleSave(); });
+        act(() => result.current.handleChange('target_tons', 40));
+        await act(async () => { finish({ ok: true }); await saving; });
+        expect([result.current.formData.target_tons, result.current.hasChanges]).toEqual([40, true]);
+    });
+
     // offices-5: dos managers con los ajustes abiertos a la vez
     describe('dos personas a la vez', () => {
         const otherSaved = (fields: Record<string, unknown>) =>
@@ -145,14 +169,15 @@ describe('useSettings — handleSave', () => {
         await act(async () => { await result.current.handleSave(); });
         expect(updateHarvestSettings.mock.calls[0][1]).not.toHaveProperty('min_wage_rate');
 
-        for (const role of ['admin', 'hr_admin', 'payroll_admin']) {
+        // Cada uno pone otro: el mismo que ya está guardado no es un cambio
+        for (const [role, wage] of [['admin', 25], ['hr_admin', 26], ['payroll_admin', 27]] as const) {
             updateHarvestSettings.mockClear();
             act(() => useHarvestStore.setState({ currentUser: { id: 'u1', name: 'M', role } as never }));
             const { result: r } = renderHook(() => useSettings());
             expect(r.current.canEditMinWage).toBe(true);
-            act(() => r.current.handleChange('min_wage_rate', 25));
+            act(() => r.current.handleChange('min_wage_rate', wage));
             await act(async () => { await r.current.handleSave(); });
-            expect(updateHarvestSettings).toHaveBeenCalledWith('o1', { min_wage_rate: 25 });
+            expect(updateHarvestSettings).toHaveBeenCalledWith('o1', { min_wage_rate: wage });
         }
     });
 

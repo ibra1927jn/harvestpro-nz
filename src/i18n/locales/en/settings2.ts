@@ -17,6 +17,7 @@ const settings2: TranslationDict = {
     'settings.save_changes': 'Save Changes',
     'settings.saved_ok': 'Settings saved successfully',
     'settings.save_failed': 'Failed to save. Please try again.',
+    'settings.not_understood': '“{text}” was not understood, so it was not saved. Write it like 1500 or 25.50.',
     'settings.wage_range': 'The minimum wage must be between ${min} (the law) and ${max} an hour',
     'settings.copyright': '© 2026 HarvestPro. Built for NZ Orchards.',
     'settings.override': '(override: {value})',

@@ -1,7 +1,7 @@
 /**
  * Campos propios de SettingsView (movidos sin cambios de marcado desde SettingsView.tsx).
  */
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { useTranslation } from '@/i18n';
 import { clampToFloor, fillMinWarning } from './settingsLogic';
 
@@ -30,6 +30,10 @@ interface ComplianceTargetFieldProps {
 /** Target Buckets/Hour con floor de compliance auto-calculado */
 export const ComplianceTargetField: React.FC<ComplianceTargetFieldProps> = ({ value, floor, minWage, pieceRate, onChange }) => {
     const { t } = useTranslation();
+    // Lo que se está escribiendo: el mínimo se mira al salir. A cada tecla, el 1 de «12»
+    // ya era el mínimo (4) y quedaba 42
+    const [typing, setTyping] = useState<string | null>(null);
+    const before = useRef(value);
     const isAtFloor = value <= floor;
     return (
         <div className="py-1 space-y-1.5">
@@ -37,12 +41,21 @@ export const ComplianceTargetField: React.FC<ComplianceTargetFieldProps> = ({ va
                 <label className="text-sm font-medium text-text-sub">{t('settings.harvest.target_buckets')}</label>
                 <input
                     type="number"
-                    value={value}
+                    value={typing ?? value}
                     min={floor}
                     step="1"
                     title={t('settings.harvest.target_buckets')}
                     aria-label={t('settings.harvest.target_buckets')}
-                    onChange={(e) => onChange(clampToFloor(e.target.value, floor))}
+                    onChange={(e) => {
+                        setTyping(e.target.value);
+                        if (Number(e.target.value) >= floor) onChange(Number(e.target.value));
+                    }}
+                    onFocus={() => { before.current = value; }}
+                    onBlur={() => {
+                        // Vacío: vuelve lo que había, no medio número
+                        if (typing !== null) onChange(typing ? clampToFloor(typing, floor) : before.current);
+                        setTyping(null);
+                    }}
                     className="w-24 text-right bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-text-main font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all"
                 />
             </div>

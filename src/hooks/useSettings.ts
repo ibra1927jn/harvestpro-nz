@@ -137,7 +137,10 @@ export function useSettings() {
     }, [complianceFloor]);
 
     const handleChange = useCallback((field: EditableField, value: string | number) => {
-        edited.current.add(field);
+        // De vuelta a lo guardado (o lo escrito no se entendió) no hay nada que guardar.
+        // Guardándose ahora otro valor sí: ese va a dejar de ser el guardado
+        if (value === settings?.[field] && !isSaving) edited.current.delete(field);
+        else edited.current.add(field);
         setFormData(prev => {
             const next = { ...prev, [field]: value };
 
@@ -155,9 +158,9 @@ export function useSettings() {
             }
             return next;
         });
-        setHasChanges(true);
+        setHasChanges(edited.current.size > 0);
         setSaveStatus('idle');
-    }, []);
+    }, [settings, isSaving]);
 
     /**
      * Precio general de hoy (lo avisa el editor de precios al cargar o guardar).

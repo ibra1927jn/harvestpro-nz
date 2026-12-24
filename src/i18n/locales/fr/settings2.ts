@@ -17,6 +17,7 @@ const settings2: TranslationDict = {
     'settings.save_changes': 'Enregistrer les modifications',
     'settings.saved_ok': 'Paramètres enregistrés',
     'settings.save_failed': 'Impossible d’enregistrer. Réessayez.',
+    'settings.not_understood': '« {text} » n’a pas été compris ni enregistré. Écrivez par exemple 1500 ou 25.50.',
     'settings.wage_range': 'Le salaire minimum doit être entre {min} $ (la loi) et {max} $ de l’heure',
     'settings.copyright': '© 2026 HarvestPro. Conçu pour les vergers de Nouvelle-Zélande.',
     'settings.override': '(valeur forcée : {value})',
