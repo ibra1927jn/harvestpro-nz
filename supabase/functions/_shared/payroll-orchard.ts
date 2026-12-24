@@ -11,11 +11,10 @@
  * Lo usan calculate-payroll (vista de un huerto, también la foto de una semana
  * cerrada) y check-compliance (manager y team leader).
  */
-import { PAY_RULES, type OrchardShare, type PayDay } from './pay-rules.ts'
+import { PAY_RULES, round2 as r2, type OrchardShare, type PayDay } from './pay-rules.ts'
 import type { PayrollResult, PickerBreakdown } from './payroll-calc.ts'
 
 const cents = (n: number) => Math.round(n * 100)
-const r2 = (n: number) => Math.round(n * 100) / 100
 const sumCents = <T>(items: ReadonlyArray<T>, f: (x: T) => number) => items.reduce((s, x) => s + cents(f(x)), 0) / 100
 
 /** ¿Trabajó la persona ese día en el huerto (tramo o cubetas)? */

@@ -6,6 +6,7 @@ import { generateXeroCSV, generatePaySauceCSV } from './export-payroll-formats.s
 import { generatePDFContent } from './export-pdf-template.service';
 import { analytics } from '@/config/analytics';
 import { escapeCsvCell as escCsv } from '@/utils/escape';
+import { round2 } from '@/services/harvestMetrics/pay';
 
 
 // Types
@@ -68,8 +69,6 @@ export interface ExportOptions {
   includeDetails: boolean;
   dateRange?: { start: string; end: string };
 }
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** FINAL (semana cerrada) o DRAFT (puede cambiar) */
 export function statusLine(data: Pick<PayrollExportData, 'status' | 'closedAt'>): string {

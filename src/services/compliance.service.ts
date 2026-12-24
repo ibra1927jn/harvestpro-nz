@@ -8,6 +8,7 @@ const NZ_MINIMUM_WAGE = NZ_MINIMUM_WAGE_2026;
 import { nowNZST } from '@/utils/nzst';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { logger } from '@/utils/logger';
+import { round2 } from '@/services/harvestMetrics/pay';
 
 /**
  * Break type definitions per NZ law
@@ -187,10 +188,10 @@ export function checkWageCompliance(
 
   return {
     isCompliant,
-    effectiveHourlyRate: Math.round(effectiveRate * 100) / 100,
+    effectiveHourlyRate: round2(effectiveRate),
     minimumWage: minWage,
-    shortfall: Math.round(shortfall * 100) / 100,
-    topUpRequired: Math.round(topUpRequired * 100) / 100,
+    shortfall: round2(shortfall),
+    topUpRequired: round2(topUpRequired),
   };
 }
 
@@ -269,7 +270,7 @@ export function checkPickerCompliance(input: {
         below: input.pay.belowMinimum,
         rate: input.pay.pieceHourlyRate,
         min: input.pay.minWageApplied,
-        shortfall: Math.max(0, Math.round((input.pay.minWageApplied - input.pay.pieceHourlyRate) * 100) / 100),
+        shortfall: Math.max(0, round2(input.pay.minWageApplied - input.pay.pieceHourlyRate)),
         topUp: input.pay.topUp,
       }
     : { below: !legacy.isCompliant, rate: legacy.effectiveHourlyRate, min: NZ_MINIMUM_WAGE, shortfall: legacy.shortfall, topUp: legacy.topUpRequired };
