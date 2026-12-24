@@ -27,7 +27,7 @@ vi.mock('@/context/MessagingContext', () => {
 vi.mock('../../services/simple-messaging.service', () => ({
   simpleMessagingService: { getDirectory: () => ctx.getDirectory() },
 }));
-vi.mock('@/services/message-outbox.service', () => ({ messageOutbox: { subscribe: () => () => undefined } }));
+vi.mock('@/services/message-outbox.service', () => ({ messageOutbox: { subscribe: () => () => undefined, forConversation: async () => [] } }));
 vi.mock('@/hooks/useConversationLive', () => ({
   useConversationLive: () => ({ reactions: {}, toggleReaction: vi.fn(), typingUserIds: [], notifyTyping: vi.fn(), resetTyping: vi.fn() }),
 }));

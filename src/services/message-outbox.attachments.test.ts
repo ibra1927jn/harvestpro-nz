@@ -81,6 +81,25 @@ describe('messageOutbox with attachments', () => {
         expect(shown.status).toBe('pending');
     });
 
+    it('a photo that never finishes uploading does not hold the texts', async () => {
+        await queued('m1');
+        let cut: () => void = () => undefined;
+        upload.mockImplementation(() => new Promise((_, reject) => { cut = () => reject(new TypeError('Failed to fetch')); }));
+        sendMessage.mockResolvedValue({});
+        const passes = messageOutbox.flush();
+        await vi.waitFor(() => expect(upload).toHaveBeenCalled());
+        await messageOutbox.queue({ id: 't1', channel_type: 'direct', recipient_id: 'conv-1', sender_id: 'u1', content: 'hi', timestamp: '2026-10-23T10:01:00+13:00' });
+        void messageOutbox.flush();
+        await vi.waitFor(() => expect(sendMessage.mock.calls.map(c => c[3].id)).toEqual(['t1']));
+        await vi.waitFor(async () => expect((await messageOutbox.forConversation('conv-1')).map(m => m.id)).toEqual(['m1']));
+        cut();
+        // Se pidió enviar con la foto en marcha: vuelve a intentarlo una vez más
+        await vi.waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+        cut();
+        await passes;
+        expect(await pendingFiles.has('m1')).toBe(true);
+    });
+
     it('a file that is no longer on the phone is shown as not sent', async () => {
         await queued('m1');
         await pendingFiles.delete('m1');

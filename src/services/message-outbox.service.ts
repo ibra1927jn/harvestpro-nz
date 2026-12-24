@@ -1,9 +1,9 @@
 /**
  * Bandeja de salida de mensajes de chat.
  *
- * Un mensaje que no se pudo enviar (sin red o fallo) se guarda cifrado en el
- * móvil y se envía en cuanto vuelve la conexión. Cada mensaje lleva su id
- * desde el principio: si un envío se corta y se repite, no se duplica.
+ * Todo mensaje se guarda cifrado en el móvil antes de enviarlo y se borra cuando
+ * el servidor lo tiene: Android puede cerrar la app con el envío a medias. Cada
+ * uno lleva su id desde el principio: si un envío se corta y se repite, no se duplica.
  */
 import { db, type QueuedMessage } from './db';
 import { encryptRecord, decryptRecord } from './dbCrypto';
@@ -32,8 +32,16 @@ function whyNotSent(e: unknown): 'no_signal' | 'server_busy' | 'rejected' {
     return code ? 'rejected' : 'server_busy';
 }
 
-let flushing = false;
-const scheduleRetry = createRetryScheduler();
+/** Los adjuntos van por su carril: una foto que no acaba de subir no retiene los textos */
+type LaneName = 'text' | 'file';
+const newLane = () => ({
+    /** Pasada en marcha */
+    running: null as Promise<number> | null,
+    /** Se pidió enviar con una pasada en marcha: al acabar se mira otra vez */
+    again: false,
+    scheduleRetry: createRetryScheduler(),
+});
+const lanes = { text: newLane(), file: newLane() };
 
 /**
  * Rechazado al reenviar: si un intento anterior llegó al servidor y se perdió la
@@ -55,26 +63,129 @@ export interface OutboxMessage extends QueuedMessage {
     status: OutboxStatus;
 }
 
-// Avisos a la pantalla de chat cuando cambia la bandeja (enviado, fallido, reintento)
-const listeners = new Set<() => void>();
-const notify = () => listeners.forEach(fn => {
-    try { fn(); } catch (e) { logger.warn('[Outbox] listener failed', e); }
+// Avisos a la pantalla de chat cuando cambia la bandeja (enviado, fallido, reintento, borrado)
+type Listener = (discardedId?: string) => void;
+const listeners = new Set<Listener>();
+const notify = (discardedId?: string) => listeners.forEach(fn => {
+    try { fn(discardedId); } catch (e) { logger.warn('[Outbox] listener failed', e); }
 });
 
-export const messageOutbox = {
-    async queue(msg: Omit<QueuedMessage, 'synced'>): Promise<void> {
-        const record = { ...msg, synced: 0 };
+/** Una pasada por lo que espera en un carril, del más antiguo al más nuevo */
+async function sendWaiting(lane: LaneName): Promise<{ sent: number; remaining: number }> {
+    const inLane = (m: QueuedMessage) => !!m.upload === (lane === 'file');
+    const pending = await db.message_queue.where('synced').equals(0).filter(inLane).toArray();
+    if (pending.length === 0) return { sent: 0, remaining: 0 };
+    // Solo lo de quien ha entrado (null: sin sesión o con el token por renovar)
+    // y con su 2FA puesto si su rol lo pide: el servidor rechaza el resto y un
+    // rechazo lo dejaba como «no enviado»
+    const userId = await sessionUserId();
+    const rows = pending.filter(m => !isHeldForOwner({ owner_id: m.sender_id }, userId));
+    if (rows.length === 0 || (await isWaitingFor2FA())) return { sent: 0, remaining: 0 };
+    const items = (await Promise.all(
+        rows.map(r => decryptRecord('message_queue', r as unknown as Record<string, unknown>))
+    )) as unknown as QueuedMessage[];
+    items.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+
+    let sent = 0;
+    for (const m of items) {
         try {
-            await db.message_queue.put(await encryptRecord('message_queue', record));
+            const a = m.upload;
+            if (a) {
+                // Primero el archivo (subir dos veces la misma ruta no falla), luego el mensaje
+                const blob = await pendingFiles.get(a.file_id);
+                if (blob) {
+                    await chatAttachmentsService.upload(a.path, blob, a.mime);
+                } else if (!(await alreadyDelivered(m.id))) {
+                    throw new Error(ATTACHMENT_LOST);
+                }
+            }
+            await messagingRepository.sendMessage(m.recipient_id, m.sender_id, m.content, {
+                id: m.id,
+                createdAt: m.timestamp,
+                ...(m.reply_to_id ? { replyToId: m.reply_to_id } : {}),
+                ...(a ? { attachment: { path: a.path, type: a.type, name: a.name, size: a.size, duration_ms: a.duration_ms } } : {}),
+            });
+            await messageOutbox.remove(m);
+            sent++;
         } catch (e) {
-            logger.error('[Outbox] Encryption failed, storing unencrypted:', e);
-            await db.message_queue.put(record as QueuedMessage);
+            const why = whyNotSent(e);
+            if (why === 'no_signal') break;
+            const failure_reason = ((e as { message?: string })?.message ?? String(e)).slice(0, 300);
+            const attempts = (m.attempts ?? 0) + 1;
+            if (why === 'server_busy' && attempts < maxRetriesFor('server')) {
+                // Se queda en la cola y no retiene a los demás
+                logger.warn('[Outbox] The server could not take a message, trying later:', e);
+                await db.message_queue.update(m.id, { attempts });
+                continue;
+            }
+            if ((e as { code?: string })?.code === '23505' || (await alreadyDelivered(m.id))) {
+                // Ya había llegado en un intento anterior
+                await messageOutbox.remove(m);
+                sent++;
+            } else {
+                logger.error('[Outbox] Message rejected:', e);
+                await db.message_queue.update(m.id, { synced: -1, failure_reason });
+            }
         }
+        // Quien lo escribió lo ve enviado (o no) ya, sin esperar a los demás
+        notify();
+    }
+    const remaining = await db.message_queue.where('synced').equals(0)
+        .filter(m => inLane(m) && !isHeldForOwner({ owner_id: m.sender_id }, userId)).count();
+    return { sent, remaining };
+}
+
+/** Vacía un carril. Si queda algo con señal se repite sola: volver a tener señal era el único aviso */
+function sendLane(name: LaneName): Promise<number> {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve(0);
+    const lane = lanes[name];
+    if (lane.running) {
+        lane.again = true;
+        return lane.running;
+    }
+    lane.running = (async () => {
+        let sent = 0;
+        let remaining = 0;
+        try {
+            do {
+                lane.again = false;
+                const pass = await sendWaiting(name);
+                sent += pass.sent;
+                remaining = pass.remaining;
+            } while (lane.again);
+        } finally {
+            lane.running = null;
+            lane.scheduleRetry(remaining, () => {
+                sendLane(name).catch(e => logger.warn('[Outbox] Retry failed:', e));
+            });
+            notify();
+        }
+        return sent;
+    })();
+    return lane.running;
+}
+
+export const messageOutbox = {
+    /** Guarda el mensaje en el móvil; con adjunto, su archivo a la vez (o los dos o ninguno) */
+    async queue(msg: Omit<QueuedMessage, 'synced'>, file?: Blob): Promise<void> {
+        const record = { ...msg, synced: 0 };
+        const fileRow = file ? await pendingFiles.seal(msg.id, 'chat', file, msg.upload?.mime) : null;
+        const row = await encryptRecord('message_queue', record).catch(e => {
+            logger.error('[Outbox] Encryption failed, storing unencrypted:', e);
+            return record;
+        });
+        await db.transaction('rw', db.message_queue, db.pending_files, async () => {
+            if (fileRow) await db.pending_files.put(fileRow);
+            await db.message_queue.put(row);
+        });
         notify();
     },
 
-    /** Suscribirse a cambios de la bandeja. Devuelve la función para darse de baja. */
-    subscribe(fn: () => void): () => void {
+    /**
+     * Suscribirse a cambios de la bandeja (con el id si quien lo escribió lo ha borrado).
+     * Devuelve la función para darse de baja.
+     */
+    subscribe(fn: Listener): () => void {
         listeners.add(fn);
         return () => { listeners.delete(fn); };
     },
@@ -115,7 +226,7 @@ export const messageOutbox = {
     async discard(id: string): Promise<void> {
         await db.message_queue.delete(id);
         await pendingFiles.delete(id);
-        notify();
+        notify(id);
     },
 
     async pendingCount(): Promise<number> {
@@ -123,78 +234,11 @@ export const messageOutbox = {
     },
 
     /**
-     * Envía lo pendiente, del más antiguo al más nuevo. Devuelve cuántos salieron. Si
-     * queda algo con señal se repite sola: volver a tener señal era el único aviso.
+     * Envía lo pendiente, del más antiguo al más nuevo. Devuelve cuántos salieron. Con
+     * una pasada en marcha se une a ella, y después sale también lo recién escrito.
      */
     async flush(): Promise<number> {
-        if (flushing || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 0;
-        flushing = true;
-        let sent = 0;
-        let remaining = 0;
-        try {
-            const pending = await db.message_queue.where('synced').equals(0).toArray();
-            if (pending.length === 0) return 0;
-            // Solo lo de quien ha entrado (null: sin sesión o con el token por renovar)
-            // y con su 2FA puesto si su rol lo pide: el servidor rechaza el resto y un
-            // rechazo lo dejaba como «no enviado»
-            const userId = await sessionUserId();
-            const rows = pending.filter(m => !isHeldForOwner({ owner_id: m.sender_id }, userId));
-            if (rows.length === 0 || (await isWaitingFor2FA())) return 0;
-            const items = (await Promise.all(
-                rows.map(r => decryptRecord('message_queue', r as unknown as Record<string, unknown>))
-            )) as unknown as QueuedMessage[];
-            items.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
-
-            for (const m of items) {
-                try {
-                    const a = m.upload;
-                    if (a) {
-                        // Primero el archivo (subir dos veces la misma ruta no falla), luego el mensaje
-                        const blob = await pendingFiles.get(a.file_id);
-                        if (blob) {
-                            await chatAttachmentsService.upload(a.path, blob, a.mime);
-                        } else if (!(await alreadyDelivered(m.id))) {
-                            throw new Error(ATTACHMENT_LOST);
-                        }
-                    }
-                    await messagingRepository.sendMessage(m.recipient_id, m.sender_id, m.content, {
-                        id: m.id,
-                        createdAt: m.timestamp,
-                        ...(m.reply_to_id ? { replyToId: m.reply_to_id } : {}),
-                        ...(a ? { attachment: { path: a.path, type: a.type, name: a.name, size: a.size, duration_ms: a.duration_ms } } : {}),
-                    });
-                    await this.remove(m);
-                    sent++;
-                } catch (e) {
-                    const why = whyNotSent(e);
-                    if (why === 'no_signal') break;
-                    const failure_reason = ((e as { message?: string })?.message ?? String(e)).slice(0, 300);
-                    const attempts = (m.attempts ?? 0) + 1;
-                    if (why === 'server_busy' && attempts < maxRetriesFor('server')) {
-                        // Se queda en la cola y no retiene a los demás
-                        logger.warn('[Outbox] The server could not take a message, trying later:', e);
-                        await db.message_queue.update(m.id, { attempts });
-                        continue;
-                    }
-                    if ((e as { code?: string })?.code === '23505' || (await alreadyDelivered(m.id))) {
-                        // Ya había llegado en un intento anterior
-                        await this.remove(m);
-                        sent++;
-                    } else {
-                        logger.error('[Outbox] Message rejected:', e);
-                        await db.message_queue.update(m.id, { synced: -1, failure_reason });
-                    }
-                }
-            }
-            remaining = await db.message_queue.where('synced').equals(0)
-                .filter(m => !isHeldForOwner({ owner_id: m.sender_id }, userId)).count();
-        } finally {
-            flushing = false;
-            scheduleRetry(remaining, () => {
-                this.flush().catch(e => logger.warn('[Outbox] Retry failed:', e));
-            });
-            notify();
-        }
-        return sent;
+        const [texts, files] = await Promise.all([sendLane('text'), sendLane('file')]);
+        return texts + files;
     },
 };

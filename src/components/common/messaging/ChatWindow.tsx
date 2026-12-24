@@ -38,8 +38,8 @@ interface Props {
     isManager: boolean;
     userNameMap: Record<string, string>;
     isSending: boolean;
-    /** Texto; replyToId si responde a un mensaje */
-    onSend: (content: string, replyToId?: string) => void;
+    /** Texto; replyToId si responde a un mensaje. false = ni enviado ni guardado en el móvil */
+    onSend: (content: string, replyToId?: string) => void | Promise<boolean>;
     /** Foto, PDF o nota de voz. Devuelve el error si no se pudo enviar ni guardar. */
     onSendAttachment?: (file: OutgoingAttachment) => Promise<SendAttachmentResult['error'] | undefined>;
     /** Abrir el panel de info de la conversación */
@@ -211,14 +211,20 @@ const ChatWindow: React.FC<Props> = ({
     const handleSend = useCallback((content?: string) => {
         const text = (content || newMessage).trim();
         if (!text) return;
-        if (replyTo) onSend(text, replyTo.id);
-        else onSend(text);
+        setAttachError(null);
+        void Promise.resolve(replyTo ? onSend(text, replyTo.id) : onSend(text)).then(ok => {
+            if (ok !== false) return;
+            // Vuelve a la caja: no hay otra copia
+            setNewMessage(now => now || text);
+            setReplyTo(now => now ?? replyTo);
+            setAttachError(t('chat.not_sent'));
+        });
         onSent?.();
         setNewMessage('');
         setShowQuickReplies(false);
         setReplyTo(null);
         inputRef.current?.focus();
-    }, [newMessage, onSend, onSent, replyTo]);
+    }, [newMessage, onSend, onSent, replyTo, t]);
 
     const messagesByDate = useMemo(() => {
         const groups: { label: string; messages: DBMessage[] }[] = [];

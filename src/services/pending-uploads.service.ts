@@ -42,10 +42,10 @@ export const pendingFiles = {
     },
 
     /**
-     * Guarda el archivo (cifrado). Mismo id = se sustituye (reintentar no
-     * duplica). Lanza QueueFullError si no cabe.
+     * La fila lista para guardar, ya cifrada (dentro de una transacción de IndexedDB no se
+     * puede esperar al cifrado). Lanza QueueFullError si no cabe.
      */
-    async put(id: string, kind: PendingFile['kind'], blob: Blob, mime = blob.type): Promise<void> {
+    async seal(id: string, kind: PendingFile['kind'], blob: Blob, mime = blob.type): Promise<PendingFile> {
         const existing = await db.pending_files.get(id);
         const used = (await this.usedBytes()) - (existing?.size ?? 0);
         if (used + blob.size > PENDING_FILES_MAX_BYTES) throw new QueueFullError(used, blob.size);
@@ -61,7 +61,12 @@ export const pendingFiles = {
             // Como la bandeja de mensajes: mejor guardado sin cifrar que perdido
             logger.error('[PendingFiles] Encryption failed, storing unencrypted:', e);
         }
-        await db.pending_files.put({ id, kind, mime, size: blob.size, iv, data, created_at: Date.now() });
+        return { id, kind, mime, size: blob.size, iv, data, created_at: Date.now() };
+    },
+
+    /** Guarda el archivo (cifrado). Mismo id = se sustituye (reintentar no duplica). */
+    async put(id: string, kind: PendingFile['kind'], blob: Blob, mime = blob.type): Promise<void> {
+        await db.pending_files.put(await this.seal(id, kind, blob, mime));
     },
 
     /** El archivo descifrado, o null si ya no está en el móvil */

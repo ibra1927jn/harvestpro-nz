@@ -15,6 +15,7 @@ import ChatWindow from './messaging/ChatWindow';
 import NewChatModal from './messaging/NewChatModal';
 import ChatInfoPanel from './messaging/ChatInfoPanel';
 import type { OutgoingAttachment } from '../../context/messaging.types';
+import { followOutbox, keepNewer } from '../../context/messagingOutbox';
 import { useConversationLive } from '../../hooks/useConversationLive';
 import type { ChatMessage } from '../../services/simple-messaging.service';
 import { useTranslation } from '@/i18n';
@@ -112,13 +113,24 @@ const UnifiedMessagingView = () => {
   const openChatIdRef = useRef<string | null>(null);
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
+  // Cómo va lo propio (esperando, enviado, rechazado), sin volver a bajar la conversación
+  const outboxRead = useRef(0);
+  const followOpenChat = useCallback(async (chatId: string) => {
+    const turn = ++outboxRead.current;
+    const outbox = await messageOutbox.forConversation(chatId).catch(() => null);
+    // Solo vale la última lectura: una anterior más lenta diría «esperando» de algo ya enviado
+    if (!outbox || turn !== outboxRead.current || openChatIdRef.current !== chatId) return;
+    setMessages(prev => followOutbox(prev, outbox));
+  }, []);
   const loadOpenChat = useCallback(async (chatId: string) => {
-    const loaded = await loadConversation(chatId, messagesRef.current);
+    const before = messagesRef.current;
+    const loaded = await loadConversation(chatId, before);
     // Mientras llegaba se abrió otra conversación: sus mensajes no se mezclan
     if (openChatIdRef.current !== chatId) return;
-    setMessages(loaded);
+    setMessages(shown => keepNewer(loaded, before, shown));
     setLoadedChatId(chatId);
-  }, [loadConversation]);
+    void followOpenChat(chatId);
+  }, [loadConversation, followOpenChat]);
   useEffect(() => {
     openChatIdRef.current = selectedChat?.id ?? null;
     // Los de la conversación anterior no se quedan bajo el nombre de la nueva
@@ -127,17 +139,17 @@ const UnifiedMessagingView = () => {
     if (!selectedChat) return;
     void loadOpenChat(selectedChat.id);
     if (window.innerWidth < 768) setIsSidebarOpen(false);
-    // Bandeja de salida: al enviarse, fallar o reintentar un mensaje propio,
-    // la conversación se recarga (sale como enviado / "Not sent")
+    // Al enviarse, fallar, reintentar o borrar un mensaje propio
     const chatId = selectedChat.id;
-    const unsubscribeOutbox = messageOutbox.subscribe(() => {
-      void loadOpenChat(chatId);
+    const unsubscribeOutbox = messageOutbox.subscribe(discardedId => {
+      if (discardedId) setMessages(prev => prev.filter(m => m.id !== discardedId));
+      void followOpenChat(chatId);
     });
     return () => {
       unsubscribeOutbox();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedChat?.id, loadOpenChat]);
+  }, [selectedChat?.id, loadOpenChat, followOpenChat]);
 
   // ── En vivo (canal único de la conversación): mensajes, reacciones, «Escribiendo…» ──
   const handleIncoming = useCallback((newMsg: ChatMessage) => {
@@ -204,33 +216,43 @@ const UnifiedMessagingView = () => {
     void markConversationRead(chat.id);
   };
 
+  /** Lo mío a la conversación, si sigue abierta y no está ya */
+  const showMine = useCallback((chatId: string, mine: DBMessage) => {
+    if (openChatIdRef.current !== chatId) return;
+    setMessages(prev => (prev.some(m => m.id === mine.id) ? prev : [...prev, mine]));
+  }, []);
+
   const handleSend = useCallback(
-    async (content: string, replyToId?: string) => {
-      if (!content.trim() || !selectedChat || isSending) return;
+    async (content: string, replyToId?: string): Promise<boolean> => {
+      if (!content.trim() || !selectedChat) return false;
       setIsSending(true);
       try {
         const sent = await sendMessage(selectedChat.id, content, 'normal', replyToId ? { replyToId } : undefined);
-        if (sent) setMessages(prev => [...prev, sent]);
+        if (sent) showMine(selectedChat.id, sent);
+        return !!sent;
+      } catch (e) {
+        logger.warn('[Messaging] Message neither stored nor sent:', e);
+        return false;
       } finally {
         setIsSending(false);
       }
     },
-    [selectedChat, isSending, sendMessage]
+    [selectedChat, sendMessage, showMine]
   );
 
   const handleSendAttachment = useCallback(
     async (file: OutgoingAttachment) => {
       if (!selectedChat) return 'failed' as const;
       const { message, error } = await sendAttachment(selectedChat.id, file);
-      if (message) setMessages(prev => (prev.some(m => m.id === message.id) ? prev : [...prev, message]));
+      if (message) showMine(selectedChat.id, message);
       return error;
     },
-    [selectedChat, sendAttachment]
+    [selectedChat, sendAttachment, showMine]
   );
 
   const handleRetry = useCallback(
     (messageId: string) => {
-      // Al momento: vuelve a "pendiente"; la recarga llega por la suscripción
+      // Al momento: vuelve a "pendiente"; cómo acaba llega por la suscripción
       setMessages(prev => prev.map(m => (m.id === messageId ? { ...m, delivery: 'pending', failure_reason: undefined } : m)));
       retryMessage(messageId).catch(e => logger.warn('[Messaging] Retry failed:', e));
     },
