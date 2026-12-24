@@ -7,16 +7,21 @@
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import { logger } from '@/utils/logger';
+import { addDaysYMD } from '@/utils/nzst';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
 
 export const attendanceRepository = {
-    /** Get today's attendance with picker info (join) */
+    /**
+     * Fichajes del día con la persona, y el turno de noche que empezó la víspera y sigue
+     * abierto (mismo criterio que presence_today): si no, pasada la medianoche no se le
+     * podía fichar la salida desde el pase de lista.
+     */
     async getDailyWithPickers(orchardId: string, date: string) {
         const { data, error } = await supabase
             .from('daily_attendance')
             .select(`*, picker:pickers ( name, role, team_leader_id )`)
             .eq('orchard_id', orchardId)
-            .eq('date', date)
+            .or(`date.eq.${date},and(date.eq.${addDaysYMD(date, -1)},check_out.is.null)`)
             .is('deleted_at', null);
         if (error) throw error;
         return data || [];
