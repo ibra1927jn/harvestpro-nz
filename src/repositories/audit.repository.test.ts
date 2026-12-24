@@ -9,7 +9,7 @@ function mockChain(result: { data?: unknown; error?: unknown }) {
     const chain: Record<string, unknown> = {
         select: vi.fn(() => chain), eq: vi.fn(() => chain), insert: vi.fn(() => chain),
         order: vi.fn(() => chain), limit: vi.fn(() => chain), gte: vi.fn(() => chain),
-        lte: vi.fn(() => chain),
+        lt: vi.fn(() => chain), or: vi.fn(() => chain),
         then: (onF?: (v: unknown) => unknown, onR?: (r: unknown) => unknown) =>
             Promise.resolve(result).then(onF, onR),
     };
@@ -44,12 +44,12 @@ describe('auditRepository', () => {
 
     it('query returns logs', async () => {
         fromSpy.mockReturnValue(mockChain({ data: [{ id: '1', action: 'INSERT' }], error: null }) as never);
-        const result = await auditRepository.query({ action: 'INSERT' });
+        const result = await auditRepository.queryPage({ action: 'INSERT' }, { limit: 100 });
         expect(result).toEqual([{ id: '1', action: 'INSERT' }]);
     });
 
     it('query throws on error', async () => {
         fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'err' } }) as never);
-        await expect(auditRepository.query({})).rejects.toBeTruthy();
+        await expect(auditRepository.queryPage({}, { limit: 100 })).rejects.toBeTruthy();
     });
 });

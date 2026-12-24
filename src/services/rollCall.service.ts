@@ -20,8 +20,9 @@ import { attendanceService } from './attendance.service';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { logger } from '@/utils/logger';
 import { orderGroupOf, personGroup } from './sync-queue/orderGroup';
-import type { AttendancePayload } from './sync-processors/types';
-import type { AttendanceRecord } from '@/types';
+import { personFromPayload } from './rosterCache';
+import type { AttendancePayload, PickerPayload } from './sync-processors/types';
+import type { AttendanceRecord, Picker } from '@/types';
 
 export type RollCallAction = 'check_in' | 'check_out' | 'break_start' | 'break_end';
 
@@ -155,6 +156,14 @@ export const rollCallService = {
 
     /** Lo que sigue en la cola de este móvil (para pintarlo como «pendiente de enviar») */
     listQueued: queuedItems,
+
+    /** Dadas de alta sin red para este equipo y aún sin enviar: su fichaje va detrás */
+    async listQueuedPeople(teamLeaderId: string): Promise<Picker[]> {
+        const { syncService } = await import('./sync.service');
+        return (await syncService.getQueue())
+            .filter(i => i.type === 'PICKER' && i.payload.team_leader_id === teamLeaderId)
+            .map(i => personFromPayload(i.payload as PickerPayload));
+    },
 };
 
 /** Un fichaje tal y como se ve en el pase de lista (con lo que sigue en la cola) */

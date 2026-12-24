@@ -17,10 +17,13 @@ import { initCrypto } from '@/services/dbCrypto';
 
 // Domain modules
 import { safeStorage } from './safeStorage';
+import { writeOnlyChanges } from './persistStorage';
+import { flushLiveRecalculation } from './liveRecalculation';
 import {
   hydrateFromRecovery,
   hydrateFromDexie,
   fetchOrchardData,
+  loadedDay,
   setupRealtimeSubscriptions,
   type StoreGetter,
   type StoreSetter,
@@ -42,6 +45,9 @@ import type { HarvestStoreState } from './storeTypes';
 // Module-level ref for visibility cleanup
 let _visibilityHandler: (() => void) | null = null;
 let _onlineHandler: (() => void) | null = null;
+let _dayTimer: ReturnType<typeof setInterval> | null = null;
+/** Cada cuánto se mira si ha cambiado el día (cada pantalla a su segundo: el de abrirla) */
+const DAY_CHECK_MS = 60_000;
 
 /** Carga del huerto del usuario: `done` cuando ya salió bien una vez */
 interface OrchardLoad { orchardId?: string; done: boolean }
@@ -75,6 +81,8 @@ function registerCatchUpHandlers(get: StoreGetter, set: StoreSetter, load: Orcha
       // y al volver solo se recuperaba este: tras el primer bloqueo de
       // pantalla el móvil dejaba de recibir avisos y mensajes en vivo.
       logger.info('[Store] Tab hidden — pausing orchard realtime');
+      // Lo último que llegó en vivo, contado antes de cortar el canal
+      flushLiveRecalculation();
       supabase
         .getChannels()
         .filter(ch => ch.topic.includes(`harvest-live-${id}`))
@@ -98,6 +106,20 @@ function registerCatchUpHandlers(get: StoreGetter, set: StoreSetter, load: Orcha
     void catchUp(false);
   };
   window.addEventListener('online', _onlineHandler);
+
+  // Medianoche con la pantalla abierta (oficina, turno de noche): sin bloqueo ni
+  // corte de red nada recargaba el día y las cubetas, horas y pago de ayer se
+  // sumaban a los de hoy. Sin cobertura se queda lo de ayer y se vuelve a
+  // intentar cada minuto. Bloqueado no hace nada: al desbloquear se pone al día.
+  if (_dayTimer) clearInterval(_dayTimer);
+  let loadingDay = false;
+  _dayTimer = setInterval(() => {
+    const day = loadedDay();
+    if (loadingDay || document.hidden || !day || day === todayNZST()) return;
+    logger.info('[Store] New day — loading it');
+    loadingDay = true;
+    void catchUp(false).finally(() => { loadingDay = false; });
+  }, DAY_CHECK_MS);
 }
 
 export const useHarvestStore = create<HarvestStoreState>()(
@@ -161,7 +183,7 @@ export const useHarvestStore = create<HarvestStoreState>()(
     }),
     {
       name: 'harvest-pro-storage',
-      storage: createJSONStorage(() => safeStorage),
+      storage: writeOnlyChanges(createJSONStorage(() => safeStorage)),
       partialize: state => ({
         settings: state.settings,
         orchard: state.orchard,

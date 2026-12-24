@@ -7,7 +7,6 @@
 import { StateCreator } from 'zustand';
 import { complianceService, ComplianceViolation } from '@/services/compliance.service';
 import type { HarvestStoreState, IntelligenceSlice, HarvestStats } from '../storeTypes';
-import { nowNZST } from '@/utils/nzst';
 import { computePerPicker, dayPay, shiftHours, nzDateOf, isNZPublicHoliday } from '@/services/harvestMetrics';
 import { selectPresentPickers } from '@/services/harvestMetrics/roster';
 import type { BucketRecord } from '@/types';
@@ -38,6 +37,11 @@ export const createIntelligenceSlice: StateCreator<
     recalculateIntelligence: () => {
         const state = get();
         const { crew, settings } = state;
+        // Una sola hora para todo el recálculo: antes se formateaba 4-5 veces por persona
+        const now = new Date();
+        // Los avisos llevan la hora sin milisegundos
+        const nowSeconds = new Date(Math.floor(now.getTime() / 1000) * 1000);
+        const isPublicHoliday = isNZPublicHoliday(nzDateOf(now));
 
         // 1. Pago estimado de hoy — MISMO cálculo que Análisis/Payroll (pay.ts):
         //    horas del fichaje (descanso no pagado) y complemento al mínimo por día.
@@ -49,7 +53,7 @@ export const createIntelligenceSlice: StateCreator<
                 id: b.id, picker_id: b.picker_id, bin_id: '', timestamp: b.timestamp,
                 scanned_at: b.timestamp, quality_grade: b.quality_grade, orchard_id: b.orchard_id,
             }));
-        const perPicker = computePerPicker(activeCrew, [...state.bucketRecords, ...pendingLocal], settings);
+        const perPicker = computePerPicker(activeCrew, [...state.bucketRecords, ...pendingLocal], settings, now);
         const metricsById = new Map(perPicker.map(m => [m.pickerId, m]));
 
         let totalPiece = 0;
@@ -77,11 +81,11 @@ export const createIntelligenceSlice: StateCreator<
                 hours,
                 pieceRate: settings.piece_rate || 6.5,
                 minWage: settings.min_wage_rate || PAY_RULES.minWageFloor,
-                isPublicHoliday: isNZPublicHoliday(nzDateOf(new Date())),
+                isPublicHoliday,
             }) : undefined;
             const startedAt = p.check_in
                 ? new Date(p.check_in)
-                : new Date(new Date(nowNZST()).getTime() - (hours * 3600000));
+                : new Date(nowSeconds.getTime() - (hours * 3600000));
 
             const status = complianceService.checkPickerCompliance({
                 pickerId: p.id,
@@ -94,6 +98,7 @@ export const createIntelligenceSlice: StateCreator<
                 lastHydrationAt: null,
                 workStartTime: startedAt,
                 pay,
+                now: nowSeconds,
             });
 
             if (status.violations.length > 0) {
@@ -118,7 +123,6 @@ export const createIntelligenceSlice: StateCreator<
         // 4. Cubetas y horas de hoy de CADA persona, calculadas aquí una vez. Todas
         //    las pantallas que leen picker.total_buckets_today / picker.hours ven
         //    lo mismo que el panel y la nómina (antes: contador de BD siempre a 0).
-        const now = new Date();
         let crewChanged = false;
         const enrichedCrew = crew.map(p => {
             const m = metricsById.get(p.id);

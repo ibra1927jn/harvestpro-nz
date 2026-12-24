@@ -10,18 +10,20 @@ import { useMessaging } from '@/context/MessagingContext';
 import { userService } from '@/services/user.service';
 import { db } from '@/services/db';
 import { logger } from '@/utils/logger';
-import { todayNZST, dateInNZST } from '@/utils/nzst';
+import { todayNZST, nzDayRangeMs } from '@/utils/nzst';
 
 /**
  * Cubetas del día NZ. scanned_at viene en UTC: hasta las 12:00/13:00 NZ la fecha
- * UTC es la de ayer, así que hay que pasarla a fecha NZ antes de comparar.
+ * UTC es la de ayer. Se compara la hora con los límites del día NZ: pasar cada
+ * cubeta a fecha costaba 200 ms con 3.800 cubetas, y se repite con cada una que llega.
  */
 export function bucketsOfNZDay<
   T extends { scanned_at?: string | null; created_at?: string | null },
 >(records: T[], todayYMD: string): T[] {
+  const { start, end } = nzDayRangeMs(todayYMD);
   return records.filter(r => {
-    const ts = r.scanned_at || r.created_at;
-    return !!ts && dateInNZST(ts) === todayYMD;
+    const ms = Date.parse(r.scanned_at || r.created_at || '');
+    return ms >= start && ms < end;
   });
 }
 

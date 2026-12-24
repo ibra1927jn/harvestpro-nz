@@ -24,7 +24,7 @@ vi.mock('@/services/supabase', () => ({
 
 vi.mock('@/services/offline.service', () => ({
     offlineService: {
-        queueBucket: vi.fn().mockResolvedValue(undefined),
+        queueBuckets: vi.fn(async (batch: unknown[]) => batch.map(() => null)),
         markAsSynced: vi.fn().mockResolvedValue(undefined),
         getPendingBuckets: vi.fn().mockResolvedValue([]),
         getAll: vi.fn().mockResolvedValue([]),
@@ -110,7 +110,7 @@ describe('Sync Service — Error Categorization', () => {
         expect(syncService.categorizeError('some error')).toBe('unknown');
     });
 
-    it('empty object → "unknown"', () => {
+    it('empty object → "unknown"', async () => {
         expect(syncService.categorizeError({})).toBe('unknown');
     });
 });

@@ -1,47 +1,70 @@
 /**
- * AuditLogViewer Component
- * 
- * Displays audit trail for managers with filtering and export capabilities
+ * AuditLogViewer — registro de cambios (Admin). Se lee por páginas: en temporada
+ * hay más de 1000 cambios al día, así que siempre dice si quedan más antiguos.
+ * Fechas y horas de NZ; el archivo lleva todos los cambios de los filtros.
  */
-
 import React, { useState } from 'react';
-import { useAuditLogs, type AuditFilters } from '../hooks/useAuditLogs';
-import { format } from 'date-fns';
-
-import { toNZST } from '@/utils/nzst';
+import { AUDIT_PAGE_SIZE, useAuditLogs } from '../hooks/useAuditLogs';
+import { auditRepository, type AuditAction, type AuditExportRow, type AuditFilters } from '@/repositories/audit.repository';
+import { useTranslation } from '@/i18n';
+import { addDaysYMD, todayNZST, toNZST } from '@/utils/nzst';
+import { formatNZDate, formatNZNumber } from '@/utils/nzFormat';
 import { escapeCsvCell } from '@/utils/escape';
+import { logger } from '@/utils/logger';
+
+/** Tablas con registro automático (trigger log_audit_trail) */
+const TABLES = ['daily_attendance', 'pickers', 'piece_rates', 'harvest_settings', 'day_closures', 'users', 'orchards'];
+const ACTIONS: AuditAction[] = ['INSERT', 'UPDATE', 'DELETE', 'CUSTOM'];
+const ACTION_COLORS: Record<AuditAction, string> = {
+    INSERT: 'bg-green-100 text-green-800',
+    UPDATE: 'bg-blue-100 text-blue-800',
+    DELETE: 'bg-red-100 text-red-800',
+    CUSTOM: 'bg-purple-100 text-purple-800',
+};
+const inputClass = 'w-full px-3 py-2 border border-border-medium rounded-md';
+
+/** "2026-12-18 14:34:05", hora de NZ con segundos */
+const nzStamp = (iso: string) => toNZST(new Date(iso)).slice(0, 19).replace('T', ' ');
+
+function downloadCSV(rows: AuditExportRow[]): void {
+    const lines = [
+        ['Date (NZ time)', 'User', 'Action', 'Table', 'Record ID'],
+        ...rows.map(r => [nzStamp(r.created_at), r.user_email || 'System', r.action, r.table_name, r.record_id || 'N/A']),
+    ];
+    const blob = new Blob([lines.map(line => line.map(escapeCsvCell).join(',')).join('\n')], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `audit-logs-${todayNZST()}.csv`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+}
 
 export function AuditLogViewer() {
-    const [filters, setFilters] = useState<AuditFilters>({
-        fromDate: toNZST(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)),
-        tableName: '',
-        action: undefined,
-        limit: 100,
-    });
-
+    const { t } = useTranslation();
+    const [filters, setFilters] = useState<AuditFilters>(() => ({ fromDay: addDaysYMD(todayNZST(), -7) }));
     const [selectedLog, setSelectedLog] = useState<string | null>(null);
+    /** Cambios leídos del archivo en curso; null = no se está exportando */
+    const [exporting, setExporting] = useState<number | null>(null);
+    const [exportNote, setExportNote] = useState<{ text: string; isError: boolean } | null>(null);
 
-    const { logs, isLoading, refetch } = useAuditLogs(filters);
+    const { logs, hasMore, loadMore, isLoadingMore, isLoading, error, refetch } = useAuditLogs(filters);
+    const tableLabel = (name: string) => (TABLES.includes(name) ? t(`audit.table.${name}`) : name);
+    const change = (next: Partial<AuditFilters>) => { setExportNote(null); setFilters(f => ({ ...f, ...next })); };
 
-    // Export logs to CSV
-    const exportToCSV = () => {
-        const headers = ['Date', 'User', 'Action', 'Table', 'Record ID'];
-        const rows = logs.map((log) => [
-            format(new Date(log.created_at), 'PPpp'),
-            log.user_email || 'System',
-            log.action,
-            log.table_name,
-            log.record_id || 'N/A',
-        ]);
-
-        const csv = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\n');
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `audit-logs-${format(new Date(), 'yyyy-MM-dd')}.csv`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+    const handleExport = async () => {
+        setExportNote(null);
+        setExporting(0);
+        try {
+            const { rows, truncated } = await auditRepository.queryAll(filters, setExporting);
+            downloadCSV(rows);
+            if (truncated) setExportNote({ text: t('audit.export_truncated', { n: formatNZNumber(rows.length) }), isError: false });
+        } catch (e) {
+            logger.error('[AuditLogViewer] export failed:', e);
+            setExportNote({ text: t('audit.export_failed'), isError: true });
+        } finally {
+            setExporting(null);
+        }
     };
 
     return (
@@ -50,106 +73,88 @@ export function AuditLogViewer() {
             <div className="mb-6">
                 <h2 className="text-2xl font-bold flex items-center gap-2">
                     <span aria-hidden="true" className="material-symbols-outlined text-2xl">description</span>
-                    Audit Trail
+                    {t('audit.title')}
                 </h2>
-                <p className="text-text-secondary mt-1">
-                    Complete history of all critical system changes
-                </p>
+                <p className="text-text-secondary mt-1">{t('audit.subtitle')}</p>
             </div>
 
             {/* Filters */}
-            <div className="filters mb-6 grid grid-cols-1 md:grid-cols-4 gap-4">
-                {/* Table Filter */}
-                <div>
-                    <label className="block text-sm font-medium mb-1">Table</label>
-                    <select
-                        aria-label="Filter by table name"
-                        value={filters.tableName || ''}
-                        onChange={(e) => setFilters({ ...filters, tableName: e.target.value || undefined })}
-                        className="w-full px-3 py-2 border border-border-medium rounded-md"
-                    >
-                        <option value="">All Tables</option>
-                        <option value="pickers">Pickers</option>
-                        <option value="settings">Settings</option>
-                        <option value="users">Users</option>
-                        <option value="daily_attendance">Attendance</option>
-                        <option value="orchards">Orchards</option>
+            <div className="filters mb-6 grid grid-cols-1 md:grid-cols-5 gap-4">
+                <label className="block text-sm font-medium">
+                    <span className="block mb-1">{t('audit.table')}</span>
+                    <select value={filters.tableName ?? ''} onChange={e => change({ tableName: e.target.value || undefined })} className={inputClass}>
+                        <option value="">{t('audit.all_tables')}</option>
+                        {TABLES.map(name => <option key={name} value={name}>{tableLabel(name)}</option>)}
                     </select>
-                </div>
+                </label>
 
-                {/* Action Filter */}
-                <div>
-                    <label className="block text-sm font-medium mb-1">Action</label>
+                <label className="block text-sm font-medium">
+                    <span className="block mb-1">{t('audit.action')}</span>
                     <select
-                        aria-label="Filter by action type"
-                        value={filters.action || ''}
-                        onChange={(e) =>
-                            setFilters({
-                                ...filters,
-                                action: (e.target.value as AuditFilters['action']) || undefined,
-                            })
-                        }
-                        className="w-full px-3 py-2 border border-border-medium rounded-md"
+                        value={filters.action ?? ''}
+                        onChange={e => change({ action: (e.target.value || undefined) as AuditAction | undefined })}
+                        className={inputClass}
                     >
-                        <option value="">All Actions</option>
-                        <option value="INSERT">Insert</option>
-                        <option value="UPDATE">Update</option>
-                        <option value="DELETE">Delete</option>
-                        <option value="CUSTOM">Custom</option>
+                        <option value="">{t('audit.all_actions')}</option>
+                        {ACTIONS.map(action => <option key={action} value={action}>{t(`audit.action.${action}`)}</option>)}
                     </select>
-                </div>
+                </label>
 
-                {/* From Date Filter */}
-                <div>
-                    <label className="block text-sm font-medium mb-1">From Date</label>
-                    <input
-                        type="date"
-                        aria-label="Filter from date"
-                        value={filters.fromDate ? format(new Date(filters.fromDate), 'yyyy-MM-dd') : ''}
-                        onChange={(e) =>
-                            setFilters({
-                                ...filters,
-                                fromDate: e.target.value ? toNZST(new Date(e.target.value)) : undefined,
-                            })
-                        }
-                        className="w-full px-3 py-2 border border-border-medium rounded-md"
-                    />
-                </div>
+                <label className="block text-sm font-medium">
+                    <span className="block mb-1">{t('audit.from')}</span>
+                    <input type="date" value={filters.fromDay ?? ''} max={filters.toDay} onChange={e => change({ fromDay: e.target.value || undefined })} className={inputClass} />
+                </label>
+
+                <label className="block text-sm font-medium">
+                    <span className="block mb-1">{t('audit.to')}</span>
+                    <input type="date" value={filters.toDay ?? ''} min={filters.fromDay} onChange={e => change({ toDay: e.target.value || undefined })} className={inputClass} />
+                </label>
 
                 {/* Actions */}
                 <div className="flex items-end gap-2">
                     <button
-                        onClick={() => { refetch(); }}
+                        onClick={() => { void refetch(); }}
                         className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 flex items-center gap-2"
                         disabled={isLoading}
                     >
                         <span aria-hidden="true" className={`material-symbols-outlined text-base ${isLoading ? 'animate-spin' : ''}`}>refresh</span>
-                        Refresh
+                        {t('audit.refresh')}
                     </button>
                     <button
-                        onClick={exportToCSV}
-                        className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 flex items-center gap-2"
-                        disabled={logs.length === 0}
+                        onClick={() => { void handleExport(); }}
+                        className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-60 flex items-center gap-2"
+                        disabled={logs.length === 0 || exporting !== null}
                     >
                         <span aria-hidden="true" className="material-symbols-outlined text-base">download</span>
-                        Export
+                        {exporting === null ? t('audit.export') : t('audit.exporting', { n: formatNZNumber(exporting) })}
                     </button>
                 </div>
             </div>
+
+            {exportNote && (
+                <p role={exportNote.isError ? 'alert' : 'status'} className={`mb-4 px-4 py-3 rounded-md text-sm border ${exportNote.isError ? 'bg-red-50 border-red-200 text-red-800' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+                    {exportNote.text}
+                </p>
+            )}
+
+            {/* Sin poder leer no se puede decir que no hay cambios */}
+            {error && (
+                <p role="alert" className="mb-4 px-4 py-3 rounded-md text-sm border bg-red-50 border-red-200 text-red-800">{t('audit.load_failed')}</p>
+            )}
 
             {/* Loading State */}
             {isLoading && (
                 <div className="text-center py-12">
                     <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-                    <p className="mt-4 text-text-secondary">Loading audit logs...</p>
+                    <p className="mt-4 text-text-secondary">{t('audit.loading')}</p>
                 </div>
             )}
 
             {/* Empty State */}
-            {!isLoading && logs.length === 0 && (
+            {!isLoading && !error && logs.length === 0 && (
                 <div className="text-center py-12">
                     <span aria-hidden="true" className="material-symbols-outlined text-5xl mx-auto text-text-muted mb-4">description</span>
-                    <p className="text-text-secondary">No audit logs found for the selected filters</p>
+                    <p className="text-text-secondary">{t('audit.empty')}</p>
                 </div>
             )}
 
@@ -161,21 +166,21 @@ export function AuditLogViewer() {
                             <tr>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                                     <span aria-hidden="true" className="material-symbols-outlined text-sm inline mr-1">calendar_today</span>
-                                    Date & Time
+                                    {t('audit.col.date')}
                                 </th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                                     <span aria-hidden="true" className="material-symbols-outlined text-sm inline mr-1">person</span>
-                                    User
+                                    {t('audit.col.user')}
                                 </th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                                    Action
+                                    {t('audit.action')}
                                 </th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                                     <span aria-hidden="true" className="material-symbols-outlined text-sm inline mr-1">description</span>
-                                    Table
+                                    {t('audit.table')}
                                 </th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                                    Details
+                                    {t('audit.col.details')}
                                 </th>
                             </tr>
                         </thead>
@@ -184,34 +189,27 @@ export function AuditLogViewer() {
                                 <React.Fragment key={log.id}>
                                     <tr className="hover:bg-background-light">
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-text-primary">
-                                            {format(new Date(log.created_at), 'PPpp')}
+                                            {formatNZDate(log.created_at, 'medium')}, {nzStamp(log.created_at).slice(11)}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-text-primary">
                                             {log.user_email || (
-                                                <span className="text-text-muted italic">System</span>
+                                                <span className="text-text-muted italic">{t('audit.system')}</span>
                                             )}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
                                             <span
-                                                className={`px-2 py-1 text-xs font-semibold rounded-full ${log.action === 'INSERT'
-                                                    ? 'bg-green-100 text-green-800'
-                                                    : log.action === 'UPDATE'
-                                                        ? 'bg-blue-100 text-blue-800'
-                                                        : log.action === 'DELETE'
-                                                            ? 'bg-red-100 text-red-800'
-                                                            : 'bg-purple-100 text-purple-800'
-                                                    }`}
+                                                className={`px-2 py-1 text-xs font-semibold rounded-full ${ACTION_COLORS[log.action]}`}
                                             >
-                                                {log.action}
+                                                {t(`audit.action.${log.action}`)}
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-text-primary">
                                             <code className="bg-surface-secondary px-2 py-1 rounded">
-                                                {log.table_name}
+                                                {tableLabel(log.table_name)}
                                             </code>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm">
-                                            {(log.action === 'UPDATE' || log.action === 'INSERT') && log.new_values && (
+                                            {(log.new_values || log.old_values) && (
                                                 <button
                                                     onClick={() =>
                                                         setSelectedLog(selectedLog === log.id ? null : log.id)
@@ -219,7 +217,7 @@ export function AuditLogViewer() {
                                                     className="text-blue-600 hover:text-blue-800 flex items-center gap-1"
                                                 >
                                                     <span aria-hidden="true" className="material-symbols-outlined text-sm">visibility</span>
-                                                    {selectedLog === log.id ? 'Hide' : 'View'} Changes
+                                                    {t(selectedLog === log.id ? 'audit.hide_changes' : 'audit.view_changes')}
                                                 </button>
                                             )}
                                         </td>
@@ -231,7 +229,7 @@ export function AuditLogViewer() {
                                                     {log.old_values && (
                                                         <div>
                                                             <h4 className="font-semibold mb-2 text-red-700">
-                                                                Old Values:
+                                                                {t('audit.old_values')}
                                                             </h4>
                                                             <pre className="bg-white p-3 rounded border text-xs overflow-x-auto">
                                                                 {JSON.stringify(log.old_values, null, 2)}
@@ -241,7 +239,7 @@ export function AuditLogViewer() {
                                                     {log.new_values && (
                                                         <div>
                                                             <h4 className="font-semibold mb-2 text-green-700">
-                                                                New Values:
+                                                                {t('audit.new_values')}
                                                             </h4>
                                                             <pre className="bg-white p-3 rounded border text-xs overflow-x-auto">
                                                                 {JSON.stringify(log.new_values, null, 2)}
@@ -257,9 +255,19 @@ export function AuditLogViewer() {
                         </tbody>
                     </table>
 
-                    {/* Results Count */}
-                    <div className="mt-4 text-sm text-text-secondary">
-                        Showing {logs.length} audit log{logs.length !== 1 ? 's' : ''}
+                    {/* Cuántos se ven y si quedan más: con 100 de 9.000 parecía que eran todos */}
+                    <div className="mt-4 flex items-center gap-4 flex-wrap text-sm text-text-secondary">
+                        <p role="status">{t(hasMore ? 'audit.showing_latest' : 'audit.showing_all', { n: formatNZNumber(logs.length) })}</p>
+                        {hasMore && (
+                            <button
+                                type="button"
+                                onClick={() => { void loadMore(); }}
+                                disabled={isLoadingMore}
+                                className="px-4 py-2 border border-border-medium rounded-md font-medium text-blue-600 hover:bg-background-light disabled:opacity-60"
+                            >
+                                {isLoadingMore ? t('audit.loading') : t('audit.load_more', { n: AUDIT_PAGE_SIZE })}
+                            </button>
+                        )}
                     </div>
                 </div>
             )}

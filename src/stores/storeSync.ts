@@ -9,7 +9,8 @@
 import { supabase } from '@/services/supabase';
 import { offlineService } from '@/services/offline.service';
 import { logger } from '@/utils/logger';
-import { todayNZST, nzMidnight } from '@/utils/nzst';
+import { todayNZST, nzMidnight, nzDayRangeMs } from '@/utils/nzst';
+import { queryClient, queryKeys } from '@/config/queryClient';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import type { BucketRecord } from '@/types';
 import type { HarvestStoreState, ScannedBucket } from './storeTypes';
@@ -17,6 +18,7 @@ import { storeSyncRepository } from '@/repositories/store-sync.repository';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { dayClosureRepository } from '@/repositories/day-closure.repository';
 import { pieceRateOn } from '@/services/harvestMetrics/pay';
+import { flushLiveRecalculation, scheduleLiveRecalculation } from './liveRecalculation';
 import {
   applyAttendanceChanges,
   applyAttendanceRecord,
@@ -107,6 +109,9 @@ export async function hydrateFromDexie(set: StoreSetter): Promise<void> {
  */
 let bucketsLoadedKey: string | null = null;
 
+/** Día (NZ) de los datos que hay en memoria; null si aún no se ha podido cargar ninguno */
+export const loadedDay = (): string | null => bucketsLoadedKey?.split('|')[1] ?? null;
+
 /** Cada cuánto, como mucho, se vuelven a pedir los bins al desbloquear el móvil */
 export const BINS_REFRESH_MS = 5 * 60_000;
 let binsLoadedAt = 0;
@@ -155,7 +160,10 @@ export async function fetchOrchardData(
 
   try {
     await loadCrewAndBuckets({ state, set, orchardKey, today, startOfDayNZ, useDelta, lastSync, now });
+    const previousDay = loadedDay();
     bucketsLoadedKey = `${orchardKey}|${today}`;
+    // El pase de lista abierto tampoco se relee solo al desbloquear: seguía con los fichajes de ayer
+    if (previousDay && previousDay !== today) void queryClient.invalidateQueries({ queryKey: queryKeys.attendance.all });
   } catch (syncError) {
     logger.warn('[Sync] Delta/full sync failed — falling back to simple fetch:', syncError);
     await loadSimple(set, orchardKey, today, startOfDayNZ);
@@ -486,12 +494,17 @@ export async function refreshTodayPieceRates(orchardId: string, get: StoreGetter
   }
 }
 
+/** Estados de un canal que ya se ha cortado a propósito */
+const CLOSED_CHANNEL: ReadonlySet<string> = new Set(['leaving', 'closed']);
+
 export function setupRealtimeSubscriptions(
   orchardId: string,
   get: StoreGetter,
   set: StoreSetter
 ): void {
   logger.info('[Store] Setting up real-time subscriptions (single channel)...');
+  // Lo que llegó por el canal que se va a sustituir, contado antes de cortarlo
+  flushLiveRecalculation();
   // Elimina solo el canal harvest-live anterior — removeAllChannels() destruía el canal de
   // MessagingContext ('public:broadcasts'), dejándolo sin suscripción activa silenciosamente
   const existingChannels = supabase.getChannels();
@@ -510,8 +523,16 @@ export function setupRealtimeSubscriptions(
     }, PRESENCE_REFRESH_MS);
   }
 
-  supabase
-    .channel(`harvest-live-${orchardId}`)
+  const channel = supabase.channel(`harvest-live-${orchardId}`);
+  // El dato entra en el store al momento; el cálculo de toda la plantilla se agrupa.
+  // Con el canal cortado (cerrar sesión, que además borra lo guardado) ya no se hace.
+  const recalculateSoon = () =>
+    scheduleLiveRecalculation({
+      isCurrent: () => get().orchard?.id === orchardId && !CLOSED_CHANNEL.has(channel.state),
+      recalculate: () => get().recalculateIntelligence(),
+    });
+
+  channel
     .on(
       'postgres_changes',
       {
@@ -523,12 +544,14 @@ export function setupRealtimeSubscriptions(
       payload => {
         if (document.hidden) return;
         logger.info('[Store] Real-time bucket record received');
+        const newRecord = payload.new as BucketRecord;
+        // Escaneo de ayer que otro móvil sube hoy: no es de hoy (la carga normal tampoco lo trae)
+        if (Date.parse(newRecord.scanned_at ?? '') < nzDayRangeMs(todayNZST()).start) return;
         set(state => {
-          const newRecord = payload.new as BucketRecord;
           if (state.bucketRecords.some(b => b.id === newRecord.id)) return state;
           return { bucketRecords: [newRecord, ...state.bucketRecords] };
         });
-        get().recalculateIntelligence();
+        recalculateSoon();
       }
     )
     .on(
@@ -551,8 +574,8 @@ export function setupRealtimeSubscriptions(
               p.id === attendanceRecord.picker_id ? applyAttendanceRecord(p, attendanceRecord) : p
             ),
           }));
-          // Horas y pago de hoy al instante (salida o descanso corregidos)
-          get().recalculateIntelligence();
+          // Horas y pago de hoy (salida o descanso corregidos)
+          recalculateSoon();
         }
       }
     )

@@ -44,6 +44,7 @@ const dashboard: TranslationDict = {
     'dashboard.wage.lost_today': 'perdido hoy',
     'dashboard.wage.min_wage_rate': 'Sal. Mín.: ${n}/hr',
     'dashboard.wage.piece_rate': 'Tarifa Pieza: ${n}/cubeta',
+    'dashboard.wage.piece_rate_general': 'Tarifa general: ${n}/cubeta (hay variedades con la suya)',
     'dashboard.wage.today': 'Hoy',
     'dashboard.wage.trend_title': 'TENDENCIA 7 DÍAS',
     'dashboard.wage.bleed_by_team': 'Sangrado por Equipo',

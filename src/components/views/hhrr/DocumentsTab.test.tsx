@@ -5,7 +5,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import DocumentsTab from './DocumentsTab';
-import { hrDocumentsRepository } from '@/repositories/hr-documents.repository';
+import { hrDocumentsRepository, type HRDocumentRow } from '@/repositories/hr-documents.repository';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 
 vi.mock('@/stores/useHarvestStore', () => ({
@@ -159,5 +159,37 @@ describe('DocumentsTab', () => {
         await waitFor(() => expect(upload).toHaveBeenCalledWith(file, expect.objectContaining({
             pickerId: 'p1', userId: null, orchardId: 'orchard-1', documentType: 'work_visa', uploadedBy: 'hr-1',
         })));
+    });
+
+    describe('con cientos de documentos', () => {
+        const many = (n: number) => Array.from({ length: n }, (_, i) => ({
+            id: `d${i}`, orchard_id: 'orchard-1', picker_id: i === 180 ? 'p1' : null, user_id: null, document_type: 'other',
+            title: `Paper ${i}.`, storage_path: 'x', file_size_bytes: 100, mime_type: null, expires_at: null, notes: null,
+            uploaded_by: null, uploaded_at: '2026-04-18T00:00:00Z', deleted_at: null, contract_id: null,
+        })) as HRDocumentRow[];
+
+        it('pinta 50, dice cuántos hay y enseña más al pedirlo', async () => {
+            vi.spyOn(hrDocumentsRepository, 'listAll').mockResolvedValue(many(120));
+            render(<DocumentsTab />);
+            const more = await screen.findByTestId('hr-docs-more');
+            expect(screen.getAllByTestId(/^hr-doc-d\d+$/)).toHaveLength(50);
+            expect(more).toHaveTextContent('Show more (50 of 120)');
+            fireEvent.click(more);
+            fireEvent.click(screen.getByTestId('hr-docs-more'));
+            expect(screen.getAllByTestId(/^hr-doc-d\d+$/)).toHaveLength(120);
+            expect(screen.queryByTestId('hr-docs-more')).toBeNull();
+        });
+
+        it('busca por persona (sin tildes) y por título en TODOS, no solo en los pintados', async () => {
+            vi.spyOn(hrDocumentsRepository, 'listAll').mockResolvedValue(many(200));
+            render(<DocumentsTab />);
+            const search = await screen.findByPlaceholderText('Search by person or title');
+            fireEvent.change(search, { target: { value: 'juan perez' } });
+            expect(screen.getAllByTestId(/^hr-doc-d\d+$/).map(e => e.dataset.testid)).toEqual(['hr-doc-d180']);
+            fireEvent.change(search, { target: { value: 'paper 199' } });
+            expect(screen.getByTestId('hr-doc-d199')).toBeInTheDocument();
+            fireEvent.change(search, { target: { value: 'zzz' } });
+            expect(screen.getByText('No documents match your search.')).toBeInTheDocument();
+        });
     });
 });

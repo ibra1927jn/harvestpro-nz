@@ -60,6 +60,9 @@ export interface CrewSlice {
     unassignUser: (id: string) => Promise<void>;
 }
 
+/** Lo que aporta quien escanea; el id y el estado los pone el store */
+export type NewScan = Omit<ScannedBucket, 'id' | 'synced' | 'failed' | 'failure_reason' | 'clock_skew_ms'>;
+
 export interface BucketSlice {
     buckets: ScannedBucket[];
     isScanning: boolean;
@@ -69,7 +72,9 @@ export interface BucketSlice {
      * Guarda un escaneo. La promesa se resuelve cuando ya está en IndexedDB
      * (true) o si no se guardó (false): solo entonces se puede decir "Saved".
      */
-    addBucket: (bucket: Omit<ScannedBucket, 'id' | 'synced' | 'failed' | 'failure_reason' | 'clock_skew_ms'>) => Promise<boolean>;
+    addBucket: (bucket: NewScan) => Promise<boolean>;
+    /** Un lote de pegatinas en una sola escritura. Mismo resultado que addBucket, uno por escaneo y en su orden */
+    addBuckets: (batch: NewScan[]) => Promise<boolean[]>;
     markAsSynced: (id: string) => void;
     markAsFailed: (id: string, reason: string) => void;
     clearSynced: () => void;

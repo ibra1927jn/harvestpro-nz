@@ -46,6 +46,7 @@ const runner: TranslationDict = {
     'runner.toast.saved': '{n} seau(x) enregistré(s) (disponible hors ligne)',
     'runner.toast.not_saved': '{n} seau(x) NON enregistré(s) — scannez à nouveau',
     'runner.toast.not_saved_some': '{n} seau(x) NON enregistré(s) — scannez à nouveau ({ok} enregistrés)',
+    'runner.toast.not_saved_unknown': '{n} seau(x) NON enregistré(s) — personne ici n’a l’ID {ids}. Prévenez le chef d’équipe ({ok} enregistrés)',
     'runner.toast.bin_is_full': 'Le bin {code} est plein — scannez-en un vide',
     'runner.toast.bin_is_collected': 'Le bin {code} a déjà été ramassé — scannez-en un vide',
     'runner.toast.bin_active': 'Bin {code} actif',

@@ -3,7 +3,7 @@
  * Analytics & Reporting Service — Core calculations + report generation
  * Historical/trend queries live in analytics-trends.service.ts
  */
-import { Picker, BucketRecord } from '../types';
+import { Picker, BucketRecord, type HarvestSettings } from '../types';
 import { formatNZTime } from '@/utils/nzFormat';
 import { translate } from '@/i18n';
 import { computePerPicker } from './harvestMetrics/perPicker';
@@ -40,14 +40,15 @@ export interface ReportMetadata {
 class AnalyticsService extends AnalyticsTrendsService {
     /**
      * Calculate Wage Shield status for a picker
+     * @param earnings — pago por cubetas ya calculado, si cada variedad tiene su precio
      */
     calculateWageStatus(
         buckets: number,
         hoursWorked: number,
         pieceRate: number,
-        minWageRate: number
+        minWageRate: number,
+        earnings: number = buckets * pieceRate
     ): { status: 'safe' | 'at_risk' | 'below_minimum'; earnings: number; minWageEarnings: number } {
-        const earnings = buckets * pieceRate;
         const minWageEarnings = hoursWorked * minWageRate;
         const percentage = minWageEarnings > 0 ? (earnings / minWageEarnings) * 100 : 100;
 
@@ -111,7 +112,7 @@ class AnalyticsService extends AnalyticsTrendsService {
     generateDailyReport(
         crew: Picker[],
         bucketRecords: BucketRecord[],
-        settings: { piece_rate: number; min_wage_rate: number },
+        settings: Pick<HarvestSettings, 'piece_rate' | 'min_wage_rate' | 'piece_rates'>,
         teamLeaders: Picker[],
         metadata: ReportMetadata
     ): string {
@@ -128,12 +129,13 @@ class AnalyticsService extends AnalyticsTrendsService {
                 const buckets = m?.bins ?? 0;
                 const hoursWorked = m?.hoursWorked ?? 0;
                 const rate = hoursWorked > 0 ? buckets / hoursWorked : 0;
-                const { status, minWageEarnings } = this.calculateWageStatus(buckets, hoursWorked, settings.piece_rate, Math.max(settings.min_wage_rate, PAY_RULES.minWageFloor));
+                const earnings = m?.pieceRateEarnings ?? 0;
+                const { status, minWageEarnings } = this.calculateWageStatus(buckets, hoursWorked, settings.piece_rate, Math.max(settings.min_wage_rate, PAY_RULES.minWageFloor), earnings);
                 const teamLeader = teamLeaders.find(l => l.id === p.team_leader_id);
                 return {
                     name: p.name, picker_id: p.picker_id, buckets, hours_worked: hoursWorked,
                     rate: Math.round(rate * 10) / 10,
-                    earnings: m?.pieceRateEarnings ?? 0,
+                    earnings,
                     min_wage_earnings: Math.round(minWageEarnings * 100) / 100,
                     top_up: m?.topUp ?? 0,
                     total: m?.earned ?? 0,

@@ -24,7 +24,7 @@ vi.mock('@/services/supabase', () => ({
 
 vi.mock('@/services/offline.service', () => ({
     offlineService: {
-        queueBucket: vi.fn().mockResolvedValue(undefined),
+        queueBuckets: vi.fn(async (batch: unknown[]) => batch.map(() => null)),
         markAsSynced: vi.fn().mockResolvedValue(undefined),
         getPendingBuckets: vi.fn().mockResolvedValue([]),
     },
@@ -79,10 +79,10 @@ function seedStore(crewOverrides: Record<string, unknown>[] = [], settingsOverri
     } as any);
 }
 
-function addBuckets(pickerId: string, count: number) {
+async function addBuckets(pickerId: string, count: number) {
     const store = useHarvestStore.getState();
     for (let i = 0; i < count; i++) {
-        store.addBucket({
+        await store.addBucket({
             picker_id: pickerId,
             quality_grade: 'A',
             timestamp: new Date().toISOString(),
@@ -100,9 +100,9 @@ describe('Intelligence Engine — Integration', () => {
 
     // ── Payroll Calculation ──────────────────
 
-    it('payroll reflects new local buckets + existing total_buckets_today', () => {
+    it('payroll reflects new local buckets + existing total_buckets_today', async () => {
         seedStore();
-        addBuckets('p1', 5); // Alice: 5 new + 0 existing = 5 total
+        await addBuckets('p1', 5); // Alice: 5 new + 0 existing = 5 total
 
         const state = useHarvestStore.getState();
         // Alice: 5 × $3.50 = $17.50
@@ -111,12 +111,12 @@ describe('Intelligence Engine — Integration', () => {
         expect(state.payroll.totalPiece).toBeCloseTo(35.0, 1);
     });
 
-    it('payroll finalTotal includes minimum wage top-up when piece < minimum', () => {
+    it('payroll finalTotal includes minimum wage top-up when piece < minimum', async () => {
         // Picker has 8 hours but only 2 buckets → piece earnings very low
         seedStore([
             { id: 'p1', name: 'Low Earner', status: 'active', checked_in_today: true, total_buckets_today: 0, hours: 8, current_row: 1, role: 'picker', avatar: 'L' },
         ]);
-        addBuckets('p1', 2); // 2 × $3.50 = $7.00 piece, but 8h × $23.95 = $191.60 min wage
+        await addBuckets('p1', 2); // 2 × $3.50 = $7.00 piece, but 8h × $23.95 = $191.60 min wage
 
         const state = useHarvestStore.getState();
         // Piece: $7.00
@@ -127,12 +127,12 @@ describe('Intelligence Engine — Integration', () => {
         expect(state.payroll.finalTotal).toBeCloseTo(191.6, 0);
     });
 
-    it('payroll has no top-up when piece earnings exceed minimum wage', () => {
+    it('payroll has no top-up when piece earnings exceed minimum wage', async () => {
         // Picker has 1 hour but 100 buckets → piece earnings high
         seedStore([
             { id: 'p1', name: 'High Earner', status: 'active', checked_in_today: true, total_buckets_today: 90, hours: 1, current_row: 1, role: 'picker', avatar: 'H' },
         ]);
-        addBuckets('p1', 10); // 10 new + 90 existing = 100 × $3.50 = $350
+        await addBuckets('p1', 10); // 10 new + 90 existing = 100 × $3.50 = $350
 
         const state = useHarvestStore.getState();
         // Min wage threshold: 1h × $23.95 = $23.95
@@ -160,11 +160,11 @@ describe('Intelligence Engine — Integration', () => {
 
     // ── Zero Hours Safety ───────────────────
 
-    it('0 hours worked → no fabricated hours, minimum wage = 0', () => {
+    it('0 hours worked → no fabricated hours, minimum wage = 0', async () => {
         seedStore([
             { id: 'p1', name: 'NoHours', status: 'active', checked_in_today: true, total_buckets_today: 5, hours: 0, current_row: 1, role: 'picker', avatar: 'N' },
         ]);
-        addBuckets('p1', 5); // 10 total × $3.50 = $35
+        await addBuckets('p1', 5); // 10 total × $3.50 = $35
 
         const state = useHarvestStore.getState();
         // With 0 hours: min wage threshold = 0 × $23.95 = $0
@@ -175,12 +175,12 @@ describe('Intelligence Engine — Integration', () => {
 
     // ── Compliance Alerts ───────────────────
 
-    it('compliance violations generate alerts', () => {
+    it('compliance violations generate alerts', async () => {
         // Picker with many consecutive minutes → should trigger break violations
         seedStore([
             { id: 'p1', name: 'Overworker', status: 'active', checked_in_today: true, total_buckets_today: 0, hours: 8, current_row: 1, role: 'picker', avatar: 'O' },
         ]);
-        addBuckets('p1', 1);
+        await addBuckets('p1', 1);
 
         const state = useHarvestStore.getState();
         // Intelligence should have generated alerts (may or may not have violations
@@ -188,11 +188,11 @@ describe('Intelligence Engine — Integration', () => {
         expect(Array.isArray(state.alerts)).toBe(true);
     });
 
-    it('wage compliance: low piece earner triggers wage_below_minimum alert', () => {
+    it('wage compliance: low piece earner triggers wage_below_minimum alert', async () => {
         seedStore([
             { id: 'p1', name: 'LowEarner', status: 'active', checked_in_today: true, total_buckets_today: 0, hours: 8, current_row: 1, role: 'picker', avatar: 'L' },
         ]);
-        addBuckets('p1', 1); // 1 × $3.50 = $3.50 vs 8h × $23.95 = $191.60
+        await addBuckets('p1', 1); // 1 × $3.50 = $3.50 vs 8h × $23.95 = $191.60
 
         const state = useHarvestStore.getState();
         // With only $3.50 in 8 hours → wage is well below minimum
@@ -260,9 +260,9 @@ describe('Intelligence Engine — Integration', () => {
         expect(state.payroll.finalTotal).toBe(0);
     });
 
-    it('multiple recalculates are idempotent', () => {
+    it('multiple recalculates are idempotent', async () => {
         seedStore();
-        addBuckets('p1', 5);
+        await addBuckets('p1', 5);
 
         const state1 = useHarvestStore.getState();
         const payroll1 = { ...state1.payroll };

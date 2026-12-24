@@ -1,62 +1,32 @@
 /**
- * useAuditLogs Hook — React Query version
- * 
- * Fetches and manages audit logs with caching and deduplication.
+ * useAuditLogs — registro de cambios por páginas (React Query)
  */
-
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/config/queryClient';
-import { auditRepository } from '@/repositories/audit.repository';
+import { auditRepository, type AuditCursor, type AuditFilters } from '@/repositories/audit.repository';
 
-// =============================================
-// TYPES
-// =============================================
-
-export interface AuditLog {
-    id: string;
-    user_id: string | null;
-    user_email: string | null;
-    action: 'INSERT' | 'UPDATE' | 'DELETE' | 'CUSTOM';
-    table_name: string;
-    record_id: string | null;
-    old_values: Record<string, unknown> | null;
-    new_values: Record<string, unknown> | null;
-    ip_address: string | null;
-    user_agent: string | null;
-    created_at: string;
-}
-
-export interface AuditFilters {
-    fromDate?: string;
-    toDate?: string;
-    userId?: string;
-    tableName?: string;
-    action?: 'INSERT' | 'UPDATE' | 'DELETE' | 'CUSTOM';
-    limit?: number;
-}
-
-// =============================================
-// FETCHER FUNCTIONS (pure, testable)
-// =============================================
-
-async function fetchAuditLogs(filters: AuditFilters): Promise<AuditLog[]> {
-    return auditRepository.query(filters) as Promise<AuditLog[]>;
-}
-
-// =============================================
-// HOOKS (React Query)
-// =============================================
+/** Cambios que se piden y se pintan de una vez */
+export const AUDIT_PAGE_SIZE = 100;
 
 export function useAuditLogs(filters: AuditFilters = {}) {
-    const { data, isLoading, error, refetch } = useQuery({
+    const query = useInfiniteQuery({
         queryKey: queryKeys.audit.logs(filters),
-        queryFn: () => fetchAuditLogs(filters),
+        queryFn: ({ pageParam }) => auditRepository.queryPage(filters, { limit: AUDIT_PAGE_SIZE, after: pageParam }),
+        initialPageParam: undefined as AuditCursor | undefined,
+        getNextPageParam: (last): AuditCursor | undefined => {
+            const row = last.length < AUDIT_PAGE_SIZE ? undefined : last.at(-1);
+            return row && { created_at: row.created_at, id: row.id };
+        },
     });
 
     return {
-        logs: data ?? [],
-        isLoading,
-        error: error as Error | null,
-        refetch,
+        logs: query.data?.pages.flat() ?? [],
+        /** Quedan más antiguos con estos filtros */
+        hasMore: query.hasNextPage,
+        loadMore: query.fetchNextPage,
+        isLoadingMore: query.isFetchingNextPage,
+        isLoading: query.isLoading,
+        error: query.error,
+        refetch: query.refetch,
     };
 }

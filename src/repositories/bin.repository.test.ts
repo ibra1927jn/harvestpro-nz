@@ -10,7 +10,7 @@ type Thenable<T> = T & { then?: never };
 function makeBuilder<T>(terminal: Thenable<{ data: T | null; error: unknown | null }>) {
     const calls: { method: string; args: unknown[] }[] = [];
     const chain: Record<string, unknown> = {};
-    for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'is', 'single']) {
+    for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'is', 'order', 'range', 'single']) {
         chain[method] = vi.fn((...args: unknown[]) => {
             calls.push({ method, args });
             return chain;

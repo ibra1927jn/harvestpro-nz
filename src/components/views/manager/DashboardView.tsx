@@ -10,7 +10,7 @@ import { useTranslation } from '@/i18n';
 import { HarvestState, Picker, BucketRecord, Tab } from '../../../types';
 import { useHarvestStore } from '../../../stores/useHarvestStore';
 import { analyticsService } from '../../../services/analytics.service';
-import { todayNZST, dateInNZST, yesterdayNZST } from '@/utils/nzst';
+import { todayNZST, nzDayRangeMs, yesterdayNZST } from '@/utils/nzst';
 import { useHarvestMetrics } from '@/hooks/useHarvestMetrics';
 import VelocityChart from './VelocityChart';
 import VelocityHourDrilldown from './VelocityHourDrilldown';
@@ -79,17 +79,16 @@ const DashboardView: React.FC<DashboardViewProps> = ({
   // 1b. Production trend vs yesterday
   const productionTrend = useMemo(() => {
     if (!bucketRecords.length) return 0;
-    const today = todayNZST();
     // yesterdayNZST() deriva del calendario NZ, no de "ahora - 24h UTC" — correcto en DST
-    const yesterdayStr = yesterdayNZST();
-
-    const todayCount = bucketRecords.filter((r: BucketRecord) => {
-      return dateInNZST(r.created_at || r.scanned_at || '') === today;
-    }).length;
-
-    const yesterdayCount = bucketRecords.filter((r: BucketRecord) => {
-      return dateInNZST(r.created_at || r.scanned_at || '') === yesterdayStr;
-    }).length;
+    const today = nzDayRangeMs(todayNZST());
+    const yesterday = nzDayRangeMs(yesterdayNZST());
+    let todayCount = 0;
+    let yesterdayCount = 0;
+    for (const r of bucketRecords) {
+      const ms = Date.parse(r.created_at || r.scanned_at || '');
+      if (ms >= today.start && ms < today.end) todayCount++;
+      else if (ms >= yesterday.start && ms < yesterday.end) yesterdayCount++;
+    }
 
     if (yesterdayCount === 0) return 0;
     return Math.round(((todayCount - yesterdayCount) / yesterdayCount) * 100);
@@ -120,6 +119,13 @@ const DashboardView: React.FC<DashboardViewProps> = ({
   // 5. Hours elapsed — desde useHarvestMetrics (shift-anchored, no re-calc en cada render)
   const hoursElapsed = metricsHoursElapsed;
 
+  // Precio general, mínimo y precios por variedad de hoy: lo mismo que usa el pago en vivo
+  const paySettings = useMemo(() => ({
+    piece_rate: settings.piece_rate || 6.5,
+    min_wage_rate: settings.min_wage_rate || PAY_RULES.minWageFloor,
+    piece_rates: settings.piece_rates,
+  }), [settings.piece_rate, settings.min_wage_rate, settings.piece_rates]);
+
   // 6. Export Handler
   const handleExport = useCallback(() => {
     const now = new Date();
@@ -134,14 +140,14 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     const csv = analyticsService.generateDailyReport(
       crew,
       bucketRecords,
-      { piece_rate: settings.piece_rate || 6.5, min_wage_rate: settings.min_wage_rate || PAY_RULES.minWageFloor },
+      paySettings,
       teamLeaders,
       metadata
     );
 
     const filename = `harvest_report_${todayNZST()}.csv`;
     analyticsService.downloadCSV(csv, filename);
-  }, [crew, bucketRecords, settings, teamLeaders, orchard?.name]);
+  }, [crew, bucketRecords, paySettings, teamLeaders, orchard?.name]);
 
   // Live clock (updates every minute)
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -293,10 +299,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
           <WageShieldPanel
             crew={crew}
             teamLeaders={teamLeaders}
-            settings={{
-              piece_rate: settings.piece_rate || 6.5,
-              min_wage_rate: settings.min_wage_rate || PAY_RULES.minWageFloor,
-            }}
+            settings={paySettings}
             alerts={alerts}
             onUserSelect={onUserSelect}
           />

@@ -46,6 +46,7 @@ const runner: TranslationDict = {
     'runner.toast.saved': 'Saved {n} Bucket(s) (Offline Ready)',
     'runner.toast.not_saved': '{n} bucket(s) NOT saved — scan again',
     'runner.toast.not_saved_some': '{n} bucket(s) NOT saved — scan again ({ok} saved)',
+    'runner.toast.not_saved_unknown': '{n} bucket(s) NOT saved — nobody here has ID {ids}. Tell the Team Leader ({ok} saved)',
     'runner.toast.bin_is_full': 'Bin {code} is full — scan an empty one',
     'runner.toast.bin_is_collected': 'Bin {code} is already collected — scan an empty one',
     'runner.toast.bin_active': 'Bin {code} active',

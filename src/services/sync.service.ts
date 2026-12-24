@@ -21,6 +21,7 @@ import {
   readQueue,
   putDeadLetter,
   readDeadLetters,
+  requeueDeadLetters,
   readLastSyncTime,
   writeLastSyncTime,
   summarizeQueue,
@@ -101,8 +102,15 @@ export const syncService = {
   },
 
   /** Lo que no se pudo enviar desde este móvil (dead letter queue), lo último primero */
-  async getDeadLetters(limit = 50): Promise<DeadLetterRow[]> {
-    return readDeadLetters(limit);
+  async getDeadLetters(limit = 50, userId?: string): Promise<DeadLetterRow[]> {
+    return readDeadLetters(limit, userId);
+  },
+
+  /** Vuelve a enviar lo rechazado de esta persona (sin `ids`, todo). Devuelve cuántos */
+  async retryDeadLetters(userId: string | undefined, ids?: string[]): Promise<number> {
+    const requeued = await requeueDeadLetters(userId, ids);
+    if (requeued > 0) await this.processQueue();
+    return requeued;
   },
 
   // 4. Pendientes (para los badges de la UI)

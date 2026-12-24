@@ -32,6 +32,7 @@ import status from './status';
 import sync from './sync';
 import teamLeader from './teamLeader';
 import account from './account';
+import audit from './audit';
 import comms from './comms';
 import orchardSetup from './orchardSetup';
 
@@ -70,6 +71,7 @@ const es: TranslationDict = {
     ...sync,
     ...teamLeader,
     ...account,
+    ...audit,
     ...comms,
     ...orchardSetup,
 };

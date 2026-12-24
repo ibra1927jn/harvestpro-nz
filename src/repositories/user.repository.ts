@@ -2,6 +2,7 @@
  * User Repository — Domain queries for users table
  */
 import { supabase } from '@/services/supabase';
+import { fetchAllRows } from '@/utils/fetchAllRows';
 import { fetchInChunks } from '@/utils/fetchInChunks';
 
 /** Persona de la empresa para RRHH */
@@ -81,14 +82,16 @@ export const userRepository2 = {
     },
 
     async getStaff(): Promise<StaffMember[]> {
-        const [{ data: staff, error: staffErr }, { data: users, error: usersErr }] = await Promise.all([
-            supabase.from('pickers').select('id, name, role, status, created_at, orchard_id, picker_id').is('deleted_at', null),
-            supabase.from('users').select('id, full_name, email, role, is_active, created_at, orchard_id'),
+        // Por páginas: la lista incluye las bajas de otras temporadas y, al pasar de
+        // 1000, los que desaparecían eran los recién contratados
+        const [staff, users] = await Promise.all([
+            fetchAllRows((from, to) =>
+                supabase.from('pickers').select('id, name, role, status, created_at, orchard_id, picker_id').is('deleted_at', null).order('id').range(from, to)),
+            fetchAllRows((from, to) =>
+                supabase.from('users').select('id, full_name, email, role, is_active, created_at, orchard_id').order('id').range(from, to)),
         ]);
-        if (staffErr) throw staffErr;
-        if (usersErr) throw usersErr;
-        const userById = new Map((users || []).map(u => [u.id, u]));
-        const out: StaffMember[] = (staff || []).map(p => ({
+        const userById = new Map(users.map(u => [u.id, u]));
+        const out: StaffMember[] = staff.map(p => ({
             id: p.id,
             full_name: p.name,
             email: userById.get(p.id)?.email ?? '',
@@ -101,7 +104,7 @@ export const userRepository2 = {
             source: 'staff',
         }));
         const inStaff = new Set(out.map(s => s.id));
-        for (const u of users || []) {
+        for (const u of users) {
             if (inStaff.has(u.id)) continue;
             out.push({
                 id: u.id,

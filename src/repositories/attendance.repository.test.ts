@@ -10,7 +10,7 @@ function mockChain(result: { data?: unknown; error?: unknown }) {
         select: vi.fn(() => chain), eq: vi.fn(() => chain), in: vi.fn(() => chain),
         update: vi.fn(() => chain), insert: vi.fn(() => chain), order: vi.fn(() => chain),
         limit: vi.fn(() => chain), single: vi.fn(() => chain), maybeSingle: vi.fn(() => chain),
-        gte: vi.fn(() => chain), range: vi.fn(() => chain), is: vi.fn(() => chain),
+        gte: vi.fn(() => chain), range: vi.fn(() => chain), is: vi.fn(() => chain), or: vi.fn(() => chain),
         then: (onF?: (v: unknown) => unknown, onR?: (r: unknown) => unknown) =>
             Promise.resolve(result).then(onF, onR),
     };
@@ -29,6 +29,15 @@ describe('attendanceRepository', () => {
         fromSpy.mockReturnValue(mockChain({ data: [{ id: '1', picker: { name: 'John' } }], error: null }) as never);
         const result = await attendanceRepository.getDailyWithPickers('o1', '2026-03-01');
         expect(result).toHaveLength(1);
+    });
+
+    it('getDailyWithPickers also brings the shift of the night before that is still open (it can be clocked out after midnight)', async () => {
+        const chain = mockChain({ data: [], error: null });
+        fromSpy.mockReturnValue(chain as never);
+        await attendanceRepository.getDailyWithPickers('o1', '2026-03-01');
+        expect(chain.or).toHaveBeenCalledWith('date.eq.2026-03-01,and(date.eq.2026-02-28,check_out.is.null)');
+        expect(chain.eq).toHaveBeenCalledWith('orchard_id', 'o1');
+        expect(chain.is).toHaveBeenCalledWith('deleted_at', null);
     });
 
     it('getDailyWithPickers throws on error', async () => {
