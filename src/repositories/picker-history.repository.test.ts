@@ -35,9 +35,22 @@ describe('pickerHistoryRepository.getPickerById', () => {
         expect(res).toEqual({ id: 'p1', name: 'Alice' });
     });
 
-    it('devuelve null cuando error', async () => {
-        fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'rls' } }) as never);
+    it('devuelve null cuando no existe (o no la puede ver)', async () => {
+        fromSpy.mockReturnValue(mockChain({ data: null, error: { code: 'PGRST116', message: 'no rows' } }) as never);
         expect(await pickerHistoryRepository.getPickerById('p1')).toBeNull();
+    });
+});
+
+// Antes un fallo volvía como «no hay»: días sin horas, «sin inspecciones»
+describe('pickerHistoryRepository: lo que no se puede leer se lanza', () => {
+    it.each([
+        ['getPickerById', () => pickerHistoryRepository.getPickerById('p1')],
+        ['getAttendanceSince', () => pickerHistoryRepository.getAttendanceSince('p1', '2026-04-10')],
+        ['getBucketRecordsSince', () => pickerHistoryRepository.getBucketRecordsSince('p1', '2026-04-10T00:00Z')],
+        ['getInspectionsSince', () => pickerHistoryRepository.getInspectionsSince('p1', '2026-04-10T00:00Z')],
+    ])('%s', async (_name, read) => {
+        fromSpy.mockReturnValue(mockChain({ data: null, error: { message: '500' } }) as never);
+        await expect(read()).rejects.toMatchObject({ message: '500' });
     });
 });
 

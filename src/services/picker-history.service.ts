@@ -90,6 +90,7 @@ export interface PickerHistory {
 
 // --- Service ---
 class PickerHistoryService {
+  /** null = la persona no existe (o no se puede ver); si no se puede leer, lanza */
   async getPickerHistory(
     pickerId: string,
     orchardId: string,
@@ -260,7 +261,7 @@ class PickerHistoryService {
       };
     } catch (error) {
       logger.error('[PickerHistory] Error fetching history:', error);
-      return null;
+      throw error;
     }
   }
 

@@ -12,6 +12,8 @@ import type { PickerTodayData } from './usePickerDrawerData';
 import type { DrawerTheme } from './drawerTheme';
 import { QualityRing, TabButton as TabBtn, QualityTab } from '../common/picker-profile';
 import UserAvatar from '../common/account/UserAvatar';
+import { isUnread, NotReadYet } from '../common/LoadState';
+import { useOrchardLoad } from '@/hooks/useOrchardLoad';
 
 export type DrawerTab = 'today' | 'history' | 'quality';
 
@@ -95,6 +97,8 @@ interface PickerTabsProps {
     crew: Picker[];
     history: PickerHistory | null;
     isHistoryLoading: boolean;
+    historyFailed?: boolean;
+    reloadHistory?: () => void;
     minWage: number;
     pieceRate: number;
     /** La pestaña vive en el contenedor: se mantiene al abrir otra persona */
@@ -104,9 +108,11 @@ interface PickerTabsProps {
 
 /** Picker: pestañas hoy / historial / calidad */
 export const PickerTabs: React.FC<PickerTabsProps> = ({
-    today, picker, crew, history, isHistoryLoading, minWage, pieceRate, activeTab, setActiveTab,
+    today, picker, crew, history, isHistoryLoading, historyFailed, reloadHistory, minWage, pieceRate, activeTab, setActiveTab,
 }) => {
     const { t } = useTranslation();
+    // Sin haber leído la cosecha de hoy, «sin escaneos» sería mentira
+    const { status: harvest, retry: reloadHarvest } = useOrchardLoad('team');
     return (
         <>
             <div className="flex gap-1 bg-slate-100 rounded-full p-1">
@@ -127,7 +133,8 @@ export const PickerTabs: React.FC<PickerTabsProps> = ({
                 />
             </div>
 
-            {activeTab === 'today' && (
+            {activeTab === 'today' && today.empty && isUnread(harvest) && <NotReadYet status={harvest} onRetry={reloadHarvest} />}
+            {activeTab === 'today' && !(today.empty && isUnread(harvest)) && (
                 <PickerDrawerToday
                     today={today}
                     picker={picker}
@@ -140,16 +147,20 @@ export const PickerTabs: React.FC<PickerTabsProps> = ({
                 <PickerDrawerHistory
                     history={history}
                     isLoading={isHistoryLoading}
+                    failed={historyFailed}
+                    onRetry={reloadHistory}
                 />
             )}
             {activeTab === 'quality' && history?.quality && (
                 <QualityTab quality={history.quality} />
             )}
-            {activeTab === 'quality' && !history?.quality && (
+            {activeTab === 'quality' && !history?.quality && ((isHistoryLoading || historyFailed) ? (
+                <NotReadYet status={isHistoryLoading ? 'loading' : 'failed'} onRetry={reloadHistory} />
+            ) : (
                 <div className="text-center py-8 text-text-muted text-sm">
                     {t('panel.no_data')}
                 </div>
-            )}
+            ))}
         </>
     );
 };

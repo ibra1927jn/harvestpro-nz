@@ -17,15 +17,17 @@ export interface PickerInspectionRow {
     row_number?: number | null;
 }
 
+// Lo que no se puede leer se lanza: vacío es «no hay» (días sin horas, sin inspecciones)
 export const pickerHistoryRepository = {
-    /** Get picker profile by ID */
+    /** Get picker profile by ID (null = no existe o no la puede ver) */
     async getPickerById(pickerId: string) {
         const { data, error } = await supabase
             .from('pickers')
             .select('*')
             .eq('id', pickerId)
             .single();
-        if (error) return null;
+        if (error?.code === 'PGRST116') return null;
+        if (error) throw error;
         return data;
     },
 
@@ -41,12 +43,13 @@ export const pickerHistoryRepository = {
 
     /** Get attendance records for a picker since a given date */
     async getAttendanceSince(pickerId: string, sinceDate: string) {
-        const { data } = await supabase
+        const { data, error } = await supabase
             .from('daily_attendance')
             .select('*')
             .eq('picker_id', pickerId)
             .gte('date', sinceDate)
             .order('date', { ascending: false });
+        if (error) throw error;
         return data || [];
     },
 
@@ -62,7 +65,7 @@ export const pickerHistoryRepository = {
                 .order('scanned_at', { ascending: false })
                 .order('id')
                 .range(from, to)
-        ).catch(() => []);
+        );
     },
 
     /**
@@ -99,6 +102,7 @@ export const pickerHistoryRepository = {
         // 2026-10-23, punto 7; la tabla no se borra).
         const qc = await supabase.from('qc_inspections').select('grade, created_at, criteria, score, row_number')
             .eq('picker_id', pickerId).gte('created_at', sinceIso);
+        if (qc.error) throw qc.error;
         return ((qc.data || []) as Array<{ grade: string; created_at: string | null; criteria?: unknown; score?: number | null; row_number?: number | null }>)
             .map(i => ({
                 quality_grade: i.grade,

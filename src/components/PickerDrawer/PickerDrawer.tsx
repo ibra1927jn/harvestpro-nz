@@ -20,6 +20,7 @@ import { drawerTheme, drawerProfileOf, statusLabelKey } from './drawerTheme';
 import { DrawerLoading, DrawerNotFound, ProfileHeader, PickerTabs } from './PickerDrawerParts';
 import type { DrawerTab } from './PickerDrawerParts';
 import { RiskBadge as RiskBadgeComponent, RunnerPanel, TeamLeaderPanel } from '../common/picker-profile';
+import { CouldNotLoad } from '../common/LoadState';
 import type { Picker } from '@/types';
 
 interface DrawerBodyProps {
@@ -88,6 +89,8 @@ const DrawerBody: React.FC<DrawerBodyProps> = ({ data, pickerId, crew, activeTab
                     crew={crew}
                     history={history}
                     isHistoryLoading={isHistoryLoading}
+                    historyFailed={data.historyFailed}
+                    reloadHistory={data.reloadHistory}
                     minWage={minWage}
                     pieceRate={pieceRate}
                     activeTab={activeTab}
@@ -120,7 +123,7 @@ const PickerDrawer: React.FC = () => {
         /* Cargando y sin datos en crew todavía */
         content = <DrawerLoading />;
     } else if (notFound) {
-        content = <DrawerNotFound />;
+        content = data.historyFailed ? <div className="pt-16"><CouldNotLoad onRetry={data.reloadHistory} /></div> : <DrawerNotFound />;
     } else {
         content = <DrawerBody data={data} pickerId={pickerId} crew={crew} activeTab={activeTab} setActiveTab={setActiveTab} />;
     }

@@ -4,7 +4,7 @@
  * Verifica que los datos de hoy vengan de useHarvestMetrics().perPicker
  * (misma fuente que Dashboard Top 10 y Analytics).
  */
-import { renderHook } from '@testing-library/react';
+import { renderHook, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { usePickerDrawerData } from './usePickerDrawerData';
 
@@ -103,6 +103,35 @@ describe('usePickerDrawerData', () => {
 
         expect(result.current.today.empty).toBe(true);
         expect(result.current.today.bins).toBe(0);
+    });
+
+    it('history that could not be read: says so, and can be read again', async () => {
+        setupStoreMock([mockPicker()]);
+        setupMetricsMock([]);
+        vi.mocked(pickerHistoryService.getPickerHistory).mockRejectedValueOnce(new Error('500'));
+        const { result } = renderHook(() => usePickerDrawerData('picker-uuid-1'));
+        await waitFor(() => expect(result.current.historyFailed).toBe(true));
+        expect(result.current.isHistoryLoading).toBe(false);
+        vi.mocked(pickerHistoryService.getPickerHistory).mockResolvedValueOnce({ profile: { id: 'picker-uuid-1' } } as never);
+        await act(async () => { result.current.reloadHistory?.(); });
+        await waitFor(() => expect(result.current.history?.profile.id).toBe('picker-uuid-1'));
+        expect(result.current.historyFailed).toBe(false);
+    });
+
+    it('never shows the history of the person opened before', async () => {
+        setupStoreMock([mockPicker()]);
+        setupMetricsMock([]);
+        const answers: Record<string, (v: unknown) => void> = {};
+        vi.mocked(pickerHistoryService.getPickerHistory).mockImplementation(id => new Promise(r => { answers[id] = r as (v: unknown) => void; }));
+        const { result, rerender } = renderHook(({ id }) => usePickerDrawerData(id), { initialProps: { id: 'a' } });
+        await act(async () => { answers.a({ profile: { id: 'a' } }); });
+        expect(result.current.history?.profile.id).toBe('a');
+        rerender({ id: 'b' });
+        expect(result.current.history).toBeNull();
+        rerender({ id: 'c' });
+        await act(async () => { answers.c({ profile: { id: 'c' } }); });
+        await act(async () => { answers.b({ profile: { id: 'b' } }); });
+        expect(result.current.history?.profile.id).toBe('c');
     });
 
     it('returns today.bins matching useHarvestMetrics perPicker for that picker', () => {
