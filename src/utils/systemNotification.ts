@@ -5,10 +5,12 @@
  */
 import { logger } from '@/utils/logger';
 
+export const APP_ICON = '/icons/icon-192x192.png';
+
 export async function showSystemNotification(title: string, body: string, tag?: string): Promise<boolean> {
     try {
         if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
-        const options: NotificationOptions = { body, icon: '/pwa-192x192.png', tag };
+        const options: NotificationOptions = { body, icon: APP_ICON, tag };
         if ('serviceWorker' in navigator) {
             const reg = await navigator.serviceWorker.getRegistration();
             if (reg) {

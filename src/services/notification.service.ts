@@ -1,6 +1,6 @@
 import { logger } from '@/utils/logger';
 import { todayNZST, nzMidnight } from '@/utils/nzst';
-import { showSystemNotification } from '@/utils/systemNotification';
+import { APP_ICON, showSystemNotification } from '@/utils/systemNotification';
 /**
  * notification.service.ts — Web Push Notifications for HarvestPro
  *
@@ -103,8 +103,8 @@ function sendNotification(
     try {
         const notif = new Notification(title, {
             body,
-            icon: options?.icon || '/cherry-icon.png',
-            badge: '/cherry-icon.png',
+            icon: options?.icon || APP_ICON,
+            badge: APP_ICON,
             tag: options?.tag,
             data: options?.data,
             silent: false,

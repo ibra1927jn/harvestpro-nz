@@ -101,9 +101,9 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
   // =============================================
   // MESSAGE ACTIONS
   // =============================================
-  // Silenciadas: sin notificación del sistema (lo lee el efecto de realtime)
-  const mutedIdsRef = useRef<Set<string>>(new Set());
-  mutedIdsRef.current = mutedIdsOf(state.chatGroups);
+  // Nombres y silenciadas, para los avisos del sistema (los lee el efecto de realtime)
+  const chatGroupsRef = useRef(state.chatGroups);
+  chatGroupsRef.current = state.chatGroups;
 
   const sendMessage = async (
     conversationId: string,
@@ -502,7 +502,7 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
   // refs son estables — no necesita deps
   }, []);
 
-  useMessagingRealtime({ setState, userIdRef, orchardIdRef, mutedIdsRef, refresh: refreshMessages });
+  useMessagingRealtime({ setState, userIdRef, orchardIdRef, chatGroupsRef, refresh: refreshMessages });
 
   // =============================================
   // CONTEXT VALUE
