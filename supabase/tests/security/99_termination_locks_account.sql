@@ -45,19 +45,28 @@ END $$;
 
 -- ── Baja desde la pantalla de RRHH ──────────────────────────────────────────
 SELECT sec_test.returns('A.hr_admin', 'terminating a runner in the staff list locks the account',
-    $$SELECT sec_test.set_status_then_state({A.runner}, 'inactive')$$, 'false|t|0|archived+date');
+    $$SELECT sec_test.set_status_then_state({A.runner}, 'inactive')$$, 'false|t|0|inactive+date');
 SELECT sec_test.returns('A.admin', 'terminating a team leader in the staff list locks the account',
-    $$SELECT sec_test.set_status_then_state({A.team_leader}, 'inactive')$$, 'false|t|0|archived+date');
+    $$SELECT sec_test.set_status_then_state({A.team_leader}, 'inactive')$$, 'false|t|0|inactive+date');
 SELECT sec_test.returns('A.hr_admin', 'archiving also locks the account',
     $$SELECT sec_test.set_status_then_state({A.runner}, 'archived')$$, 'false|t|0|archived+date');
 SELECT sec_test.returns('A.hr_admin', 'removing the person from the list also locks the account',
     $$SELECT sec_test.soft_delete_then_state({A.runner})$$, 'false|t|0|archived+date');
 DO $$ BEGIN UPDATE public.pickers SET status = 'inactive' WHERE id = sec_test.id_of('A.runner2'); END $$;
-SELECT sec_test.record(sec_test.person_state(sec_test.id_of('A.runner2')) = 'false|t|0|archived+date',
+SELECT sec_test.record(sec_test.person_state(sec_test.id_of('A.runner2')) = 'false|t|0|inactive+date',
     'server: terminating with the service role / SQL also locks the account', sec_test.person_state(sec_test.id_of('A.runner2')));
 DO $$ BEGIN UPDATE public.pickers SET deleted_at = now() WHERE id = sec_test.id_of('B.runner'); END $$;
 SELECT sec_test.record(sec_test.person_state(sec_test.id_of('B.runner')) LIKE 'false|t|0|%',
     'server: soft-deleting the person also locks the account', sec_test.person_state(sec_test.id_of('B.runner')));
+
+-- 'archived' rechaza cubetas; 'inactive' no: las que recogió antes de irse y
+-- suben tarde (móvil sin cobertura) se tienen que poder guardar y pagar
+SELECT sec_test.allow('A.team_leader', 'a bucket picked before a runner was terminated can still be uploaded',
+    $$INSERT INTO bucket_records (orchard_id, picker_id, scanned_by, scanned_at, quality_grade)
+      VALUES ({A}, {A.runner2}, auth.uid(), now() - interval '2 hours', 'A')$$);
+SELECT sec_test.deny('A.runner2', 'the terminated runner cannot upload buckets',
+    $$INSERT INTO bucket_records (orchard_id, picker_id, scanned_by, scanned_at, quality_grade)
+      VALUES ({A}, {A.picker}, auth.uid(), now() - interval '2 hours', 'A')$$);
 
 -- ── Alta otra vez ───────────────────────────────────────────────────────────
 SELECT sec_test.returns('A.hr_admin', 'bringing a runner back unlocks the account',
