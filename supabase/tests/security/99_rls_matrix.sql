@@ -280,10 +280,14 @@ BEGIN
     PERFORM sec_test.m_allow('day_closures', ARRAY['read_b'], ARRAY['B.*', 'A.admin']);
     PERFORM sec_test.m_allow('day_setups', ARRAY['read_a'], ARRAY['A.*', 'B.admin', 'B.hr_admin', 'B.payroll_admin']);
     PERFORM sec_test.m_allow('day_setups', ARRAY['read_b'], ARRAY['B.*', 'A.admin', 'A.hr_admin', 'A.payroll_admin']);
-    PERFORM sec_test.m_allow(t, ARRAY['insert', 'update_a', 'delete_a'], ARRAY['A.admin', 'A.manager', 'B.admin'])
+    PERFORM sec_test.m_allow(t, ARRAY['insert', 'update_a'], ARRAY['A.admin', 'A.manager', 'B.admin'])
     FROM unnest(ARRAY['day_closures', 'day_setups']) t;
-    PERFORM sec_test.m_allow(t, ARRAY['update_b', 'delete_b'], ARRAY['A.admin', 'B.admin', 'B.manager'])
+    PERFORM sec_test.m_allow(t, ARRAY['update_b'], ARRAY['A.admin', 'B.admin', 'B.manager'])
     FROM unnest(ARRAY['day_closures', 'day_setups']) t;
+    PERFORM sec_test.m_allow('day_setups', ARRAY['delete_a'], ARRAY['A.admin', 'A.manager', 'B.admin']);
+    PERFORM sec_test.m_allow('day_setups', ARRAY['delete_b'], ARRAY['A.admin', 'B.admin', 'B.manager']);
+    -- Un día cerrado solo lo borra (o reabre) un admin: 20261224013000
+    PERFORM sec_test.m_allow('day_closures', ARRAY['delete_a', 'delete_b'], ARRAY['A.admin', 'B.admin']);
 
     -- Flota: la ve su huerto; la gestionan logística, manager y admin del huerto (B6)
     PERFORM sec_test.m_allow('fleet_vehicles', ARRAY['read_a'], ARRAY['A.*']);
