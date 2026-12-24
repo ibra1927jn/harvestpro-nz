@@ -24,7 +24,7 @@ const hr: TranslationDict = {
     'hr.days_short': '{n} d',
     'status.work_visa': 'Visado de trabajo',
     'status.not_recorded': 'Sin registrar',
-    'hr.load_partial': 'Una parte no se ha podido cargar: sale como «—».',
+    'hr.load_partial': 'Una parte no se ha podido cargar; sale como un guion.',
     'hr.load_failed': 'No se pudieron cargar los datos de RRHH. Comprueba la conexión e inténtalo de nuevo.',
     'hr.docs.title': 'Documentos',
     'hr.docs.subtitle': 'Contratos, visados, certificados',

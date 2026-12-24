@@ -24,7 +24,7 @@ const hr: TranslationDict = {
     'hr.days_short': '{n}d',
     'status.work_visa': 'Work visa',
     'status.not_recorded': 'Not recorded',
-    'hr.load_partial': 'Part of this could not be loaded: it is shown as "—".',
+    'hr.load_partial': 'Some of this could not be loaded; it shows as a dash.',
     'hr.load_failed': 'Could not load the HR data. Check the connection and try again.',
     'hr.docs.title': 'Document Storage',
     'hr.docs.subtitle': 'Contracts, visas, certificates',
