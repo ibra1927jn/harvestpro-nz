@@ -36,6 +36,20 @@ describe('SettingsSection', () => {
 });
 
 describe('FormField', () => {
+    it('shows the number that is saved: a target of 12.5 t is not 13', () => {
+        const Field = () => {
+            const [tons, setTons] = React.useState<string | number>(10);
+            return <><FormField label="Target" value={tons} onChange={setTons} type="number" step="1" /><output>{tons}</output></>;
+        };
+        render(<Field />);
+        const input = screen.getByLabelText('Target');
+        expect(input).toHaveValue('10');
+        fireEvent.change(input, { target: { value: '12,5' } });
+        fireEvent.blur(input);
+        expect(screen.getByRole('status')).toHaveTextContent('12.5');
+        expect(input).toHaveValue('12.5');
+    });
+
     it('renders label', () => {
         render(<FormField label="Minimum Wage" value={23.5} onChange={vi.fn()} type="number" />);
         expect(screen.getByText('Minimum Wage')).toBeTruthy();

@@ -62,8 +62,10 @@ export const FormField: React.FC<FormFieldProps> = ({
     // Para inputs numéricos: estado local de texto para evitar cursor-jump
     // y garantizar '.' como separador decimal sin importar el locale del navegador.
     const decimals = step?.includes('.') ? (step.split('.')[1]?.length ?? 2) : 0;
+    // Nunca menos decimales de los que tiene: 12.5 t se guardaba bien y se veía 13
+    const show = (n: number) => formatMoneyInput(n, Math.max(decimals, Math.min(2, String(n).split('.')[1]?.length ?? 0)));
     const [localText, setLocalText] = useState<string>(
-        type === 'number' ? formatMoneyInput(value as number, decimals) : ''
+        type === 'number' ? show(value as number) : ''
     );
 
     // Sincronizar desde el padre sólo cuando la fuente cambia externamente
@@ -71,7 +73,7 @@ export const FormField: React.FC<FormFieldProps> = ({
         if (type === 'number') {
             const numericLocal = parseMoney(localText);
             if (numericLocal !== (value as number)) {
-                setLocalText(formatMoneyInput(value as number, decimals));
+                setLocalText(show(value as number));
             }
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -110,7 +112,7 @@ export const FormField: React.FC<FormFieldProps> = ({
                     onBlur={() => {
                         // Al salir, formatear a decimales canónicos. Lo que no es un número
                         // (o quedó vacío) no cambia nada: vuelve el último valor, no un 0
-                        setLocalText(formatMoneyInput(parseMoney(localText) ?? Number(value), decimals));
+                        setLocalText(show(parseMoney(localText) ?? Number(value)));
                     }}
                     className="w-24 text-right bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-text-main font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all"
                 />
