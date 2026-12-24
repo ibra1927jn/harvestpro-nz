@@ -13,7 +13,7 @@
  * mensaje claro (RLS solo dejaría la fila sin tocar) y antes de usar la clave
  * de servicio (check_in cierra con ella el turno abierto en otro huerto).
  */
-import { AuthError } from './security.ts'
+import { AuthError, dbErrorKind, dbFailure } from './errors.ts'
 
 export interface AttendanceCaller {
     id: string
@@ -34,6 +34,8 @@ type Db = { from: (table: string) => any }
 /** Rol y huerto de quien llama (la fila propia de users se lee con su sesión) */
 export async function loadAttendanceCaller(db: Db, userId: string): Promise<AttendanceCaller> {
     const { data, error } = await db.from('users').select('role, orchard_id').eq('id', userId).single()
+    // Sin fila (PGRST116) = cuenta inexistente; un corte de la BD no es un rechazo
+    if (error && dbErrorKind(error) !== 'refused') throw dbFailure('Account lookup failed', error)
     if (error || !data) throw new AuthError('Account not found', 403)
     return {
         id: userId,
@@ -86,7 +88,7 @@ export async function assertCanTouchPicker(
                 .select('id, team_leader_id')
                 .eq('id', target.pickerId)
                 .maybeSingle()
-            if (error) throw new Error(`Picker lookup failed: ${error.message}`)
+            if (error) throw dbFailure('Picker lookup failed', error)
             picker = (data as PickerTeam | null) ?? null
             caller.teamCache?.set(target.pickerId, picker)
         }
@@ -97,7 +99,8 @@ export async function assertCanTouchPicker(
 
 /**
  * Errores de la BD que tienen respuesta propia: día cerrado (B3) y semana de
- * pago cerrada → 409 con el código delante para que la app lo reconozca.
+ * pago cerrada → 409 con el código delante para que la app lo reconozca;
+ * semana cerrándose → 503.
  */
 export function lockedPeriodError(message: string | undefined): AuthError | null {
     if (!message) return null
@@ -106,6 +109,10 @@ export function lockedPeriodError(message: string | undefined): AuthError | null
     }
     if (message.includes('PAY_WEEK_CLOSED')) {
         return new AuthError('PAY_WEEK_CLOSED: the pay week of this timesheet is closed. Reopen it to change timesheets.', 409)
+    }
+    // Nómina la está cerrando AHORA: dura unos segundos, el móvil reintenta (503)
+    if (message.includes('PAY_WEEK_CLOSING')) {
+        return new AuthError('PAY_WEEK_CLOSING: payroll is closing this pay week right now. Try again in a minute.', 503)
     }
     return null
 }

@@ -9,6 +9,7 @@ import {
     PayrollInputSchema,
     AuthError,
 } from '../_shared/security.ts'
+import { dbFailure } from '../_shared/errors.ts'
 import { computePayroll } from '../_shared/payroll-calc.ts'
 import { pieceRatesReader } from '../_shared/rates-client.ts'
 import { payrollForOrchard } from '../_shared/payroll-orchard.ts'
@@ -23,10 +24,12 @@ type Client = any
  * que se le enseña es el suyo.
  */
 async function managerOrchard(supabase: Client, userId: string): Promise<{ id: string | null; rate: number | null }> {
-    const { data: me } = await supabase.from('users').select('orchard_id').eq('id', userId).maybeSingle()
+    const { data: me, error: meErr } = await supabase.from('users').select('orchard_id').eq('id', userId).maybeSingle()
+    if (meErr) throw dbFailure('Account lookup failed', meErr)
     const id = (me?.orchard_id as string | null | undefined) ?? null
     if (!id) return { id: null, rate: null }
-    const { data: own } = await supabase.from('harvest_settings').select('piece_rate').eq('orchard_id', id).maybeSingle()
+    const { data: own, error: ownErr } = await supabase.from('harvest_settings').select('piece_rate').eq('orchard_id', id).maybeSingle()
+    if (ownErr) throw dbFailure('Harvest settings', ownErr)
     const rate = own?.piece_rate != null && Number(own.piece_rate) > 0 ? Number(own.piece_rate) : null
     return { id, rate }
 }
@@ -78,13 +81,15 @@ serve(async (req) => {
         // Semana cerrada: se devuelve la foto guardada al cerrar (lo que se pagó),
         // no un cálculo nuevo. Así la nómina de una semana pagada no cambia nunca.
         // Vista de un huerto: la foto reducida a ese huerto.
-        const { data: closed } = await service
+        const { data: closed, error: closedErr } = await service
             .from('pay_weeks')
             .select('week_start, week_end, status, closed_at, closed_by, snapshot')
             .eq('week_start', start_date)
             .eq('week_end', end_date)
             .eq('status', 'closed')
             .maybeSingle()
+        // Sin poder leer la foto no se enseña un cálculo nuevo como si fuera lo pagado
+        if (closedErr) throw dbFailure('Closed week lookup failed', closedErr)
         if (closed?.snapshot) {
             const snapshot = withBucketRate(scope ? payrollForOrchard(closed.snapshot, scope) : closed.snapshot, manager?.rate ?? null)
             return jsonResponse({ ...snapshot, closed: { closed_at: closed.closed_at, closed_by: closed.closed_by } }, origin)

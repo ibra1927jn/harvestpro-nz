@@ -79,6 +79,8 @@ BEGIN
     VALUES (sec_test.id_of('A.payroll_admin'), DATE '2020-01-06', DATE '2020-01-12', 'csv', 'sectest.csv')
     RETURNING id INTO v_id;
     INSERT INTO sec_test.ids VALUES ('export', v_id);
+
+    INSERT INTO public.pay_week_locks (week_start, expires_at) VALUES (DATE '2020-03-02', now());
 END $$;
 
 -- ── Usuarios que se prueban ─────────────────────────────────────────────────
@@ -145,6 +147,9 @@ INSERT INTO sec_test.m_tables VALUES
 -- Semanas de pago: de la empresa (sin huerto), una sola fila de prueba
 ('pay_weeks', 'id = {payweek}', NULL,
  $$INSERT INTO public.pay_weeks (week_start, week_end, status, snapshot) VALUES (DATE '2019-01-07', DATE '2019-01-13', 'closed', '{}')$$),
+-- Marca de «cerrándose»: solo el servidor (99_pay_week_closing.sql)
+('pay_week_locks', 'week_start = DATE ''2020-03-02''', NULL,
+ $$INSERT INTO public.pay_week_locks (week_start, expires_at) VALUES (DATE '2020-03-09', now())$$),
 ('payroll_exports', 'id = {export}', NULL,
  $$INSERT INTO public.payroll_exports (exported_by, week_start, week_end, format, filename) VALUES (auth.uid(), DATE '2020-01-06', DATE '2020-01-12', 'csv', 'sectest-new.csv')$$),
 ('pickers', 'id = {A.picker}', 'id = {B.picker}',
@@ -329,7 +334,7 @@ BEGIN
     PERFORM sec_test.m_allow('leave_requests', ARRAY['update_a'], ARRAY['A.admin', 'A.manager', 'A.hr_admin', 'B.admin', 'B.hr_admin']);
     PERFORM sec_test.m_allow('leave_requests', ARRAY['update_b'], ARRAY['A.admin', 'A.hr_admin', 'B.admin', 'B.manager', 'B.hr_admin']);
 
-    -- notification_outbox y security_settings: nadie por la API (solo el servidor)
+    -- notification_outbox, pay_week_locks y security_settings: nadie por la API (solo el servidor)
 
     -- Huertos: la lista la lee toda la plantilla activa (también sin 2FA: solo nombres);
     -- crea admin; cambia el manager el suyo y admin; nadie borra

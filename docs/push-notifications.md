@@ -66,6 +66,10 @@ Dónde va cada una:
    unas de prueba.
 2. Cliente: `VITE_VAPID_PUBLIC_KEY=<la misma pública>` en el `.env` del build.
 
+`send-push` solo llama por https a los servicios push de los navegadores (Google, Mozilla, Apple y Windows;
+lista en `_shared/web-push.ts`), con 10 s de espera como mucho. `PUSH_TEST_HOST` añade el receptor falso de
+`send_push_test.ts`: solo para pruebas, en producción no se pone.
+
 La privada nunca va al cliente ni al repositorio. Si se cambian las claves, todos los dispositivos tienen
 que volver a activar «Notificaciones» (las suscripciones viejas fallan y se borran).
 

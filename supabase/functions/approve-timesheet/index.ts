@@ -10,6 +10,7 @@ import {
     TimesheetBatchApprovalSchema,
 } from '../_shared/security.ts'
 import { writeAudit } from '../_shared/audit.ts'
+import { dbFailure } from '../_shared/errors.ts'
 import { fetchInChunks } from '../_shared/fetch-in-chunks.ts'
 
 /**
@@ -79,7 +80,7 @@ serve(async (req) => {
             }
             if (auditRows.length) {
                 const { error: auditErr } = await supabase.from('audit_logs').insert(auditRows)
-                if (auditErr) throw new Error(`Reviews applied but audit trail failed: ${auditErr.message}`)
+                if (auditErr) throw dbFailure('Reviews applied but audit trail failed', auditErr)
             }
             const approved = results.filter(r => r.status === 'approved').length
             console.info(`[approve-timesheet] batch: ${approved}/${items.length} approved by ${user.id}`)
@@ -90,11 +91,12 @@ serve(async (req) => {
 
         // ── Optimistic Locking Check ─────────────────
         if (current_updated_at) {
-            const { data: current } = await supabase
+            const { data: current, error: currentErr } = await supabase
                 .from('daily_attendance')
                 .select('updated_at')
                 .eq('id', attendance_id)
-                .single()
+                .maybeSingle()
+            if (currentErr) throw dbFailure('Timesheet lookup failed', currentErr)
 
             // L-4: Use numeric timestamp comparison to avoid ISO string format differences
             if (current && current.updated_at) {
@@ -129,7 +131,7 @@ serve(async (req) => {
             if (reviewErr.message?.includes('PAY_WEEK_CLOSED')) {
                 throw new AuthError('PAY_WEEK_CLOSED: the pay week of this timesheet is closed. Reopen it to change timesheets.', 409)
             }
-            throw new Error(`Failed to ${decision} timesheet: ${reviewErr.message}`)
+            throw dbFailure(`Failed to ${decision} timesheet`, reviewErr)
         }
         const updated = (rows as { id: string; picker_id: string; verified_by: string | null; rejected_by: string | null; updated_at: string }[] | null)?.[0]
         if (!updated) throw new Error(`Failed to ${decision} timesheet: no row returned`)
@@ -144,7 +146,7 @@ serve(async (req) => {
             ...(decision === 'reject' && reason ? { reason } : {}),
         })
 
-        if (auditErr) throw new Error(`Review applied but audit trail failed: ${auditErr.message}`)
+        if (auditErr) throw dbFailure('Review applied but audit trail failed', auditErr)
 
         console.info(`[approve-timesheet] ${decision}: id=${attendance_id}, by=${user.id}`)
 

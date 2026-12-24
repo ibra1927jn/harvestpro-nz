@@ -153,14 +153,62 @@ export async function encryptPayload(
 }
 
 /**
+ * Servicios push de los navegadores: Google (Chrome, Edge en Android…),
+ * Mozilla, Apple y Windows. La misma lista que guard_push_endpoint en la BD.
+ */
+const PUSH_HOSTS = [
+  /^fcm\.googleapis\.com$/,
+  /^([a-z0-9-]+\.)+push\.services\.mozilla\.com$/,
+  /^([a-z0-9-]+\.)+push\.apple\.com$/,
+  /^([a-z0-9-]+\.)+notify\.windows\.com$/,
+];
+
+/**
+ * ¿Se le puede mandar un push a esta dirección? La guarda el usuario: con
+ * cualquier URL el servidor haría POST a servicios de su propia red.
+ * `testHost`: receptor falso de las pruebas (PUSH_TEST_HOST; nunca en producción).
+ */
+export function isPushEndpoint(endpoint: string, testHost?: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.username || url.password) return false;
+  if (testHost && url.hostname === testHost) return true;
+  return url.protocol === 'https:' && url.port === '' && PUSH_HOSTS.some(host => host.test(url.hostname));
+}
+
+/** Lo que se espera a un servicio push: los de verdad contestan en menos de 1 s */
+const SEND_TIMEOUT_MS = 10_000;
+
+export interface PushResult {
+  success: boolean;
+  statusCode?: number;
+  error?: string;
+  /** La dirección no es de un servicio push: no se ha llamado (ni hay que reintentar) */
+  blocked?: boolean;
+}
+
+export interface SendOptions {
+  testHost?: string;
+  timeoutMs?: number;
+}
+
+/**
  * Envía una notificación push usando el protocolo Web Push (RFC 8291).
  * Encripta el payload con aes128gcm usando las keys del subscriber.
  */
 export async function sendWebPush(
   subscription: { endpoint: string; keys_p256dh: string; keys_auth: string },
   payload: Record<string, unknown>,
-  vapidKeys: { publicKey: string; privateKey: string; subject: string }
-): Promise<{ success: boolean; statusCode?: number; error?: string }> {
+  vapidKeys: { publicKey: string; privateKey: string; subject: string },
+  options: SendOptions = {},
+): Promise<PushResult> {
+  if (!isPushEndpoint(subscription.endpoint, options.testHost)) {
+    return { success: false, blocked: true, error: 'The endpoint is not a known push service' };
+  }
   try {
     // Construir VAPID JWT
     const vapidJwt = await createVapidJwt(
@@ -188,7 +236,12 @@ export async function sendWebPush(
         'Content-Length': String(encrypted.byteLength),
       },
       body: encrypted,
+      // Un dispositivo que no contesta no puede parar el reparto, y una
+      // redirección llevaría la petición a otra parte
+      signal: AbortSignal.timeout(options.timeoutMs ?? SEND_TIMEOUT_MS),
+      redirect: 'error',
     });
+    await response.body?.cancel();
 
     if (response.status === 201 || response.status === 200) {
       return { success: true, statusCode: response.status };
@@ -273,7 +326,7 @@ export interface PushSubscriptionRow {
 }
 
 /**
- * Envía el mismo payload a varias suscripciones. Devuelve cuántas se
+ * Envía el mismo payload a varias suscripciones a la vez. Devuelve cuántas se
  * entregaron y los endpoints caducados (404/410) para borrarlos.
  */
 export async function deliverToSubscriptions(
@@ -282,12 +335,9 @@ export async function deliverToSubscriptions(
   vapidKeys: { publicKey: string; privateKey: string; subject: string },
   send: typeof sendWebPush = sendWebPush
 ): Promise<{ sent: number; expired: string[] }> {
-  let sent = 0;
-  const expired: string[] = [];
-  for (const sub of subs) {
-    const result = await send(sub, payload, vapidKeys);
-    if (result.success) sent++;
-    if (result.statusCode === 404 || result.statusCode === 410) expired.push(sub.endpoint);
-  }
-  return { sent, expired };
+  const results = await Promise.all(subs.map(sub => send(sub, payload, vapidKeys)));
+  return {
+    sent: results.filter(r => r.success).length,
+    expired: subs.filter((_, i) => results[i].statusCode === 404 || results[i].statusCode === 410).map(s => s.endpoint),
+  };
 }

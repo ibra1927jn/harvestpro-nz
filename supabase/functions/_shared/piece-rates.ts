@@ -7,6 +7,7 @@
  */
 import type { DailyPieceRate } from './pay-rules.ts'
 import { fetchAllRows } from './fetch-all-rows.ts'
+import { dbFailure } from './errors.ts'
 
 // deno-lint-ignore no-explicit-any
 type SupabaseLike = any
@@ -28,7 +29,7 @@ const toDaily = (r: PieceRateRow): DailyPieceRate => ({
 
 export async function loadDailyPieceRates(supabase: SupabaseLike, from: string, to: string): Promise<DailyPieceRate[]> {
     const { data: asOf, error } = await supabase.rpc('piece_rates_as_of', { p_date: from })
-    if (error) throw new Error(`Piece rates: ${error.message}`)
+    if (error) throw dbFailure('Piece rates', error)
     const inRange = await fetchAllRows<PieceRateRow>((a, b) => supabase
         .from('piece_rates')
         .select('id, orchard_id, variety, effective_date, piece_rate')

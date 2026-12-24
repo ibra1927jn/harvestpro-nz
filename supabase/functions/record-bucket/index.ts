@@ -7,6 +7,7 @@ import {
     checkRateLimit,
     BucketRecordSchema,
 } from '../_shared/security.ts'
+import { AuthError, dbErrorKind, dbFailure } from '../_shared/errors.ts'
 import { z } from 'npm:zod@^4.3.6'
 import { checkScanTime, measuredSkew } from '../_shared/scan-time.ts'
 
@@ -66,7 +67,7 @@ async function reportScans(supabase: any, reports: Report[]): Promise<void> {
 // deno-lint-ignore no-explicit-any
 async function resolveBadge(supabase: any, code: string, orchardId: string): Promise<string | null> {
     const { data, error } = await supabase.from('pickers').select('id, orchard_id').eq('picker_id', code).is('deleted_at', null)
-    if (error) throw new Error(`Badge lookup failed: ${error.message}`)
+    if (error) throw dbFailure('Badge lookup failed', error)
     const list = (data ?? []) as { id: string; orchard_id: string | null }[]
     const match = list.length === 1 ? list[0] : list.find(m => m.orchard_id === orchardId)
     return match?.id ?? null
@@ -78,11 +79,6 @@ function isTransientConflict(code: string): boolean {
 }
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
-
-/** Errores que no se arreglan reintentando: datos (22xxx), integridad (23xxx), RLS, triggers */
-function isPermanent(code: string): boolean {
-    return code.startsWith('22') || code.startsWith('23') || code === '42501' || code === 'P0001'
-}
 
 type InsertOutcome = { status: 'saved' | 'duplicate' | 'rejected' | 'retry'; reason?: string }
 
@@ -119,11 +115,13 @@ async function insertScan(supabase: any, row: Record<string, unknown> & { scanne
         // Los triggers (día/semana de pago cerrados) saltan ANTES que la clave
         // única: un reenvío de algo ya guardado volvía "rejected" aunque la
         // cubeta está en la tabla (y pagada). Si el id ya existe es "duplicate".
-        const { data: existing } = await supabase.from('bucket_records').select('id').eq('id', row.id).maybeSingle()
+        const { data: existing, error: lookupError } = await supabase.from('bucket_records').select('id').eq('id', row.id).maybeSingle()
         if (existing) return { status: 'duplicate' }
+        // Sin saber si ya está guardada no se da por perdida
+        if (lookupError) return { status: 'retry', reason: error.message }
         // Errores de datos o de permisos (42501: RLS, p. ej. otro huerto o persona
         // archivada) → rechazo definitivo; el resto (BD caída…) → reintentar luego.
-        return { status: isPermanent(code) ? 'rejected' : 'retry', reason: error.message }
+        return { status: dbErrorKind(error) === 'refused' ? 'rejected' : 'retry', reason: error.message }
     }
     return { status: 'rejected', reason: 'TOO_MANY_SCANS_SAME_SECOND' }
 }
@@ -209,7 +207,8 @@ serve(async (req) => {
                     ready.push({ idx, row, pickerId, time })
                 } catch (e) {
                     const msg = e instanceof Error ? e.message : String(e)
-                    const transient = msg.startsWith('Badge lookup failed')
+                    // AuthError aquí = la BD no respondió al buscar la tarjeta (dbFailure)
+                    const transient = e instanceof AuthError || msg.startsWith('Badge lookup failed')
                     if (!transient) report('rejected', msg, resolvedPicker)
                     results[idx] = { id: scanId, status: transient ? 'retry' : 'rejected', reason: msg }
                 }
@@ -300,7 +299,7 @@ serve(async (req) => {
                 .eq('picker_id', finalPickerId)
                 .is('deleted_at', null)
 
-            if (lookupErr) throw new Error(`Badge lookup failed: ${lookupErr.message}`)
+            if (lookupErr) throw dbFailure('Badge lookup failed', lookupErr)
 
             const list = (matches ?? []) as { id: string; orchard_id: string | null }[]
             const picker = list.length === 1 ? list[0] : list.find(m => m.orchard_id === input.orchard_id)
@@ -346,7 +345,7 @@ serve(async (req) => {
             .single()
 
         if (insertErr) {
-            throw new Error(`Failed to record bucket: ${insertErr.message}`)
+            throw dbFailure('Failed to record bucket', insertErr)
         }
 
         console.info(`[record-bucket] Recorded: picker=${finalPickerId}, row=${input.row_number}, by=${user.id}`)

@@ -573,6 +573,7 @@ export type Database = {
           break_minutes: number
           break_start: string | null
           check_out: string | null
+          check_out_provisional: boolean
           corrected_at: string | null
           corrected_by: string | null
           correction_reason: string | null
@@ -604,6 +605,7 @@ export type Database = {
           break_minutes?: number
           break_start?: string | null
           check_out?: string | null
+          check_out_provisional?: boolean
           corrected_at?: string | null
           corrected_by?: string | null
           correction_reason?: string | null
@@ -635,6 +637,7 @@ export type Database = {
           break_minutes?: number
           break_start?: string | null
           check_out?: string | null
+          check_out_provisional?: boolean
           corrected_at?: string | null
           corrected_by?: string | null
           correction_reason?: string | null

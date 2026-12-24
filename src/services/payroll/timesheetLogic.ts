@@ -4,10 +4,8 @@
  * Reparto de horas del día por tramo, fila de hoja de horas, asignación de
  * cubetas a tramos y fila de la hoja diaria con pago. La usa payroll.service.
  */
-import { shiftHours, shiftNeedsReview, correctionCovers, dayPay, PAY_RULES, minWageFloorOn, type PayDay } from '@/services/harvestMetrics/pay';
+import { shiftHours, shiftNeedsReview, correctionCovers, dayPay, PAY_RULES, minWageFloorOn, round2, type PayDay } from '@/services/harvestMetrics/pay';
 import type { DailyTimesheetRecord, TimesheetEntry } from './payroll.types';
-
-const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 /** Horas por encima de las cuales una hoja de horas pide revisión */
 const REVIEW_HOURS_THRESHOLD = PAY_RULES.maxUnreviewedShiftHours;

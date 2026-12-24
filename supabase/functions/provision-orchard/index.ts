@@ -5,6 +5,7 @@
 import { serve } from 'https://deno.land/std@0.210.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { corsHeaders, handlePreflight } from '../_shared/security.ts';
+import { auditProvisioning, isInstallationSetUp } from '../_shared/installation.ts';
 import { z } from 'npm:zod@^4.3.6';
 
 // Esquema de validacion con Zod para el request de provision
@@ -79,13 +80,15 @@ serve(async (req: Request) => {
 
     // ── Una instalación por empresa ───────────────────────────────────────
     // El registro solo crea la PRIMERA empresa de esta instalación. Si ya hay
-    // huertos, las cuentas nuevas las da el admin desde la app.
-    const { count: existing, error: countError } = await supabase
-      .from('orchards')
-      .select('id', { count: 'exact', head: true })
-      .is('deleted_at', null);
-    if (countError) return err(500, 'Could not check this installation. Please try again.', headers);
-    if ((existing ?? 0) > 0) {
+    // huertos (aunque estén archivados) o un admin, las cuentas nuevas las da
+    // el admin desde la app.
+    let setUp: boolean;
+    try {
+      setUp = await isInstallationSetUp(supabase);
+    } catch {
+      return err(503, 'Could not check this installation. Please try again.', headers);
+    }
+    if (setUp) {
       return err(403, 'This HarvestPro installation is already set up. Ask your administrator for an account.', headers);
     }
 
@@ -166,13 +169,7 @@ serve(async (req: Request) => {
     }
 
     // ── Paso 5: registro de auditoría (no crítico) ────────────────────────
-    await supabase.from('audit_logs').insert({
-      action: 'orchard_provisioned',
-      table_name: 'orchards',
-      record_id: orchardId,
-      user_id: userId,
-      new_values: { orchard_name: body.orchard_name, source: 'self-signup' },
-    });
+    await auditProvisioning(supabase, { orchardId, orchardName: body.orchard_name, userId });
 
     return new Response(
       JSON.stringify({

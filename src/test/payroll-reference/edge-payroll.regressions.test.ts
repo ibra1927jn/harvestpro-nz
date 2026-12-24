@@ -106,11 +106,13 @@ describe('computePayroll — tarifa de contrato por día', () => {
 
     it('si no se pueden leer los contratos, falla: no paga a todos el mínimo sin avisar', async () => {
         const db = fakeSupabase(tables({ attendance, buckets: [], contracts: [base] }));
-        const failing = {
-            ...db,
-            from: (t: string) => t === 'contracts' ? fakeSupabaseError('permission denied') : db.from(t),
-        };
-        await expect(computePayroll(failing, { start_date: '2026-09-07', end_date: '2026-09-13' })).rejects.toThrow(/Contracts: permission denied/);
+        const run = (message: string, code?: string) => computePayroll(
+            { ...db, from: (t: string) => t === 'contracts' ? fakeSupabaseError(message, code) : db.from(t) },
+            { start_date: '2026-09-07', end_date: '2026-09-13' },
+        );
+        await expect(run('permission denied', '42501')).rejects.toThrow(/Contracts: permission denied/);
+        // Fallo del servidor, no un rechazo: se puede volver a intentar (503)
+        await expect(run('canceling statement due to statement timeout', '57014')).rejects.toMatchObject({ status: 503 });
     });
 
     it('más de 1000 contratos (PostgREST corta en 1000): cuenta el que está en la segunda página', async () => {

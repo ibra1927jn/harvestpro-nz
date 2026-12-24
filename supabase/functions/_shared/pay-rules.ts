@@ -127,8 +127,11 @@ function toMs(ts: string | null | undefined): number | null {
     return Number.isFinite(ms) && ms > 0 ? ms : null;
 }
 
-/** Redondeo a céntimos, half-up, sin el error de coma flotante (35.925 → 35.93). */
-function round2(n: number): number {
+/**
+ * Redondeo a céntimos, half-up, sin el error de coma flotante (35.925 → 35.93).
+ * Es el único: un Math.round(n * 100) / 100 aparte da 35.92 y descuadra con nómina.
+ */
+export function round2(n: number): number {
     return Math.round((n + Math.sign(n) * Number.EPSILON) * 100 * (1 + Number.EPSILON)) / 100;
 }
 
@@ -182,7 +185,9 @@ export function mealBreakMissing(
  * ¿La corrección a mano (corrected_at) cubre este tramo? Solo si se hizo
  * DESPUÉS de la salida: corregir la entrada por la mañana y olvidar la salida
  * no da por revisado un tramo que luego se cierra con 20 h. Igual que
- * public.shift_needs_review en la BD.
+ * public.shift_needs_review en la BD. corrected_at solo lo mueve quien corrige
+ * la entrada o la salida: anotar el descanso de un tramo largo no lo confirma
+ * (reviewsHours en _shared/attendance-shifts.ts).
  */
 export function correctionCovers(correctedAt: string | null | undefined, checkOut: string | null | undefined): boolean {
     const c = toMs(correctedAt);

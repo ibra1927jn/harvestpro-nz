@@ -8,7 +8,8 @@ import {
   checkRateLimit,
 } from '../_shared/security.ts';
 import { z } from 'npm:zod@^4.3.6';
-import { deliverToSubscriptions } from '../_shared/web-push.ts';
+import { dbFailure } from '../_shared/errors.ts';
+import { deliverToSubscriptions, sendWebPush } from '../_shared/web-push.ts';
 import { flushOutbox, type OutboxRow, type OutboxStore, type OutboxSubscription, type PushRecipient } from '../_shared/push-outbox.ts';
 import { fetchInChunks } from '../_shared/fetch-in-chunks.ts';
 
@@ -28,6 +29,8 @@ import { fetchInChunks } from '../_shared/fetch-in-chunks.ts';
  *   VAPID_PUBLIC_KEY  — clave pública P-256 en base64url (la misma que VITE_VAPID_PUBLIC_KEY)
  *   VAPID_PRIVATE_KEY — clave privada PKCS#8 en base64url
  *   VAPID_SUBJECT     — mailto: o https: de quien envía
+ *   PUSH_TEST_HOST    — solo en pruebas: host del receptor falso (http). En
+ *                       producción no se pone: solo se llama a servicios push conocidos
  * Ver docs/push-notifications.md.
  */
 
@@ -52,6 +55,10 @@ function vapidFromEnv() {
   };
 }
 
+/** sendWebPush con el receptor de las pruebas, si este servidor tiene uno */
+const send: typeof sendWebPush = (sub, payload, vapid) =>
+  sendWebPush(sub, payload, vapid, { testHost: Deno.env.get('PUSH_TEST_HOST') || undefined });
+
 /** pg_cron llama con la clave de servicio como Bearer */
 function isServiceCaller(req: Request): boolean {
   const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -66,7 +73,7 @@ function outboxStore(admin: Db): OutboxStore {
   return {
     async claim(limit) {
       const { data, error } = await admin.rpc('claim_push_outbox', { p_limit: limit });
-      if (error) throw new Error(`claim_push_outbox: ${error.message}`);
+      if (error) throw dbFailure('claim_push_outbox', error);
       return (data ?? []) as OutboxRow[];
     },
     recipients(ids) {
@@ -126,7 +133,7 @@ serve(async req => {
       if (!configured) {
         return jsonResponse({ success: false, configured: false, error: 'VAPID keys not configured' }, origin);
       }
-      const result = await flushOutbox(outboxStore(admin), vapidKeys);
+      const result = await flushOutbox(outboxStore(admin), vapidKeys, { send });
       if (result.claimed > 0) {
         console.info(`[send-push] flush: ${JSON.stringify(result)}`);
       }
@@ -140,10 +147,11 @@ serve(async req => {
     if (!configured) {
       throw new Error('VAPID keys not configured. Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY secrets.');
     }
-    const { data: subs } = await admin
+    const { data: subs, error: subsErr } = await admin
       .from('push_subscriptions')
       .select('endpoint, keys_p256dh, keys_auth')
       .eq('user_id', userId);
+    if (subsErr) throw dbFailure('Push subscriptions lookup failed', subsErr);
     if (!subs || subs.length === 0) {
       return jsonResponse({ success: false, error: 'No push subscriptions found' }, origin, 404);
     }
@@ -153,7 +161,7 @@ serve(async req => {
       tag: 'test',
       url: '/',
       type: 'test',
-    }, vapidKeys);
+    }, vapidKeys, send);
     if (expired.length > 0) {
       await admin.from('push_subscriptions').delete().eq('user_id', userId).in('endpoint', expired);
     }

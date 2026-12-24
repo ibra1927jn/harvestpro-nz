@@ -6,6 +6,9 @@
  */
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { z } from 'npm:zod@^4.3.6';
+import { AuthError, dbFailure, sessionFailure, toStatusError } from './errors.ts';
+
+export { AuthError };
 
 // ── CORS ─────────────────────────────────────────────
 
@@ -144,7 +147,7 @@ export async function requireRole(
     error: userError,
   } = await supabase.auth.getUser();
   if (userError || !user) {
-    throw new AuthError('Invalid or expired token', 401);
+    throw sessionFailure(userError);
   }
 
   // Rol y estado desde public.users (la fila propia es legible por RLS).
@@ -155,7 +158,7 @@ export async function requireRole(
     .eq('id', user.id)
     .maybeSingle();
   if (profileError) {
-    throw new Error(`Role lookup failed: ${profileError.message}`);
+    throw dbFailure('Role lookup failed', profileError);
   }
   if (!profile || profile.is_active !== true) {
     throw new AuthError('Account is not active', 403);
@@ -174,7 +177,7 @@ export async function requireRole(
   if (MFA_ROLES.has(userRole)) {
     const { data: satisfied, error: mfaError } = await supabase.rpc('mfa_satisfied');
     if (mfaError) {
-      throw new Error(`2FA check failed: ${mfaError.message}`);
+      throw dbFailure('2FA check failed', mfaError);
     }
     if (satisfied !== true) {
       throw new AuthError('Two-factor authentication required: verify your 2FA code and try again', 403);
@@ -188,39 +191,26 @@ export async function requireRole(
   };
 }
 
-// ── Custom Error ─────────────────────────────────────
-
-export class AuthError extends Error {
-  status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = 'AuthError';
-    this.status = status;
-  }
-}
-
 // ── Error Sanitization ───────────────────────────────
 
 /**
  * Build a safe error response. Never leaks stack traces.
  * Logs the full error server-side for debugging.
+ * Un fallo pasajero (BD, red) sale como 503: el móvil lo reintenta (errors.ts).
  */
 export function errorResponse(error: unknown, origin: string | null, context: string): Response {
-  const isAuthError = error instanceof AuthError;
-
   // Log full error server-side (visible in Supabase dashboard logs)
   console.error(`[${context}] Error:`, error);
 
-  const status = isAuthError ? error.status : 400;
-  const message = error instanceof Error ? error.message : 'Unknown error';
+  const known = toStatusError(error);
+  const message = (error as { message?: unknown } | null)?.message;
 
   return new Response(
-    JSON.stringify({
-      error: isAuthError ? message : 'Request failed. Check parameters and try again.',
-      ...(isAuthError ? {} : { hint: message }),
-    }),
+    JSON.stringify(known
+      ? { error: known.message }
+      : { error: 'Request failed. Check parameters and try again.', hint: typeof message === 'string' ? message : 'Unknown error' }),
     {
-      status,
+      status: known?.status ?? 400,
       headers: {
         ...corsHeaders(origin),
         'Content-Type': 'application/json',

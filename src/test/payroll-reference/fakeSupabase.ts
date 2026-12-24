@@ -60,10 +60,10 @@ function pieceRatesAsOf(rows: Row[], date: string, orchardIds: string[] | null):
 }
 
 /** Consulta que el servidor rechaza (RLS, red): cualquier filtro y al final { error } */
-export function fakeSupabaseError(message: string): unknown {
+export function fakeSupabaseError(message: string, code?: string): unknown {
     const query: unknown = new Proxy({}, {
         get: (_t, key) => key === 'then'
-            ? (ok: (v: { data: null; error: { message: string } }) => unknown) => Promise.resolve({ data: null, error: { message } }).then(ok)
+            ? (ok: (v: { data: null; error: { message: string; code?: string } }) => unknown) => Promise.resolve({ data: null, error: { message, code } }).then(ok)
             : () => query,
     });
     return query;

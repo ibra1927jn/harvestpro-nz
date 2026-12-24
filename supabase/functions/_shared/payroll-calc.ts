@@ -9,6 +9,8 @@ import { loadDailyPieceRates } from './piece-rates.ts'
 import { fetchAllRows } from './fetch-all-rows.ts'
 import { fetchInChunks } from './fetch-in-chunks.ts'
 import { orchardDayView } from './payroll-orchard.ts'
+import { dbFailure } from './errors.ts'
+import { round2 as r2 } from './pay-rules.ts'
 
 // deno-lint-ignore no-explicit-any
 type SupabaseLike = any
@@ -177,7 +179,7 @@ export async function computePayroll(
     const { data: settingsRows, error: settingsError } = await ratesClient
         .from('harvest_settings')
         .select('orchard_id, piece_rate, min_wage_rate')
-    if (settingsError) throw new Error(`Harvest settings: ${settingsError.message}`)
+    if (settingsError) throw dbFailure('Harvest settings', settingsError)
     const settingsList = (settingsRows ?? []) as { orchard_id: string; piece_rate: number | null; min_wage_rate: number | null }[]
     const own = orchard_id ? settingsList.find(s => s.orchard_id === orchard_id) : undefined
     if (orchard_id && !own) throw new Error(`Harvest settings not found for orchard ${orchard_id}`)
@@ -290,7 +292,7 @@ export async function computePayroll(
             .order('id').range(from, to))
         for (const k of contractRows) contractsById.set(k.employee_id, [...(contractsById.get(k.employee_id) ?? []), k])
     } catch (e) {
-        throw new Error(`Contracts: ${(e as { message?: string } | null)?.message ?? 'could not be read'}`)
+        throw dbFailure('Contracts', e as { message: string; code?: string })
     }
     const minWageOf = (id: string, date: string) => Math.max(companyMinWage, contractRateOn(contractsById.get(id) ?? [], date))
 
@@ -320,7 +322,6 @@ export async function computePayroll(
     let total_top_up = 0
     let total_alternative_holidays_owed = 0
     let workers_below_minimum = 0
-    const r2 = (n: number) => Math.round(n * 100) / 100
 
     for (const r of rows) {
         // Horas y cubetas del día que cuentan aquí (huerto pedido: su parte)

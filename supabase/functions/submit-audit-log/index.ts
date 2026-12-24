@@ -7,6 +7,7 @@ import {
     checkRateLimit,
     AuditLogBatchSchema,
 } from '../_shared/security.ts'
+import { dbFailure } from '../_shared/errors.ts'
 
 /**
  * submit-audit-log — Server-side audit log ingestion
@@ -73,7 +74,7 @@ serve(async (req) => {
 
         if (insertErr) {
             console.error('[submit-audit-log] Insert error:', insertErr)
-            throw new Error(`Failed to insert audit logs: ${insertErr.message}`)
+            throw dbFailure('Failed to insert audit logs', insertErr)
         }
 
         console.info(`[submit-audit-log] Ingested ${entries.length} entries from user=${user.id}`)

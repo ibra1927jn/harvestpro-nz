@@ -18,13 +18,16 @@ import {
     loadAttendanceCaller,
     lockedPeriodError,
 } from '../_shared/attendance-access.ts'
+import { dbFailure } from '../_shared/errors.ts'
+import { checkIn, confirmedCheckOut, findShift, insideProvisional, reviewsHours } from '../_shared/attendance-shifts.ts'
 import { DeviceTimeError, resolveDeviceTime, type ResolvedTime } from '../_shared/device-time.ts'
 
 /**
  * manage-attendance — Server-side attendance operations
  *
  * Actions:
- * - check_in:      Open a work shift (closes an open one in another orchard)
+ * - check_in:      Open a work shift (closes an open one in another orchard).
+ *                  Rules in _shared/attendance-shifts.ts
  * - check_out:     Record checkout time + paid hours (unpaid 30-min break deducted)
  * - break_start / break_end: meal break from the roll call (one per shift)
  *
@@ -53,7 +56,7 @@ import { DeviceTimeError, resolveDeviceTime, type ResolvedTime } from '../_share
  */
 
 // deno-lint-ignore no-explicit-any
-type SupabaseLike = { from: (table: string) => any }
+type SupabaseLike = { from: (table: string) => any; rpc: (fn: string, args: Record<string, unknown>) => any }
 
 interface CorrectionItem {
     attendance_id: string
@@ -82,14 +85,17 @@ async function applyCorrection(
 
     // Build update payload. Quien corrige es quien llama: antes se guardaba
     // el admin_id del cuerpo (firmar en nombre de otro).
-    const updatePayload: Record<string, string | number | null> = {
+    const updatePayload: Record<string, string | number | boolean | null> = {
         correction_reason: reason,
         corrected_by: userId,
         corrected_at: new Date().toISOString(),
     }
 
     if (check_in) updatePayload.check_in = check_in
-    if (check_out) updatePayload.check_out = check_out
+    if (check_out) {
+        updatePayload.check_out = check_out
+        updatePayload.check_out_provisional = false
+    }
 
     // Fila actual: para el alcance (huerto / equipo / propio) y para recalcular
     // las horas pagables con el cálculo único (pay-rules.ts). Con la clave de
@@ -97,13 +103,11 @@ async function applyCorrection(
     // y el alcance lo decide assertCanTouchPicker (403), no un «no encontrado».
     const { data: existing, error: fetchExistingErr } = await serviceDb
         .from('daily_attendance')
-        .select('picker_id, orchard_id, check_in, check_out, break_start, break_end, break_minutes')
+        .select('picker_id, orchard_id, check_in, check_out, break_start, break_end, break_minutes, corrected_at')
         .eq('id', attendance_id)
         .single()
 
-    if (fetchExistingErr || !existing) {
-        throw new Error(`Failed to fetch existing attendance for hours recalculation: ${fetchExistingErr?.message ?? 'not found'}`)
-    }
+    if (fetchExistingErr) throw dbFailure('Failed to fetch existing attendance for hours recalculation', fetchExistingErr)
 
     await assertCanTouchPicker(serviceDb, caller, { pickerId: existing.picker_id, orchardId: existing.orchard_id })
 
@@ -113,6 +117,11 @@ async function applyCorrection(
         throw new AuthError('BREAK_NOT_RECORDED: this shift has no meal break. Enter when the break started.', 422)
     }
     Object.assign(updatePayload, mealBreak.update)
+
+    // Solo el descanso en un tramo largo o sin cerrar: nadie ha mirado la salida
+    if (!reviewsHours(item, existing)) {
+        for (const column of ['corrected_at', 'corrected_by', 'correction_reason']) delete updatePayload[column]
+    }
 
     const ci = check_in || existing?.check_in
     const co = check_out || existing?.check_out
@@ -124,7 +133,7 @@ async function applyCorrection(
             checkOut: co,
             breakStart: mealBreak.start,
             breakMinutes: mealBreak.minutes,
-            corrected: correctionCovers(updatePayload.corrected_at as string, co),
+            corrected: correctionCovers((updatePayload.corrected_at ?? existing.corrected_at) as string | null, co),
         }).hours
     }
 
@@ -135,7 +144,7 @@ async function applyCorrection(
         .eq('id', attendance_id)
         .select('id')
 
-    if (corrErr) throw lockedPeriodError(corrErr.message) ?? new Error(`Failed to apply correction: ${corrErr.message}`)
+    if (corrErr) throw lockedPeriodError(corrErr.message) ?? dbFailure('Failed to apply correction', corrErr)
     // RLS puede dejar la fila sin tocar sin dar error (p. ej. el propio
     // fichaje): antes se respondía success y se auditaba un cambio que no hubo
     if (!corrected || corrected.length === 0) {
@@ -158,7 +167,7 @@ async function applyCorrection(
         reason,
     })
 
-    if (auditErr) throw new Error(`Correction applied but audit trail failed: ${auditErr.message}`)
+    if (auditErr) throw dbFailure('Correction applied but audit trail failed', auditErr)
 
     console.info(`[Attendance] Correction applied: id=${attendance_id}, by=${userId}`)
 }
@@ -173,50 +182,10 @@ function resolveTime(input: { at?: string; client_now?: number; clock_skew_ms?: 
     }
 }
 
-/** Día en Nueva Zelanda de un instante */
-function nzDate(iso: string): string {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' }).format(new Date(iso))
-}
-
 /** Minutos de descanso entre dos instantes (0–120, lo que admite la tabla) */
 function breakMinutesBetween(startIso: string, endIso: string): number {
     const minutes = Math.round((Date.parse(endIso) - Date.parse(startIso)) / 60_000)
     return Math.max(0, Math.min(BREAK_MAX_MINUTES, minutes))
-}
-
-interface ShiftRow {
-    id: string
-    picker_id: string
-    orchard_id: string
-    date: string
-    check_in: string | null
-    check_out: string | null
-    break_start: string | null
-    break_end: string | null
-    break_minutes: number | null
-    hours_worked: number | null
-    corrected_at: string | null
-}
-
-const SHIFT_COLUMNS = 'id, picker_id, orchard_id, date, check_in, check_out, break_start, break_end, break_minutes, hours_worked, corrected_at'
-
-/**
- * Se busca con la clave de servicio: el alcance lo comprueba después
- * assertCanTouchPicker (403) y la escritura va con el JWT de quien llama (RLS).
- * El tramo por id; si no existe y viene picker_id (la entrada sin red se
- * encontró con un tramo ya abierto y no creó el suyo), el tramo abierto de esa
- * persona ese día.
- */
-async function findShift(db: SupabaseLike, id: string, pickerId: string | undefined, at: string): Promise<ShiftRow> {
-    const { data: byId } = await db.from('daily_attendance').select(SHIFT_COLUMNS).eq('id', id).maybeSingle()
-    if (byId) return byId as ShiftRow
-    if (pickerId) {
-        const { data: open } = await db.from('daily_attendance').select(SHIFT_COLUMNS)
-            .eq('picker_id', pickerId).eq('date', nzDate(at)).is('check_out', null).is('deleted_at', null)
-            .order('check_in', { ascending: false }).limit(1).maybeSingle()
-        if (open) return open as ShiftRow
-    }
-    throw new AuthError('SHIFT_NOT_FOUND: this check-in was not found (it may have been deleted).', 404)
 }
 
 /** Lotes de N en paralelo (un lote de 200 secuencial tardaría demasiado) */
@@ -263,96 +232,11 @@ serve(async (req) => {
 
             // Hora del fichaje: la del servidor; la del móvil corregida si viene de la cola sin red
             const time = resolveTime(input)
-            const nowISO = time.at
-            const today = nzDate(nowISO)
             const serverTime = new Date().toISOString()
-
-            // Reintento desde la cola: ese tramo ya se creó
-            if (input.client_id) {
-                const { data: same } = await admin
-                    .from('daily_attendance')
-                    .select('id, picker_id')
-                    .eq('id', input.client_id)
-                    .maybeSingle()
-                if (same) {
-                    if (same.picker_id !== picker_id) throw new AuthError('client_id belongs to another person', 409)
-                    return jsonResponse({
-                        picker_id, status: 'present', id: same.id, already_checked_in: true, server_time: serverTime,
-                    }, origin)
-                }
-            }
-
-            // Tramos: una persona puede trabajar en varios huertos el mismo día
-            // (sale de A y entra en B). Como mucho un tramo abierto por día.
-            // El tramo abierto puede estar en otro huerto que quien ficha no ve por
-            // RLS (un team leader solo ve su huerto): se busca y se cierra con la
-            // clave de servicio. Antes el alta fallaba con "duplicate key".
-            const { data: open } = await admin
-                .from('daily_attendance')
-                .select('id, orchard_id')
-                .eq('picker_id', picker_id)
-                .eq('date', today)
-                .is('check_out', null)
-                .is('deleted_at', null)
-                .maybeSingle()
-
-            if (open && open.orchard_id === orchard_id) {
-                // Ya está trabajando aquí. La presencia sale de daily_attendance: no se
-                // toca pickers.status (situación laboral), así no se reactiva a nadie archivado.
-                return jsonResponse({
-                    picker_id,
-                    status: 'present',
-                    id: open.id,
-                    already_checked_in: true,
-                    server_time: serverTime,
-                }, origin)
-            }
-
-            let closedShiftId: string | null = null
-            if (open) {
-                // Sigue abierto en otro huerto: se cierra ahora y se marca para que
-                // el team leader o el manager revisen la hora de salida real.
-                // El tiempo de viaje entre huertos no se paga.
-                const { error: closeErr } = await admin
-                    .from('daily_attendance')
-                    .update({
-                        check_out: nowISO,
-                        notes: 'Auto-closed: checked in at another orchard. Review check-out time.',
-                    })
-                    .eq('id', open.id)
-                    .is('check_out', null)
-                if (closeErr) throw lockedPeriodError(closeErr.message) ?? new Error(`Failed to close previous shift: ${closeErr.message}`)
-                closedShiftId = open.id
-                await writeAudit(admin, {
-                    action: 'shift_auto_closed',
-                    table: 'daily_attendance',
-                    recordId: open.id,
-                    userId: user.id,
-                    newValues: { check_out: nowISO, moved_to_orchard: orchard_id },
-                })
-            }
-
-            // Create new attendance record
-            const { data: attendance, error: insertErr } = await supabase
-                .from('daily_attendance')
-                .insert({
-                    ...(input.client_id ? { id: input.client_id } : {}),
-                    picker_id,
-                    orchard_id,
-                    date: today,
-                    check_in: nowISO,
-                    check_in_clock_skew_ms: time.skewMs,
-                    status: 'present',
-                    // Quien ficha queda como recorded_by (el verified_by del cuerpo no
-                    // cuenta). verified_by es la APROBACIÓN de nómina/manager
-                    // (approve-timesheet): antes se ponía aquí y toda hoja de horas
-                    // nacía aprobada, sin nada pendiente en Nómina.
-                    recorded_by: user.id,
-                })
-                .select('id')
-                .single()
-
-            if (insertErr) throw lockedPeriodError(insertErr.message) ?? new Error(`Failed to create attendance: ${insertErr.message}`)
+            const shift = await checkIn(admin, supabase, {
+                pickerId: picker_id, orchardId: orchard_id, clientId: input.client_id,
+                at: time.at, skewMs: time.skewMs, actorId: user.id,
+            })
 
             // La presencia queda en daily_attendance; pickers.status no cambia al fichar
 
@@ -361,9 +245,9 @@ serve(async (req) => {
             return jsonResponse({
                 picker_id,
                 status: 'present',
-                id: attendance.id,
-                already_checked_in: false,
-                closed_shift_id: closedShiftId,
+                id: shift.id,
+                already_checked_in: shift.alreadyCheckedIn,
+                closed_shift_id: shift.closedShiftId,
                 server_time: serverTime,
             }, origin)
         }
@@ -376,8 +260,9 @@ serve(async (req) => {
             const record = await findShift(admin, input.attendance_id, input.picker_id, nowISO)
             await assertCanTouchPicker(admin, caller, { pickerId: record.picker_id, orchardId: record.orchard_id })
 
-            // Reintento desde la cola (o ya lo cerró otro): no se toca
-            if (record.check_out) {
+            // Reintento desde la cola (o ya lo cerró otro): no se toca, salvo una
+            // salida provisional, que cede ante la real si es anterior
+            if (record.check_out && !insideProvisional(record, nowISO)) {
                 return jsonResponse({
                     id: record.id,
                     picker_id: record.picker_id,
@@ -421,6 +306,7 @@ serve(async (req) => {
                     check_out: nowISO,
                     check_out_clock_skew_ms: time.skewMs,
                     status: 'present',
+                    ...confirmedCheckOut(record),
                     ...breakUpdate,
                     ...(hoursWorked !== undefined ? { hours_worked: hoursWorked } : {}),
                 })
@@ -428,7 +314,7 @@ serve(async (req) => {
                 .select('id, picker_id, check_out')
                 .single()
 
-            if (updateErr) throw lockedPeriodError(updateErr.message) ?? new Error(`Failed to update attendance: ${updateErr.message}`)
+            if (updateErr) throw lockedPeriodError(updateErr.message) ?? dbFailure('Failed to update attendance', updateErr)
 
             // Fichar la salida no da de baja a nadie: pickers.status no cambia
 
@@ -464,7 +350,7 @@ serve(async (req) => {
                 if (record.break_start) {
                     throw new AuthError('BREAK_ALREADY_RECORDED: this shift already has a meal break. Change it in Timesheet.', 409)
                 }
-                if (record.check_out) {
+                if (record.check_out && !insideProvisional(record, nowISO)) {
                     throw new AuthError('SHIFT_CLOSED: this person is already checked out.', 409)
                 }
                 if (record.check_in && Date.parse(nowISO) < Date.parse(record.check_in)) {
@@ -501,7 +387,7 @@ serve(async (req) => {
                 .update(update)
                 .eq('id', record.id)
                 .select('id, break_start, break_end, break_minutes')
-            if (breakErr) throw lockedPeriodError(breakErr.message) ?? new Error(`Failed to save the break: ${breakErr.message}`)
+            if (breakErr) throw lockedPeriodError(breakErr.message) ?? dbFailure('Failed to save the break', breakErr)
             if (!saved || saved.length === 0) throw new AuthError('Not allowed to change this timesheet', 403)
 
             await writeAudit(supabase, {
