@@ -469,7 +469,7 @@ const ChatWindow: React.FC<Props> = ({
                             </button>
                         </div>
                     ) : (
-                    <div className="flex-1 flex items-center bg-slate-50/80 border border-slate-100 rounded-3xl px-4 py-0.5 focus-within:border-indigo-300 focus-within:ring-2 focus-within:ring-indigo-50 transition">
+                    <div className="flex-1 min-w-0 flex items-center bg-slate-50/80 border border-slate-100 rounded-3xl px-4 py-0.5 focus-within:border-indigo-300 focus-within:ring-2 focus-within:ring-indigo-50 transition">
                         <input ref={inputRef} type="text" value={newMessage}
                             onChange={(e) => {
                                 setNewMessage(e.target.value);
@@ -480,7 +480,7 @@ const ChatWindow: React.FC<Props> = ({
                                 if (e.key === 'Escape' && replyTo) setReplyTo(null);
                             }}
                             placeholder={replyTo ? t('chat.type_reply') : t('chat.type_message')}
-                            className="flex-1 bg-transparent py-2.5 text-sm focus:outline-none placeholder:text-slate-300 font-medium text-slate-800" />
+                            className="flex-1 min-w-0 bg-transparent py-2.5 text-sm focus:outline-none placeholder:text-slate-300 font-medium text-slate-800" />
                     </div>
                     )}
                     {isRecording ? (
