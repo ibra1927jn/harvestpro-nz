@@ -100,6 +100,44 @@ describe('InvitationsPanel', () => {
         confirm.mockRestore();
     });
 
+    it('a double tap asks for one new link, not two (the second would cancel the first)', async () => {
+        let answer!: (v: unknown) => void;
+        resend.mockReturnValue(new Promise(r => { answer = r; }));
+        render(<InvitationsPanel canInviteAdmin />);
+        const button = await screen.findByRole('button', { name: 'Send a new link to pending@x.nz' });
+        fireEvent.click(button);
+        fireEvent.click(button);
+        expect(resend).toHaveBeenCalledTimes(1);
+        answer({ invitation: { ...base, id: 'p1', email: 'pending@x.nz', assigned_role: 'runner', used_at: null, expires_at: future }, token: 'tok-3' });
+        expect(await screen.findByLabelText('Sign-up link')).toHaveValue(`${window.location.origin}/login?invite=tok-3`);
+        expect(button).toBeEnabled();
+    });
+
+    it('if the answer to a new link is lost, the previous one can no longer be copied', async () => {
+        const row = { ...base, id: 'p1', email: 'pending@x.nz', assigned_role: 'runner', used_at: null, expires_at: future };
+        resend.mockResolvedValueOnce({ invitation: row, token: 'tok-1' }).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        render(<InvitationsPanel canInviteAdmin />);
+        const button = await screen.findByRole('button', { name: 'Send a new link to pending@x.nz' });
+        fireEvent.click(button);
+        await screen.findByLabelText('Sign-up link');
+        fireEvent.click(button);
+        expect(await screen.findByRole('alert')).toHaveTextContent(/try again/i);
+        expect(screen.queryByLabelText('Sign-up link')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Copy sign-up link for pending@x.nz' })).not.toBeInTheDocument();
+    });
+
+    it('if the answer to a new invitation is lost, it shows up in the list to send its link', async () => {
+        create.mockRejectedValue(new TypeError('Failed to fetch'));
+        render(<InvitationsPanel canInviteAdmin />);
+        await screen.findByText('pending@x.nz');
+        list.mockResolvedValue([{ ...base, id: 'n1', email: 'new@x.nz', assigned_role: 'runner', used_at: null, expires_at: future }]);
+        fireEvent.click(screen.getByRole('button', { name: 'Invite user' }));
+        fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@x.nz' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create invitation' }));
+        expect(await screen.findByRole('button', { name: 'Send a new link to new@x.nz' })).toBeInTheDocument();
+        expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+
     it('an invitation from before the links says to send a new one', async () => {
         list.mockResolvedValue([
             { ...base, id: 'p1', email: 'pending@x.nz', assigned_role: 'runner', used_at: null, expires_at: future, has_link: false },

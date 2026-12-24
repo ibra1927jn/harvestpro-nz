@@ -61,6 +61,8 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
     const [lastLink, setLastLink] = useState<string | null>(null);
     /** Enlaces creados desde que se abrió la pantalla, por invitación */
     const [links, setLinks] = useState<Record<string, string>>({});
+    /** Invitación que está pidiendo un enlace nuevo: con dos toques, el segundo anula el primero */
+    const [resendingId, setResendingId] = useState<string | null>(null);
 
     const reload = useCallback(async () => {
         setLoading(true);
@@ -102,6 +104,11 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
         setLastLink(link);
     };
 
+    const dropLink = (id: string) => {
+        setLastLink(prev => (prev === links[id] ? null : prev));
+        setLinks(prev => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== id)));
+    };
+
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError(null);
@@ -127,6 +134,8 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
         } catch (err) {
             logger.warn('[Invitations] Invite failed:', err);
             setError(t(invitationErrorKey(err)));
+            // Quizá sí se creó y se perdió la respuesta: que salga en la lista para mandar su enlace
+            void reload();
         } finally {
             setSaving(false);
         }
@@ -135,6 +144,7 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
     const resend = async (inv: InvitationRow) => {
         setError(null);
         setNotice(null);
+        setResendingId(inv.id);
         try {
             const result = await invitationsRepository.resend(inv.id);
             setRows(prev => prev.map(r => (r.id === result.invitation.id ? result.invitation : r)));
@@ -143,6 +153,10 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
         } catch (err) {
             logger.warn('[Invitations] Resend failed:', err);
             setError(t(invitationErrorKey(err)));
+            // Quizá solo se perdió la respuesta, y entonces el enlace anterior ya no sirve
+            dropLink(inv.id);
+        } finally {
+            setResendingId(null);
         }
     };
 
@@ -154,7 +168,7 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
             await invitationsRepository.revoke(inv.id);
             setRows(prev => prev.filter(r => r.id !== inv.id));
             // El enlace de una invitación anulada ya no sirve: que no se pueda copiar
-            setLastLink(prev => (prev === links[inv.id] ? null : prev));
+            dropLink(inv.id);
             setNotice(t('invite.revoked', { email: inv.email }));
         } catch (err) {
             logger.warn('[Invitations] Revoke failed:', err);
@@ -312,7 +326,7 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
                                             <span aria-hidden="true" className="material-symbols-outlined text-base">content_copy</span>
                                         </button>
                                     )}
-                                    <button type="button" onClick={() => void resend(inv)} title={t('invite.resend')} aria-label={t('invite.resend_for', { email: inv.email })} className="p-1.5 rounded-md text-text-muted hover:text-indigo-600 hover:bg-indigo-50">
+                                    <button type="button" disabled={resendingId !== null} onClick={() => void resend(inv)} title={t('invite.resend')} aria-label={t('invite.resend_for', { email: inv.email })} className="p-1.5 rounded-md text-text-muted hover:text-indigo-600 hover:bg-indigo-50 disabled:opacity-50">
                                         <span aria-hidden="true" className="material-symbols-outlined text-base">send</span>
                                     </button>
                                     <button type="button" onClick={() => void revoke(inv)} title={t('invite.revoke')} aria-label={t('invite.revoke_for', { email: inv.email })} className="p-1.5 rounded-md text-text-muted hover:text-red-600 hover:bg-red-50">
