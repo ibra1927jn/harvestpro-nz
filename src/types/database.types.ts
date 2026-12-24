@@ -252,6 +252,7 @@ export type Database = {
           scanned_by: string | null
           season_id: string | null
           updated_at: string | null
+          uploaded_by: string | null
           version: number | null
         }
         Insert: {
@@ -271,6 +272,7 @@ export type Database = {
           scanned_by?: string | null
           season_id?: string | null
           updated_at?: string | null
+          uploaded_by?: string | null
           version?: number | null
         }
         Update: {
@@ -290,6 +292,7 @@ export type Database = {
           scanned_by?: string | null
           season_id?: string | null
           updated_at?: string | null
+          uploaded_by?: string | null
           version?: number | null
         }
         Relationships: [
@@ -333,6 +336,13 @@ export type Database = {
             columns: ["season_id"]
             isOneToOne: false
             referencedRelation: "harvest_seasons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bucket_records_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]

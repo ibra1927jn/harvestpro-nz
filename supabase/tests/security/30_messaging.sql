@@ -30,6 +30,21 @@ SELECT sec_test.allow('A.runner2', 'starts a conversation',
 SELECT sec_test.deny('A.runner2', 'cannot create a conversation between other people',
     $$INSERT INTO conversations (type, participant_ids, created_by) VALUES ('direct', ARRAY[{A.manager}::text, {A.runner}::text], auth.uid())$$);
 
+-- Leído, hora y creador los pone el servidor (20261224017000)
+SELECT sec_test.returns('A.runner', 'cannot send a message already marked as read by the other person',
+    $$INSERT INTO chat_messages (conversation_id, sender_id, content, read_by) VALUES ({A.conv}, auth.uid(), 'I will not come', ARRAY[{A.manager}::text])
+      RETURNING cardinality(read_by)::text$$, '0');
+SELECT sec_test.returns('A.runner', 'cannot date a message in the future',
+    $$INSERT INTO chat_messages (conversation_id, sender_id, content, created_at) VALUES ({A.conv}, auth.uid(), 'hi', '2030-01-01')
+      RETURNING (created_at = now())::text$$, 'true');
+SELECT sec_test.returns('A.runner', 'a message written offline keeps the time it was written',
+    $$INSERT INTO chat_messages (conversation_id, sender_id, content, created_at) VALUES ({A.conv}, auth.uid(), 'hi', now() - interval '3 hours')
+      RETURNING (created_at = now() - interval '3 hours')::text$$, 'true');
+SELECT sec_test.returns('A.runner2', 'cannot create or mute a conversation in someone else''s name',
+    $$INSERT INTO conversations (type, name, participant_ids, created_by, muted_by, created_at, updated_at)
+      VALUES ('group', 'Fake', ARRAY[auth.uid()::text, {A.manager}::text], {A.manager}, ARRAY[{A.manager}::text], '2030-01-01', '2030-01-01')
+      RETURNING concat_ws('|', created_by = auth.uid(), cardinality(muted_by), created_at = now(), updated_at = now())$$, 't|0|t|t');
+
 -- La tabla antigua de mensajes directos (messages) se borró en 20261024030000: todo va por chat_messages
 
 -- ── broadcasts (avisos a todo el huerto: solo manager/admin) ─────────────────
@@ -55,7 +70,7 @@ SELECT sec_test.sees('A.runner', 'reads own push subscription', $$SELECT 1 FROM 
 SELECT sec_test.sees(w, 'cannot read someone else''s push subscription', $$SELECT 1 FROM push_subscriptions WHERE id = {A.push}$$, 0)
 FROM unnest(ARRAY['anon', 'A.runner2', 'A.manager', 'A.admin']) AS w;
 SELECT sec_test.deny('A.runner2', 'cannot subscribe someone else',
-    $$INSERT INTO push_subscriptions (user_id, endpoint, keys_p256dh, keys_auth) VALUES ({A.runner}, 'https://evil.example', 'k', 'a')$$);
+    $$INSERT INTO push_subscriptions (user_id, endpoint, keys_p256dh, keys_auth) VALUES ({A.runner}, 'https://fcm.googleapis.com/fcm/send/other', 'k', 'a')$$);
 
 SELECT sec_test.finish();
 ROLLBACK;

@@ -10,6 +10,16 @@ BEGIN;
 SELECT sec_test.sees('anon', 'cannot list orchards', $$SELECT 1 FROM orchards$$, 0);
 SELECT sec_test.allow('A.manager', 'renames own orchard', $$UPDATE orchards SET location = 'Cromwell' WHERE id = {A}$$);
 SELECT sec_test.allow('A.admin', 'renames any orchard', $$UPDATE orchards SET location = 'Cromwell' WHERE id = {B}$$);
+-- Archivar un huerto es solo de admin (20261224018000): sin huertos activos se abría el alta pública
+INSERT INTO sec_test.ids VALUES ('Z', gen_random_uuid());
+INSERT INTO public.orchards (id, code, name, deleted_at)
+SELECT id, 'SECTEST-Z', 'Security test archived orchard', now() - interval '1 day' FROM sec_test.ids WHERE key = 'Z';
+SELECT sec_test.make_user('Z.manager', 'manager', 'Z');
+SELECT sec_test.deny('A.manager', 'cannot archive own orchard', $$UPDATE orchards SET deleted_at = now() WHERE id = {A}$$);
+SELECT sec_test.deny('Z.manager', 'cannot restore an archived orchard', $$UPDATE orchards SET deleted_at = NULL WHERE id = {Z}$$);
+SELECT sec_test.allow('A.manager', 'edits own orchard sending deleted_at unchanged', $$UPDATE orchards SET name = 'Same', deleted_at = deleted_at WHERE id = {A}$$);
+SELECT sec_test.allow('A.admin', 'archives an orchard', $$UPDATE orchards SET deleted_at = now() WHERE id = {B}$$);
+SELECT sec_test.allow('A.admin', 'restores an orchard', $$UPDATE orchards SET deleted_at = NULL WHERE id = {Z}$$);
 SELECT sec_test.deny(w, 'cannot edit another orchard', $$UPDATE orchards SET name = 'Hacked' WHERE id = {A}$$)
 FROM unnest(ARRAY['B.manager', 'A.runner', 'A.team_leader', 'A.inactive_manager']) AS w;
 SELECT sec_test.deny(w, 'cannot create orchards', $$INSERT INTO orchards (name) VALUES ('Fake')$$)

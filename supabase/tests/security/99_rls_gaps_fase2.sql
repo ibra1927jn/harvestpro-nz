@@ -113,7 +113,7 @@ SELECT sec_test.deny('A.inactive_manager', 'cannot upload an avatar',
     $$INSERT INTO storage.objects (bucket_id, name, owner, owner_id) VALUES ('avatars', auth.uid()::text || '/new.webp', auth.uid(), auth.uid()::text)$$);
 SELECT sec_test.sees('A.inactive_manager', 'cannot read its push subscriptions', $$SELECT 1 FROM push_subscriptions WHERE id = {I.push}$$, 0);
 SELECT sec_test.deny('A.inactive_manager', 'cannot register a phone for push',
-    $$INSERT INTO push_subscriptions (user_id, endpoint, keys_p256dh, keys_auth) VALUES (auth.uid(), 'https://push.example.test/again', 'k', 'a')$$);
+    $$INSERT INTO push_subscriptions (user_id, endpoint, keys_p256dh, keys_auth) VALUES (auth.uid(), 'https://fcm.googleapis.com/fcm/send/again', 'k', 'a')$$);
 SELECT sec_test.deny('A.inactive_manager', 'cannot change its push subscription',
     $$UPDATE push_subscriptions SET muted_types = '{}' WHERE id = {I.push}$$);
 SELECT sec_test.deny('A.inactive_manager', 'cannot write audit entries',

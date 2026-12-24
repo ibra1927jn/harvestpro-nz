@@ -27,11 +27,11 @@ vi.mock('@/repositories/user-service.repository', () => ({
         insertAttendance: vi.fn().mockResolvedValue({ error: null }),
         clearUserOrchard: vi.fn().mockResolvedValue(undefined),
         verifyPickerState: vi.fn().mockResolvedValue(null),
-        deletePicker: vi.fn().mockResolvedValue({ error: null }),
     },
 }));
 
 import { userService } from '../user.service';
+import { userServiceRepository } from '@/repositories/user-service.repository';
 
 describe('userService — E2E tests', () => {
     beforeEach(() => vi.clearAllMocks());
@@ -54,9 +54,39 @@ describe('userService — E2E tests', () => {
         });
     });
 
+    describe('assignUserToOrchard check-in', () => {
+        it('checks the person in without approving the timesheet', async () => {
+            vi.mocked(userServiceRepository.updateUserOrchard).mockResolvedValueOnce({ id: 'u1', full_name: 'Alice', role: 'runner' } as never);
+
+            await userService.assignUserToOrchard('u1', 'o1');
+
+            const row = vi.mocked(userServiceRepository.insertAttendance).mock.calls[0]?.[0];
+            expect(row).toMatchObject({ picker_id: 'u1', orchard_id: 'o1', date: '2026-03-10', status: 'present' });
+            // verified_by es la aprobación de nómina: una hoja nueva nace pendiente
+            expect(row).not.toHaveProperty('verified_by');
+        });
+    });
+
     describe('unassignUserFromOrchard validation', () => {
         it('throws if no userId', async () => {
             await expect(userService.unassignUserFromOrchard('')).rejects.toThrow('User ID is required');
+        });
+    });
+
+    // Antes, si el UPDATE no tenía efecto, se borraba a la persona (y con ella
+    // sus fichajes sin pagar). Se archiva o se avisa: nunca se borra
+    describe('unassignUserFromOrchard keeps the person', () => {
+        it('archives the person and finishes', async () => {
+            vi.mocked(userServiceRepository.verifyPickerState).mockResolvedValueOnce({ id: 'u1', orchard_id: null, status: 'archived' });
+            await expect(userService.unassignUserFromOrchard('u1')).resolves.toBeUndefined();
+            expect(userServiceRepository.clearUserOrchard).toHaveBeenCalledWith('u1');
+            expect(userServiceRepository.updatePicker).toHaveBeenCalledWith('u1', { orchard_id: null, team_leader_id: null, status: 'archived' });
+        });
+
+        it('fails visibly instead of deleting when the change had no effect', async () => {
+            vi.mocked(userServiceRepository.verifyPickerState).mockResolvedValueOnce({ id: 'u1', orchard_id: 'o1', status: 'active' });
+            await expect(userService.unassignUserFromOrchard('u1')).rejects.toThrow('Could not unlink this person');
+            expect(userServiceRepository).not.toHaveProperty('deletePicker');
         });
     });
 });

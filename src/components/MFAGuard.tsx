@@ -15,6 +15,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useMFA } from '../hooks/useMFA';
 import { supabase } from '../services/supabase';
+import { notificationService } from '../services/notification.service';
 import { useTranslation } from '@/i18n';
 import { mfaRequiredFor } from '@/config/mfa';
 
@@ -78,6 +79,13 @@ export function MFAGuard({ children }: MFAGuardProps) {
     void evaluate();
   }, [evaluate]);
 
+  // Recién verificado: ahora el servidor ya deja registrar este dispositivo para
+  // los avisos (el intento de AuthContext al entrar llegó antes que el código)
+  const onVerified = () => {
+    void evaluate();
+    void notificationService.resume();
+  };
+
   if (!required) return <>{children}</>;
   // Un "ok" calculado cuando no hacía falta 2FA (p. ej. antes de entrar) no
   // vale para el rol privilegiado: hasta que corra la comprobación, spinner
@@ -100,7 +108,7 @@ export function MFAGuard({ children }: MFAGuardProps) {
       <Suspense fallback={checking}>
         <MFAVerify
           factorId={state.factorId}
-          onSuccess={() => void evaluate()}
+          onSuccess={onVerified}
           onCancel={() => void signOut()}
         />
       </Suspense>
@@ -118,7 +126,7 @@ export function MFAGuard({ children }: MFAGuardProps) {
             </p>
           </div>
           <Suspense fallback={checking}>
-            <MFASetup onComplete={() => void evaluate()} requireSetup={true} />
+            <MFASetup onComplete={onVerified} requireSetup={true} />
           </Suspense>
         </div>
       </div>

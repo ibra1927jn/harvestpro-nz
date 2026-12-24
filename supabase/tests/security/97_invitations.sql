@@ -50,6 +50,20 @@ SELECT sec_test.deny(w, 'cannot invite',
 FROM unnest(ARRAY['anon', 'A.manager', 'A.team_leader', 'A.runner', 'A.qc_inspector', 'A.logistics',
                   'A.payroll_admin', 'A.inactive_manager', 'A.hr_admin@aal1']) AS w;
 
+-- ── Las de admin, solo admin (20261224022000): quien conoce el email de una
+-- invitación pendiente puede gastarla y quedarse con su rol ─────────────────
+INSERT INTO sec_test.ids VALUES ('A.invite_admin', gen_random_uuid());
+INSERT INTO public.allowed_registrations (id, email, assigned_role, orchard_id)
+VALUES (sec_test.id_of('A.invite_admin'), 'sectest.pending-admin@example.test', 'admin', sec_test.id_of('A'));
+SELECT sec_test.sees('A.hr_admin', 'cannot see a pending admin invitation', $$SELECT 1 FROM allowed_registrations WHERE id = {A.invite_admin}$$, 0);
+SELECT sec_test.sees('A.admin', 'sees a pending admin invitation', $$SELECT 1 FROM allowed_registrations WHERE id = {A.invite_admin}$$, 1);
+SELECT sec_test.deny('A.hr_admin', 'cannot resend an admin invitation',
+    $$UPDATE allowed_registrations SET expires_at = now() + interval '14 days' WHERE id = {A.invite_admin}$$);
+SELECT sec_test.deny('A.hr_admin', 'cannot revoke an admin invitation', $$DELETE FROM allowed_registrations WHERE id = {A.invite_admin}$$);
+SELECT sec_test.allow('A.admin', 'resends an admin invitation',
+    $$UPDATE allowed_registrations SET expires_at = now() + interval '14 days' WHERE id = {A.invite_admin}$$);
+SELECT sec_test.allow('A.admin', 'revokes an admin invitation', $$DELETE FROM allowed_registrations WHERE id = {A.invite_admin}$$);
+
 -- ── Reenviar (alarga la caducidad) y anular (borrar) ────────────────────────
 SELECT sec_test.allow(w, 'resends an invitation',
     $$UPDATE allowed_registrations SET expires_at = now() + interval '14 days', resent_at = now() WHERE id = {A.invite_expired}$$)

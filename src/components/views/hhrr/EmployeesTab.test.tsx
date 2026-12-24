@@ -28,7 +28,7 @@ vi.mock('@/components/ui/InlineEdit', () => ({
 }));
 
 vi.mock('@/components/ui/InlineSelect', () => ({
-    default: ({ value }: any) => <span data-testid="employment">{value}</span>,
+    default: ({ value, disabled }: any) => <button data-testid="employment" disabled={disabled}>{value}</button>,
 }));
 
 vi.mock('@/services/hhrr.service', () => ({
@@ -48,6 +48,13 @@ describe('EmployeesTab', () => {
         const mod = await import('./EmployeesTab');
         expect(mod.default).toBeDefined();
         expect(typeof mod.default).toBe('function');
+    });
+
+    it('does not let HR change the status of an admin (only another admin can)', () => {
+        render(<EmployeesTab employees={[emp({ id: 'a1', role: 'admin' }), emp({ id: 'p2' })]} alerts={[]} />);
+        const [admin, picker] = screen.getAllByTestId('employment');
+        expect(admin).toBeDisabled();
+        expect(picker).toBeEnabled();
     });
 
     it('offers the full status and visa domains with counts, even when the list has one value', () => {
