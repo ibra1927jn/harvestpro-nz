@@ -58,4 +58,11 @@ export const dayClosureRepository = {
         if (error) throw error;
         return data as DayClosureRow;
     },
+
+    /** Solo admin, con motivo (queda en audit_logs) y nunca en una semana de pago cerrada. false: ya no estaba cerrado */
+    async reopen(orchardId: string, date: string, reason: string): Promise<boolean> {
+        const { data, error } = await supabase.rpc('reopen_day', { p_orchard_id: orchardId, p_date: date, p_reason: reason });
+        if (error) throw error;
+        return data === true;
+    },
 };

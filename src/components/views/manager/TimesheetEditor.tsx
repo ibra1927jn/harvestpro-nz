@@ -16,7 +16,7 @@ import Toast from '@/components/ui/Toast';
 import { NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
 import { useOrchardLoad } from '@/hooks/useOrchardLoad';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
-import { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
 
 import { attendanceService } from '@/services/attendance.service';
 import { payrollService, DailyTimesheetRecord } from '@/services/payroll.service';
@@ -60,9 +60,13 @@ interface TimesheetEditorProps {
   pickerIds?: string[];
   /** Día con el que se abre (si no, hoy) */
   initialDate?: string;
+  /** Lo que dice del día elegido la página que la usa (admin: día cerrado, reabrir) */
+  dayNotice?: (date: string) => ReactNode;
+  /** Otra acción sobre la hoja que se está corrigiendo; `done` cierra el formulario y relee el día */
+  rowAction?: { label: string; run: (record: AttendanceRow, done: () => void) => void };
 }
 
-export default function TimesheetEditor({ orchardId, pickerIds, initialDate }: TimesheetEditorProps) {
+export default function TimesheetEditor({ orchardId, pickerIds, initialDate, dayNotice, rowAction }: TimesheetEditorProps) {
   const { t, locale } = useTranslation();
   const { appUser } = useAuth();
   const { isOnline } = useNetworkStatus();
@@ -325,6 +329,8 @@ export default function TimesheetEditor({ orchardId, pickerIds, initialDate }: T
         )}
       </div>
 
+      {dayNotice?.(selectedDate)}
+
       {adding && (
         <Suspense fallback={null}>
           <AddShiftModal
@@ -478,6 +484,10 @@ export default function TimesheetEditor({ orchardId, pickerIds, initialDate }: T
                   onSave={saveCorrection}
                   selected={selectedIds.has(record.id)}
                   onToggleSelect={toggleSelect}
+                  extra={rowAction && {
+                    label: rowAction.label,
+                    run: row => rowAction.run(opened.current ?? row, () => { cancelEdit(); void loadRecords(true); }),
+                  }}
                 />
               ))}
             </tbody>

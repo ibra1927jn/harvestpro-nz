@@ -61,6 +61,10 @@ vi.mock('@/components/common/NotificationPanel', () => ({
     default: () => <div>Notifications</div>,
 }));
 
+vi.mock('./admin/AdminTimesheetsTab', () => ({
+    default: ({ orchards }: { orchards: { name: string }[] }) => <div data-testid="admin-hours">{orchards.map(o => o.name).join()}</div>,
+}));
+
 vi.mock('@/components/ui/ThemeToggle', () => ({
     default: () => <div>Theme</div>,
 }));
@@ -106,5 +110,14 @@ describe('Admin Page', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
         expect(await screen.findByText('No orchards found')).toBeTruthy();
         expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('has the hours of every orchard: an admin only opens this page', async () => {
+        vi.mocked(adminService.getAllOrchards).mockResolvedValueOnce([
+            { id: 'o1', name: 'North Block', total_rows: 40, checked_in_today: 37, buckets_today: 1240 },
+        ]);
+        render(<Admin />);
+        fireEvent.click((await screen.findAllByRole('button', { name: /^Timesheets/ }))[0]);
+        expect(await screen.findByTestId('admin-hours')).toHaveTextContent('North Block');
     });
 });

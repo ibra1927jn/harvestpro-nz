@@ -21,11 +21,13 @@ interface TimesheetRowProps {
   /** Selección múltiple para corregir en lote (casilla al principio de la fila) */
   selected?: boolean;
   onToggleSelect?: (record: AttendanceRow) => void;
+  /** Otra acción sobre la hoja abierta (el admin quita un turno que no existió) */
+  extra?: { label: string; run: (record: AttendanceRow) => void };
 }
 
 export default function TimesheetRow({
   record, isEditing, form, saving, onChangeForm, onStartEdit, onCancel, onSave,
-  selected = false, onToggleSelect,
+  selected = false, onToggleSelect, extra,
 }: TimesheetRowProps) {
   const { t } = useTranslation();
   const hours = calculateHours(record);
@@ -239,6 +241,16 @@ export default function TimesheetRow({
                 )}
               </button>
             </div>
+            {extra && (
+              <button
+                type="button"
+                onClick={() => extra.run(record)}
+                disabled={saving}
+                className="min-h-[44px] lg:min-h-0 text-xs font-bold text-red-700 underline disabled:opacity-50"
+              >
+                {extra.label}
+              </button>
+            )}
           </div>
         ) : (
           <button
