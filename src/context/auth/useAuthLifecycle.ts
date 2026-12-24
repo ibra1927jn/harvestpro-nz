@@ -25,6 +25,8 @@ interface AuthLifecycleDeps {
   updateAuthState: (updates: Partial<AuthState>) => void;
   /** Apunta con qué sesión del servidor se está (no hace nada si es la misma) */
   noteSession: (sessionId: string) => void;
+  /** Relee la ficha de la persona por si un admin la cambió (estable entre renders) */
+  refreshProfile: () => Promise<void>;
 }
 
 /**
@@ -104,6 +106,7 @@ export function useAuthLifecycle(deps: AuthLifecycleDeps): void {
         logger.info('[Auth] Token refreshed silently in background');
         // Pudo caducar sin señal: lo que esperaba un token válido ya puede salir
         setTimeout(() => {
+          void deps.refreshProfile();
           Promise.all([syncService.processQueue(), messageOutbox.flush()]).catch(e =>
             logger.warn('[Auth] Could not send what was waiting for the new token:', e)
           );

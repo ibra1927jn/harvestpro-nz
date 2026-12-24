@@ -36,6 +36,17 @@ export const authContextRepository = {
     }
   },
 
+  /**
+   * La fila de la persona con la app ya abierta: un solo intento y sin usar la copia.
+   * null = no se pudo leer (mala señal): quien llama sigue como estaba.
+   */
+  async readOwnProfile(userId: string): Promise<ProfileRow | null> {
+    const { data, error } = await supabase.from('users').select('*').eq('id', userId).maybeSingle();
+    if (error || !data) return null;
+    await cacheProfile(userId, data as ProfileRow);
+    return data as ProfileRow;
+  },
+
   /** Acaba de aceptar el aviso de privacidad: que la copia del móvil también lo sepa */
   async rememberConsent(userId: string, at: string): Promise<void> {
     const cached = await db.auth_cache.get(userId).catch(() => undefined);

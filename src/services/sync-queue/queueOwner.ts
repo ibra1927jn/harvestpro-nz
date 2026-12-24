@@ -65,6 +65,21 @@ export async function isWaitingFor2FA(): Promise<boolean> {
   }
 }
 
+/** Motivo guardado: se apuntó en un huerto que ya no es el de la persona (syncFailureReason lo traduce) */
+export const OTHER_ORCHARD = 'OTHER_ORCHARD';
+
+/**
+ * ¿Lo rechazó la base de datos porque a la persona la cambiaron de huerto antes de
+ * enviarlo? Se queda en el móvil con SU huerto: ponerle el nuevo pasaría la regla,
+ * pero la paga y el precio irían al huerto equivocado.
+ */
+export async function isRefusedForOrchard(orchardId: unknown, reason: string): Promise<boolean> {
+  if (typeof orchardId !== 'string' || !/row-level security|in your own orchard/.test(reason)) return false;
+  const { useHarvestStore } = await import('@/stores/useHarvestStore');
+  const mine = useHarvestStore.getState().currentUser?.orchard_id;
+  return mine !== undefined && mine !== orchardId;
+}
+
 /** El mismo caso dicho por el servidor (requireRole), si aquí aún no se sabía el rol */
 export function isMissing2FA(error: unknown): boolean {
   const message = (error as { message?: unknown } | null)?.message;

@@ -72,6 +72,20 @@ describe('reopening the app with an expired token', () => {
     expect(localStorage.getItem(SESSION_KEY)).not.toBeNull();
   });
 
+  it('opened without signal: the rest of the profile and the privacy notice arrive with the signal', async () => {
+    await profileOnPhone({ ...runner, privacy_consent_at: null });
+    runner.privacy_consent_at = null;
+    storeSession(runner, 'aal1', -600);
+    setSignal(backend, false);
+    await openApp();
+    await waitFor(() => expect(auth.isAuthenticated).toBe(true), { timeout: 2500 });
+    expect(auth.needsPrivacyConsent).toBe(false);
+    await act(goOnline);
+    await waitFor(() => expect(auth.needsPrivacyConsent).toBe(true), { timeout: 3000 });
+    expect(auth.orchardName).toBe('Orchard 1');
+    runner.privacy_consent_at = '2026-01-01';
+  });
+
   it('no signal, a manager with the 2FA already done: opens too', async () => {
     await profileOnPhone(manager);
     storeSession(manager, 'aal2', -600);

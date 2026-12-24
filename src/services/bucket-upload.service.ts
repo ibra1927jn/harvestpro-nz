@@ -13,7 +13,7 @@
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { offlineService } from './offline.service';
-import { isWaitingForToken } from './sync-queue/queueOwner';
+import { isRefusedForOrchard, isWaitingForToken, OTHER_ORCHARD } from './sync-queue/queueOwner';
 import { logger } from '@/utils/logger';
 
 export const BUCKET_BATCH_SIZE = 50;
@@ -97,7 +97,8 @@ export async function uploadPendingBuckets(): Promise<UploadOutcome> {
                 markAsSynced(b.id);
             } else {
                 logger.warn(`[Upload] Bucket ${b.id} rejected: ${r.reason}`);
-                markAsFailed(b.id, r.reason || 'Rejected');
+                const reason = r.reason || 'Rejected';
+                markAsFailed(b.id, (await isRefusedForOrchard(b.orchard_id, reason)) ? OTHER_ORCHARD : reason);
             }
         }
     }

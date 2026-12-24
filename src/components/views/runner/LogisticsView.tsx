@@ -160,7 +160,7 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
               <ul className="mt-2 space-y-1 max-h-40 overflow-y-auto">
                 {rejectedScans.map(r => (
                   <li key={r.id} className="text-xs text-red-800">
-                    <span className="font-bold">{r.picker_id}</span> · {r.timestamp.slice(0, 16).replace('T', ' ')} · {r.reason}
+                    <span className="font-bold">{r.picker_id}</span> · {r.timestamp.slice(0, 16).replace('T', ' ')} · {r.reason === 'OTHER_ORCHARD' ? t('sync.reason.other_orchard') : r.reason}
                   </li>
                 ))}
               </ul>

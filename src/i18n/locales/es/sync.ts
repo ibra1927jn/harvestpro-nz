@@ -71,6 +71,9 @@ const sync: TranslationDict = {
     'sync.reason.pay_week_closed': 'la semana de pago ya estaba cerrada cuando se envió. Pide a nómina que la reabra o lo añada a mano',
     'sync.reason.badge_taken': 'ese número de ID ya es de otra persona. Vuelve a añadirla con otro número',
     'sync.held_other_user': '{n} cambio(s) de {name} esperan en este móvil. Se envían cuando {name} vuelva a entrar aquí.',
+    'sync.reason.other_orchard': 'se apuntó en tu huerto anterior. Pide al manager de ese huerto que lo añada',
+    'sync.orchard_moved': 'Ahora trabajas en {orchard}. Las pantallas ya muestran ese huerto.',
+    'sync.orchard_unassigned': 'No estás asignado a ningún huerto. Pide a tu manager o a RRHH que te añada a uno.',
 };
 
 export default sync;

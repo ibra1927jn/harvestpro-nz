@@ -14,7 +14,7 @@ import { maxRetriesFor } from './categorizeError';
 import type { SyncErrorCategory } from './categorizeError';
 import { isSyncRejected } from './rejectedError';
 import { orderGroupOf } from './orderGroup';
-import { isHeldForOwner, isMissing2FA, isWaitingFor2FA, isWaitingForToken, sessionUserId } from './queueOwner';
+import { isHeldForOwner, isMissing2FA, isRefusedForOrchard, isWaitingFor2FA, isWaitingForToken, OTHER_ORCHARD, sessionUserId } from './queueOwner';
 
 /** Lo que la pasada usa del servicio (por `this`, para que se pueda espiar/sustituir) */
 export interface QueuePassDeps {
@@ -34,6 +34,9 @@ interface PassState {
   /** Grupos con un elemento sin enviar en esta pasada: los de detrás esperan */
   blockedGroups: Set<string>;
 }
+
+/** Huerto en el que se hizo el cambio (no todos los tipos lo llevan, ni con el mismo nombre) */
+const orchardOf = (item: QueuedSyncItem): unknown => item.payload?.orchard_id ?? item.payload?.orchardId;
 
 /** Tipo que esta versión no sabe procesar: a la dead letter queue con el motivo */
 async function deadLetterUnknownType(deps: QueuePassDeps, item: QueuedSyncItem): Promise<boolean> {
@@ -61,10 +64,11 @@ async function giveUp(
     item.payload,
     { error: 'max_retries_exceeded', category, retryCount }
   );
+  const message = String((error as { message?: unknown } | null)?.message ?? error);
   const moved = await deps.moveToDeadLetter(
     item,
-    `${category}: max retries exceeded`,
-    error instanceof Error ? error.message : String(error),
+    (await isRefusedForOrchard(orchardOf(item), message)) ? OTHER_ORCHARD : `${category}: max retries exceeded`,
+    message,
     retryCount
   );
   // 🔧 V28: solo se borra de sync_queue si entró en la DLQ
@@ -85,7 +89,8 @@ async function handleFailure(
   if (isSyncRejected(error)) {
     logger.warn(`[SyncService] Item ${item.id} rejected by the server: ${error.message}`);
     state.consecutiveNetworkErrors = 0;
-    const moved = await deps.moveToDeadLetter(item, error.message, 'REJECTED', item.retryCount + 1);
+    const reason = (await isRefusedForOrchard(orchardOf(item), error.message)) ? OTHER_ORCHARD : error.message;
+    const moved = await deps.moveToDeadLetter(item, reason, 'REJECTED', item.retryCount + 1);
     return moved ? 'removed' : 'kept';
   }
 

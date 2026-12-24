@@ -17,6 +17,7 @@ import { storeSyncRepository } from '@/repositories/store-sync.repository';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { dayClosureRepository } from '@/repositories/day-closure.repository';
 import { pieceRateOn } from '@/services/harvestMetrics/pay';
+import { isWithoutOrchard } from '@/config/orchardAccess';
 import {
   applyAttendanceChanges,
   applyAttendanceRecord,
@@ -118,6 +119,12 @@ export async function fetchOrchardData(
   opts: { catchUp?: boolean } = {}
 ): Promise<{ id: string; name?: string; total_rows?: number } | null> {
   const state = get();
+  if (isWithoutOrchard(state.currentUser)) {
+    // Ni el que tenía ni «el primero» de la lista
+    stopOrchardRealtime();
+    set({ orchard: null, crew: [], bucketRecords: [], rowAssignments: [], inventory: [], lastSyncAt: null });
+    return null;
+  }
   const lastSync = state.lastSyncAt;
   const now = new Date().toISOString();
   const today = todayNZST();
@@ -486,18 +493,25 @@ export async function refreshTodayPieceRates(orchardId: string, get: StoreGetter
   }
 }
 
+/**
+ * Elimina solo los canales harvest-live — removeAllChannels() destruía el canal de
+ * MessagingContext ('public:broadcasts'), dejándolo sin suscripción activa silenciosamente.
+ * También el de otro huerto: si a la persona la cambian, sus cubetas seguían entrando.
+ */
+function stopOrchardRealtime(): void {
+  supabase
+    .getChannels()
+    .filter(ch => ch.topic.includes('harvest-live-'))
+    .forEach(ch => supabase.removeChannel(ch));
+}
+
 export function setupRealtimeSubscriptions(
   orchardId: string,
   get: StoreGetter,
   set: StoreSetter
 ): void {
   logger.info('[Store] Setting up real-time subscriptions (single channel)...');
-  // Elimina solo el canal harvest-live anterior — removeAllChannels() destruía el canal de
-  // MessagingContext ('public:broadcasts'), dejándolo sin suscripción activa silenciosamente
-  const existingChannels = supabase.getChannels();
-  existingChannels
-    .filter(ch => ch.topic.includes(`harvest-live-${orchardId}`))
-    .forEach(ch => supabase.removeChannel(ch));
+  stopOrchardRealtime();
   logger.info('[CONN-TRACE] setupRealtimeSubscriptions — WebSocket (no consume connection pool)');
 
   // Sin acceso a todos los fichajes no llegan por tiempo real: presencia cada minuto

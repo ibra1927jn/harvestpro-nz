@@ -10,6 +10,7 @@
  * - authActions.ts: registro, reset de contraseña, limpieza al cerrar sesión
  * - useAuthLifecycle.ts: sesión inicial + onAuthStateChange
  * - useSessionKeepAlive.ts: refresco proactivo del token
+ * - useProfileRefresh.ts: cambios de rol o huerto con la app abierta
  * - AuthModals.tsx: re-autenticación y consentimiento de privacidad
  *
  * @module context/AuthContext
@@ -47,6 +48,7 @@ import {
   wipeLocalData,
 } from './auth/authActions';
 import { useAuthLifecycle } from './auth/useAuthLifecycle';
+import { useProfileRefresh } from './auth/useProfileRefresh';
 import { useSessionKeepAlive } from './auth/useSessionKeepAlive';
 import { usePreferredLocale } from './auth/usePreferredLocale';
 import { AuthModals } from './auth/AuthModals';
@@ -128,6 +130,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         orchardName: orchardNameFor(allOrchards, stateUpdate.orchardId),
         // Con la copia del móvil no se sabe si ya aceptó (y sin señal no podría)
         needsPrivacyConsent: !fromCache && needsPrivacyConsent(result.userData),
+        profileFromDevice: fromCache,
       });
       // Warmup de Edge Functions críticas en cuanto hay usuario
       edgeFunctionWarmupService.start(stateUpdate.currentRole);
@@ -217,6 +220,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     [state.availableOrchards, state.user?.id, updateAuthState]
   );
 
+  const refreshProfile = useProfileRefresh(state, updateAuthState);
   useAuthLifecycle({
     isAuthenticatedRef,
     isSigningOutRef,
@@ -224,6 +228,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     signOut,
     updateAuthState,
     noteSession,
+    refreshProfile,
   });
   useSessionKeepAlive();
   // Idioma guardado en la cuenta («Mi cuenta»): se aplica una vez al cargar el perfil
