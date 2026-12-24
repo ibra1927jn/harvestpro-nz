@@ -1,0 +1,22 @@
+# Buscador de claves (.github/workflows/security.yml). Reglas de serie y, como excepciones,
+# solo valores públicos o de relleno que ya están en el historial. No añadir ficheros enteros:
+# una clave de verdad en ellos tiene que seguir saltando.
+[extend]
+useDefault = true
+
+[allowlist]
+regexTarget = "match"
+regexes = [
+  # Claves de demostración que Supabase publica para todo el mundo (solo valen en local)
+  '''eyJpc3MiOiJzdXBhYmFzZS1kZW1v''',
+  # Relleno: proyectos «placeholder» y «test», y el de mentira de los mocks
+  '''eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsYWNlaG9sZGVy''',
+  '''eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1vY2staGFydmVzdHByb''',
+  '''eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlc3Qi''',
+  '''\.placeholder\b''',
+  '''^MOCK_ACCESS_TOKEN\b''',
+  # Clave pública de ejemplo de la documentación de Web Push
+  '''BEl62iUYgUivxIkv69yViEuiBIa-Ib9''',
+  # Nombres de las pruebas de carga («A1-day1-optimized»), no claves
+  '''^key": "[A-Z]\d?-\d?days?''',
+]

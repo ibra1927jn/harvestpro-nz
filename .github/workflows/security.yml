@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: semgrep/semgrep
+    outputs:
+      findings: ${{ steps.count.outputs.findings }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,6 +49,14 @@ jobs:
         with:
           sarif_file: semgrep.sarif
           category: semgrep
+
+      # El job acaba bien aunque encuentre algo: el resumen tiene que decir cuántos avisos hay
+      - name: Count findings
+        id: count
+        if: always()
+        run: |
+          n=$(python3 -c "import json; print(sum(len(r['results']) for r in json.load(open('semgrep.sarif'))['runs']))" || echo "did not run:")
+          echo "findings=$n" >> "$GITHUB_OUTPUT"
 
   # ── Dependency Vulnerability Scan ─────────────────────────────────────────
   dependency-scan:
@@ -155,7 +165,7 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        continue-on-error: true   # Report findings, don't block (until baseline is clean)
+        # Falla si encuentra una clave. Lo público y de relleno del historial está en .gitleaks.toml
 
   # ── Summary ───────────────────────────────────────────────────────────────
   security-summary:
@@ -170,7 +180,7 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Scanner | Status |" >> $GITHUB_STEP_SUMMARY
           echo "|---|---|" >> $GITHUB_STEP_SUMMARY
-          echo "| Semgrep SAST | ${{ needs.semgrep.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Semgrep SAST | ${{ needs.semgrep.outputs.findings }} findings (they do not block) |" >> $GITHUB_STEP_SUMMARY
           echo "| Dependency Scan | ${{ needs.dependency-scan.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Secret Detection | ${{ needs.secret-scan.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
