@@ -254,7 +254,7 @@ describe('ModalOverlay', () => {
         const mod = await import('@/components/ui/ModalOverlay');
         const ModalOverlay = mod.default;
         const { baseElement } = render(
-            <ModalOverlay onClose={vi.fn()}>
+            <ModalOverlay onClose={vi.fn()} ariaLabel="Test">
                 <div>Modal Content</div>
             </ModalOverlay>
         );

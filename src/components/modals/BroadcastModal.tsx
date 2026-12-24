@@ -38,7 +38,7 @@ const BroadcastModal: React.FC<BroadcastModalProps> = ({ onClose, onSend }) => {
     };
 
     return (
-        <ModalOverlay onClose={onClose}>
+        <ModalOverlay onClose={onClose} ariaLabel={t('broadcast.new')}>
             <div className="p-6 max-h-[85vh] overflow-y-auto">
                 <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">

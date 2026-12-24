@@ -1,6 +1,4 @@
 {
-  "src/components/modals/import-csv/ImportSteps.tsx": 27,
-  "src/components/modals/ImportCSVModal.tsx": 7,
   "src/components/views/manager/MPIExportView.tsx": 14,
   "src/components/views/manager/weekly-report/ExportModal.tsx": 1,
   "src/pages/OnboardingPage.tsx": 3

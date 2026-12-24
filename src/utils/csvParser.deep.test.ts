@@ -80,7 +80,7 @@ describe('csvParser — deep branch tests', () => {
             const result = await parseCSV(file);
             expect(result.errors.length).toBeGreaterThanOrEqual(1);
             expect(result.errors[0].field).toBe('name');
-            expect(result.errors[0].message).toContain('required');
+            expect(result.errors[0].key).toBe('import.err.name_required');
         });
 
         it('rejects rows with 1-char name', async () => {
@@ -92,7 +92,7 @@ describe('csvParser — deep branch tests', () => {
 
             const result = await parseCSV(file);
             expect(result.errors.length).toBeGreaterThanOrEqual(1);
-            expect(result.errors[0].message).toContain('at least 2');
+            expect(result.errors[0].key).toBe('import.err.name_short');
         });
 
         it('rejects invalid email format', async () => {
@@ -163,7 +163,8 @@ describe('csvParser — deep branch tests', () => {
             const existing = [{ picker_id: 'P-001', name: 'Existing Alice' }];
             const result = await parseCSV(file, existing);
             expect(result.duplicates.length).toBe(1);
-            expect(result.duplicates[0].existingName).toBe('Existing Alice');
+            expect(result.duplicates[0]).toMatchObject({ existingName: 'Existing Alice' });
+            expect(result.duplicates[0].inFile).toBeUndefined();
         });
 
         it('detects intra-CSV duplicates', async () => {
@@ -176,7 +177,7 @@ describe('csvParser — deep branch tests', () => {
 
             const result = await parseCSV(file);
             expect(result.duplicates.length).toBe(1);
-            expect(result.duplicates[0].existingName).toContain('duplicate of CSV row');
+            expect(result.duplicates[0]).toMatchObject({ existingName: 'Alice', inFile: true });
         });
 
         it('handles case-insensitive picker_id matching', async () => {

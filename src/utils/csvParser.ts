@@ -21,13 +21,17 @@ export interface CSVPickerRow {
 export interface ValidationError {
     row: number;
     field: string;
-    message: string;
+    /** Clave i18n de lo que falla; {value} es lo que pone el archivo */
+    key: string;
+    value?: string;
 }
 
 export interface DuplicateEntry {
     row: number;
     picker_id: string;
+    /** Quién lo lleva ya: alguien del huerto o, con inFile, otra línea del archivo */
     existingName: string;
+    inFile?: true;
 }
 
 export interface ParseResult {
@@ -89,21 +93,21 @@ function validateRow(row: CSVPickerRow, index: number): ValidationError[] {
 
     // Name is required
     if (!row.name || row.name.trim().length === 0) {
-        errors.push({ row: index + 1, field: 'name', message: 'Name is required' });
+        errors.push({ row: index + 1, field: 'name', key: 'import.err.name_required' });
     } else if (row.name.trim().length < 2) {
-        errors.push({ row: index + 1, field: 'name', message: 'Name must be at least 2 characters' });
+        errors.push({ row: index + 1, field: 'name', key: 'import.err.name_short' });
     }
 
     // Email format (optional but validates if present)
     if (row.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) {
-        errors.push({ row: index + 1, field: 'email', message: `Invalid email: ${row.email}` });
+        errors.push({ row: index + 1, field: 'email', key: 'import.err.email', value: row.email });
     }
 
     // Phone format (optional, basic NZ check)
     if (row.phone) {
         const cleaned = row.phone.replace(/[\s\-()]/g, '');
         if (cleaned.length < 7 || cleaned.length > 15) {
-            errors.push({ row: index + 1, field: 'phone', message: `Invalid phone: ${row.phone}` });
+            errors.push({ row: index + 1, field: 'phone', key: 'import.err.phone', value: row.phone });
         }
     }
 
@@ -130,7 +134,7 @@ function detectDuplicates(
 
     // 🔧 L30: Also detect duplicates WITHIN the CSV file itself
     // Without this, intra-file dupes pass validation but cause 23505 on bulk insert
-    const seenInFile = new Map<string, number>(); // picker_id → first row number
+    const seenInFile = new Map<string, string>(); // picker_id → name on the first row
 
     rows.forEach((row, index) => {
         if (row.picker_id) {
@@ -148,15 +152,16 @@ function detectDuplicates(
             }
 
             // Check against earlier rows in same CSV
-            const firstRow = seenInFile.get(normalizedId);
-            if (firstRow !== undefined) {
+            const first = seenInFile.get(normalizedId);
+            if (first !== undefined) {
                 duplicates.push({
                     row: index + 1,
                     picker_id: row.picker_id,
-                    existingName: `(duplicate of CSV row ${firstRow})`
+                    existingName: first,
+                    inFile: true,
                 });
             } else {
-                seenInFile.set(normalizedId, index + 1);
+                seenInFile.set(normalizedId, row.name);
             }
         }
     });

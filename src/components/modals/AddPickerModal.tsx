@@ -103,7 +103,7 @@ const AddPickerModal: React.FC<AddPickerModalProps> = ({ onClose, onAdd }) => {
     };
 
     return (
-        <ModalOverlay onClose={onClose}>
+        <ModalOverlay onClose={onClose} ariaLabel={t('tl.team.add_picker')}>
             {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
             <div className="p-6 max-h-[85vh] overflow-y-auto">
                 <div className="flex items-center justify-between mb-6">

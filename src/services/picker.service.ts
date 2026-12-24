@@ -1,9 +1,16 @@
 import { Picker } from '../types';
 import { withOptimisticLock } from './optimistic-lock.service';
-import { logger } from '@/utils/logger';
 import { PickerSchema, safeParseArray } from '@/schemas/zod.schemas';
 import { pickerCrudRepository } from '@/repositories/picker-crud.repository';
+import { BadgeTakenError } from '@/utils/badgeTakenError';
 import { isStaff } from './harvestMetrics/roster';
+
+/** Lo que entró y, de cada persona que no, el error tal cual: la pantalla pone la frase */
+export interface BulkResult {
+    created: number;
+    skipped: number;
+    errors: { name: string; error: unknown }[];
+}
 
 export const pickerService = {
     async getPickersByTeam(teamLeaderId?: string, orchardId?: string): Promise<Picker[]> {
@@ -113,11 +120,11 @@ export const pickerService = {
     async addPickersBulk(
         pickers: Array<{ name: string; email?: string; phone?: string; picker_id?: string }>,
         orchardId: string
-    ): Promise<{ created: number; skipped: number; errors: string[] }> {
+    ): Promise<BulkResult> {
         const BATCH_SIZE = 50;
         let created = 0;
         let skipped = 0;
-        const errors: string[] = [];
+        const errors: BulkResult['errors'] = [];
 
         for (let i = 0; i < pickers.length; i += BATCH_SIZE) {
             const batch = pickers.slice(i, i + BATCH_SIZE);
@@ -141,15 +148,13 @@ export const pickerService = {
                         const { error: singleError } = await pickerCrudRepository.insertSingle(row);
                         if (singleError) {
                             skipped++;
-                            errors.push(`${row.name}: ${singleError.message}`);
+                            errors.push({ name: row.name, error: singleError.code === '23505' ? new BadgeTakenError(row.picker_id) : singleError });
                         } else {
                             created++;
                         }
                     } catch (e) {
                         skipped++;
-                        const msg = e instanceof Error ? e.message : 'Unknown error';
-                        errors.push(`${row.name}: ${msg}`);
-                        logger.warn(`[pickerService] Bulk insert failed for ${row.name}:`, e);
+                        errors.push({ name: row.name, error: e });
                     }
                 }
             }

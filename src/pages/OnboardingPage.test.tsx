@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { fireEvent, render, screen } from '@testing-library/react';
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
 import { I18nProvider, loadLocale, setCurrentLocale, type Locale } from '@/i18n';
+import { visibleTexts } from '@/test/visibleTexts';
 
 const { invoke, signIn, navigate } = vi.hoisted(() => ({ invoke: vi.fn(), signIn: vi.fn(), navigate: vi.fn() }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
@@ -18,15 +19,6 @@ const field = (id: string) => document.getElementById(id) as HTMLInputElement;
 const type = (id: string, value: string) => fireEvent.change(field(id), { target: { value } });
 /** El botón de seguir es siempre el último de la tarjeta */
 const next = () => fireEvent.click(Array.from(document.querySelectorAll('.max-w-md button')).at(-1) as HTMLElement);
-/** Todo lo que se lee o se oye en la pantalla */
-const texts = () => {
-  const found: string[] = [];
-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  while (walk.nextNode()) found.push(walk.currentNode.textContent ?? '');
-  for (const el of document.body.querySelectorAll('[placeholder], [aria-label], [title]'))
-    for (const name of ['placeholder', 'aria-label', 'title']) found.push(el.getAttribute(name) ?? '');
-  return found.map(text => text.trim()).filter(text => /\p{L}/u.test(text));
-};
 
 const open = async (locale: Locale) => {
   await loadLocale(locale);
@@ -61,20 +53,20 @@ describe('OnboardingPage', () => {
     const { unmount } = await open(locale);
     const seen: string[] = [];
     next();
-    seen.push(...texts());
+    seen.push(...visibleTexts());
     type('orchard-name-input', 'Rose Hill');
     next();
     next();
-    seen.push(...texts());
+    seen.push(...visibleTexts());
     type('admin-name-input', 'Mere');
     type('admin-email-input', 'mere@rosehill.nz');
     type('admin-password-input', 'Secreto123');
     next();
     next();
-    seen.push(...texts());
+    seen.push(...visibleTexts());
     send();
     await vi.waitFor(() => expect(document.getElementById('enter-dashboard-btn')).not.toBeNull());
-    seen.push(...texts());
+    seen.push(...visibleTexts());
     unmount();
     return new Set(seen);
   };

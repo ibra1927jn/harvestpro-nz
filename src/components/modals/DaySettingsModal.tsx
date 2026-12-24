@@ -38,7 +38,7 @@ const DaySettingsModal: React.FC<DaySettingsModalProps> = ({ settings, onClose, 
     };
 
     return (
-        <ModalOverlay onClose={onClose}>
+        <ModalOverlay onClose={onClose} ariaLabel={t('dayset.title')}>
             {/* Header */}
             <div className="flex items-center justify-between p-5 border-b border-border-light">
                 <h3 className="text-lg font-bold text-text-main">{t('dayset.title')}</h3>
