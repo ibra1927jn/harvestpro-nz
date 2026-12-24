@@ -10,7 +10,7 @@ vi.mock('@/utils/logger', () => ({
 import {
     formatTimeForInput, formatTime, calculateHours, isAbnormal, nzTimeToIso,
     buildCorrectionUpdates, correctionFormFor, dailyTimesheetTotals, isMealBreakMissing,
-    buildBatchItems, isFlagged, isBreakUnfinished, isBreakMinutesValid,
+    buildBatchItems, isFlagged, isBreakUnfinished, isBreakMinutesValid, endsNextDay, isCheckOutBeforeCheckIn,
 } from './timesheet-utils';
 
 describe('timesheet-utils', () => {
@@ -98,6 +98,15 @@ describe('timesheet-utils', () => {
             expect(nzTimeToIso('2026-10-12', '07:30')).toBe('2026-10-11T18:30:00.000Z');
         });
 
+        it('the day the clock changes: before and after the change (a night shift ends there)', () => {
+            // Domingo 27-09-2026: a las 02:00 pasan a ser las 03:00
+            expect(nzTimeToIso('2026-09-27', '00:30')).toBe('2026-09-26T12:30:00.000Z');
+            expect(nzTimeToIso('2026-09-27', '03:30')).toBe('2026-09-26T14:30:00.000Z');
+            // Domingo 04-04-2027: a las 03:00 vuelven a ser las 02:00
+            expect(nzTimeToIso('2027-04-04', '00:30')).toBe('2027-04-03T11:30:00.000Z');
+            expect(nzTimeToIso('2027-04-04', '07:00')).toBe('2027-04-03T19:00:00.000Z');
+        });
+
         it('winter (NZST, +12) — before it always used +13 and was an hour off', () => {
             expect(nzTimeToIso('2026-06-15', '07:30')).toBe('2026-06-14T19:30:00.000Z');
         });
@@ -175,6 +184,74 @@ describe('correction form', () => {
         expect(buildCorrectionUpdates(rec, { checkIn: '', checkOut: '', breakStart: '12:00' })).toEqual({});
         expect(buildCorrectionUpdates(rec, { checkIn: '', checkOut: '', breakStart: '' })).toEqual({ break_start: null });
         expect(buildCorrectionUpdates(rec, { checkIn: '', checkOut: '', breakStart: '12:30' })).toEqual({ break_start: '2026-10-12T23:30:00.000Z' });
+    });
+});
+
+// money-9: la salida se ponía siempre en el día de la entrada (salida < entrada: el servidor la rechaza)
+describe('shift that ends after midnight', () => {
+    // Packhouse: martes 13-10-2026 (NZDT, +13) de 16:00 a 00:30 del miércoles
+    const night = {
+        date: '2026-10-13', check_in: '2026-10-13T03:00:00Z', check_out: '2026-10-13T11:30:00Z',
+        break_start: '2026-10-13T07:00:00Z', break_end: '2026-10-13T07:30:00Z', break_minutes: 30,
+    };
+    const form = (over: Partial<ReturnType<typeof correctionFormFor>> = {}) => ({ ...correctionFormFor(night), ...over });
+
+    it('a check-out earlier than the check-in is on the next day', () => {
+        expect(buildCorrectionUpdates(night, form({ checkOut: '01:00' })).check_out).toBe('2026-10-13T12:00:00.000Z');
+        expect(buildCorrectionUpdates(night, form({ checkOut: '23:45' })).check_out).toBe('2026-10-13T10:45:00.000Z');
+    });
+
+    it('correcting only the break or the check-in keeps the check-out on its own day', () => {
+        expect(buildCorrectionUpdates(night, form({ breakStart: '20:30' }))).toMatchObject({
+            check_in: '2026-10-13T03:00:00.000Z', check_out: '2026-10-13T11:30:00.000Z', break_start: '2026-10-13T07:30:00.000Z',
+        });
+        expect(buildCorrectionUpdates(night, form({ checkIn: '15:30' })).check_out).toBe('2026-10-13T11:30:00.000Z');
+    });
+
+    it('a break after midnight is on the next day too; a break before the check-in is not', () => {
+        const late = { ...night, check_in: '2026-10-13T08:00:00Z', check_out: '2026-10-13T16:00:00Z' }; // 21:00 → 05:00
+        const f = { ...correctionFormFor(late), breakStart: '01:00' };
+        expect(buildCorrectionUpdates(late, f).break_start).toBe('2026-10-13T12:00:00.000Z');
+        const day = { ...night, check_in: '2026-10-12T19:00:00Z', check_out: '2026-10-13T03:00:00Z' }; // 08:00 → 16:00
+        expect(buildCorrectionUpdates(day, { ...correctionFormFor(day), breakStart: '07:00' }).break_start).toBe('2026-10-12T18:00:00.000Z');
+    });
+
+    it('closing a forgotten night shift: check-out typed, none before', () => {
+        const open = { ...night, check_out: null };
+        expect(buildCorrectionUpdates(open, { ...correctionFormFor(open), checkOut: '00:15' }).check_out).toBe('2026-10-13T11:15:00.000Z');
+    });
+
+    it('a 04:30 typed instead of 16:30 does not become a 21 h shift: it stays before the check-in and is refused', () => {
+        const day = { ...night, check_in: '2026-10-12T18:00:00Z', check_out: null, break_start: null }; // 07:00
+        const f = { ...correctionFormFor(day), checkOut: '04:30' };
+        expect(buildCorrectionUpdates(day, f).check_out).toBe('2026-10-12T15:30:00.000Z');
+        expect(isCheckOutBeforeCheckIn(day, buildCorrectionUpdates(day, f))).toBe(true);
+        expect(isCheckOutBeforeCheckIn(night, buildCorrectionUpdates(night, form({ checkOut: '01:00' })))).toBe(false);
+        expect(isCheckOutBeforeCheckIn(night, buildCorrectionUpdates(night, form({ checkOut: '16:00' })))).toBe(true);
+        expect(isCheckOutBeforeCheckIn(day, {})).toBe(false);
+    });
+
+    it('works across the daylight saving change (Sunday 27-09-2026, 02:00 → 03:00)', () => {
+        // Sábado 26 a las 18:00 (+12) → 03:30 del domingo (+13): 8.5 h
+        const dst = { ...night, date: '2026-09-26', check_in: '2026-09-26T06:00:00Z', check_out: null, break_start: null };
+        expect(buildCorrectionUpdates(dst, { ...correctionFormFor(dst), checkOut: '03:30' }).check_out).toBe('2026-09-26T14:30:00.000Z');
+    });
+
+    it('batch: each timesheet by its own check-in', () => {
+        const items = buildBatchItems([
+            { id: 'night', date: '2026-10-13', check_in: '2026-10-13T03:00:00Z', check_out: null },
+            { id: 'late', date: '2026-10-13', check_in: '2026-10-13T08:00:00Z', check_out: '2026-10-14T11:30:00Z' }, // cerrado un día tarde
+            { id: 'day', date: '2026-10-13', check_in: '2026-10-12T18:00:00Z', check_out: null },
+        ], { checkIn: '', checkOut: '00:30', breakStart: '' });
+        expect(items.map(i => i.check_out)).toEqual(['2026-10-13T11:30:00.000Z', '2026-10-13T11:30:00.000Z', '2026-10-12T11:30:00.000Z']);
+        const both = buildBatchItems([{ id: 'x', date: '2026-10-13' }], { checkIn: '16:00', checkOut: '00:30', breakStart: '20:00' });
+        expect(both).toEqual([{ attendance_id: 'x', check_in: '2026-10-13T03:00:00.000Z', check_out: '2026-10-13T11:30:00.000Z', break_start: '2026-10-13T07:00:00.000Z' }]);
+    });
+
+    it('endsNextDay: to show "+1 day" next to the check-out', () => {
+        expect(endsNextDay(night)).toBe(true);
+        expect(endsNextDay({ date: '2026-10-13', check_out: '2026-10-13T10:30:00Z' })).toBe(false); // 23:30
+        expect(endsNextDay({ date: '2026-10-13', check_out: null })).toBe(false);
     });
 });
 

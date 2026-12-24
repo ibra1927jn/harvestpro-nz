@@ -16,13 +16,15 @@ interface TimesheetBatchPanelProps {
   form: CorrectionForm;
   saving: boolean;
   isOnline: boolean;
+  /** Salidas que se guardarán en el día siguiente (turnos que pasan de medianoche) */
+  nextDayCount?: number;
   onChangeForm: (patch: Partial<CorrectionForm>) => void;
   onApply: () => void;
   onClear: () => void;
 }
 
 export default function TimesheetBatchPanel({
-  count, form, saving, isOnline, onChangeForm, onApply, onClear,
+  count, form, saving, isOnline, nextDayCount = 0, onChangeForm, onApply, onClear,
 }: TimesheetBatchPanelProps) {
   const { t } = useTranslation();
   const id = useId();
@@ -71,6 +73,10 @@ export default function TimesheetBatchPanel({
         {field('breakStart', t('tse.break'))}
         {field('breakMinutes', t('tse.break_minutes'))}
       </div>
+
+      {nextDayCount > 0 && (
+        <p role="status" className="text-xs font-medium text-amber-800">{t('tse.batch.next_day', { n: nextDayCount })}</p>
+      )}
 
       <input
         type="text"

@@ -26,7 +26,9 @@ import {
   buildBatchItems,
   buildCorrectionUpdates,
   correctionFormFor,
+  endsNextDay,
   isBreakMinutesValid,
+  isCheckOutBeforeCheckIn,
   isFlagged,
   isMealBreakMissing,
 } from './timesheet-utils';
@@ -65,6 +67,11 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   const breaksMissing = records.filter(r => isMealBreakMissing(r)).length;
   const flaggedCount = records.filter(r => isFlagged(r)).length;
   const selectedRecords = records.filter(r => selectedIds.has(r.id));
+  // Salidas del lote que caen en el día siguiente (turnos que pasan de medianoche)
+  const batchNextDay = batchValues.checkOut
+    ? buildBatchItems(selectedRecords, batchValues)
+      .filter((item, i) => endsNextDay({ date: selectedRecords[i].date, check_out: item.check_out ?? null })).length
+    : 0;
   const allSelected = records.length > 0 && selectedRecords.length === records.length;
 
   // Alcance: clave estable para no recargar si el padre pasa un array nuevo cada render
@@ -193,11 +200,15 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
 
     if (!appUser?.id) return;
 
+    // Horas NZ de ese día → instante UTC (desfase correcto en verano e invierno)
+    const updates = buildCorrectionUpdates(record, editValues);
+    if (isCheckOutBeforeCheckIn(record, updates)) {
+      showToast(t('tse.check_out_before_check_in'), 'warning');
+      return;
+    }
+
     setSaving(true);
     try {
-      // Horas NZ de ese día → instante UTC (desfase correcto en verano e invierno)
-      const updates = buildCorrectionUpdates(record, editValues);
-
       await attendanceService.correctAttendance(
         record.id,
         updates,
@@ -308,6 +319,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
           form={batchValues}
           saving={batchSaving}
           isOnline={isOnline}
+          nextDayCount={batchNextDay}
           onChangeForm={patch => setBatchValues(v => ({ ...v, ...patch }))}
           onApply={applyBatch}
           onClear={clearSelection}

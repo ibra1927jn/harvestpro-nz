@@ -271,6 +271,29 @@ describe('TimesheetEditor', () => {
         expect(mockCorrectAttendance.mock.calls.at(-1)![1]).not.toHaveProperty('break_start');
     });
 
+    // money-9
+    it('a shift that ends after midnight shows +1 day and can be corrected', async () => {
+        mockGetAttendanceByDate.mockResolvedValue([
+            { ...mockRecords[0], check_in: '2026-03-10T16:00:00+13:00', check_out: '2026-03-11T00:30:00+13:00' },
+        ]);
+        render(<TimesheetEditor orchardId="o1" />);
+        await waitFor(() => screen.getByText('Alice Smith'));
+        expect(screen.getByText('+1 day')).toBeTruthy();
+        fireEvent.click(screen.getByLabelText("Edit Alice Smith's timesheet"));
+        fireEvent.change(screen.getByPlaceholderText('Reason for correction *'), { target: { value: 'Left at 1 am' } });
+        // Antes de la entrada y a más de 14 h: se avisa y no se manda
+        fireEvent.change(screen.getByTitle('Check-out time'), { target: { value: '15:00' } });
+        expect(screen.queryByText('+1 day')).toBeNull();
+        fireEvent.click(screen.getByLabelText('Save correction'));
+        expect(mockShowToast).toHaveBeenCalledWith('The check-out must be after the check-in.', 'warning');
+        expect(mockCorrectAttendance).not.toHaveBeenCalled();
+        fireEvent.change(screen.getByTitle('Check-out time'), { target: { value: '01:00' } });
+        expect(screen.getByText('+1 day')).toBeTruthy();
+        fireEvent.click(screen.getByLabelText('Save correction'));
+        await waitFor(() => expect(mockCorrectAttendance).toHaveBeenCalled());
+        expect(mockCorrectAttendance.mock.calls.at(-1)![1].check_out).toBe('2026-03-10T12:00:00.000Z');
+    });
+
     it('shows empty state when no records for date', async () => {
         mockGetAttendanceByDate.mockResolvedValue([]);
         render(<TimesheetEditor orchardId="o1" />);
@@ -426,6 +449,21 @@ describe('TimesheetEditor', () => {
             await waitFor(() => expect(screen.getByText('Corrected 2 timesheets')).toBeTruthy());
             expect(screen.queryByRole('region', { name: /Correct/ })).toBeNull();
             expect(mockGetAttendanceByDate).toHaveBeenCalledTimes(2);
+        });
+
+        it('says how many check-outs will be saved on the next day', async () => {
+            mockGetAttendanceByDate.mockResolvedValue([
+                { ...mockRecords[0], check_in: '2026-03-10T16:00:00+13:00', check_out: null },
+                mockRecords[1],
+            ]);
+            render(<TimesheetEditor orchardId="o1" />);
+            await waitFor(() => screen.getByText('Alice Smith'));
+            fireEvent.click(screen.getByLabelText('Select all timesheets'));
+            const panel = screen.getByRole('region', { name: 'Correct 2 timesheets' });
+            fireEvent.change(within(panel).getByLabelText('Check-Out'), { target: { value: '16:30' } });
+            expect(within(panel).queryByText(/saved on the next day/)).toBeNull();
+            fireEvent.change(within(panel).getByLabelText('Check-Out'), { target: { value: '00:30' } });
+            expect(within(panel).getByText(/1 check-out\(s\) will be saved on the next day/)).toBeTruthy();
         });
 
         it('sends the break length for the whole batch', async () => {

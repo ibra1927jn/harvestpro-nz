@@ -2,7 +2,7 @@
  * TimesheetRow — una fila del editor de hojas de horas (ver o corregir).
  */
 import { todayNZST } from '@/utils/nzst';
-import { AttendanceRow, BREAK_MAX_MINUTES, CorrectionForm, formatTime, calculateHours, isAbnormal, isBreakUnfinished, isMealBreakMissing, reviewStatusOf } from './timesheet-utils';
+import { AttendanceRow, BREAK_MAX_MINUTES, CorrectionForm, buildCorrectionUpdates, endsNextDay, formatTime, calculateHours, isAbnormal, isBreakUnfinished, isMealBreakMissing, reviewStatusOf } from './timesheet-utils';
 import { statusLabel } from '@/i18n/statusLabel';
 import { useTranslation } from '@/i18n';
 
@@ -30,6 +30,10 @@ export default function TimesheetRow({
   const abnormal = isAbnormal(hours);
   const breakMissing = isMealBreakMissing(record);
   const review = reviewStatusOf(record);
+  // Turno que pasa de medianoche: al corregir, según la hora que se está poniendo
+  const nextDay = endsNextDay(isEditing
+    ? { date: record.date, check_out: buildCorrectionUpdates(record, form).check_out ?? record.check_out }
+    : record);
 
   return (
     <tr
@@ -108,6 +112,9 @@ export default function TimesheetRow({
             )}
             {formatTime(record.check_out)}
           </span>
+        )}
+        {nextDay && (
+          <span className="ml-1 text-xs font-semibold text-amber-700" title={t('tse.next_day_title')}>{t('tse.next_day')}</span>
         )}
       </td>
 
