@@ -66,10 +66,10 @@ describe('storeSyncRepository', () => {
             expect(out).toEqual({ piece_rate: 7.25, min_wage_rate: 23.95, piece_rates: rates });
         });
 
-        it('without readable piece rates keeps the stored price', async () => {
+        it('without readable piece rates keeps the stored price and says they were not read (null, not "none")', async () => {
             fromSpy.mockReturnValue(mockChain({ data: { piece_rate: 6.5 }, error: null }) as never);
             vi.spyOn(pieceRatesRepository, 'loadRange').mockRejectedValue(new Error('offline'));
-            expect(await storeSyncRepository.getSettings('o1')).toEqual({ piece_rate: 6.5, piece_rates: [] });
+            expect(await storeSyncRepository.getSettings('o1')).toEqual({ piece_rate: 6.5, piece_rates: null });
         });
 
         it('returns null on missing', async () => {

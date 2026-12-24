@@ -19,6 +19,7 @@ import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { dayClosureRepository } from '@/repositories/day-closure.repository';
 import { reloadWhenLiveAgain } from '@/utils/liveAgain';
 import { pieceRateOn } from '@/services/harvestMetrics/pay';
+import { defaultSettings } from './slices/settingsSlice';
 import { flushLiveRecalculation, scheduleLiveRecalculation } from './liveRecalculation';
 import { isWithoutOrchard } from '@/config/orchardAccess';
 import {
@@ -171,18 +172,32 @@ export async function fetchOrchardData(
     // A la persona la cambiaron de huerto mientras tanto y el nuevo ya está cargado: este no lo pisa
     const current = get().orchard;
     if (current?.id !== state.orchard?.id && current?.id !== activeOrchard?.id) return current;
+    const switched = !!state.orchard?.id && state.orchard.id !== activeOrchard?.id;
+    // Precios, mínimo y meta son de cada huerto: los del anterior no valen para este
+    const known = switched ? defaultSettings : get().settings;
+    if (settings && settings.piece_rates === null) {
+      // Solo faltan los precios de hoy: siguen los últimos conocidos, no «sin precios por variedad»
+      const rates = known.piece_rates;
+      settings = { ...settings, piece_rates: rates, piece_rate: pieceRateOn(rates ?? [], activeOrchard?.id, null, today, settings.piece_rate) };
+      unread = true;
+    }
     settingsUnread = unread;
     set({
       orchard: activeOrchard,
-      settings: settings || state.settings,
+      settings: settings || known,
       // Cuadrilla, cubetas y bloques en memoria son de otro huerto: fuera aunque la carga de abajo falle
-      ...(state.orchard?.id && state.orchard.id !== activeOrchard?.id
+      ...(switched
         ? {
             crew: [], bucketRecords: [], lastSyncAt: null, dataStatus: 'loading' as const,
             orchardBlocks: [], rowTargets: {}, selectedBlockId: null, blocksStatus: 'loading' as const,
           }
         : {}),
     });
+    if (!activeOrchard) {
+      // La empresa aún no tiene ningún huerto: no hay nada que leer, y por tanto nada que falle
+      set({ dataStatus: 'ok', blocksStatus: 'ok' });
+      return null;
+    }
   }
 
   // Medianoche NZ real (desfase vigente a medianoche: el día del cambio de

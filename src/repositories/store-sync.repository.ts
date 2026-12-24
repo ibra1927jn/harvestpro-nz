@@ -4,6 +4,7 @@
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import { todayNZST } from '@/utils/nzst';
+import { logger } from '@/utils/logger';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { pieceRateOn, type DailyPieceRate } from '@/services/harvestMetrics/pay';
 import type { AttendanceRecord, PresenceRow } from '@/stores/storeSyncLogic';
@@ -28,18 +29,19 @@ export const storeSyncRepository = {
         if (!data) return data;
         // Precios por cubeta que valen HOY (piece_rates): el general y el de cada
         // variedad. piece_rate pasa a ser el general de hoy (lo que enseñan el TL,
-        // el runner y el perfil del picker). Si no se pueden leer, el guardado.
+        // el runner y el perfil del picker). Si no se pueden leer, el guardado y
+        // piece_rates null: una lista vacía sería «ninguna variedad tiene precio propio».
         const today = todayNZST();
-        let rates: DailyPieceRate[] = [];
+        let rates: DailyPieceRate[] | null = null;
         try {
             rates = await pieceRatesRepository.loadRange(today, today, orchardId);
-        } catch {
-            rates = [];
+        } catch (e) {
+            logger.warn('[Sync] Piece rates of today could not be read:', e);
         }
         const stored = Number(data.piece_rate ?? 0);
         return {
             ...data,
-            piece_rate: pieceRateOn(rates, orchardId, null, today, stored),
+            piece_rate: pieceRateOn(rates ?? [], orchardId, null, today, stored),
             piece_rates: rates,
         };
     },
