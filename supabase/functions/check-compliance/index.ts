@@ -8,7 +8,9 @@ import {
     ComplianceCheckSchema,
     AuthError,
 } from '../_shared/security.ts'
-import { attendanceRowOf, payForRange, pieceRateOn, nzDateOf, isNZPublicHoliday, PAY_RULES } from '../_shared/pay-rules.ts'
+import { attendanceRowOf, payForRange, pieceRateOn, nzDateOf, isNZPublicHoliday, round2, PAY_RULES } from '../_shared/pay-rules.ts'
+import { dbFailure } from '../_shared/errors.ts'
+import { fetchAllRows } from '../_shared/fetch-all-rows.ts'
 import { loadDailyPieceRates } from '../_shared/piece-rates.ts'
 import { pieceRatesReader } from '../_shared/rates-client.ts'
 import { orchardDayView } from '../_shared/payroll-orchard.ts'
@@ -44,6 +46,9 @@ interface ComplianceViolation {
     message: string
     details: Record<string, unknown>
 }
+
+type AttRow = { picker_id: string; orchard_id: string | null; check_in: string | null; check_out: string | null; break_start: string | null; break_minutes: number | null; date: string; corrected_at: string | null }
+type BktRow = { picker_id: string; orchard_id: string | null; variety: string | null; scanned_at: string; quality_grade: string | null }
 
 interface PickerCompliance {
     picker_id: string
@@ -83,18 +88,20 @@ serve(async (req) => {
         // huerto (decisión del dueño, 2026-10-27). Admin ve el día entero.
         const ownOrchardOnly = role !== 'admin'
         if (ownOrchardOnly) {
-            const { data: me } = await supabase.from('users').select('orchard_id').eq('id', user.id).maybeSingle()
+            const { data: me, error: meErr } = await supabase.from('users').select('orchard_id').eq('id', user.id).maybeSingle()
+            if (meErr) throw dbFailure('Account lookup failed', meErr)
             if (!me?.orchard_id || me.orchard_id !== orchard_id) {
                 throw new AuthError('You can only check compliance in your own orchard', 403)
             }
         }
 
         // Tarifas del huerto (harvest_settings; la tabla orchards no tiene estas columnas)
-        const { data: settings } = await supabase
+        const { data: settings, error: settingsErr } = await supabase
             .from('harvest_settings')
             .select('piece_rate, min_wage_rate')
             .eq('orchard_id', orchard_id)
             .maybeSingle()
+        if (settingsErr) throw dbFailure('Harvest settings', settingsErr)
 
         const pieceRate = settings?.piece_rate || NZ_CONSTANTS.PIECE_RATE
         const minWage = Math.max(settings?.min_wage_rate || NZ_CONSTANTS.MINIMUM_WAGE, PAY_RULES.minWageFloor)
@@ -114,50 +121,56 @@ serve(async (req) => {
 
         // Tramos de hoy de estas personas en TODOS los huertos (pueden haber
         // pasado por otro huerto: el mínimo se comprueba con el día entero)
-        const { data: attendance } = await rates
+        // Por páginas: PostgREST corta en 1000 filas sin avisar (una cuadrilla de 30
+        // las pasa en un día) y salían menos cubetas y avisos falsos de mínimo
+        const attendance = await fetchAllRows<AttRow>((from, to) => rates
             .from('daily_attendance')
             .select('picker_id, orchard_id, check_in, check_out, break_start, break_minutes, date, corrected_at')
             .eq('date', today)
             .is('deleted_at', null)
             .in('picker_id', picker_ids)
+            .order('id')
+            .range(from, to))
 
         // Cubetas del día NZ (todos los huertos); los rechazos los quita el cálculo
-        const { data: bucketCounts } = await rates
+        const bucketCounts = await fetchAllRows<BktRow>((from, to) => rates
             .from('bucket_records')
             .select('picker_id, orchard_id, variety, scanned_at, quality_grade')
             .is('deleted_at', null)
             .gte('scanned_at', `${today}T00:00:00${nzOffset}`)
-            .lte('scanned_at', `${today}T23:59:59${nzOffset}`)
+            .lte('scanned_at', `${today}T23:59:59.999${nzOffset}`)
             .in('picker_id', picker_ids)
+            .order('scanned_at').order('id')
+            .range(from, to))
 
         // Precio de cada cubeta: el de hoy de su variedad en su huerto (piece_rates);
         // sin él, el general del huerto de hoy; si no, harvest_settings.piece_rate
-        const [dailyRates, { data: settingsRows }] = await Promise.all([
+        const [dailyRates, { data: settingsRows, error: ratesErr }] = await Promise.all([
             loadDailyPieceRates(rates, today, today),
             rates.from('harvest_settings').select('orchard_id, piece_rate'),
         ])
+        if (ratesErr) throw dbFailure('Harvest settings', ratesErr)
         const orchardRates: Record<string, number> = {}
         for (const s of (settingsRows ?? []) as { orchard_id: string; piece_rate: number | null }[]) {
             if (s.piece_rate != null) orchardRates[s.orchard_id] = Number(s.piece_rate)
         }
 
-        type AttRow = { picker_id: string; orchard_id: string | null; check_in: string | null; check_out: string | null; break_start: string | null; break_minutes: number | null; date: string; corrected_at: string | null }
-        type BktRow = { picker_id: string; orchard_id: string | null; variety: string | null; scanned_at: string; quality_grade: string | null }
         // Manager y TL: solo quien ha trabajado hoy en su huerto (fichaje o cubeta
         // aquí); de los demás no se mira nada de otro huerto
         const workedHere = new Set<string>([
-            ...((attendance ?? []) as AttRow[]).filter(a => a.orchard_id === orchard_id).map(a => a.picker_id),
-            ...((bucketCounts ?? []) as BktRow[]).filter(b => b.orchard_id === orchard_id).map(b => b.picker_id),
+            ...attendance.filter(a => a.orchard_id === orchard_id).map(a => a.picker_id),
+            ...bucketCounts.filter(b => b.orchard_id === orchard_id).map(b => b.picker_id),
         ])
         const visible = (pickerId: string) => !ownOrchardOnly || workedHere.has(pickerId)
-        const attRows = ((attendance ?? []) as AttRow[]).filter(a => visible(a.picker_id))
-        const bktRows = ((bucketCounts ?? []) as BktRow[]).filter(b => visible(b.picker_id))
+        const attRows = attendance.filter(a => visible(a.picker_id))
+        const bktRows = bucketCounts.filter(b => visible(b.picker_id))
 
         // Get picker names
-        const { data: pickers } = await supabase
+        const { data: pickers, error: pickersErr } = await supabase
             .from('pickers')
             .select('id, name')
             .in('id', picker_ids)
+        if (pickersErr) throw dbFailure('Picker lookup failed', pickersErr)
 
         const pickerNames = new Map<string, string>()
         pickers?.forEach(p => pickerNames.set(p.id, p.name || 'Unknown'))
@@ -196,7 +209,8 @@ serve(async (req) => {
                 pieceHourlyRate: hoursWorked > 0 ? (day?.pieceEarnings ?? 0) / hoursWorked : 0,
                 belowMinimum: day?.belowMinimum ?? false,
                 topUp: day?.topUp ?? 0,
-                minWageApplied: Math.round(minWageApplied * 100) / 100,
+                // El mismo redondeo que nómina: festivo 23.95 × 1.5 = 35.93
+                minWageApplied: round2(minWageApplied),
             }
 
             // 1. Rest break check (every 2 hours)
@@ -234,9 +248,9 @@ serve(async (req) => {
                 violations.push({
                     type: 'wage_below_minimum',
                     severity: 'high',
-                    message: `Effective rate $${effectiveRate.toFixed(2)}/hr — below minimum wage $${pay.minWageApplied}/hr. Top-up: $${topUpRequired.toFixed(2)}.`,
+                    message: `Effective rate $${round2(effectiveRate).toFixed(2)}/hr — below minimum wage $${pay.minWageApplied}/hr. Top-up: $${topUpRequired.toFixed(2)}.`,
                     details: {
-                        effectiveRate: parseFloat(effectiveRate.toFixed(2)),
+                        effectiveRate: round2(effectiveRate),
                         minimumWage: pay.minWageApplied,
                         topUpRequired: parseFloat(topUpRequired.toFixed(2)),
                         buckets,
@@ -266,7 +280,7 @@ serve(async (req) => {
                 metrics: {
                     hours_worked: parseFloat(hoursWorked.toFixed(2)),
                     buckets_today: buckets,
-                    effective_hourly_rate: parseFloat(effectiveRate.toFixed(2)),
+                    effective_hourly_rate: round2(effectiveRate),
                     minimum_wage: pay.minWageApplied,
                     is_below_minimum: isBelowMinimum,
                     top_up_required: parseFloat(topUpRequired.toFixed(2)),

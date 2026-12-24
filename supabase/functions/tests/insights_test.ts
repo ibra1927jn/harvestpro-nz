@@ -64,7 +64,9 @@ Deno.test({ name: 'check-compliance and detect-anomalies', ...testOpts, fn: asyn
             assertEquals(p.metrics.effective_hourly_rate, 2.36)
             assert([23.95, 35.93].includes(p.metrics.minimum_wage), `min wage ${p.metrics.minimum_wage}`)
             assertEquals(p.metrics.is_below_minimum, true)
-            assertAlmostEquals(p.metrics.top_up_required, 5.5 * p.metrics.minimum_wage - 13, 0.011)
+            // En festivo el mínimo Y las cubetas van a tiempo y medio (23.95 × 1.5 → 35.93)
+            const multiplier = p.metrics.minimum_wage === 35.93 ? 1.5 : 1
+            assertAlmostEquals(p.metrics.top_up_required, (5.5 * 23.95 - 13) * multiplier, 0.011)
             const kinds = p.violations.map(v => `${v.type}/${v.severity}`).sort()
             assertEquals(kinds, ['break_overdue/high', 'break_overdue/medium', 'wage_below_minimum/high'])
         })
@@ -113,6 +115,23 @@ Deno.test({ name: 'check-compliance and detect-anomalies', ...testOpts, fn: asyn
             const away = r.json.pickers.find(p => p.picker_id === elsewhereOnly.id)!
             assertEquals([away.metrics.hours_worked, away.metrics.buckets_today, away.violations.length], [0, 0, 0])
             assert(!r.text.includes(other), 'the other orchard is not in the response')
+        })
+
+        // PostgREST corta en 1000 filas: con 30 personas × 40 cubetas salían 33 por
+        // persona y avisos falsos de «por debajo del mínimo»
+        await t.step('check-compliance: counts every bucket of a large crew (more than 1000)', async () => {
+            const big = await makeOrchard({ piece_rate: 6.5 })
+            const boss = await makeUser('team_leader', { orchardId: big })
+            const crew = await Promise.all(Array.from({ length: 30 }, () => makePicker(big)))
+            const start = Date.parse(nzTime(today, '08:00'))
+            must(await service.from('bucket_records').insert(crew.flatMap(p => Array.from({ length: 40 }, (_, i) => ({
+                picker_id: p.id, orchard_id: big, quality_grade: 'A', scanned_at: new Date(start + i * 60_000).toISOString(),
+            })))), 'big crew buckets')
+            const r = await call<{ pickers: PickerCompliance[] }>('check-compliance', {
+                token: boss.token, body: { orchard_id: big, picker_ids: crew.map(p => p.id) },
+            })
+            assertEquals(r.status, 200, show(r))
+            assertEquals([...new Set(r.json.pickers.map(p => p.metrics.buckets_today))], [40])
         })
 
         await t.step('detect-anomalies: off-hours, impossible velocity and double scan (NZ time)', async () => {
