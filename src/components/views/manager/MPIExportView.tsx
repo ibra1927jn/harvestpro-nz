@@ -10,6 +10,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { mpiExportService, type MPIExportBatch } from '@/services/mpi-export.service';
 import { addDaysYMD, todayNZST } from '@/utils/nzst';
+import { saveFile } from '@/utils/saveFile';
 
 export default function MPIExportView() {
   const { orchardId } = useAuth();
@@ -52,14 +53,7 @@ export default function MPIExportView() {
 
   const handleDownloadCSV = useCallback(() => {
     if (!batch) return;
-    const csv = mpiExportService.exportAsCSV(batch);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `MPI-Export-${batch.export_id}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveFile(mpiExportService.exportAsCSV(batch), `MPI-Export-${batch.export_id}.csv`, 'text/csv;charset=utf-8;');
   }, [batch]);
 
   if (loading) {

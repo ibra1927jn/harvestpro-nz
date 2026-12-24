@@ -5,6 +5,7 @@
 import React, { useRef } from 'react';
 import type { CSVPickerRow, ParseResult } from '@/utils/csvParser';
 import { splitVisible, type ImportResult } from './importCsvLogic';
+import { canSaveFiles } from '@/utils/saveFile';
 
 export function UploadStep({ dragActive, onDragActiveChange, onDrop, onFileSelect, onDownloadTemplate }: {
     dragActive: boolean;
@@ -45,13 +46,15 @@ export function UploadStep({ dragActive, onDragActiveChange, onDrop, onFileSelec
             </div>
 
             {/* Template Download */}
-            <button
-                onClick={onDownloadTemplate}
-                className="flex items-center gap-2 text-primary hover:text-primary/80 text-sm font-medium"
-            >
-                <span aria-hidden="true" className="material-symbols-outlined text-base">download</span>
-                Download CSV Template
-            </button>
+            {canSaveFiles() && (
+                <button
+                    onClick={onDownloadTemplate}
+                    className="flex items-center gap-2 text-primary hover:text-primary/80 text-sm font-medium"
+                >
+                    <span aria-hidden="true" className="material-symbols-outlined text-base">download</span>
+                    Download CSV Template
+                </button>
+            )}
 
             {/* Format Help */}
             <div className="bg-slate-50 rounded-xl p-4">

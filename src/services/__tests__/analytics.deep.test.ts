@@ -115,17 +115,11 @@ describe('AnalyticsService.generateDailyReport', () => {
 
 describe('AnalyticsService.downloadCSV', () => {
     it('creates and clicks a download link', () => {
-        const clickFn = vi.fn();
-        vi.spyOn(document, 'createElement').mockReturnValue({
-            setAttribute: vi.fn(),
-            click: clickFn,
-            style: {},
-        } as any);
-        vi.spyOn(document.body, 'appendChild').mockImplementation(vi.fn());
-        vi.spyOn(document.body, 'removeChild').mockImplementation(vi.fn());
+        let saved = '';
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved = this.download; });
 
         analyticsService.downloadCSV('test,csv', 'file.csv');
-        expect(clickFn).toHaveBeenCalled();
+        expect(saved).toBe('file.csv');
     });
 });
 

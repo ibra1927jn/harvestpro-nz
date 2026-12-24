@@ -42,6 +42,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Barcode scanner (Capacitor Camera + MLKit) -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Voice notes in the chat: Capacitor asks for both together -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Devices without camera or microphone can still install the app -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Push notifications (Android 13+, API 33+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Haptic feedback -->

@@ -55,6 +55,17 @@ describe('ExportTab', () => {
         expect(screen.getByRole('status').textContent).toContain('xero-payroll');
     });
 
+    // El WebView de Android ignora la descarga: decía «Downloaded» y lo apuntaba en el historial
+    it('in the Android app it offers no file and says where to export', () => {
+        vi.stubGlobal('Capacitor', { isNativePlatform: () => true });
+        const log = vi.spyOn(payrollExportsRepository, 'log').mockResolvedValue({} as never);
+        render(<ExportTab pickers={[row({})]} week={WEEK} />);
+        expect(screen.queryByText('Xero')).toBeNull();
+        expect(screen.getByText(/Open HarvestPro in a browser/)).toBeInTheDocument();
+        expect(log).not.toHaveBeenCalled();
+        vi.unstubAllGlobals();
+    });
+
     // money-4: la cuadrilla del store solo trae gente activa
     const BEA = '22222222-2222-4222-8222-222222222222';
     const xeroButton = () => screen.getByText('Xero').closest('button') as HTMLButtonElement;

@@ -11,6 +11,8 @@ import { addDaysYMD, todayNZST, toNZST } from '@/utils/nzst';
 import { formatNZDate, formatNZNumber } from '@/utils/nzFormat';
 import { escapeCsvCell } from '@/utils/escape';
 import { logger } from '@/utils/logger';
+import { saveFile } from '@/utils/saveFile';
+import SaveInBrowser from '@/components/common/SaveInBrowser';
 
 /** Tablas con registro automático (trigger log_audit_trail) */
 const TABLES = ['daily_attendance', 'pickers', 'piece_rates', 'harvest_settings', 'day_closures', 'users', 'orchards'];
@@ -34,13 +36,7 @@ function downloadCSV(rows: AuditExportRow[]): void {
         ['Date (NZ time)', 'User', 'Action', 'Table', 'Record ID'],
         ...rows.map(r => [nzStamp(r.created_at), r.user_email || 'System', r.action, r.table_name, r.record_id || 'N/A']),
     ];
-    const blob = new Blob([lines.map(line => line.map(escapeCsvCell).join(',')).join('\n')], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `audit-logs-${todayNZST()}.csv`;
-    a.click();
-    window.URL.revokeObjectURL(url);
+    saveFile(lines.map(line => line.map(escapeCsvCell).join(',')).join('\n'), `audit-logs-${todayNZST()}.csv`, 'text/csv');
 }
 
 export function AuditLogViewer() {
@@ -125,14 +121,16 @@ export function AuditLogViewer() {
                         <span aria-hidden="true" className={`material-symbols-outlined text-base ${isLoading ? 'animate-spin' : ''}`}>refresh</span>
                         {t('audit.refresh')}
                     </button>
-                    <button
-                        onClick={() => { void handleExport(); }}
-                        className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-60 flex items-center gap-2"
-                        disabled={logs.length === 0 || exporting !== null}
-                    >
-                        <span aria-hidden="true" className="material-symbols-outlined text-base">download</span>
-                        {exporting === null ? t('audit.export') : t('audit.exporting', { n: formatNZNumber(exporting) })}
-                    </button>
+                    <SaveInBrowser>
+                        <button
+                            onClick={() => { void handleExport(); }}
+                            className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-60 flex items-center gap-2"
+                            disabled={logs.length === 0 || exporting !== null}
+                        >
+                            <span aria-hidden="true" className="material-symbols-outlined text-base">download</span>
+                            {exporting === null ? t('audit.export') : t('audit.exporting', { n: formatNZNumber(exporting) })}
+                        </button>
+                    </SaveInBrowser>
                 </div>
             </div>
 

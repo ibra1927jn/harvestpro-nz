@@ -11,6 +11,7 @@ import { countsAsBucket, tonsToBuckets } from './harvestMetrics/buckets';
 import { isNZPublicHoliday, nzDateOf, PAY_RULES, round2 } from './harvestMetrics/pay';
 import { escapeCsvCell } from '@/utils/escape';
 import { AnalyticsTrendsService, analyticsTrendsService } from './analytics-trends.service';
+import { saveFile } from '@/utils/saveFile';
 
 interface ReportRow {
     name: string;
@@ -184,15 +185,7 @@ class AnalyticsService extends AnalyticsTrendsService {
      * Trigger browser download of CSV
      */
     downloadCSV(csvContent: string, filename: string): void {
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.setAttribute('href', url);
-        link.setAttribute('download', filename);
-        link.style.visibility = 'hidden';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        saveFile(csvContent, filename, 'text/csv;charset=utf-8;');
     }
 }
 

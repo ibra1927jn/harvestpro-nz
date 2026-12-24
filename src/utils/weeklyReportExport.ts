@@ -28,6 +28,7 @@ import { formatNZDate } from '@/utils/nzFormat';
 import { bucketsToTons } from '@/services/harvestMetrics/buckets';
 import { round2 } from '@/services/harvestMetrics/pay';
 import { escapeCsvCell, escapeHtml } from '@/utils/escape';
+import { saveFile } from '@/utils/saveFile';
 
 interface CrewMember {
     id: string;
@@ -81,7 +82,7 @@ export function exportCSV(ctx: ExportContext): void {
         ].join(',');
     });
     const csv = [headers.join(','), ...rows].join('\n');
-    downloadBlob(csv, 'text/csv;charset=utf-8;', `harvest_report_${dateStamp()}.csv`);
+    saveFile(csv, `harvest_report_${dateStamp()}.csv`, 'text/csv;charset=utf-8;');
 }
 
 // ═══════════════════════════════════════════
@@ -133,16 +134,6 @@ export function exportPDF(ctx: ExportContext): boolean {
 
 function dateStamp(): string {
     return todayNZST();
-}
-
-function downloadBlob(content: string, type: string, filename: string): void {
-    const blob = new Blob([content], { type });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
 }
 
 function buildPdfHtml(ctx: ExportContext): string {

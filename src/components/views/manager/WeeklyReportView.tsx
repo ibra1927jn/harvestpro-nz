@@ -26,6 +26,7 @@ import { TeamRanking } from '@/hooks/useWeeklyReport';
 import { formatNZD, formatNZDate } from '@/utils/nzFormat';
 import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
 import { useHarvestStore } from '@/stores/useHarvestStore';
+import SaveInBrowser from '@/components/common/SaveInBrowser';
 
 const WeeklyReportView: React.FC = () => {
     const report = useWeeklyReport();
@@ -94,13 +95,15 @@ const WeeklyReportView: React.FC = () => {
                         {report.orchard?.name || t('runner.orchard')} — {formatNZDate(new Date(), 'weekday')}
                     </p>
                 </div>
-                <button
-                    onClick={() => report.setShowExportModal(true)}
-                    disabled={report.payFailed}
-                    className="disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2 px-5 py-2.5 rounded-xl gradient-primary glow-primary text-white font-bold text-sm hover:scale-105 transition-all active:scale-95 shadow-lg"
-                >
-                    <span aria-hidden="true" className="material-symbols-outlined text-lg">download</span> {t('insights.weekly.export')}
-                </button>
+                <SaveInBrowser>
+                    <button
+                        onClick={() => report.setShowExportModal(true)}
+                        disabled={report.payFailed}
+                        className="disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2 px-5 py-2.5 rounded-xl gradient-primary glow-primary text-white font-bold text-sm hover:scale-105 transition-all active:scale-95 shadow-lg"
+                    >
+                        <span aria-hidden="true" className="material-symbols-outlined text-lg">download</span> {t('insights.weekly.export')}
+                    </button>
+                </SaveInBrowser>
             </div>
 
             {(report.payFailed || report.trendsFailed) && <LoadFailedNotice onRetry={report.retry} />}

@@ -223,7 +223,7 @@ describe('dataExportService.exportUserData', () => {
 // downloadAsJSON
 // ──────────────────────────────────────────────────────
 describe('dataExportService.downloadAsJSON', () => {
-    let mockAnchor: { href: string; download: string; click: ReturnType<typeof vi.fn> };
+    let mockAnchor: HTMLAnchorElement;
 
     beforeEach(() => {
         vi.restoreAllMocks();
@@ -231,10 +231,9 @@ describe('dataExportService.downloadAsJSON', () => {
         setupTableMocks();
 
         // Mock DOM APIs used by the download function
-        mockAnchor = { href: '', download: '', click: vi.fn() };
-        vi.spyOn(document, 'createElement').mockReturnValue(mockAnchor as unknown as HTMLElement);
-        vi.spyOn(document.body, 'appendChild').mockImplementation(() => mockAnchor as unknown as Node);
-        vi.spyOn(document.body, 'removeChild').mockImplementation(() => mockAnchor as unknown as Node);
+        mockAnchor = document.createElement('a');
+        mockAnchor.click = vi.fn();
+        vi.spyOn(document, 'createElement').mockReturnValue(mockAnchor);
 
         // Mock URL APIs — use vi.stubGlobal + cleanup in afterEach via restoreAllMocks
         vi.stubGlobal('URL', {
@@ -280,7 +279,7 @@ describe('dataExportService.downloadAsJSON', () => {
 
     it('removes anchor from DOM after click', async () => {
         await dataExportService.downloadAsJSON('u1');
-        expect(document.body.removeChild).toHaveBeenCalledOnce();
+        expect(mockAnchor.isConnected).toBe(false);
     });
 
     it('propagates error if exportUserData fails', async () => {

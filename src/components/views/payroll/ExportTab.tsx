@@ -14,6 +14,7 @@ import { namePreview } from './payrollTabsLogic';
 import { useTranslation } from '@/i18n';
 import { formatNZD, formatNZDate } from '@/utils/nzFormat';
 import { CouldNotLoad } from '@/components/common/LoadState';
+import SaveInBrowser from '@/components/common/SaveInBrowser';
 
 /* ── Export Tab ── */
 // label/desc son claves de traducción (los nombres de producto no se traducen)
@@ -135,25 +136,27 @@ export const ExportTab: React.FC<{
                 </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {EXPORT_FORMATS.map(exp => (
-                    <button
-                        key={exp.format}
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => handleExport(exp.format)}
-                        className="group bg-white/80 backdrop-blur-xl rounded-2xl p-5 shadow-[0_4px_20px_rgb(0,0,0,0.03)] border border-white/60 flex items-center gap-4 hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] hover:bg-white transition-all duration-300 text-left disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                        <div className="size-12 rounded-xl bg-orange-50 flex items-center justify-center group-hover:bg-orange-100 transition-colors">
-                            <span aria-hidden="true" className="material-symbols-outlined text-[24px] text-orange-500">{exp.icon}</span>
-                        </div>
-                        <div>
-                            <h4 className="font-extrabold text-slate-800 text-sm tracking-tight">{t(exp.label)}</h4>
-                            <p className="text-[11px] uppercase tracking-widest font-bold text-slate-400 mt-0.5">{t(exp.desc)}</p>
-                        </div>
-                    </button>
-                ))}
-            </div>
+            <SaveInBrowser>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {EXPORT_FORMATS.map(exp => (
+                        <button
+                            key={exp.format}
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => handleExport(exp.format)}
+                            className="group bg-white/80 backdrop-blur-xl rounded-2xl p-5 shadow-[0_4px_20px_rgb(0,0,0,0.03)] border border-white/60 flex items-center gap-4 hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] hover:bg-white transition-all duration-300 text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <div className="size-12 rounded-xl bg-orange-50 flex items-center justify-center group-hover:bg-orange-100 transition-colors">
+                                <span aria-hidden="true" className="material-symbols-outlined text-[24px] text-orange-500">{exp.icon}</span>
+                            </div>
+                            <div>
+                                <h4 className="font-extrabold text-slate-800 text-sm tracking-tight">{t(exp.label)}</h4>
+                                <p className="text-[11px] uppercase tracking-widest font-bold text-slate-400 mt-0.5">{t(exp.desc)}</p>
+                            </div>
+                        </button>
+                    ))}
+                </div>
+            </SaveInBrowser>
 
             {lastExport && (
                 <p role="status" className="text-sm font-bold text-emerald-700">{t('pay.exp.downloaded', { file: lastExport })}</p>

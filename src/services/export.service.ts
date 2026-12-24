@@ -7,6 +7,7 @@ import { generatePDFContent } from './export-pdf-template.service';
 import { analytics } from '@/config/analytics';
 import { escapeCsvCell as escCsv } from '@/utils/escape';
 import { round2 } from '@/services/harvestMetrics/pay';
+import { saveFile } from '@/utils/saveFile';
 
 
 // Types
@@ -277,15 +278,7 @@ export const exportService = {
    * Download file to user's device
    */
   downloadFile(content: string, filename: string, mimeType: string): void {
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    saveFile(content, filename, mimeType);
   },
 
   /**

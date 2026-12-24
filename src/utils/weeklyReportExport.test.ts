@@ -61,12 +61,13 @@ function makeContext(overrides: Record<string, unknown> = {}) {
 
 // ── Mock DOM ────────────────────────────────────────
 let clickSpy: ReturnType<typeof vi.fn>;
-let mockAnchor: { href: string; download: string; click: ReturnType<typeof vi.fn> };
+let mockAnchor: HTMLAnchorElement;
 
 beforeEach(() => {
     clickSpy = vi.fn();
-    mockAnchor = { href: '', download: '', click: clickSpy };
-    vi.spyOn(document, 'createElement').mockReturnValue(mockAnchor as unknown as HTMLElement);
+    mockAnchor = document.createElement('a');
+    mockAnchor.click = clickSpy as () => void;
+    vi.spyOn(document, 'createElement').mockReturnValue(mockAnchor);
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test-url');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => { });
 });

@@ -13,6 +13,7 @@ import { useToast } from '@/hooks/useToast';
 import ModalOverlay from '@/components/ui/ModalOverlay';
 import { failedImport, isCsvFileName, stepSubtitle, type ImportResult, type ImportStep } from './import-csv/importCsvLogic';
 import { DoneStep, ImportingStep, PreviewStep, UploadStep } from './import-csv/ImportSteps';
+import { saveFile } from '@/utils/saveFile';
 
 interface ImportCSVModalProps {
     isOpen: boolean;
@@ -111,14 +112,7 @@ export default function ImportCSVModal({
     // ========================================
 
     const downloadTemplate = useCallback(() => {
-        const csv = generateCSVTemplate();
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'picker_import_template.csv';
-        a.click();
-        URL.revokeObjectURL(url);
+        saveFile(generateCSVTemplate(), 'picker_import_template.csv', 'text/csv');
     }, []);
 
     if (!isOpen) return null;
