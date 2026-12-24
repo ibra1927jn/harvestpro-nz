@@ -79,11 +79,12 @@ export function useManagerActions() {
         try {
           await userService.unassignUserFromOrchard(userId);
           logger.debug('[Teams] User unlinked successfully');
-          await fetchGlobalData();
         } catch (e) {
           logger.error('[Teams] Failed to unlink user:', e);
           await fetchGlobalData(); // Revert on failure
+          throw e; // La ventana de personal avisa del fallo (antes decía «desvinculado»)
         }
+        await fetchGlobalData();
       } else {
         logger.info('[Teams] Offline — queuing unlink for', userId);
         await db.sync_queue.put({
