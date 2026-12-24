@@ -10,7 +10,10 @@ import { useHarvestStore } from '@/stores/useHarvestStore';
 import { useAuth } from '@/context/AuthContext';
 import { PAY_RULES } from '@/services/harvestMetrics';
 import { HR_DOCUMENT_MAX_BYTES } from '@/repositories/hr-documents.repository';
-import { CONTRACT_TYPES, EMPLOYEE_STATUSES, domainOptions } from '@/services/hhrr/hrLogic';
+import { CONTRACT_TYPES, EMPLOYEE_STATUSES, domainOptions, matchesPerson, personWithRef } from '@/services/hhrr/hrLogic';
+import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
+import { openWhenReady } from '@/utils/openWhenReady';
+import PersonRef from './PersonRef';
 import FilterBar from '@/components/ui/FilterBar';
 import InlineEdit from '@/components/ui/InlineEdit';
 import { formatNZDate } from '@/utils/nzFormat';
@@ -43,6 +46,7 @@ function oneYearFromTodayNZ(): string {
 export function pdfFileProblem(t: TFunction, file: File): string | null {
     const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
     if (!isPdf) return t('hr.contracts.pdf_only');
+    if (file.size === 0) return t('hr.contracts.pdf_empty');
     if (file.size > HR_DOCUMENT_MAX_BYTES) return t('hr.contracts.pdf_too_big', { mb: HR_DOCUMENT_MAX_BYTES / 1024 / 1024 });
     return null;
 }
@@ -67,7 +71,7 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
 
     const filteredEmployees = useMemo(() => employees.filter(emp => {
         const matchesSearch = !searchQuery ||
-            emp.full_name.toLowerCase().includes(searchQuery.toLowerCase());
+            matchesPerson(emp, searchQuery);
         const matchesType = !activeFilters.contract_type || emp.contract_type === activeFilters.contract_type;
         const matchesStatus = !activeFilters.status || emp.status === activeFilters.status;
         return matchesSearch && matchesType && matchesStatus;
@@ -78,7 +82,25 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
         setTimeout(() => setToast(null), type === 'warning' ? 6000 : 3000);
     };
 
-    const reason = (e: unknown) => (e instanceof Error ? e.message : t('hr.contracts.not_saved'));
+    const reason = (e: unknown) => (e instanceof ChangedMeanwhileError ? t('common.changed_meanwhile')
+        : e instanceof Error ? e.message : t('hr.contracts.not_saved'));
+
+    // Lo cambió otra persona mientras: se dice y se vuelve a leer la lista
+    const showProblem = (emp: Employee, e: unknown) => {
+        const stale = e instanceof ChangedMeanwhileError;
+        showToast(`${personWithRef(emp)}: ${reason(e)}`, stale ? 'warning' : 'error');
+        if (stale) onRefresh?.();
+    };
+
+    // Versión que dejó aquí el último cambio de cada contrato: la lista tarda en volver a
+    // leerse, y dos cambios seguidos no son «lo cambió otra persona»
+    const versions = useRef(new Map<string, string>());
+    const change = async (emp: Employee, updates: Parameters<typeof changeContract>[1]) => {
+        const id = emp.contract_id!;
+        const [mine, read] = [versions.current.get(id), emp.contract_updated_at];
+        const next = await changeContract(id, updates, mine && (!read || mine > read) ? mine : read);
+        if (next) versions.current.set(id, next);
+    };
 
     // Cambios sobre el contrato de verdad (por su id), esperando a que se guarde.
     // Antes se usaba el id de la persona como id de contrato: no cambiaba nada
@@ -90,7 +112,7 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
             showToast(okMessage, okType);
             onRefresh?.();
         } catch (e) {
-            showToast(`${emp.full_name}: ${reason(e)}`, 'error');
+            showProblem(emp, e);
         } finally {
             setBusy(null);
         }
@@ -124,17 +146,17 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
         setBusy(emp.id);
         void (async () => {
             try {
-                await changeContract(contractId, { status: 'active', end_date: end });
+                await change(emp, { status: 'active', end_date: end });
             } catch (e) {
-                showToast(`${emp.full_name}: ${reason(e)}`, 'error');
+                showProblem(emp, e);
                 setBusy(null);
                 return;
             }
             const date = formatNZDate(end, 'medium');
             const problem = form.file ? await trySignedUpload(emp, contractId, form.file, end) : null;
-            if (form.file && !problem) showToast(t('hr.contracts.renewed', { name: emp.full_name, date }));
-            else if (form.file) showToast(t('hr.contracts.renewed_no_copy', { name: emp.full_name, date, reason: problem ?? '' }), 'warning');
-            else showToast(t('hr.contracts.renewed_no_copy', { name: emp.full_name, date, reason: t('hr.contracts.no_signed_copy') }), 'warning');
+            if (form.file && !problem) showToast(t('hr.contracts.renewed', { name: personWithRef(emp), date }));
+            else if (form.file) showToast(t('hr.contracts.renewed_no_copy', { name: personWithRef(emp), date, reason: problem ?? '' }), 'warning');
+            else showToast(t('hr.contracts.renewed_no_copy', { name: personWithRef(emp), date, reason: t('hr.contracts.no_signed_copy') }), 'warning');
             setBusy(null);
             onRefresh?.();
         })();
@@ -143,8 +165,8 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
     const handleTerminate = (emp: Employee) => {
         if (!emp.contract_id) return;
         setConfirmId(null);
-        void run(emp, () => changeContract(emp.contract_id!, { status: 'terminated' }),
-            t('hr.contracts.terminated', { name: emp.full_name }), 'error');
+        void run(emp, () => change(emp, { status: 'terminated' }),
+            t('hr.contracts.terminated', { name: personWithRef(emp) }), 'error');
     };
 
     const handleCreate = (emp: Employee, form: NewContractForm) => {
@@ -164,15 +186,15 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
                     created_by: appUser?.id ?? null,
                 });
             } catch (e) {
-                showToast(`${emp.full_name}: ${reason(e)}`, 'error');
+                showToast(`${personWithRef(emp)}: ${reason(e)}`, 'error');
                 setBusy(null);
                 return;
             }
             setCreatingFor(null);
             // El contrato ya existe; si el PDF no sube, se avisa y se puede subir después
             const problem = form.file ? await trySignedUpload(emp, created.id, form.file, form.end || null) : null;
-            if (form.file && !problem) showToast(t('hr.contracts.created', { name: emp.full_name }));
-            else showToast(t('hr.contracts.created_no_copy', { name: emp.full_name, reason: problem ?? t('hr.contracts.no_signed_copy') }), form.file ? 'warning' : 'success');
+            if (form.file && !problem) showToast(t('hr.contracts.created', { name: personWithRef(emp) }));
+            else showToast(t('hr.contracts.created_no_copy', { name: personWithRef(emp), reason: problem ?? t('hr.contracts.no_signed_copy') }), form.file ? 'warning' : 'success');
             setBusy(null);
             onRefresh?.();
         })();
@@ -182,20 +204,20 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
     const handleUploadSigned = (emp: Employee, file: File) => {
         if (!emp.contract_id) return;
         const problem = pdfFileProblem(t, file);
-        if (problem) { showToast(`${emp.full_name}: ${problem}`, 'error'); return; }
+        if (problem) { showToast(`${personWithRef(emp)}: ${problem}`, 'error'); return; }
         void run(emp, async () => {
             const err = await trySignedUpload(emp, emp.contract_id!, file, emp.contract_end ?? null);
             if (err) throw new Error(err);
-        }, t('hr.contracts.signed_uploaded', { name: emp.full_name }));
+        }, t('hr.contracts.signed_uploaded', { name: personWithRef(emp) }));
     };
 
     const handleViewPdf = async (emp: Employee) => {
         if (!emp.contract_document) return;
         try {
-            const url = await signedDocumentUrl(emp.contract_document.storage_path);
-            window.open(url, '_blank', 'noopener');
+            const path = emp.contract_document.storage_path;
+            if (!await openWhenReady(() => signedDocumentUrl(path))) showToast(t('hr.docs.tab_blocked'), 'warning');
         } catch {
-            showToast(`${emp.full_name}: ${t('hr.contracts.open_failed')}`, 'error');
+            showToast(`${personWithRef(emp)}: ${t('hr.contracts.open_failed')}`, 'error');
         }
     };
 
@@ -246,7 +268,7 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
                         <div className="absolute inset-0 bg-gradient-to-br from-slate-50/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
 
                         <div className="flex items-center justify-between mb-3 relative z-10">
-                            <h3 className="font-extrabold text-slate-800 text-sm tracking-tight">{emp.full_name}</h3>
+                            <h3 className="font-extrabold text-slate-800 text-sm tracking-tight">{emp.full_name}<PersonRef person={emp} /></h3>
                             <span className={`text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md shadow-sm border ${emp.contract_type === 'permanent' ? 'bg-emerald-50 border-emerald-100 text-emerald-700' :
                                 emp.contract_type === 'seasonal' ? 'bg-sky-50 border-sky-100 text-sky-700' :
                                     'bg-slate-50 border-slate-100 text-slate-500'
@@ -261,7 +283,7 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
                                         <span className="text-slate-300 mx-1">→</span>
                                         <InlineEdit
                                             value={emp.contract_end}
-                                            onSave={(val) => run(emp, () => changeContract(emp.contract_id!, { end_date: val }), t('hr.contracts.end_saved'))}
+                                            onSave={(val) => run(emp, () => change(emp, { end_date: val }), t('hr.contracts.end_saved'))}
                                             type="date"
                                         />
                                     </>
@@ -273,7 +295,7 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
                                 {emp.contract_id ? (
                                     <InlineEdit
                                         value={String(emp.hourly_rate)}
-                                        onSave={(val) => run(emp, () => changeContract(emp.contract_id!, { hourly_rate: parseFloat(val) || emp.hourly_rate }), t('hr.contracts.rate_saved'))}
+                                        onSave={(val) => run(emp, () => change(emp, { hourly_rate: parseFloat(val) || emp.hourly_rate }), t('hr.contracts.rate_saved'))}
                                         type="number"
                                         prefix="$"
                                         suffix={t('common.per_hour')}

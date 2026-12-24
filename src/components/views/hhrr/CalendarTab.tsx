@@ -29,7 +29,10 @@ import { logger } from '@/utils/logger';
 import { statusLabel } from '@/i18n/statusLabel';
 import type { TFunction } from '@/i18n';
 import { useTranslation } from '@/i18n';
+import { personWithRef } from '@/services/hhrr/hrLogic';
+import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
 import NewLeaveModal from './agenda/NewLeaveModal';
+import PersonRef from './PersonRef';
 import Toast from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import {
@@ -119,6 +122,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
 
     useEffect(() => { void load(); }, [load]);
 
+    const personById = useMemo(() => new Map(employees.map(e => [e.id, e])), [employees]);
     const events = useMemo(() => buildAgendaEvents(employees, leaves, range.from, range.to), [employees, leaves, range]);
 
     // Guardado / decisión: toast arriba (antes una línea dentro de la Agenda que no se veía)
@@ -133,7 +137,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
         try {
             await leaveService.create(input);
             setShowNew(false);
-            flash(t('hr.agenda.saved', { name: person.full_name }));
+            flash(t('hr.agenda.saved', { name: personWithRef(person) }));
             await load();
             onChanged?.();
         } catch (e) {
@@ -145,19 +149,27 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
         }
     };
 
-    const handleDecision = async (id: string, action: 'approved' | 'rejected' | 'cancelled', decisionNote?: string) => {
+    const handleDecision = async ({ id, status }: LeaveRequest, action: 'approved' | 'rejected' | 'cancelled', decisionNote?: string) => {
         setBusy(true);
         try {
             const by = appUser?.id ?? null;
             if (action === 'approved') await leaveService.approve(id, by, decisionNote);
             else if (action === 'rejected') await leaveService.reject(id, by, decisionNote);
-            else await leaveService.cancel(id, by, decisionNote);
+            else await leaveService.cancel(id, by, decisionNote, status);
             setDeciding(null);
             setNote('');
             flash(t(`hr.agenda.${action}`));
             await load();
             onChanged?.();
         } catch (e) {
+            if (e instanceof ChangedMeanwhileError) {
+                // Ya la decidió otra persona: su decisión y su nota, a la vista
+                setDeciding(null);
+                setNote('');
+                showToast(t('common.changed_meanwhile'), 'warning');
+                await load();
+                return;
+            }
             // Toast encima de todo (también del formulario abierto) y el aviso en la Agenda
             setError(e instanceof Error ? e.message : t('hr.agenda.not_saved'));
             showToast(t('hr.agenda.not_saved'), 'error');
@@ -295,6 +307,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         <span aria-hidden="true" className="material-symbols-outlined text-[16px]">{chip.icon}</span>
                                                         <span className={`font-bold ${leave && (leave.status === 'rejected' || leave.status === 'cancelled') ? 'line-through' : ''}`}>{chip.text}</span>
+                                                        <PersonRef person={personById.get(ev.personId) ?? {}} />
                                                         {leave && (
                                                             <>
                                                                 <span className="px-1.5 py-0.5 rounded-md bg-white/70 border border-black/10 text-[10px] font-bold uppercase tracking-wider">{statusLabel(t, leave.status)}</span>
@@ -313,7 +326,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
                                                                         <button type="button" disabled={busy} onClick={() => { setDeciding({ id: leave.id, action: 'rejected' }); setNote(''); }} className="px-2 py-1 rounded-lg bg-red-600 text-white font-bold hover:bg-red-700">{t('hr.agenda.reject')}</button>
                                                                     </>
                                                                 )}
-                                                                <button type="button" disabled={busy} onClick={() => handleDecision(leave.id, 'cancelled')} className="px-2 py-1 rounded-lg bg-white border border-black/20 font-bold hover:bg-slate-50">{t('hr.agenda.cancel_leave')}</button>
+                                                                <button type="button" disabled={busy} onClick={() => handleDecision(leave, 'cancelled')} className="px-2 py-1 rounded-lg bg-white border border-black/20 font-bold hover:bg-slate-50">{t('hr.agenda.cancel_leave')}</button>
                                                             </span>
                                                         )}
                                                     </div>
@@ -326,7 +339,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
                                                                 maxLength={500}
                                                                 onChange={e => setNote(e.target.value)}
                                                             />
-                                                            <button type="button" disabled={busy} onClick={() => handleDecision(leave.id, deciding.action, note)} className={`px-3 py-1 rounded-lg text-white font-bold ${deciding.action === 'approved' ? 'bg-emerald-600' : 'bg-red-600'}`}>
+                                                            <button type="button" disabled={busy} onClick={() => handleDecision(leave, deciding.action, note)} className={`px-3 py-1 rounded-lg text-white font-bold ${deciding.action === 'approved' ? 'bg-emerald-600' : 'bg-red-600'}`}>
                                                                 {t('hr.contracts.confirm')}
                                                             </button>
                                                             <button type="button" onClick={() => setDeciding(null)} className="px-3 py-1 rounded-lg bg-white border border-slate-200 font-bold text-slate-600">{t('common.cancel')}</button>

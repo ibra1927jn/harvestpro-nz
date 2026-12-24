@@ -6,6 +6,7 @@ import React from 'react';
 import { PayrollEntry, HRSummary } from '@/services/hhrr.service';
 import { formatNZD, formatNZDate } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
+import PersonRef from './PersonRef';
 
 interface PayrollTabProps {
     payroll: PayrollEntry[];
@@ -43,7 +44,7 @@ const PayrollTab: React.FC<PayrollTabProps> = ({ payroll, summary }) => {
             {payroll.map(entry => (
                 <div key={entry.id} className="bg-white rounded-xl p-4 shadow-sm border border-border-light">
                     <div className="flex items-center justify-between mb-1">
-                        <h4 className="font-bold text-text-primary text-sm">{entry.employee_name}</h4>
+                        <h4 className="font-bold text-text-primary text-sm">{entry.employee_name}<PersonRef person={{ code: entry.employee_ref }} /></h4>
                         <span className="font-black text-text-primary">{formatNZD(entry.total_pay, 0)}</span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-text-secondary">

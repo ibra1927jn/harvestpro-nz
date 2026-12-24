@@ -30,7 +30,7 @@ beforeEach(() => {
     );
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe('DocumentsTab', () => {
     it('muestra empty state cuando no hay docs', async () => {
@@ -190,6 +190,58 @@ describe('DocumentsTab', () => {
         await waitFor(() => expect(upload).toHaveBeenCalledWith(file, expect.objectContaining({
             pickerId: 'p1', userId: null, orchardId: 'orchard-1', documentType: 'work_visa', uploadedBy: 'hr-1',
         })));
+    });
+
+    it('an empty file is not uploaded, and it says why', async () => {
+        vi.spyOn(hrDocumentsRepository, 'listAll').mockResolvedValue([]);
+        const upload = vi.spyOn(hrDocumentsRepository, 'upload').mockResolvedValue({} as never);
+        render(<DocumentsTab />);
+        fireEvent.click(await screen.findByTestId('hr-docs-upload-btn'));
+        fireEvent.change(await screen.findByTestId('upload-person'), { target: { value: 'p1' } });
+        fireEvent.change(screen.getByTestId('upload-file'), { target: { files: [new File([], 'visa.pdf', { type: 'application/pdf' })] } });
+        fireEvent.change(screen.getByTestId('upload-title'), { target: { value: 'Visa Juan' } });
+        fireEvent.click(screen.getByTestId('upload-submit'));
+        expect(await screen.findByText(/file is empty/)).toBeInTheDocument();
+        expect(upload).not.toHaveBeenCalled();
+    });
+
+    describe('opening a document with slow signal', () => {
+        const openIt = async () => {
+            vi.spyOn(hrDocumentsRepository, 'listAll').mockResolvedValue([
+                { id: 'd1', picker_id: 'p1', user_id: null, document_type: 'work_visa', title: 'Visa', storage_path: 'x', file_size_bytes: 5, expires_at: null } as HRDocumentRow,
+            ]);
+            render(<DocumentsTab />);
+            fireEvent.click(await screen.findByTestId('hr-doc-download-d1'));
+        };
+
+        it('the tab opens on the touch and gets the address when the link arrives', async () => {
+            const tab = { opener: window, location: { href: '' }, close: vi.fn() };
+            const open = vi.spyOn(window, 'open').mockReturnValue(tab as never);
+            let answer: (url: string) => void = () => undefined;
+            vi.spyOn(hrDocumentsRepository, 'getSignedUrl').mockReturnValue(new Promise(r => { answer = r; }));
+            await openIt();
+            expect(open).toHaveBeenCalledTimes(1);
+            expect(tab.opener).toBeNull();
+            answer('https://signed.example/visa.pdf');
+            await waitFor(() => expect(tab.location.href).toBe('https://signed.example/visa.pdf'));
+            expect(screen.queryByRole('alert')).toBeNull();
+        });
+
+        it('blocked by the browser: it says so', async () => {
+            vi.spyOn(window, 'open').mockReturnValue(null);
+            vi.spyOn(hrDocumentsRepository, 'getSignedUrl').mockResolvedValue('https://signed.example/visa.pdf');
+            await openIt();
+            expect(await screen.findByRole('alert')).toHaveTextContent(/blocked/);
+        });
+    });
+
+    it('a document that expired yesterday is expired since the morning (it said «Expires in 0d» until 13:00)', async () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-31T09:00:00+13:00') });
+        vi.spyOn(hrDocumentsRepository, 'listAll').mockResolvedValue([
+            { id: 'd1', picker_id: 'p1', user_id: null, document_type: 'work_visa', title: 'Visa', storage_path: 'x', file_size_bytes: 5, expires_at: '2027-01-30' } as HRDocumentRow,
+        ]);
+        render(<DocumentsTab />);
+        expect(await screen.findByText('Expired 1d')).toBeInTheDocument();
     });
 
     describe('con cientos de documentos', () => {

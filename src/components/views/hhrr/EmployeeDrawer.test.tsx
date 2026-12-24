@@ -2,7 +2,7 @@
  * RRHH › Employees: la fila abre la ficha (contrato, documentos, ausencias, qué falta).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 
 const listByPersonDocs = vi.fn();
 const listByPersonLeave = vi.fn();
@@ -74,5 +74,56 @@ describe('EmployeesTab → person file', () => {
         render(<EmployeesTab employees={[emp]} alerts={[]} />);
         fireEvent.click(screen.getByTestId('employee-row-p1'));
         expect(await screen.findByTestId('employee-drawer')).toBeTruthy();
+    });
+});
+
+// calendar-2: el team leader remite a RRHH para cambiar a alguien de equipo, y RRHH no tenía dónde
+describe('EmployeesTab → person file: the team', () => {
+    const lead = (id: string, over: Partial<Employee> = {}): Employee =>
+        ({ ...emp, id, full_name: `Lead ${id}`, role: 'team_leader', status: 'active', orchard_id: 'o1', code: id.toUpperCase(), ...over });
+    const picker: Employee = { ...emp, orchard_id: 'o1', team_leader_id: 't1' };
+    const staff = [picker, lead('t1'), lead('t2'), lead('t3', { orchard_id: 'o2' }), lead('t4', { status: 'terminated' })];
+    const open = (person: Employee, all: Employee[], onUpdate = vi.fn().mockResolvedValue(null)) => {
+        render(<EmployeesTab employees={all} alerts={[]} onUpdateEmployee={onUpdate} />);
+        fireEvent.click(screen.getByTestId(`employee-row-${person.id}`));
+        return onUpdate;
+    };
+    const select = () => screen.getByLabelText<HTMLSelectElement>('Team (team leader)');
+
+    it('offers the active leaders of the orchard of the person and «no team», and saves the choice', async () => {
+        const onUpdate = open(picker, staff);
+        expect(select().value).toBe('t1');
+        expect([...select().options].map(o => o.text)).toEqual(['No team yet', 'Lead t1 (T1)', 'Lead t2 (T2)']);
+        fireEvent.change(select(), { target: { value: 't2' } });
+        expect(onUpdate).toHaveBeenCalledWith(picker, { team_leader_id: 't2' });
+        expect(await screen.findByText(/Team changed/)).toBeTruthy();
+        fireEvent.change(select(), { target: { value: '' } });
+        expect(onUpdate).toHaveBeenLastCalledWith(picker, { team_leader_id: null });
+        expect(await screen.findByText(/Team changed/)).toBeTruthy();
+    });
+
+    it('shows the current leader even if they left; without an orchard, the leaders of all of them', () => {
+        open({ ...picker, team_leader_id: 't4' }, [{ ...picker, team_leader_id: 't4' }, ...staff.slice(1)]);
+        expect(select().selectedOptions[0].text).toBe('Lead t4 (T4)');
+    });
+
+    it('says inside the file that it was not saved, and goes back to the team they are in', async () => {
+        open(picker, staff, vi.fn().mockResolvedValue('Not allowed to change this person'));
+        fireEvent.change(select(), { target: { value: 't2' } });
+        const drawer = screen.getByTestId('employee-drawer');
+        expect(await within(drawer).findByRole('alert')).toHaveTextContent('Not allowed');
+        expect(select().value).toBe('t1');
+    });
+
+    it('only pickers of the staff have a team', () => {
+        open(staff[1], staff);
+        expect(screen.queryByLabelText('Team (team leader)')).toBeNull();
+    });
+
+    it('the open file follows what is read again', () => {
+        const { rerender } = render(<EmployeesTab employees={staff} alerts={[]} onUpdateEmployee={vi.fn()} />);
+        fireEvent.click(screen.getByTestId('employee-row-p1'));
+        rerender(<EmployeesTab employees={[{ ...picker, team_leader_id: 't2' }, ...staff.slice(1)]} alerts={[]} onUpdateEmployee={vi.fn()} />);
+        expect(select().value).toBe('t2');
     });
 });
