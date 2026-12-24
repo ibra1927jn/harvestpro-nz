@@ -1,26 +1,33 @@
-/**
- * useAuditLogs Hook Tests — pure fetcher functions
- */
+/** useAuditLogs — páginas del registro de cambios */
+import { createElement, type ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { auditRepository } from '@/repositories/audit.repository';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { auditRepository, type AuditRow } from '@/repositories/audit.repository';
+import { AUDIT_PAGE_SIZE, useAuditLogs } from './useAuditLogs';
 
-// Test the pure fetcher functions extracted from the hook
-vi.mock('@/repositories/audit.repository', () => ({
-    auditRepository: {
-        query: vi.fn(),
-    },
-}));
+const row = (i: number) => ({ id: `r${i}`, created_at: `2026-12-18T04:00:00.${String(999_999 - i)}+00:00` }) as AuditRow;
+const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }, children);
 
-describe('useAuditLogs fetcher logic', () => {
-    beforeEach(() => { vi.clearAllMocks(); });
+describe('useAuditLogs', () => {
+    beforeEach(() => { vi.restoreAllMocks(); });
 
-    describe('fetchAuditLogs', () => {
-        it('delegates to auditRepository.query', async () => {
-            const logs = [{ id: '1', action: 'INSERT', table_name: 'pickers' }];
-            vi.mocked(auditRepository.query).mockResolvedValue(logs);
-            const result = await auditRepository.query({ limit: 50 });
-            expect(result).toEqual(logs);
-            expect(auditRepository.query).toHaveBeenCalledWith({ limit: 50 });
+    it('asks for the next page after the last row, and knows when there are no more', async () => {
+        const all = Array.from({ length: AUDIT_PAGE_SIZE + 30 }, (_, i) => row(i));
+        const queryPage = vi.spyOn(auditRepository, 'queryPage').mockImplementation(async (_f, { limit, after }) => {
+            const from = after ? all.findIndex(r => r.id === after.id) + 1 : 0;
+            return all.slice(from, from + limit);
         });
+        const filters = { tableName: 'pickers' };
+        const { result } = renderHook(() => useAuditLogs(filters), { wrapper });
+        await waitFor(() => expect(result.current.logs).toHaveLength(AUDIT_PAGE_SIZE));
+        expect(result.current.hasMore).toBe(true);
+
+        await act(async () => { await result.current.loadMore(); });
+        await waitFor(() => expect(result.current.logs).toEqual(all));
+        expect(result.current.hasMore).toBe(false);
+        const last = all[AUDIT_PAGE_SIZE - 1];
+        expect(queryPage).toHaveBeenLastCalledWith(filters, { limit: AUDIT_PAGE_SIZE, after: { id: last.id, created_at: last.created_at } });
     });
 });
