@@ -299,6 +299,40 @@ Deno.test({ name: 'manage-attendance and approve-timesheet', ...testOpts, fn: as
             assertEquals([new Date(data!.check_in).toISOString(), new Date(data!.check_out).toISOString(), data!.break_start], [nzTime(day, '07:00'), nzTime(day, '15:00'), null])
         })
 
+        await t.step('two people correct the same timesheet: the second is told, the first is not undone', async () => {
+            const day = addDays(today, -1)
+            const p = await makePicker(orchardT)
+            const { data: s } = must(await service.from('daily_attendance').insert({
+                picker_id: p.id, orchard_id: orchardT, date: day, check_in: nzTime(day, '07:00'), check_out: nzTime(day, '15:00'), status: 'present',
+            }).select('id, updated_at').single(), 'shift')
+            // La pantalla manda entrada y salida aunque solo se toque una
+            const send = (who: { token: string }, from: string, to: string, seen: string) => call('manage-attendance', { token: who.token, body: {
+                action: 'correct', attendance_id: s!.id, check_in: nzTime(day, from), check_out: nzTime(day, to), reason: 'fixing the times', current_updated_at: seen,
+            } })
+            const times = async () => {
+                const { data } = must(await service.from('daily_attendance').select('check_in, check_out, updated_at').eq('id', s!.id).single(), 'row')
+                return { seen: data!.updated_at as string, times: [data!.check_in, data!.check_out].map(x => new Date(x).toISOString()) }
+            }
+            const admin = { token: await seededToken('admin') }
+            const first = await send(managerT, '06:30', '15:00', s!.updated_at)
+            assertEquals(first.status, 200, show(first))
+            const stale = await send(admin, '07:00', '16:00', s!.updated_at)
+            assertEquals(stale.status, 409, show(stale))
+            assert(stale.text.includes('TIMESHEET_CHANGED'), show(stale))
+            assertEquals((await times()).times, [nzTime(day, '06:30'), nzTime(day, '15:00')])
+            // La misma corrección reenviada (respuesta perdida) no es un conflicto
+            const again = await send(managerT, '06:30', '15:00', s!.updated_at)
+            assertEquals(again.status, 200, show(again))
+            // A la vez y con la misma versión: solo entra una
+            for (let i = 0; i < 5; i++) {
+                const { seen } = await times()
+                const both = await Promise.all([send(managerT, `05:1${i}`, '15:00', seen), send(admin, '07:00', `16:1${i}`, seen)])
+                assertEquals(both.map(r => r.status).sort(), [200, 409], both.map(show).join(' '))
+                const won = both[0].status === 200 ? [nzTime(day, `05:1${i}`), nzTime(day, '15:00')] : [nzTime(day, '07:00'), nzTime(day, `16:1${i}`)]
+                assertEquals((await times()).times, won)
+            }
+        })
+
         await t.step('correct_batch: validation (empty batch, short reason) → 400 without touching anything', async () => {
             const empty = await call('manage-attendance', {
                 token: leaderT.token, body: { action: 'correct_batch', reason: 'Nothing here', items: [] },

@@ -303,6 +303,8 @@ export const AttendanceCorrectionSchema = z.object({
   break_start: z.string().datetime({ offset: true }).nullable().optional(),
   // Cuánto duró el descanso (CHECK de la tabla: 0–120)
   break_minutes: z.number().int().min(0).max(120).optional(),
+  // Versión de la hoja que se vio (updated_at): si cambió después, no se pisa
+  current_updated_at: z.string().datetime({ offset: true }).optional(),
   reason: correctionReason,
   // Se ignora: quien corrige es siempre quien llama (antes se guardaba este id)
   admin_id: z.string().optional(),

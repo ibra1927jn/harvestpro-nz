@@ -271,6 +271,23 @@ describe('TimesheetEditor', () => {
         expect(mockCorrectAttendance.mock.calls.at(-1)![1]).not.toHaveProperty('break_start');
     });
 
+    it('someone else corrected it meanwhile: says so and shows their version', async () => {
+        const seen = '2026-03-10T03:00:00.123+00:00';
+        mockGetAttendanceByDate.mockResolvedValue([{ ...mockRecords[0], updated_at: seen }]);
+        mockCorrectAttendance.mockRejectedValueOnce(new Error('TIMESHEET_CHANGED: someone changed this timesheet meanwhile. Refresh and try again.'));
+        render(<TimesheetEditor orchardId="o1" />);
+        await waitFor(() => screen.getByText('Alice Smith'));
+        fireEvent.click(screen.getByLabelText("Edit Alice Smith's timesheet"));
+        fireEvent.change(screen.getByPlaceholderText('Reason for correction *'), { target: { value: 'Left earlier' } });
+        fireEvent.change(screen.getByTitle('Check-out time'), { target: { value: '14:00' } });
+        mockGetAttendanceByDate.mockResolvedValue([{ ...mockRecords[0], check_in: '2026-03-10T06:30:00+13:00' }]);
+        fireEvent.click(screen.getByLabelText('Save correction'));
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Someone changed this timesheet meanwhile. Check it and correct it again.', 'warning'));
+        expect(mockCorrectAttendance.mock.calls.at(-1)![4]).toBe(seen);
+        await waitFor(() => screen.getByText('06:30'));
+        expect(screen.queryByLabelText('Save correction')).toBeNull();
+    });
+
     it('a time that has not arrived yet, or a break outside the shift, is explained and not sent', async () => {
         vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-10T16:00:00+13:00') });
         try {

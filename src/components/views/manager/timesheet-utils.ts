@@ -21,6 +21,7 @@ export interface AttendanceRow {
     break_end?: string | null;
     break_minutes?: number | null;
     deleted_at?: string | null;
+    updated_at?: string;
     status: string;
     date: string;
     correction_reason?: string;

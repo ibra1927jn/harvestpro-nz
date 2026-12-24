@@ -15,10 +15,10 @@ export interface ShiftTimes {
 }
 
 const DAY_MS = 86_400_000
+const ms = (iso: string | null | undefined) => (iso ? Date.parse(iso) : null)
 const refuse = (message: string) => new AuthError(message, 422)
 
 export function assertCorrectionTimes(shift: ShiftTimes & { date: string }, change: ShiftTimes, now: number = Date.now()): void {
-    const ms = (iso: string | null | undefined) => (iso ? Date.parse(iso) : null)
     const changed = (key: keyof ShiftTimes) => {
         const value = ms(change[key])
         return value !== null && value !== ms(shift[key]) ? value : null
@@ -42,4 +42,24 @@ export function assertCorrectionTimes(shift: ShiftTimes & { date: string }, chan
     if (newBreak !== null && ((checkIn !== null && newBreak < checkIn) || (checkOut !== null && newBreak >= checkOut))) {
         throw refuse('BREAK_OUTSIDE_SHIFT: the break must be inside the shift.')
     }
+}
+
+export const timesheetChanged = () =>
+    new AuthError('TIMESHEET_CHANGED: someone changed this timesheet meanwhile. Refresh and try again.', 409)
+
+/**
+ * La pantalla manda entrada y salida aunque solo se toque una: sobre una hoja que
+ * otra persona corrigió después de abrirla, la dejaba como estaba. La misma
+ * corrección reenviada (se perdió la respuesta) no cambia nada: no es un conflicto.
+ */
+export function assertSeenVersion(
+    shift: ShiftTimes & { updated_at: string; break_minutes?: number | null },
+    change: ShiftTimes & { break_minutes?: number },
+    seenAt: string | undefined,
+): void {
+    if (!seenAt || Date.parse(seenAt) === Date.parse(shift.updated_at)) return
+    const times: (keyof ShiftTimes)[] = ['check_in', 'check_out', 'break_start']
+    const changes = times.some(key => change[key] !== undefined && ms(change[key]) !== ms(shift[key]))
+        || (change.break_minutes !== undefined && change.break_minutes !== shift.break_minutes)
+    if (changes) throw timesheetChanged()
 }

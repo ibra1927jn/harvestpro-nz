@@ -195,7 +195,9 @@ export const attendanceService = {
     attendanceId: string,
     updates: Omit<AttendanceCorrectionItem, 'attendance_id'>,
     reason: string,
-    adminId: string
+    adminId: string,
+    /** updated_at de la hoja que se vio: si otra persona la cambió después, no se pisa */
+    seenAt?: string
   ): Promise<void> {
     try {
       const { error } = await edgeFunctionsRepository.invoke('manage-attendance', {
@@ -207,6 +209,7 @@ export const attendanceService = {
         ...(updates.break_minutes !== undefined ? { break_minutes: updates.break_minutes } : {}),
         reason,
         admin_id: adminId,
+        ...(seenAt ? { current_updated_at: seenAt } : {}),
       });
 
       if (error) throw new Error(error.message);

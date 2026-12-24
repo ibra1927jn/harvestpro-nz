@@ -238,7 +238,8 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
         record.id,
         updates,
         editValues.reason.trim(),
-        appUser.id
+        appUser.id,
+        record.updated_at
       );
 
       setEditingId(null);
@@ -246,6 +247,12 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
       setTimeout(() => setSuccessMsg(''), 3000);
       await loadRecords();
     } catch (err) {
+      if (err instanceof Error && err.message.includes('TIMESHEET_CHANGED')) {
+        showToast(t('tse.changed_meanwhile'), 'warning');
+        cancelEdit();
+        await loadRecords();
+        return;
+      }
       showToast(saveError(err), 'error');
     } finally {
       setSaving(false);
