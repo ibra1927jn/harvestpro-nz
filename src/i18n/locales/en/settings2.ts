@@ -12,6 +12,8 @@ const settings2: TranslationDict = {
     'settings.notif.attendance': 'Attendance Alerts',
     'settings.notif.test_sent': 'Test Sent',
     'settings.notif.send_test': 'Send Test Notification',
+    'settings.notif.test_body': 'Alerts work on this device.',
+    'settings.notif.transport_n': 'Requests waiting: {n}',
     'settings.save_changes': 'Save Changes',
     'settings.saved_ok': 'Settings saved successfully',
     'settings.save_failed': 'Failed to save. Please try again.',
@@ -57,6 +59,7 @@ const settings2: TranslationDict = {
     'settings.push.unsupported': 'This browser cannot receive alerts with the app closed: only while it is open.',
     'settings.push.not_configured': 'Alerts with the app closed are not set up on this server yet: only while the app is open.',
     'settings.push.denied': 'Notifications are blocked for this site. Allow them in the browser settings.',
+    'settings.push.none': 'This app cannot show alerts on this phone. Open the app to see what is new.',
     'settings.push.open_only': 'Only while the app is open: this device could not be registered for alerts. Try again with signal.',
 };
 

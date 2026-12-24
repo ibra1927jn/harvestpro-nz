@@ -22,6 +22,12 @@ export const ON_LEAVE_KEY = 'harvestpro_on_leave';
 /** Suscripción push de este dispositivo (la guarda push.service.ts) */
 export const PUSH_ENDPOINT_KEY = 'harvestpro_push_endpoint';
 
+/** Qué avisos quiere recibir aquí, y cuáles ha visto hoy (notification.service.ts) */
+export const ALERT_PREFS_KEY = 'harvestpro_notification_prefs';
+export const ALERTS_SHOWN_KEY = 'harvestpro_alerts_shown';
+/** Quién los eligió: aparte de OWNER_KEY, que se borra al caducar la sesión */
+const ALERTS_OWNER_KEY = 'harvestpro_alerts_owner';
+
 /** Import diferido: el store importa la cola, y la cola la sesión */
 const getStore = async () => (await import('@/stores/useHarvestStore')).useHarvestStore;
 
@@ -83,6 +89,14 @@ export async function claimDevice(userId: string): Promise<void> {
     logger.info('[DeviceOwner] A different person signed in — clearing the copies of the previous one');
     await clearPersonalCopies([userId]);
   }
+  // Los avisos no pasan a la siguiente persona; si vuelve la misma, siguen como los dejó
+  await attempt('the alert settings', () => {
+    if ([localStorage.getItem(ALERTS_OWNER_KEY), ...owners].some(owner => owner && owner !== userId)) {
+      localStorage.removeItem(ALERT_PREFS_KEY);
+      localStorage.removeItem(ALERTS_SHOWN_KEY);
+    }
+    localStorage.setItem(ALERTS_OWNER_KEY, userId);
+  });
   await attempt('other profiles', () => db.auth_cache.where('id').notEqual(userId).delete());
   await attempt('the owner', () => localStorage.setItem(OWNER_KEY, userId));
 }
