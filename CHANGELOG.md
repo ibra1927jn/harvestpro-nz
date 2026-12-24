@@ -2,6 +2,17 @@
 
 All notable changes to HarvestPro NZ will be documented in this file.
 
+## [Unreleased] - 2026-12-24
+
+### Security
+
+- Invitations are taken with a single-use link, not with the email (`20261224045000_invitation_links`): `/login?invite=<token>` carries a 32-byte random token, the database keeps only its SHA-256 and returns the token once, when creating or resending (`create_invitation`, `resend_invitation`; a new link cancels the previous one). `check_registration` is gone: without a valid token nobody learns whether an email is invited. Pending invitations made before this have no link and show "send a new link". Apply the migration before publishing the new app version. Tests in `99_invitation_links.sql`.
+
+### Fixed
+
+- Registering with one lost request no longer leaves an account that can never get in: the account and its profile are created in the same database transaction, and `complete_registration` finishes a half-made one at the next sign-in. The login page always says why an account could not get in (en, es, fr). Tests in `registration-invitation.integration.test.tsx`.
+- `seed_production_admin.sql` works again (it wrote a generated column) and returns the registration link.
+
 ## [Unreleased] - 2026-10-27 (Fase 2: security and money)
 
 ### Security
