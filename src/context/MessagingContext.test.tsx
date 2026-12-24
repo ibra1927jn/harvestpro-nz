@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
     messageQueueAdd: vi.fn(),
     outboxForConversation: vi.fn(),
     outboxRetry: vi.fn(),
+    flush: vi.fn().mockResolvedValue(0),
 }));
 
 vi.mock('@/services/config.service', () => ({
@@ -51,7 +52,7 @@ vi.mock('@/services/supabase', () => ({
 vi.mock('@/services/message-outbox.service', () => ({
     messageOutbox: {
         queue: mocks.messageQueueAdd,
-        flush: vi.fn().mockResolvedValue(0),
+        flush: mocks.flush,
         forConversation: (...a: unknown[]) => mocks.outboxForConversation(...a),
         retry: (...a: unknown[]) => mocks.outboxRetry(...a),
         subscribe: () => () => undefined,
@@ -275,6 +276,7 @@ describe('MessagingContext', () => {
             });
             expect(mocks.sendMessage).toHaveBeenLastCalledWith('conv-1', 'user-1', 'Yes', expect.objectContaining({ replyToId: 'orig' }));
 
+            mocks.flush.mockClear();
             mocks.sendMessage.mockRejectedValueOnce(new Error('Network error'));
             let queued: { reply_to_id?: string | null; delivery?: string } | null = null;
             await act(async () => {
@@ -282,6 +284,8 @@ describe('MessagingContext', () => {
             });
             expect(mocks.messageQueueAdd).toHaveBeenLastCalledWith(expect.objectContaining({ content: 'Later', reply_to_id: 'orig' }));
             expect(queued).toMatchObject({ reply_to_id: 'orig', delivery: 'pending' });
+            // Con señal no espera a que se vaya y vuelva: la bandeja lo reintenta ya
+            expect(mocks.flush).toHaveBeenCalled();
         });
 
         it('adds optimistic message to state immediately', async () => {

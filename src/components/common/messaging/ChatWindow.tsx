@@ -46,6 +46,8 @@ interface Props {
     onOpenInfo?: () => void;
     /** Reintentar un mensaje propio que no se envió */
     onRetry?: (messageId: string) => void;
+    /** Borrarlo: solo está en este móvil */
+    onDiscard?: (messageId: string) => void;
     /** Reacciones por mensaje (useConversationLive) */
     reactions?: Record<string, ReactionSummary[]>;
     /** Poner / quitar mi reacción; false = no se pudo */
@@ -63,7 +65,7 @@ interface Props {
 }
 
 const ChatWindow: React.FC<Props> = ({
-    selectedChat, messages, appUserId, userNameMap, isSending, onSend, onSendAttachment, onOpenInfo, onRetry,
+    selectedChat, messages, appUserId, userNameMap, isSending, onSend, onSendAttachment, onOpenInfo, onRetry, onDiscard,
     reactions = {}, onToggleReaction, typingUserIds = [], onTyping, onSent, onBack, history, onReload,
 }) => {
     const { t } = useTranslation();
@@ -244,13 +246,10 @@ const ChatWindow: React.FC<Props> = ({
                         <div className={`size-10 rounded-full bg-gradient-to-br ${getAvatarColor(selectedChat.name)} flex items-center justify-center font-bold text-white text-sm shadow-sm`}>
                             {selectedChat.isGroup ? <span aria-hidden="true" className="material-symbols-outlined text-base">groups</span> : selectedChat.name.split(' ').map(w => w[0]).join('').substring(0, 1).toUpperCase()}
                         </div>
-                        {!selectedChat.isGroup && <div className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-emerald-400 border-2 border-white online-dot"></div>}
                     </div>
                     <div>
                         <h3 className="text-sm font-bold text-slate-800">{selectedChat.name}</h3>
-                        <p className="text-[10px] text-slate-400 font-medium flex items-center gap-1">
-                            {selectedChat.isGroup ? t('teams.members_count_other', { n: selectedChat.members.length }) : <><span className="inline-block size-1.5 rounded-full bg-emerald-400 mr-1"></span>{t('common.online')}</>}
-                        </p>
+                        {selectedChat.isGroup && <p className="text-[10px] text-slate-400 font-medium">{t('teams.members_count_other', { n: selectedChat.members.length })}</p>}
                     </div>
                 </div>
                 <button type="button" onClick={onOpenInfo} aria-label={t('chat.info')} className="size-9 rounded-xl hover:bg-slate-50 text-slate-400 flex items-center justify-center transition" title={t('chat.info')}>
@@ -353,6 +352,12 @@ const ChatWindow: React.FC<Props> = ({
                                                         {t('chat.not_sent')}
                                                         {onRetry && (
                                                             <button type="button" onClick={() => onRetry(m.id)} className="underline">{t('common.retry')}</button>
+                                                        )}
+                                                        {onDiscard && (
+                                                            <button type="button" className="underline ml-3"
+                                                                onClick={() => window.confirm(t('hr.docs.confirm_delete', { title: quoteText(m) })) && onDiscard(m.id)}>
+                                                                {t('hr.docs.delete')}
+                                                            </button>
                                                         )}
                                                     </span>
                                                 )}

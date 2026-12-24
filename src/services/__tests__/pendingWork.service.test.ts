@@ -50,6 +50,11 @@ describe('countUnsentWork', () => {
     expect(await countUnsentWork()).toBe(0);
   });
 
+  it('a message that could not be sent is only on this phone', async () => {
+    await db.message_queue.put(message('m1', -1));
+    expect(await countUnsentWork()).toBe(1);
+  });
+
   it('buckets refused for being of the previous orchard count, and can be listed', async () => {
     await db.bucket_queue.bulkPut([
       { ...bucket('b1', -1), failure_reason: 'OTHER_ORCHARD' },

@@ -167,6 +167,7 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
         priority,
         ...(replyToId ? { reply_to_id: replyToId } : {}),
       });
+      if (navigator.onLine) void messageOutbox.flush().catch(() => undefined);
 
       return { ...optimisticMsg, delivery: 'pending' };
     }
@@ -452,6 +453,8 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
     await messageOutbox.retry(messageId);
   }, []);
 
+  const discardMessage = useCallback((messageId: string) => messageOutbox.discard(messageId), []);
+
   const refreshMessages = useCallback(async () => {
     // Sin huerto (RRHH, nómina, admin de empresa) también hay chat; los avisos sí son por huerto
     if (!userIdRef.current) return;
@@ -522,6 +525,7 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
     loadChatGroups,
     loadConversation,
     retryMessage,
+    discardMessage,
     refreshMessages,
     setOrchardId,
     setUserId,

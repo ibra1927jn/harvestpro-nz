@@ -30,6 +30,7 @@ const UnifiedMessagingView = () => {
     chatGroups,
     loadConversation,
     retryMessage,
+    discardMessage,
     sendMessage,
     sendAttachment,
     updateConversation,
@@ -303,6 +304,7 @@ const UnifiedMessagingView = () => {
             onSendAttachment={handleSendAttachment}
             onOpenInfo={() => setShowInfo(true)}
             onRetry={handleRetry}
+            onDiscard={id => void discardMessage(id).catch(e => logger.warn('[Messaging] Not deleted:', e))}
             reactions={live.reactions}
             onToggleReaction={live.toggleReaction}
             typingUserIds={live.typingUserIds}

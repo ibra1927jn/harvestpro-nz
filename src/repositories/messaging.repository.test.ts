@@ -6,7 +6,7 @@ import { supabase } from '@/services/supabase';
 import { messagingRepository } from './messaging.repository';
 import { RELOAD_SPREAD_MS } from '@/utils/liveAgain';
 
-function mockChain(result: { data?: unknown; error?: unknown }) {
+function mockChain(result: { data?: unknown; error?: unknown; status?: number }) {
     const chain: Record<string, unknown> = {
         select: vi.fn(() => chain), eq: vi.fn(() => chain), in: vi.fn(() => chain),
         insert: vi.fn(() => chain), update: vi.fn(() => chain),
@@ -38,6 +38,11 @@ describe('messagingRepository', () => {
         it('throws on error', async () => {
             fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'fail' } }) as never);
             await expect(messagingRepository.sendMessage('c1', 'u1', 'Hi')).rejects.toBeTruthy();
+        });
+
+        it('the error says the HTTP status: the outbox needs it to know whether to try again', async () => {
+            fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'busy' }, status: 503 }) as never);
+            await expect(messagingRepository.sendMessage('c1', 'u1', 'Hi')).rejects.toMatchObject({ message: 'busy', status: 503 });
         });
     });
 

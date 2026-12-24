@@ -62,7 +62,7 @@ export const messagingRepository = {
         opts?: { id?: string; createdAt?: string; attachment?: ChatAttachment; replyToId?: string | null }
     ) {
         // id y hora del móvil: un reenvío no duplica y conserva cuándo se escribió
-        const { data, error } = await supabase
+        const { data, error, status } = await supabase
             .from('chat_messages')
             .insert([{
                 conversation_id: conversationId,
@@ -81,7 +81,8 @@ export const messagingRepository = {
             }])
             .select()
             .single();
-        if (error) throw error;
+        // El estado HTTP dice a la bandeja de salida si vale la pena repetirlo
+        if (error) throw Object.assign(error, { status });
         return data;
     },
 

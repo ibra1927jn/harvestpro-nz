@@ -28,6 +28,8 @@ export interface QueuedMessage {
   synced: number; // 0 = pending, 1 = synced, -1 = error
   priority?: string;
   failure_reason?: string;
+  /** Veces que el servidor ha fallado al recibirlo (sin señal no cuenta) */
+  attempts?: number;
   /** Foto, PDF o nota de voz: los bytes esperan cifrados en pending_files (file_id) */
   upload?: QueuedAttachment;
   /** Respuesta a este mensaje (va antes en la bandeja: sale primero) */

@@ -153,6 +153,34 @@ describe('ChatWindow', () => {
     expect(onRetry).toHaveBeenCalledWith('bad');
   });
 
+  it('a message that could not be sent can be deleted, after asking', () => {
+    const onDiscard = vi.fn();
+    const ask = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+    render(
+      <ChatWindow
+        selectedChat={selectedChat}
+        messages={[{ id: 'bad', sender_id: 'u1', content: 'TEST refused', created_at: new Date().toISOString(), priority: 'normal', read_by: [], delivery: 'failed' }]}
+        appUserId="u1" userNameMap={userNameMap} isSending={false} onSend={onSend} onDiscard={onDiscard} onBack={onBack} isManager={true}
+      />
+    );
+    const button = screen.getByRole('button', { name: 'Delete' });
+    fireEvent.click(button);
+    expect(ask.mock.calls[0][0]).toContain('TEST refused');
+    expect(onDiscard).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(onDiscard).toHaveBeenCalledWith('bad');
+    ask.mockRestore();
+  });
+
+  it('does not say that a person is online: the app does not know it', () => {
+    const { container } = render(
+      <ChatWindow selectedChat={{ id: 'c2', name: 'TEST Ana', members: ['u1', 'u2'], isGroup: false }} messages={[]}
+        appUserId="u1" isManager={false} userNameMap={userNameMap} isSending={false} onSend={onSend} onBack={onBack} />
+    );
+    expect(screen.queryByText('Online')).toBeNull();
+    expect(container.querySelector('.online-dot')).toBeNull();
+  });
+
   describe('messages that are not there yet or could not be read', () => {
     const open = (extra: Partial<React.ComponentProps<typeof ChatWindow>>) => render(
       <ChatWindow selectedChat={selectedChat} messages={[]} appUserId="u1" isManager={false} userNameMap={userNameMap}

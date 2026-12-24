@@ -11,17 +11,27 @@ import { messagingRepository } from '@/repositories/messaging.repository';
 import { chatAttachmentsService } from './chat-attachments.service';
 import { pendingFiles } from './pending-uploads.service';
 import { isHeldForOwner, isWaitingFor2FA, sessionUserId } from './sync-queue/queueOwner';
+import { maxRetriesFor } from './sync-queue/categorizeError';
+import { createRetryScheduler } from './sync-queue/retryScheduler';
 import { logger } from '@/utils/logger';
-
-const isNetworkError = (e: unknown) => {
-    const msg = (e as { message?: string })?.message ?? String(e);
-    return /fetch|network|offline|timeout|load failed/i.test(msg);
-};
 
 /** El archivo del adjunto ya no está en el móvil (se borraron los datos de la app) */
 const ATTACHMENT_LOST = 'Attachment file is no longer on this device';
 
+/**
+ * Por qué no salió: sin señal, el servidor falló al recibirlo (saturado, reiniciándose:
+ * pasa solo) o lo rechazó. Solo lo rechazado queda como «No enviado».
+ */
+function whyNotSent(e: unknown): 'no_signal' | 'server_busy' | 'rejected' {
+    const { message = String(e), status, code } = (e ?? {}) as { message?: string; status?: number; code?: string };
+    if (code === '23505' || message === ATTACHMENT_LOST) return 'rejected';
+    if (status) return status >= 500 || [401, 408, 429].includes(status) ? 'server_busy' : 'rejected';
+    if (/fetch|network|offline|timeout|load failed/i.test(message)) return 'no_signal';
+    return code ? 'rejected' : 'server_busy';
+}
+
 let flushing = false;
+const scheduleRetry = createRetryScheduler();
 
 /**
  * Rechazado al reenviar: si un intento anterior llegó al servidor y se perdió la
@@ -88,7 +98,7 @@ export const messageOutbox = {
      * ya había llegado, el servidor lo reconoce (23505) y no se duplica.
      */
     async retry(id: string): Promise<void> {
-        await db.message_queue.update(id, { synced: 0, failure_reason: undefined });
+        await db.message_queue.update(id, { synced: 0, failure_reason: undefined, attempts: 0 });
         notify();
         await this.flush();
     },
@@ -99,15 +109,26 @@ export const messageOutbox = {
         if (m.upload) await pendingFiles.delete(m.upload.file_id);
     },
 
+    /** Quien lo escribió lo da por perdido (el archivo de un mensaje lleva su mismo id) */
+    async discard(id: string): Promise<void> {
+        await db.message_queue.delete(id);
+        await pendingFiles.delete(id);
+        notify();
+    },
+
     async pendingCount(): Promise<number> {
         return db.message_queue.where('synced').equals(0).count();
     },
 
-    /** Envía lo pendiente, del más antiguo al más nuevo. Devuelve cuántos salieron. */
+    /**
+     * Envía lo pendiente, del más antiguo al más nuevo. Devuelve cuántos salieron. Si
+     * queda algo con señal se repite sola: volver a tener señal era el único aviso.
+     */
     async flush(): Promise<number> {
         if (flushing || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 0;
         flushing = true;
         let sent = 0;
+        let remaining = 0;
         try {
             const pending = await db.message_queue.where('synced').equals(0).toArray();
             if (pending.length === 0) return 0;
@@ -143,25 +164,33 @@ export const messageOutbox = {
                     await this.remove(m);
                     sent++;
                 } catch (e) {
-                    const code = (e as { code?: string })?.code;
-                    if (code !== '23505' && isNetworkError(e)) {
-                        break; // sin red: se reintenta al volver la conexión
+                    const why = whyNotSent(e);
+                    if (why === 'no_signal') break;
+                    const failure_reason = ((e as { message?: string })?.message ?? String(e)).slice(0, 300);
+                    const attempts = (m.attempts ?? 0) + 1;
+                    if (why === 'server_busy' && attempts < maxRetriesFor('server')) {
+                        // Se queda en la cola y no retiene a los demás
+                        logger.warn('[Outbox] The server could not take a message, trying later:', e);
+                        await db.message_queue.update(m.id, { attempts });
+                        continue;
                     }
-                    if (code === '23505' || (await alreadyDelivered(m.id))) {
+                    if ((e as { code?: string })?.code === '23505' || (await alreadyDelivered(m.id))) {
                         // Ya había llegado en un intento anterior
                         await this.remove(m);
                         sent++;
                     } else {
                         logger.error('[Outbox] Message rejected:', e);
-                        await db.message_queue.update(m.id, {
-                            synced: -1,
-                            failure_reason: ((e as { message?: string })?.message ?? String(e)).slice(0, 300),
-                        });
+                        await db.message_queue.update(m.id, { synced: -1, failure_reason });
                     }
                 }
             }
+            remaining = await db.message_queue.where('synced').equals(0)
+                .filter(m => !isHeldForOwner({ owner_id: m.sender_id }, userId)).count();
         } finally {
             flushing = false;
+            scheduleRetry(remaining, () => {
+                this.flush().catch(e => logger.warn('[Outbox] Retry failed:', e));
+            });
             notify();
         }
         return sent;
