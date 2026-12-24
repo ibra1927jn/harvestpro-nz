@@ -10,7 +10,10 @@ BEGIN;
 DO $$ BEGIN
     PERFORM sec_test.make_user('A.inactive_runner', 'runner', 'A', false);
     PERFORM sec_test.make_user('A.inactive_team_leader', 'team_leader', 'A', false);
-    -- Sesiones abiertas (como tras iniciar sesión en la app)
+    -- Una sesión abierta cada uno (como tras iniciar sesión en la app). Las que
+    -- ya tuviera la cuenta de la semilla, fuera: si no, el recuento depende de
+    -- cuántas veces se haya entrado antes en esta BD.
+    DELETE FROM auth.sessions WHERE user_id IN (SELECT sec_test.id_of(k) FROM unnest(ARRAY['A.runner', 'A.runner2', 'A.inactive_runner']) AS k);
     INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
     SELECT gen_random_uuid(), sec_test.id_of(k), now(), now()
     FROM unnest(ARRAY['A.runner', 'A.runner2', 'A.inactive_runner']) AS k;
