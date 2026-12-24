@@ -4,6 +4,7 @@ import QrScanner from 'qr-scanner';
 import { useScanRateLimit } from '@/hooks/useScanRateLimit';
 import { useBackCloses } from '@/hooks/useBackCloses';
 import { nativeScannerService, type CameraProblem } from '@/services/native-scanner.service';
+import { feedbackService } from '@/services/feedback.service';
 import type { BatchRow, ScanVerdict } from '@/services/scanLookup';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { announce } from '@/services/announcer';
@@ -90,28 +91,6 @@ const ScannerModal: React.FC<ScannerModalProps> = ({ onClose, onScan, scanType, 
   const dialogRef = useRef<HTMLDivElement>(null);
   const count = batch.reduce((n, r) => n + r.count, 0);
 
-  // 🔊 Audio Feedback helper
-  const playSuccessFeedback = useCallback(() => {
-    try {
-      const AudioContextClass =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const audioCtx = new AudioContextClass();
-      const oscillator = audioCtx.createOscillator();
-      const gainNode = audioCtx.createGain();
-      oscillator.connect(gainNode);
-      gainNode.connect(audioCtx.destination);
-      oscillator.type = 'sine';
-      oscillator.frequency.value = 800; // 800Hz beep
-      gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
-      oscillator.start();
-      gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.1);
-      oscillator.stop(audioCtx.currentTime + 0.1);
-    } catch (_e) {
-      // Silence if audio context blocked
-    }
-  }, []);
-
   // 🔧 Intelligent rate limiting — same code = 3s block, different code = 500ms debounce.
   // false = no se ha apuntado: vibra como rechazo
   const { handleScan: rateLimitedScan, flush } = useScanRateLimit((code: string) => {
@@ -126,7 +105,7 @@ const ScannerModal: React.FC<ScannerModalProps> = ({ onClose, onScan, scanType, 
       announce(`${verdict.code}. ${t('runner.scanner.unknown')}`, 'assertive');
       return false;
     }
-    playSuccessFeedback();
+    feedbackService.beep('scan');
     setShowSuccess(true);
     setTimeout(() => setShowSuccess(false), 500);
     announce(verdict.state === 'done'
