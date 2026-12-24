@@ -73,6 +73,8 @@ vi.mock('@/repositories/messaging.repository', () => ({
         createGroupConversation: mocks.createGroupConversation,
         getConversationMessages: mocks.getConversationMessages,
         getConversations: mocks.getConversations,
+        getUnreadCounts: vi.fn().mockResolvedValue({}),
+        getLastMessages: vi.fn().mockResolvedValue([]),
         getBroadcasts: mocks.getBroadcasts,
     },
 }));
@@ -442,6 +444,32 @@ describe('MessagingContext', () => {
             expect(messages[1].failure_reason).toBe('RLS');
         });
 
+        it('without signal keeps the messages already on screen, plus the one just written', async () => {
+            const onScreen = { id: 'm1', sender_id: 'u2', content: 'Hi', priority: 'normal' as const, read_by: [], conversation_id: 'conv-1', created_at: '2026-03-05T10:00:00Z' };
+            const other = { ...onScreen, id: 'x1', conversation_id: 'conv-2' };
+            const unsent = { ...onScreen, id: 'q1', delivery: 'pending' as const };
+            mocks.getConversationMessages.mockRejectedValue(new Error('Failed to fetch'));
+            mocks.outboxForConversation.mockResolvedValue([
+                { id: 'q1', channel_type: 'direct', recipient_id: 'conv-1', sender_id: 'u1', content: 'On my way', timestamp: '2026-03-05T10:01:00Z', synced: 0, status: 'pending' },
+            ]);
+            const { result } = renderHook(() => useMessaging(), { wrapper });
+            let ids: string[] = [];
+            await act(async () => {
+                ids = (await result.current.loadConversation('conv-1', [onScreen, other, unsent])).map(m => m.id);
+            });
+            expect(ids).toEqual(['m1', 'q1']);
+        });
+
+        it('is the same function after every change of the counters (the open chat was downloaded again each time)', async () => {
+            const { result } = renderHook(() => useMessaging(), { wrapper });
+            const before = result.current.loadConversation;
+            mocks.getBroadcasts.mockResolvedValueOnce([{ id: 'b1', title: 'Rain' }]);
+            act(() => { result.current.setUserId('u1'); result.current.setOrchardId('o1'); });
+            await act(async () => { await result.current.refreshMessages(); });
+            expect(result.current.broadcasts).toHaveLength(1);
+            expect(result.current.loadConversation).toBe(before);
+        });
+
         it('returns empty array on error', async () => {
             mocks.getConversationMessages.mockRejectedValue(new Error('DB error'));
 
@@ -454,5 +482,18 @@ describe('MessagingContext', () => {
 
             expect(messages).toEqual([]);
         });
+    });
+
+    it('reads the notices again when the live channel comes back after a cut', async () => {
+        const { supabase } = await import('@/services/supabase');
+        const spread = vi.spyOn(Math, 'random').mockReturnValue(0);
+        const { result } = renderHook(() => useMessaging(), { wrapper });
+        const channel = vi.mocked(supabase.channel).mock.results[0].value as { subscribe: ReturnType<typeof vi.fn> };
+        act(() => { result.current.setUserId('u1'); result.current.setOrchardId('o1'); });
+        const onStatus = channel.subscribe.mock.calls.map(c => c[0] as ((s: string) => void) | undefined).filter(Boolean);
+        mocks.getBroadcasts.mockClear();
+        await act(async () => { onStatus.forEach(s => { s?.('SUBSCRIBED'); s?.('CHANNEL_ERROR'); s?.('SUBSCRIBED'); }); await new Promise(r => setTimeout(r, 20)); });
+        expect(mocks.getBroadcasts).toHaveBeenCalledWith('o1');
+        spread.mockRestore();
     });
 });

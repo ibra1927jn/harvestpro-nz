@@ -27,6 +27,8 @@ interface Params {
     me: string;
     messages: DBMessage[];
     onIncomingMessage: (msg: ChatMessage) => void;
+    /** El canal volvió tras un corte: faltan los mensajes de ese rato */
+    onLiveAgain?: (conversationId: string) => void;
 }
 
 export interface ConversationLive {
@@ -41,13 +43,14 @@ export interface ConversationLive {
     resetTyping: () => void;
 }
 
-export function useConversationLive({ conversationId, me, messages, onIncomingMessage }: Params): ConversationLive {
+export function useConversationLive({ conversationId, me, messages, onIncomingMessage, onLiveAgain }: Params): ConversationLive {
     const [rows, setRows] = useState<ReactionKey[]>([]);
     const [typingUserIds, setTypingUserIds] = useState<string[]>([]);
     const rowsRef = useRef<ReactionKey[]>([]);
     const meRef = useRef(me);
     const convRef = useRef(conversationId);
     const onIncomingRef = useRef(onIncomingMessage);
+    const onLiveAgainRef = useRef(onLiveAgain);
     const senderRef = useRef<ReturnType<typeof createTypingSender> | null>(null);
     /** Mensajes cuyas reacciones ya se pidieron (o llegan por el canal) */
     const fetchedRef = useRef<Set<string>>(new Set());
@@ -58,7 +61,28 @@ export function useConversationLive({ conversationId, me, messages, onIncomingMe
     useEffect(() => {
         meRef.current = me;
         onIncomingRef.current = onIncomingMessage;
-    }, [me, onIncomingMessage]);
+        onLiveAgainRef.current = onLiveAgain;
+    }, [me, onIncomingMessage, onLiveAgain]);
+
+    // Reacciones guardadas + las mías que siguen en la cola de este móvil
+    const load = useCallback(async (convId: string, ids: string[]) => {
+        const [server, pending] = await Promise.all([
+            chatReactionsService.list(ids),
+            chatReactionsService.pendingFor(convId).catch((): ReactionChange[] => []),
+        ]);
+        if (convRef.current !== convId) return;
+        const loaded = new Set(ids);
+        setRows(prev => withPendingChanges(
+            [...prev.filter(r => !loaded.has(r.message_id)), ...server],
+            pending
+        ));
+    }, []);
+
+    /** Reacciones otra vez: lo que pasó mientras el canal estaba cortado */
+    const reloadReactions = useCallback((convId: string) => {
+        const ids = [...fetchedRef.current];
+        if (ids.length > 0) load(convId, ids).catch(e => logger.warn('[Chat] Reactions not reloaded:', e));
+    }, [load]);
 
     // Canal de la conversación
     useEffect(() => {
@@ -77,6 +101,10 @@ export function useConversationLive({ conversationId, me, messages, onIncomingMe
                 onTyping: userId => {
                     if (userId !== meRef.current) watcher.seen(userId);
                 },
+                onLiveAgain: () => {
+                    onLiveAgainRef.current?.(conversationId);
+                    reloadReactions(conversationId);
+                },
             }
         );
         senderRef.current = createTypingSender(() => sub.sendTyping(meRef.current));
@@ -86,21 +114,7 @@ export function useConversationLive({ conversationId, me, messages, onIncomingMe
             senderRef.current = null;
             setRows([]);
         };
-    }, [conversationId]);
-
-    // Reacciones guardadas + las mías que siguen en la cola de este móvil
-    const load = useCallback(async (convId: string, ids: string[]) => {
-        const [server, pending] = await Promise.all([
-            chatReactionsService.list(ids),
-            chatReactionsService.pendingFor(convId).catch((): ReactionChange[] => []),
-        ]);
-        if (convRef.current !== convId) return;
-        const loaded = new Set(ids);
-        setRows(prev => withPendingChanges(
-            [...prev.filter(r => !loaded.has(r.message_id)), ...server],
-            pending
-        ));
-    }, []);
+    }, [conversationId, reloadReactions]);
 
     // Solo mensajes ya entregados de ESTA conversación (al cambiar de chat, la
     // lista anterior sigue un momento en pantalla)
@@ -124,13 +138,10 @@ export function useConversationLive({ conversationId, me, messages, onIncomingMe
     // Al volver la red: lo que pasó mientras el canal estaba cortado
     useEffect(() => {
         if (!conversationId) return;
-        const onOnline = () => {
-            const ids = [...fetchedRef.current];
-            if (ids.length > 0) load(conversationId, ids).catch(e => logger.warn('[Chat] Reactions not reloaded:', e));
-        };
+        const onOnline = () => reloadReactions(conversationId);
         window.addEventListener('online', onOnline);
         return () => window.removeEventListener('online', onOnline);
-    }, [conversationId, load]);
+    }, [conversationId, reloadReactions]);
 
     const toggleReaction = useCallback(async (messageId: string, emoji: string): Promise<boolean> => {
         const convId = convRef.current;

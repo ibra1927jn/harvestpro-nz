@@ -43,6 +43,7 @@ vi.stubGlobal('fetch', async (input: unknown, init?: { headers?: HeadersInit }) 
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { useRunnerData } from '@/hooks/useRunnerData';
 import { db } from '@/services/db';
+import { supabase } from '@/services/supabase';
 import { setClock } from '@/test/fixedClock';
 import { todayNZST } from '@/utils/nzst';
 
@@ -166,6 +167,31 @@ describe('what happened while the phone was locked', () => {
     net.attendance = [{ ...net.attendance[0], deleted_at: new Date().toISOString() }];
     await lockAndUnlock();
     expect(store().crew.find(p => p.id === PICKER)?.checked_in_today).toBe(false);
+  });
+});
+
+describe('weak signal: the live channel drops and the phone does not notice', () => {
+  it('catches up when the channel comes back, without a lock or an online event', async () => {
+    const statuses: Array<(status: string) => void> = [];
+    const channel = { on: () => channel, subscribe: (cb: (status: string) => void) => { statuses.push(cb); return channel; } };
+    const open = vi.spyOn(supabase, 'channel').mockReturnValue(channel as never);
+    const spread = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      useHarvestStore.setState({ currentUser: { id: 'm1', name: 'TEST Manager', role: 'manager' } });
+      await store().fetchGlobalData(A.id);
+      const status = statuses.at(-1)!;
+      status('SUBSCRIBED');
+      status('CHANNEL_ERROR');
+      net.attendance = [{
+        id: 'att-2', picker_id: PICKER, orchard_id: A.id, date: todayNZST(),
+        check_in: new Date().toISOString(), check_out: null, break_start: null, break_minutes: null, corrected_at: null, deleted_at: null,
+      }];
+      await act(async () => { status('SUBSCRIBED'); await new Promise(r => setTimeout(r, 300)); });
+      expect(store().crew.find(p => p.id === PICKER)?.checked_in_today).toBe(true);
+    } finally {
+      open.mockRestore();
+      spread.mockRestore();
+    }
   });
 });
 

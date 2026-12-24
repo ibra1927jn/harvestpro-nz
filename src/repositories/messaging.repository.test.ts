@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { supabase } from '@/services/supabase';
 import { messagingRepository } from './messaging.repository';
+import { RELOAD_SPREAD_MS } from '@/utils/liveAgain';
 
 function mockChain(result: { data?: unknown; error?: unknown }) {
     const chain: Record<string, unknown> = {
@@ -110,6 +111,24 @@ describe('messagingRepository', () => {
             handlers['broadcast:typing']({ payload: {} });
             expect(onTyping).toHaveBeenCalledTimes(1);
             expect(onTyping).toHaveBeenCalledWith('u2');
+        });
+
+        it('says when the channel comes back after a cut: messages sent meanwhile are not resent', () => {
+            vi.useFakeTimers();
+            try {
+                const { ch } = channelMock();
+                vi.spyOn(supabase, 'channel').mockReturnValue(ch as never);
+                const onLiveAgain = vi.fn();
+                messagingRepository.subscribe('conv-1', vi.fn(), { onLiveAgain });
+                const onStatus = (ch.subscribe.mock.calls as unknown as Array<[(status: string) => void]>)[0][0];
+                onStatus('SUBSCRIBED');
+                onStatus('CHANNEL_ERROR');
+                onStatus('SUBSCRIBED');
+                vi.advanceTimersByTime(RELOAD_SPREAD_MS);
+                expect(onLiveAgain).toHaveBeenCalledTimes(1);
+            } finally {
+                vi.useRealTimers();
+            }
         });
 
         it('sendTyping broadcasts on the same channel (never writes to the database)', () => {

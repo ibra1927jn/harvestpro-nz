@@ -16,6 +16,7 @@ import type { HarvestStoreState, ScannedBucket } from './storeTypes';
 import { storeSyncRepository } from '@/repositories/store-sync.repository';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { dayClosureRepository } from '@/repositories/day-closure.repository';
+import { reloadWhenLiveAgain } from '@/utils/liveAgain';
 import { pieceRateOn } from '@/services/harvestMetrics/pay';
 import {
   applyAttendanceChanges,
@@ -489,7 +490,9 @@ export async function refreshTodayPieceRates(orchardId: string, get: StoreGetter
 export function setupRealtimeSubscriptions(
   orchardId: string,
   get: StoreGetter,
-  set: StoreSetter
+  set: StoreSetter,
+  /** El canal volvió tras un corte: hay que ponerse al día */
+  onLiveAgain: () => void = () => undefined
 ): void {
   logger.info('[Store] Setting up real-time subscriptions (single channel)...');
   // Elimina solo el canal harvest-live anterior — removeAllChannels() destruía el canal de
@@ -510,6 +513,7 @@ export function setupRealtimeSubscriptions(
     }, PRESENCE_REFRESH_MS);
   }
 
+  const onStatus = reloadWhenLiveAgain(onLiveAgain);
   supabase
     .channel(`harvest-live-${orchardId}`)
     .on(
@@ -655,6 +659,9 @@ export function setupRealtimeSubscriptions(
         get().recalculateIntelligence();
       }
     )
-    .subscribe(status => logger.info(`[Store] Realtime subscription: ${status}`));
+    .subscribe(status => {
+      logger.info(`[Store] Realtime subscription: ${status}`);
+      onStatus(status);
+    });
 }
 

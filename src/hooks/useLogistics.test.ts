@@ -152,8 +152,9 @@ describe('useLogistics', () => {
         vi.mocked(svc.fetchTransportRequests).mockClear();
         await act(async () => { onStatus('SUBSCRIBED'); });
         expect(svc.fetchTransportRequests).not.toHaveBeenCalled(); // la carga inicial ya los trajo
-        await act(async () => { onStatus('CHANNEL_ERROR'); });
-        await act(async () => { onStatus('SUBSCRIBED'); });
+        const spread = vi.spyOn(Math, 'random').mockReturnValue(0);
+        await act(async () => { onStatus('CHANNEL_ERROR'); onStatus('SUBSCRIBED'); await new Promise(r => setTimeout(r, 5)); });
+        spread.mockRestore();
         expect(svc.fetchTransportRequests).toHaveBeenCalledTimes(1);
     });
 });

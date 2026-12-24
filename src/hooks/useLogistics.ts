@@ -13,6 +13,7 @@ import {
     type TransportRequest, type TransportLog
 } from '@/services/logistics-dept.service';
 import { logger } from '@/utils/logger';
+import { reloadWhenLiveAgain } from '@/utils/liveAgain';
 
 /** Espera para juntar varios cambios de realtime en una recarga */
 export const LOGISTICS_REFRESH_DEBOUNCE_MS = 2000;
@@ -99,18 +100,13 @@ export function useLogistics(): UseLogisticsResult {
             if (!timer) timer = setTimeout(flush, LOGISTICS_REFRESH_DEBOUNCE_MS);
         };
         // Tras un corte el servidor no reenvía lo que pasó mientras tanto: se vuelve a cargar
-        let joined = false;
         const channel = supabase
             .channel('logistics-realtime')
             .on('postgres_changes', { event: '*', schema: 'public', table: 'transport_requests' }, () => schedule('requests'))
             .on('postgres_changes', { event: '*', schema: 'public', table: 'fleet_vehicles' }, () => schedule('fleet'))
             // Bins que cambian los runners al escanear (o otro puesto de Logística)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'bins' }, () => schedule('bins'))
-            .subscribe(status => {
-                if (status !== 'SUBSCRIBED') return;
-                if (joined) void reload();
-                joined = true;
-            });
+            .subscribe(reloadWhenLiveAgain(() => void reload()));
 
         return () => {
             if (timer) clearTimeout(timer);

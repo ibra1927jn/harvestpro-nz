@@ -8,6 +8,7 @@ import { messageOutbox } from '@/services/message-outbox.service';
 import { showSystemNotification } from '@/utils/systemNotification';
 import type { Broadcast } from '../types';
 import { logger } from '@/utils/logger';
+import { reloadWhenLiveAgain } from '@/utils/liveAgain';
 import { messagingRepository } from '@/repositories/messaging.repository';
 import type { MessagingState } from './messaging.types';
 import { withUnreadCounts } from './messagingLogic';
@@ -21,8 +22,10 @@ export function useMessagingRealtime(params: {
   orchardIdRef: MutableRefObject<string | null>;
   /** Conversaciones silenciadas por mí: sin notificación del sistema */
   mutedIdsRef?: MutableRefObject<Set<string>>;
+  /** Avisos, conversaciones y contadores otra vez (estable) */
+  refresh: () => Promise<void>;
 }): void {
-  const { setState, userIdRef, orchardIdRef, mutedIdsRef } = params;
+  const { setState, userIdRef, orchardIdRef, mutedIdsRef, refresh } = params;
 
   // Mensajes que no salieron: se envían al abrir la app y al volver la conexión
   useEffect(() => {
@@ -108,10 +111,11 @@ export function useMessagingRealtime(params: {
           void showSystemNotification('New message', msg.content.slice(0, 120), `chat-${msg.conversation_id}`);
         }
       })
-      .subscribe();
+      // Tras un corte: también los avisos, que van por la misma conexión
+      .subscribe(reloadWhenLiveAgain(() => void refresh()));
     return () => {
       if (unreadTimer) clearTimeout(unreadTimer);
       supabase.removeChannel(channel);
     };
-  }, [setState, userIdRef, mutedIdsRef]);
+  }, [setState, userIdRef, mutedIdsRef, refresh]);
 }
