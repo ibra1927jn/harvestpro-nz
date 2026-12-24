@@ -137,6 +137,18 @@ describe('useQC', () => {
             }));
         });
 
+        it('if the phone cannot even queue it, it says so and lets the inspector try again', async () => {
+            const { qcService } = await import('@/services/qc.service');
+            vi.mocked(qcService.logInspection).mockRejectedValueOnce(new Error('QuotaExceededError'));
+            const { result } = renderHook(() => useQC());
+            act(() => { result.current.setSelectedPicker(result.current.crew[0]); });
+            let saved = true;
+            await act(async () => { saved = await result.current.handleGrade('A'); });
+            expect(saved).toBe(false);
+            expect(result.current.gradeError).toMatch(/NOT saved/);
+            expect(result.current.isSubmitting).toBe(false);
+        });
+
         it('row is null when the picker has no row', async () => {
             const { qcService } = await import('@/services/qc.service');
             const { result } = renderHook(() => useQC());

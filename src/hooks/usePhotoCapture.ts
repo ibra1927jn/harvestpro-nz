@@ -22,7 +22,7 @@ interface UsePhotoCaptureReturn {
     photoPreview: string | null;
     /** True while compressing */
     isCapturing: boolean;
-    /** Clear the current photo */
+    /** Clear the current photo (y la que se esté leyendo: era para lo anterior) */
     clearPhoto: () => void;
 }
 
@@ -34,7 +34,11 @@ export function usePhotoCapture(options?: UsePhotoCaptureOptions): UsePhotoCaptu
     const [isCapturing, setIsCapturing] = useState(false);
     const inputRef = useRef<HTMLInputElement | null>(null);
 
+    // Cada clearPhoto cierra una vuelta: una foto pedida antes no aparece después
+    const turn = useRef(0);
+
     const clearPhoto = useCallback(() => {
+        turn.current += 1;
         if (photoPreview) {
             URL.revokeObjectURL(photoPreview);
         }
@@ -92,7 +96,7 @@ export function usePhotoCapture(options?: UsePhotoCaptureOptions): UsePhotoCaptu
         });
     }, [maxSizePx, quality]);
 
-    const handleFileChange = useCallback(async (e: Event) => {
+    const handleFileChange = useCallback(async (e: Event, askedIn: number) => {
         const input = e.target as HTMLInputElement;
         const file = input.files?.[0];
         if (!file) return;
@@ -100,6 +104,7 @@ export function usePhotoCapture(options?: UsePhotoCaptureOptions): UsePhotoCaptu
         setIsCapturing(true);
         try {
             const compressed = await compressImage(file);
+            if (askedIn !== turn.current) return;
             // Revoke old preview
             if (photoPreview) {
                 URL.revokeObjectURL(photoPreview);
@@ -119,7 +124,6 @@ export function usePhotoCapture(options?: UsePhotoCaptureOptions): UsePhotoCaptu
     const capturePhoto = useCallback(() => {
         // Create a hidden input each time (avoids stale refs)
         if (inputRef.current) {
-            inputRef.current.removeEventListener('change', handleFileChange);
             inputRef.current.remove();
         }
 
@@ -128,7 +132,8 @@ export function usePhotoCapture(options?: UsePhotoCaptureOptions): UsePhotoCaptu
         input.accept = 'image/*';
         input.capture = 'environment'; // Rear camera on mobile
         input.style.display = 'none';
-        input.addEventListener('change', handleFileChange);
+        const askedIn = turn.current;
+        input.addEventListener('change', e => { void handleFileChange(e, askedIn); });
         document.body.appendChild(input);
         inputRef.current = input;
 

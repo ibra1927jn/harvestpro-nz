@@ -151,6 +151,10 @@ export function useQC(): UseQCResult {
         ...details,
         // La fila es la del picker en ese momento, salvo que la pantalla diga otra
         rowNumber: details?.rowNumber ?? (selectedPicker.current_row > 0 ? selectedPicker.current_row : null),
+      }).catch((err: unknown) => {
+        // Ni en la cola del móvil (sin sitio): se dice, en vez de quedarse «guardando»
+        logger.error('[QC] Inspection not saved:', err);
+        return null;
       });
 
       if (result) {
