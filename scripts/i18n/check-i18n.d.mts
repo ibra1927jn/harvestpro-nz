@@ -22,6 +22,7 @@ export function extractDictFromSource(text: string, file?: string): { dict: Reco
 export function loadLocales(dir?: string): { locales: Record<string, Record<string, string>>; spreads: Record<string, number> };
 export function placeholders(value: string): string[];
 export function compareLocales(locales: Record<string, Record<string, string>>, base?: string): Pick<CheckResult, 'missing' | 'extra' | 'placeholderMismatch' | 'empty'>;
+export function hasText(dict: Record<string, string>, key: string): boolean;
 export function extractUsedKeys(text: string, file?: string): { keys: { key: string; line: number }[]; dynamic: { prefix: string; line: number }[] };
 export function isUserText(raw: string, allow: Allowlist): boolean;
 export function loadAllowlist(file?: string): Allowlist;

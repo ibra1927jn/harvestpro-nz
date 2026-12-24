@@ -3,7 +3,7 @@ import type { TranslationDict } from '../../types';
 const logistics2: TranslationDict = {
     'logi.transit': 'Tránsito',
     'logi.subtitle': 'Flota y bins',
-    'logi.live_status': '{tractors} tractores activos • {bins} bins en tránsito',
+    'logi.live_status': 'Tractores activos: {tractors} • Bins en tránsito: {bins}',
     'logi.load_failed': 'No se pudo actualizar la logística',
     'logi.full_bins': 'Bins llenos',
     'logi.active_tractors': 'Tractores activos',
@@ -23,13 +23,15 @@ const logistics2: TranslationDict = {
     'logi.zone_map': 'Mapa de zonas',
     'logi.assign_driver': 'Asignar conductor...',
     'logi.bins_loaded': '{n}/{max} bins',
-    'logi.bins_n': '{n} bins',
+    'logi.bins_n_one': '{n} bin',
+    'logi.bins_n_other': '{n} bins',
     'logi.bins_overview': 'Resumen de bins',
     'logi.no_bins': 'No hay datos de bins',
     'logi.no_bins_desc': 'Los bins aparecerán al escanearlos',
     'logi.pct_full': '{n}% lleno',
     'logi.transport_log': 'Transportes de hoy',
-    'logi.trips_n': '{n} viajes completados',
+    'logi.trips_n_one': '{n} viaje completado',
+    'logi.trips_n_other': '{n} viajes completados',
     'logi.minutes_n': '{n} min',
     'logi.no_orchard': 'Aún no hay huerto cargado.',
     'logi.read_only': 'Solo lectura',
@@ -70,7 +72,8 @@ const logistics2: TranslationDict = {
     'logi.bins.save_failed': 'No se guardó: {error}',
     'logi.req.no_forklifts': 'Cualquiera menos carretillas',
     'logi.req.all_types': 'Todos los tipos',
-    'logi.req.confirm_cancel': '¿Cancelar la solicitud de transporte de la zona {zone} ({bins} bins)? No se puede deshacer.',
+    'logi.req.confirm_cancel_one': '¿Cancelar el pedido de transporte de la zona {zone} ({n} bin)? No se puede deshacer.',
+    'logi.req.confirm_cancel_other': '¿Cancelar el pedido de transporte de la zona {zone} ({n} bins)? No se puede deshacer.',
 };
 
 export default logistics2;

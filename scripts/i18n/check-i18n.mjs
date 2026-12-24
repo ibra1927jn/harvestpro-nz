@@ -3,7 +3,8 @@
 /**
  * check-i18n — guardia barata de traducciones (solo lee el AST con TypeScript).
  *
- *  (a) toda clave usada en código (t('...')) existe en todos los locales
+ *  (a) toda clave usada en código (t('...')) existe en todos los locales (en un
+ *      recuento, t('x', { n }), sus dos formas: x_one y x_other)
  *  (b) ningún locale tiene claves que falten respecto a EN (ni claves sobrantes)
  *  (c) los placeholders ({n}, {mm}…) coinciden en todos los locales
  *  (d) textos visibles escritos a mano en JSX / toasts / aria-label / announce()
@@ -130,6 +131,9 @@ export function compareLocales(locales, base = 'en') {
 
 const T_NAMES = new Set(['t', 'translate', 'tr']);
 
+/** ¿Tiene texto la clave? La de un recuento se pide sin decir la forma (ver lookup en src/i18n/index.ts) */
+export const hasText = (dict, key) => key in dict || (`${key}_one` in dict && `${key}_other` in dict);
+
 /** (a) claves t('…') y prefijos dinámicos t(`x.${y}`) usados en un archivo. */
 export function extractUsedKeys(text, file = 'file.tsx') {
     const sf = parse(file, text);
@@ -141,13 +145,15 @@ export function extractUsedKeys(text, file = 'file.tsx') {
             const name = ts.isIdentifier(c) ? c.text : ts.isPropertyAccessExpression(c) ? c.name.text : undefined;
             const isI18nService = ts.isPropertyAccessExpression(c) && ts.isIdentifier(c.expression) && c.expression.text === 'i18n';
             if (name && T_NAMES.has(name) && !isI18nService) {
-                const a = n.arguments[0];
                 const line = sf.getLineAndCharacterOfPosition(n.getStart()).line + 1;
-                if (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a)) {
-                    if (/^[a-z][\w-]*(\.[\w-]+)+$/i.test(a.text)) keys.push({ key: a.text, line });
-                } else if (ts.isTemplateExpression(a)) {
-                    dynamic.push({ prefix: a.head.text, line });
-                }
+                const add = (a) => {
+                    if (ts.isParenthesizedExpression(a)) add(a.expression);
+                    else if (ts.isConditionalExpression(a)) { add(a.whenTrue); add(a.whenFalse); }
+                    else if (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a)) {
+                        if (/^[a-z][\w-]*(\.[\w-]+)+$/i.test(a.text)) keys.push({ key: a.text, line });
+                    } else if (ts.isTemplateExpression(a)) dynamic.push({ prefix: a.head.text, line });
+                };
+                add(n.arguments[0]);
             }
         }
         ts.forEachChild(n, visit);
@@ -318,7 +324,7 @@ export function runChecks({ root = ROOT, allow = loadAllowlist(), baseline } = {
     const langs = Object.keys(locales);
     const unknownKeys = [];
     for (const [key, where] of used) {
-        const missingIn = langs.filter((l) => !(key in locales[l]));
+        const missingIn = langs.filter((l) => !hasText(locales[l], key));
         if (missingIn.length) unknownKeys.push({ key, missingIn, where: where.slice(0, 3) });
     }
     const enKeys = Object.keys(locales.en ?? {});
@@ -333,7 +339,7 @@ export function runChecks({ root = ROOT, allow = loadAllowlist(), baseline } = {
         languages: langs,
         keyCount: Object.fromEntries(langs.map((l) => [l, Object.keys(locales[l]).length])),
         spreads, ...cmp, unknownKeys, badDynamic, dynamic, hardcoded, perFile, regressions,
-        unusedEnKeys: enKeys.filter((k) => !used.has(k) && !dynamic.some((d) => d.prefix && k.startsWith(d.prefix))),
+        unusedEnKeys: enKeys.filter((k) => !used.has(k) && !used.has(k.replace(/_(one|other)$/, '')) && !dynamic.some((d) => d.prefix && k.startsWith(d.prefix))),
     };
 }
 

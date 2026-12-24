@@ -8,7 +8,7 @@ const teams: TranslationDict = {
     'teams.team_leader': 'Líder de Equipo',
     'teams.members': 'Miembros',
     'teams.team_buckets': 'Cubetas del Equipo',
-    'teams.staff_loaded': '{n} personal cargado',
+    'teams.staff_loaded': 'Personal cargado: {n}',
     'teams.no_orchard': 'Sin huerto',
     'teams.link_staff': 'Vincular Personal',
     'teams.import_csv': 'Importar CSV',

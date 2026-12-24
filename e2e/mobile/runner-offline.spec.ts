@@ -129,7 +129,7 @@ test('signing out from My account with unsent buckets asks first and does not lo
   await page.getByRole('button', { name: 'Open my account' }).click();
   await account.getByRole('button', { name: /Sign Out/i }).click();
   await expect.poll(() => questions.length).toBe(1);
-  expect(questions[0]).toContain('You have 1 records that are not synced');
+  expect(questions[0]).toContain('You have 1 record that is not synced');
   await expect(page).toHaveURL(/\/runner/);
 
   await context.setOffline(false);

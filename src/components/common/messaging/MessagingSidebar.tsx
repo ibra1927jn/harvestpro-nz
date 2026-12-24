@@ -57,7 +57,7 @@ const MessagingSidebar: React.FC<Props> = ({
                             <h2 className="text-base font-black text-slate-800 tracking-tight">{t('chat.field_comms')}</h2>
                             {/* Sin haber podido leer la lista no se dice «0» */}
                             {(chatGroups.length > 0 || loadFailed?.chats === false) && (
-                                <p className="text-[10px] text-slate-400 font-medium -mt-0.5">{t(chatGroups.length === 1 ? 'chat.conversations_one' : 'chat.conversations_n', { n: chatGroups.length })}</p>
+                                <p className="text-[10px] text-slate-400 font-medium -mt-0.5">{t('chat.conversations', { n: chatGroups.length })}</p>
                             )}
                         </div>
                     </div>

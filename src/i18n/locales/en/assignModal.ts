@@ -15,8 +15,8 @@ const assignModal: TranslationDict = {
     'assignModal.assigning': 'Assigning...',
     'assignModal.people_on_row_one': '{n} person on row',
     'assignModal.people_on_row_other': '{n} people on row',
-    'assignModal.teams_on_row': '{n} team on row {row}',
-    'assignModal.teams_on_row_plural': '{n} teams on row {row}',
+    'assignModal.teams_on_row_one': '{n} team on row {row}',
+    'assignModal.teams_on_row_other': '{n} teams on row {row}',
     // Row selection grid
     'assignModal.selected_one': '{n} row selected',
     'assignModal.selected_other': '{n} rows selected',

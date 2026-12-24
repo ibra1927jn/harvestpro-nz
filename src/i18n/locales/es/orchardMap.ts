@@ -30,8 +30,8 @@ const orchardMap: TranslationDict = {
     'orchardMap.row.role.picker': 'Recolector',
     'orchardMap.row.role.runner': 'Corredor',
     // Conteo de variedades (pluralización)
-    'orchardMap.one_variety': '{n} variedad',
-    'orchardMap.n_varieties': '{n} variedades',
+    'orchardMap.varieties_one': '{n} variedad',
+    'orchardMap.varieties_other': '{n} variedades',
     // Vista Lista (terminal)
     'orchardMap.list.pickers_online': 'Recolectores en Línea',
     'orchardMap.list.row_count': 'Conteo de Filas',

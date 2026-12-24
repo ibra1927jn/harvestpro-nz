@@ -140,9 +140,7 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                                     {t('teams.harvest_teams')}
                                 </h3>
                                 <span className="text-xs bg-orange-50 text-orange-600 px-3 py-1 rounded-full font-bold">
-                                    {filteredLeaders.length === 1
-                                        ? t('teams.leaders_one').replace('{n}', '1')
-                                        : t('teams.leaders_other').replace('{n}', String(filteredLeaders.length))}
+                                    {t('teams.leaders', { n: filteredLeaders.length })}
                                 </span>
                             </div>
                             {filteredLeaders.length > 0 ? (

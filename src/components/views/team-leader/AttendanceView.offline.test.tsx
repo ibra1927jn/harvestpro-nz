@@ -51,7 +51,7 @@ describe('AttendanceView without signal', () => {
         render(<AttendanceView />);
         expect(screen.getByTestId('pending-p1')).toHaveTextContent('Waiting for signal');
         expect(screen.getByTestId('on-break-p1')).toBeInTheDocument();
-        expect(screen.getByTestId('rollcall-queued')).toHaveTextContent('2 change(s) waiting for signal');
+        expect(screen.getByTestId('rollcall-queued')).toHaveTextContent('2 changes waiting for signal');
         hook.queuedCount = 0;
     });
 

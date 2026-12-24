@@ -47,7 +47,7 @@ const qc: TranslationDict = {
     'qc.rejection_trend': 'Tendencia de rechazos',
     'qc.picker_scores': 'Calidad por recolector (hoy)',
     'qc.no_data_today': 'Hoy no hay inspecciones',
-    'qc.inspected_n': '{n} inspeccionadas',
+    'qc.inspected_n': 'Inspeccionadas: {n}',
     // Paso 1: lista de pickers (deseleccionar, fichados primero, ver todos)
     'qc.id_n': 'ID {id}',
     'qc.inspected_today': 'Ya inspeccionado hoy',

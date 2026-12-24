@@ -88,6 +88,12 @@ describe('office texts', () => {
     expect(office.filter(k => /^(leave\.type|status|chat\.priority|comms\.audience|account\.error)\./.test(k))).toEqual([]);
   });
 
+  // t('x', { n }) no lleva escrito x_one ni x_other
+  it('a count goes with the screens that ask for it', () => {
+    expect(office).toEqual(expect.arrayContaining(['teams.leaders_one', 'teams.leaders_other']));
+    expect(atStart).toEqual(expect.arrayContaining(['runner.toast.saved_one', 'runner.toast.saved_other']));
+  });
+
   it('the app starts without them, and has every text once an office page is open', () => {
     const en = runEn(compactLocaleSource('en', dicts.en, enKeys, '/x', office));
     expect(Object.keys(en.default)).toEqual(atStart);

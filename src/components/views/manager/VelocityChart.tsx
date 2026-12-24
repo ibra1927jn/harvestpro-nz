@@ -198,7 +198,7 @@ const VelocityChart: React.FC<VelocityChartProps> = ({
                                             <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 z-20 bg-slate-900 text-white rounded-xl px-3 py-2 text-[10px] whitespace-nowrap shadow-xl pointer-events-none">
                                                 <p className="font-bold">{hourLabel}</p>
                                                 <p>
-                                                    {t('dashboard.velocity.tooltip_bins').replace('{n}', String(data.count))}
+                                                    {t('dashboard.velocity.tooltip_bins', { n: data.count })}
                                                     {hasTarget && <> · {t('dashboard.velocity.tooltip_target_pct').replace('{pct}', String(pctVsTarget))}</>}
                                                 </p>
                                                 {isClickable && (

@@ -10,7 +10,7 @@ describe('Toast accessibility', () => {
   it('announces the richer screen-reader text when given, politely for success', () => {
     const heard: [string, Politeness][] = [];
     const off = subscribeAnnouncer((m, p) => heard.push([m, p]));
-    render(<Toast message="Saved 1 Bucket(s)" announcement="Bucket saved for Ana." type="success" onClose={() => {}} />);
+    render(<Toast message="1 bucket saved on this phone" announcement="Bucket saved for Ana." type="success" onClose={() => {}} />);
     off();
     expect(heard).toEqual([['Bucket saved for Ana.', 'polite']]);
   });

@@ -249,7 +249,7 @@ const ChatWindow: React.FC<Props> = ({
                     </div>
                     <div>
                         <h3 className="text-sm font-bold text-slate-800">{selectedChat.name}</h3>
-                        {selectedChat.isGroup && <p className="text-[10px] text-slate-400 font-medium">{t('teams.members_count_other', { n: selectedChat.members.length })}</p>}
+                        {selectedChat.isGroup && <p className="text-[10px] text-slate-400 font-medium">{t('teams.members_count', { n: selectedChat.members.length })}</p>}
                     </div>
                 </div>
                 <button type="button" onClick={onOpenInfo} aria-label={t('chat.info')} className="size-9 rounded-xl hover:bg-slate-50 text-slate-400 flex items-center justify-center transition" title={t('chat.info')}>

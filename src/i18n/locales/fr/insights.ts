@@ -3,7 +3,8 @@ import type { TranslationDict } from '../../types';
 const insights: TranslationDict = {
     'insights.header': 'Analyses et rapports',
     'insights.subtitle': 'Analyse des coûts et rapports de performance · {orchard}',
-    'insights.pickers_badge': '{n} cueilleurs',
+    'insights.pickers_badge_one': '{n} cueilleur',
+    'insights.pickers_badge_other': '{n} cueilleurs',
     // Tabs
     'insights.tabs.analytics': 'Analyses',
     'insights.tabs.report': 'Rapport hebdomadaire',
@@ -64,8 +65,10 @@ const insights: TranslationDict = {
     'insights.weekly.pickers_suffix': 'cueilleurs',
     'insights.weekly.bins_suffix': 'seaux',
     'insights.weekly.bins_hr_suffix': 'seaux/h',
-    'insights.weekly.pickers_count': '{n} cueilleurs',
-    'insights.weekly.bins_count': '{n} seaux',
+    'insights.weekly.pickers_count_one': '{n} cueilleur',
+    'insights.weekly.pickers_count_other': '{n} cueilleurs',
+    'insights.weekly.bins_count_one': '{n} seau',
+    'insights.weekly.bins_count_other': '{n} seaux',
 };
 
 export default insights;

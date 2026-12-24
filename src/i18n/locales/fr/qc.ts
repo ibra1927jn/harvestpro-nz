@@ -47,7 +47,7 @@ const qc: TranslationDict = {
     'qc.rejection_trend': 'Évolution du taux de rejet',
     'qc.picker_scores': 'Qualité par cueilleur (aujourd’hui)',
     'qc.no_data_today': 'Aucune inspection aujourd’hui',
-    'qc.inspected_n': '{n} inspectés',
+    'qc.inspected_n': 'Inspectés : {n}',
     // Paso 1: lista de pickers (deseleccionar, fichados primero, ver todos)
     'qc.id_n': 'ID {id}',
     'qc.inspected_today': 'Déjà inspecté aujourd’hui',
@@ -99,7 +99,7 @@ const qc: TranslationDict = {
     'qc.good_rate': 'Taux de « Bien » (A)',
     'qc.top_failing': 'Critère le plus souvent raté aujourd’hui',
     'qc.failing_none': 'Aucun critère raté aujourd’hui',
-    'qc.fail_counts': '{bad} mauvais · {warn} moyens',
+    'qc.fail_counts': 'Mauvais : {bad} · Moyens : {warn}',
     'qc.criteria_breakdown': 'Critères du jour',
     'qc.wellbeing_title': 'Bien-être',
     'qc.wellbeing_n': '{n} à suivre aujourd’hui',

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
     extractDictFromSource, compareLocales, extractUsedKeys, findHardcoded, isUserText,
-    loadAllowlist, runChecks, failures, BASELINE_FILE,
+    loadAllowlist, runChecks, failures, hasText, BASELINE_FILE,
 } from '../../scripts/i18n/check-i18n.mjs';
 
 const allow = { exact: new Set<string>(['N/A']), words: ['HarvestPro', 'NZD', 'kg'], ignoreFiles: [] };
@@ -39,6 +39,20 @@ describe('keys used in code', () => {
             const d = translate('sync.banner.offline', { n: 2 });`, 'x.tsx');
         expect(r.keys.map((k) => k.key)).toEqual(['runner.scan.title', 'sync.banner.offline']);
         expect(r.dynamic.map((d) => d.prefix)).toEqual(['nav.']);
+    });
+
+    it('finds both keys of t(ready ? "…" : "…")', () => {
+        const r = extractUsedKeys(`t(busy ? 'common.loading' : ok ? 'common.save' : \`status.\${s}\`)`, 'x.tsx');
+        expect(r.keys.map((k) => k.key)).toEqual(['common.loading', 'common.save']);
+        expect(r.dynamic.map((d) => d.prefix)).toEqual(['status.']);
+    });
+
+    it('a count asks for the pair: t("a.people", { n }) needs a.people_one and a.people_other', () => {
+        const both = { 'a.people_one': '{n} person', 'a.people_other': '{n} people' };
+        expect(hasText(both, 'a.people')).toBe(true);
+        expect(hasText({ 'a.people_one': '{n} person' }, 'a.people')).toBe(false);
+        expect(hasText(both, 'a.people_one')).toBe(true);
+        expect(hasText(both, 'a.other')).toBe(false);
     });
 });
 

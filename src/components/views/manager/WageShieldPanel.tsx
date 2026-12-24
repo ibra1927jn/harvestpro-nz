@@ -234,7 +234,7 @@ const WageShieldPanel: React.FC<WageShieldPanelProps> = ({
                         <div className="p-6 text-center bg-emerald-50 rounded-xl border border-emerald-100">
                             <span aria-hidden="true" className="material-symbols-outlined text-4xl text-emerald-500 mb-2">check_circle</span>
                             <p className="text-sm font-bold text-emerald-700">
-                                {t('dashboard.wage.all_safe_msg').replace('{n}', String(counts.safe))}
+                                {t('dashboard.wage.all_safe_msg', { n: counts.safe })}
                             </p>
                             <p className="text-xs text-emerald-600/60 mt-1">{t('dashboard.wage.no_issues')}</p>
                         </div>

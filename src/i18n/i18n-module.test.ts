@@ -65,3 +65,31 @@ describe('interpolate / translate', () => {
     expect(translate('common.retry')).toBe('Retry');
   });
 });
+
+// «1 cueilleurs» y «Saved 1 Bucket(s)» se leían en pantalla
+describe('counts', () => {
+  const forms = async (key: string, locale: 'en' | 'es' | 'fr') => {
+    const { translate, loadLocale } = await import('./index');
+    await loadLocale(locale);
+    return [0, 1, 2].map(n => translate(key, { n }, locale));
+  };
+
+  it('one has its own form; in French so has zero', async () => {
+    expect(await forms('teams.members_count', 'en')).toEqual(['0 members', '1 member', '2 members']);
+    expect(await forms('teams.members_count', 'es')).toEqual(['0 miembros', '1 miembro', '2 miembros']);
+    expect(await forms('teams.members_count', 'fr')).toEqual(['0 membre', '1 membre', '2 membres']);
+  });
+
+  it('a key with its own text is left alone, and an unknown one is still returned as it is', async () => {
+    const { translate } = await import('./index');
+    expect(translate('runner.row_n', { n: 1 }, 'en')).toBe('Row 1');
+    expect(translate('no.such.key', { n: 1 }, 'en')).toBe('no.such.key');
+  });
+
+  it('no text writes the plural in brackets: bucket(s), cubeta(s), seau(x)', async () => {
+    const { allTranslations } = await import('./locales/all');
+    const bracketed = Object.entries(allTranslations).flatMap(([locale, texts]) =>
+      Object.entries(texts).filter(([, text]) => /\p{L}\((s|es|x|e|a|n)\)/u.test(text)).map(([key]) => `${locale} ${key}`));
+    expect(bracketed).toEqual([]);
+  });
+});

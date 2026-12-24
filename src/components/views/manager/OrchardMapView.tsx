@@ -98,9 +98,7 @@ export default function OrchardMapView({
                     <span className="font-bold text-text-main">{map.selectedBlock.name}</span>
                     <span className="text-text-muted">·</span>
                     <span className="text-text-muted">
-                        {map.blockVarieties.length === 1
-                            ? t('orchardMap.one_variety').replace('{n}', '1')
-                            : t('orchardMap.n_varieties').replace('{n}', String(map.blockVarieties.length))}
+                        {t('orchardMap.varieties', { n: map.blockVarieties.length })}
                     </span>
                 </div>
             )}

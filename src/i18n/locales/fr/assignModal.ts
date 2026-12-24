@@ -15,8 +15,8 @@ const assignModal: TranslationDict = {
     'assignModal.assigning': 'Attribution…',
     'assignModal.people_on_row_one': '{n} personne sur le rang',
     'assignModal.people_on_row_other': '{n} personnes sur le rang',
-    'assignModal.teams_on_row': '{n} équipe sur le rang {row}',
-    'assignModal.teams_on_row_plural': '{n} équipes sur le rang {row}',
+    'assignModal.teams_on_row_one': '{n} équipe sur le rang {row}',
+    'assignModal.teams_on_row_other': '{n} équipes sur le rang {row}',
     // Row selection grid
     'assignModal.selected_one': '{n} rang sélectionné',
     'assignModal.selected_other': '{n} rangs sélectionnés',

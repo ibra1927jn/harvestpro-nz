@@ -15,8 +15,8 @@ const assignModal: TranslationDict = {
     'assignModal.assigning': 'Asignando...',
     'assignModal.people_on_row_one': '{n} persona en la fila',
     'assignModal.people_on_row_other': '{n} personas en la fila',
-    'assignModal.teams_on_row': '{n} equipo en fila {row}',
-    'assignModal.teams_on_row_plural': '{n} equipos en fila {row}',
+    'assignModal.teams_on_row_one': '{n} equipo en fila {row}',
+    'assignModal.teams_on_row_other': '{n} equipos en fila {row}',
     // Grilla de selección de filas
     'assignModal.selected_one': '{n} fila seleccionada',
     'assignModal.selected_other': '{n} filas seleccionadas',

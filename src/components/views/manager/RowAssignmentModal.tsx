@@ -154,10 +154,7 @@ const RowAssignmentModal: React.FC<RowAssignmentModalProps> = ({ onClose, initia
                         blockName={selectedBlock?.name || 'Block'}
                         onToggleRow={toggleRow}
                         blockRowsLabel={t('assignModal.block_rows').replace('{blockName}', selectedBlock?.name || 'Block')}
-                        selectedLabel={selectedRows.length === 1
-                            ? t('assignModal.selected_one').replace('{n}', '1')
-                            : t('assignModal.selected_other').replace('{n}', String(selectedRows.length))
-                        }
+                        selectedLabel={t('assignModal.selected', { n: selectedRows.length })}
                     />
 
                     {/* Team Leader */}

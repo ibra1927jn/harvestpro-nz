@@ -106,9 +106,7 @@ const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, found, on
                     <div className="flex items-center gap-2 text-xs font-bold text-slate-500 uppercase flex-wrap">
                         <span className="bg-primary/10 text-primary px-2 py-0.5 rounded">{t('teams.team_leader_role')}</span>
                         <span>•</span>
-                        <span>{crew.length === 1
-                            ? t('teams.members_count_one').replace('{n}', '1')
-                            : t('teams.members_count_other').replace('{n}', String(crew.length))}</span>
+                        <span>{t('teams.members_count', { n: crew.length })}</span>
                         <span>•</span>
                         <span data-testid={`team-presence-${leader.id}`} className="normal-case">
                             {t('comms.team_presence', { in: teamPresence.on_shift + teamPresence.on_break, total: crew.length, brk: teamPresence.on_break, leave: teamPresence.on_leave })}

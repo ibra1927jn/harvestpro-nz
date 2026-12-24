@@ -74,7 +74,8 @@ const panel: TranslationDict = {
     'panel.history.daily_output_title': 'Daily Output (last {n} days)',
     // Quality tab
     'panel.quality.overall': 'Overall Quality Score',
-    'panel.quality.from': 'from {n} inspections',
+    'panel.quality.from_one': 'from {n} inspection',
+    'panel.quality.from_other': 'from {n} inspections',
     'panel.quality.none': 'No quality inspections yet',
 };
 

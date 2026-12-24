@@ -105,7 +105,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
 
     const handleCancel = (req: TransportRequest) => {
         // Cancelar no se deshace: se pregunta antes (auditoría 2026-10-23, E)
-        if (!window.confirm(t('logi.req.confirm_cancel', { zone: req.zone ?? '', bins: req.bins_count ?? 0 }))) return;
+        if (!window.confirm(t('logi.req.confirm_cancel', { zone: req.zone ?? '', n: req.bins_count ?? 0 }))) return;
         void once(askKey('cancel', req), () => save(cancelTransportRequest(req.id, req.updated_at), t('logi.toast.cancelled'), 'error'));
     };
 

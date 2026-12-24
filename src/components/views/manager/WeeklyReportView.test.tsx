@@ -11,7 +11,7 @@ const mockOpenProfile = vi.fn();
 
 vi.mock('@/i18n', () => ({
     useTranslation: () => ({
-        t: (key: string) => {
+        t: (key: string, params?: { n?: number }) => {
             const map: Record<string, string> = {
                 'insights.weekly.title': 'Weekly Report',
                 'insights.weekly.export': 'Export Report',
@@ -38,7 +38,7 @@ vi.mock('@/i18n', () => ({
                 'insights.weekly.pickers_count': '{n} pickers',
                 'insights.weekly.bins_count': '{n} bins',
             };
-            return map[key] ?? key;
+            return (map[key] ?? key).replace('{n}', String(params?.n));
         },
         locale: 'en',
         setLocale: () => {},

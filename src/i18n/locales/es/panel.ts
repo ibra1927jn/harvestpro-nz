@@ -73,7 +73,8 @@ const panel: TranslationDict = {
     'panel.history.daily_output_title': 'Producción diaria (últimos {n} días)',
     // Quality
     'panel.quality.overall': 'Puntaje de Calidad General',
-    'panel.quality.from': 'de {n} inspecciones',
+    'panel.quality.from_one': 'de {n} inspección',
+    'panel.quality.from_other': 'de {n} inspecciones',
     'panel.quality.none': 'Sin inspecciones de calidad aún',
 };
 

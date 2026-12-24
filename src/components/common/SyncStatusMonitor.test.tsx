@@ -248,7 +248,7 @@ describe('SyncStatusMonitor', () => {
         mocks.getHeldForOthers.mockResolvedValue({ count: 2, name: 'TEST Leader' });
         render(<SyncStatusMonitor />);
         const banner = await screen.findByTestId('held-banner');
-        expect(banner.textContent).toContain('2 change(s) made by TEST Leader');
+        expect(banner.textContent).toContain('2 changes made by TEST Leader are waiting on this phone');
         expect(screen.queryByText(/syncing/i)).toBeNull();
     });
 });

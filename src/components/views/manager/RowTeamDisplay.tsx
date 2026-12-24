@@ -33,14 +33,10 @@ const RowTeamDisplay: React.FC<RowTeamDisplayProps> = ({ teamsOnRow, totalPeople
         <div className="space-y-2">
             <div className="flex items-center justify-between">
                 <p className="text-[10px] font-bold text-amber-500 uppercase">
-                    {teamsOnRow.length > 1
-                        ? t('assignModal.teams_on_row_plural').replace('{n}', String(teamsOnRow.length)).replace('{row}', String(rowNumber))
-                        : t('assignModal.teams_on_row').replace('{n}', String(teamsOnRow.length)).replace('{row}', String(rowNumber))}
+                    {t('assignModal.teams_on_row', { n: teamsOnRow.length, row: rowNumber })}
                 </p>
                 <span className="text-[10px] font-bold text-amber-400">
-                    {totalPeople === 1
-                        ? t('assignModal.people_on_row_one').replace('{n}', '1')
-                        : t('assignModal.people_on_row_other').replace('{n}', String(totalPeople))}
+                    {t('assignModal.people_on_row', { n: totalPeople })}
                 </span>
             </div>
             {teamsOnRow.map((team, idx) => (

@@ -3,7 +3,7 @@ import type { TranslationDict } from '../../types';
 const logistics2: TranslationDict = {
     'logi.transit': 'Transit',
     'logi.subtitle': 'Flotte et bins',
-    'logi.live_status': '{tractors} tracteurs actifs • {bins} bins en transit',
+    'logi.live_status': 'Tracteurs actifs : {tractors} • Bins en transit : {bins}',
     'logi.load_failed': 'Impossible d\'actualiser la logistique',
     'logi.full_bins': 'Bins pleins',
     'logi.active_tractors': 'Tracteurs actifs',
@@ -23,13 +23,15 @@ const logistics2: TranslationDict = {
     'logi.zone_map': 'Carte des zones du verger',
     'logi.assign_driver': 'Attribuer un chauffeur…',
     'logi.bins_loaded': '{n}/{max} bins',
-    'logi.bins_n': '{n} bins',
+    'logi.bins_n_one': '{n} bin',
+    'logi.bins_n_other': '{n} bins',
     'logi.bins_overview': 'Aperçu des bins',
     'logi.no_bins': 'Aucune donnée de bins',
     'logi.no_bins_desc': 'Les bins apparaîtront au fur et à mesure des scans',
     'logi.pct_full': 'Plein à {n} %',
     'logi.transport_log': 'Transports du jour',
-    'logi.trips_n': '{n} trajets effectués',
+    'logi.trips_n_one': '{n} trajet effectué',
+    'logi.trips_n_other': '{n} trajets effectués',
     'logi.minutes_n': '{n} min',
     'logi.no_orchard': 'Aucun verger chargé pour l’instant.',
     'logi.read_only': 'Lecture seule',
@@ -70,7 +72,8 @@ const logistics2: TranslationDict = {
     'logi.bins.save_failed': 'Non enregistré : {error}',
     'logi.req.no_forklifts': 'Tous sauf les chariots élévateurs',
     'logi.req.all_types': 'Tous les types',
-    'logi.req.confirm_cancel': 'Annuler la demande de transport de la zone {zone} ({bins} bins) ? C’est définitif.',
+    'logi.req.confirm_cancel_one': 'Annuler la demande de transport de la zone {zone} ({n} bin) ? C’est définitif.',
+    'logi.req.confirm_cancel_other': 'Annuler la demande de transport de la zone {zone} ({n} bins) ? C’est définitif.',
 };
 
 export default logistics2;

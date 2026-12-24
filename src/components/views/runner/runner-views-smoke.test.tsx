@@ -170,7 +170,7 @@ describe('WarehouseView', () => {
     ];
     render(<WarehouseView inventory={{ full_bins: 2, empty_bins: 1, in_progress: 0, total: 3 }} />);
     expect(screen.getByText('Zone B2')).toBeDefined();
-    expect(screen.getByText('2 full · 1 empty')).toBeDefined();
+    expect(screen.getByText('Full: 2 · Empty: 1')).toBeDefined();
     expect(screen.getByText('B2-01')).toBeDefined();
     expect(screen.getAllByTestId('zone-card')).toHaveLength(1);
   });

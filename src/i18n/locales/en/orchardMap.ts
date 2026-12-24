@@ -30,8 +30,8 @@ const orchardMap: TranslationDict = {
     'orchardMap.row.role.picker': 'Picker',
     'orchardMap.row.role.runner': 'Bucket Runner',
     // Varieties count (pluralization)
-    'orchardMap.one_variety': '{n} variety',
-    'orchardMap.n_varieties': '{n} varieties',
+    'orchardMap.varieties_one': '{n} variety',
+    'orchardMap.varieties_other': '{n} varieties',
     // Row List View (Vista Lista terminal)
     'orchardMap.list.pickers_online': 'Pickers Online',
     'orchardMap.list.row_count': 'Row Count',
