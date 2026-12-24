@@ -8,6 +8,7 @@
 import { supabase } from '@/services/supabase';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { fetchInChunks } from '@/utils/fetchInChunks';
+import { fetchAllRows } from '@/utils/fetchAllRows';
 import { PAY_CONTRACT_STATUSES, type ContractRate } from '@/services/harvestMetrics/pay';
 
 export interface PayWeekActionResult {
@@ -28,6 +29,16 @@ export interface PayWeekActionResult {
         /** Solo con UNREVIEWED_HOURS: el problema de cada día */
         issues?: { date: string; issue: 'not_approved' | 'rejected' | 'needs_correction' }[];
     }[];
+}
+
+/** Un cierre anterior de la semana y a quién le cambió la paga desde entonces */
+export interface EarlierClose {
+    id: string;
+    closed_at: string | null;
+    total_earnings: number;
+    reopen_reason: string | null;
+    /** null = no estaba en ese cierre (antes) o ya no está en el de ahora (después) */
+    changes: { picker_id: string; picker_name: string; before_total: number | null; after_total: number | null }[];
 }
 
 export const payrollRepository = {
@@ -61,6 +72,21 @@ export const payrollRepository = {
             throw new Error(hint);
         }
         return data as PayWeekActionResult;
+    },
+
+    /** Los cierres anteriores de una semana ya cerrada otra vez, el último primero (migración 20261224122000) */
+    async fetchEarlierCloses(weekStart: string): Promise<EarlierClose[]> {
+        const { data, error } = await supabase
+            .from('pay_week_snapshots')
+            .select('id, closed_at, total_earnings, reopen_reason')
+            .eq('week_start', weekStart)
+            .order('closed_at', { ascending: false });
+        if (error) throw error;
+        return Promise.all((data ?? []).map(async close => ({
+            ...close,
+            changes: await fetchAllRows<EarlierClose['changes'][number]>((from, to) =>
+                supabase.rpc('pay_week_changes', { p_snapshot_id: close.id }).order('picker_name').order('picker_id').range(from, to)),
+        })));
     },
 
     /** Fetch attendance records for timesheets (hours calculated from check_in/check_out) */

@@ -1762,6 +1762,10 @@ export type Database = {
           used_at: string | null
         }[]
       }
+      pay_week_changes: {
+        Args: { p_snapshot_id: string }
+        Returns: { picker_id: string; picker_name: string; before_total: number | null; after_total: number | null }[]
+      }
       resend_invitation: {
         Args: { p_id: string }
         Returns: {
