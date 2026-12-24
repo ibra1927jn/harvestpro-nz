@@ -57,7 +57,9 @@
 
     /** ¿Se guarda esta respuesta? Lo que no, va a la red sin pasar por aquí */
     function isStorable(url, request) {
-        if (!url.hostname.endsWith('.supabase.co')) return false;
+        // Por la clave que manda el cliente de Supabase, no por la dirección: puede ser un
+        // Supabase propio. A qué direcciones se puede preguntar lo decide la CSP (scripts/csp.mjs)
+        if (!request.headers.has('apikey')) return false;
         const table = (/^\/rest\/v1\/([a-z_]+)$/.exec(url.pathname) || [])[1];
         if (!table || !OFFLINE_TABLES.has(table)) return false;
         const select = (url.searchParams.get('select') || '*').replace(/\s/g, '');

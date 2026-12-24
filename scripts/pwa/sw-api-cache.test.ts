@@ -53,8 +53,8 @@ const tokenOf = (sub?: string, askedAt = Date.now()) => {
   const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
   return `${b64({ alg: 'HS256' })}.${b64(sub ? { sub, role: 'authenticated', name: 'Māia', iat: Math.floor(askedAt / 1000) } : { role: 'anon' })}.x`;
 };
-const ask = (path: string, sub: string | undefined = 'person-a') => {
-  const request = new Request(`${API}${path}`, { headers: { authorization: `Bearer ${tokenOf(sub)}` } });
+const ask = (path: string, sub: string | undefined = 'person-a', api = API) => {
+  const request = new Request(`${api}${path}`, { headers: { apikey: 'public-key', authorization: `Bearer ${tokenOf(sub)}` } });
   return { url: new URL(request.url), request };
 };
 const storable = (path: string, sub?: string) => {
@@ -116,10 +116,18 @@ describe('service worker: which API answers are stored', () => {
     expect(api.isStorable(new URL(broken.url), broken)).toBe(false);
   });
 
-  it('ignores other sites and look-alike addresses', () => {
-    const { request } = ask('/rest/v1/orchards?select=*');
-    expect(api.isStorable(new URL('https://supabase.co.example.com/rest/v1/orchards?select=*'), request)).toBe(false);
-    expect(api.isStorable(new URL('https://example.com/rest/v1/orchards?select=*'), request)).toBe(false);
+  // Solo se aceptaba *.supabase.co: con un Supabase propio no se guardaba nada para trabajar sin señal
+  it.each(['http://127.0.0.1:54321', 'http://192.168.1.20:54321', 'https://api.example.org'])('a Supabase of our own is the same: %s', host => {
+    const fieldList = ask('/rest/v1/pickers?select=*', 'person-a', host);
+    expect(api.isStorable(fieldList.url, fieldList.request)).toBe(true);
+    const contracts = ask('/rest/v1/contracts?select=*', 'person-a', host);
+    expect(api.isStorable(contracts.url, contracts.request)).toBe(false);
+  });
+
+  it('ignores what is not asked with the key of our API', () => {
+    const { url, request } = ask('/rest/v1/orchards?select=*');
+    request.headers.delete('apikey');
+    expect(api.isStorable(url, request)).toBe(false);
   });
 });
 
@@ -173,7 +181,7 @@ describe('service worker: stored answers have a maximum age', () => {
 describe('service worker: answers stored by earlier versions', () => {
   /** Como las guardaba la versión anterior: la petición entera, con el token de quien preguntó */
   const oldCopy = (path: string, sub?: string, askedAt?: number, body = '[{"id":1}]') => {
-    const headers: HeadersInit = sub ? { authorization: `Bearer ${tokenOf(sub, askedAt)}` } : {};
+    const headers: HeadersInit = sub ? { apikey: 'public-key', authorization: `Bearer ${tokenOf(sub, askedAt)}` } : {};
     return cache.put(new Request(`${API}${path}`, { headers }), new Response(body, { headers: { 'content-range': '0-0/1' } }));
   };
   const takeOver = async () => {
