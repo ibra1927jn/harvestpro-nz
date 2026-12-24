@@ -61,7 +61,7 @@ vi.mock('@/services/notification.service', () => ({
     },
 }));
 vi.mock('@/services/config.service', () => ({ getConfig: () => ({ APP_VERSION: '9.9.0-test' }) }));
-vi.mock('@/services/push.service', () => ({ pushService: { unavailableReason: () => null, isRegistered: () => false } }));
+vi.mock('@/services/push.service', () => ({ pushService: { unavailableReason: () => null, isRegistered: () => false, getPermissionState: () => 'denied' } }));
 vi.mock('@/hooks/useMFA', () => ({ useMFA: () => h.mfa }));
 vi.mock('@/components/MFASetup', () => ({
     MFASetup: ({ onComplete, friendlyName }: { onComplete: () => void; friendlyName: string }) => (
@@ -240,6 +240,14 @@ describe('AccountSheet', () => {
         open();
         fireEvent.click(screen.getByRole('switch'));
         await waitFor(() => expect(h.notif.setEnabled).toHaveBeenCalledWith(true));
+    });
+
+    it('notifications blocked: the switch stays off and says why', async () => {
+        h.notif.setEnabled.mockResolvedValueOnce(false);
+        open();
+        fireEvent.click(screen.getByRole('switch'));
+        expect(await screen.findByText(/Notifications are blocked for this site/)).toBeTruthy();
+        expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('false');
     });
 
     it('closes with the close button, Escape and the backdrop', () => {

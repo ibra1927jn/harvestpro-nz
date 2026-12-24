@@ -172,8 +172,10 @@ const AccountSheet: React.FC<AccountSheetProps> = ({ onClose }) => {
 
     // ── Notificaciones ──
     const [notifEnabled, setNotifEnabled] = useState(() => notificationService.getPrefs().enabled);
+    const [notifRefused, setNotifRefused] = useState(false);
     const toggleNotifications = async (enabled: boolean) => {
         const ok = await notificationService.setEnabled(enabled);
+        setNotifRefused(!ok);
         if (ok) setNotifEnabled(enabled);
     };
 
@@ -361,7 +363,7 @@ const AccountSheet: React.FC<AccountSheetProps> = ({ onClose }) => {
                         onChange={v => void toggleNotifications(v)}
                         icon="notifications_active"
                     />
-                    <PushStatusHint enabled={notifEnabled} />
+                    <PushStatusHint enabled={notifEnabled} refused={notifRefused} />
                 </AccountSection>
 
                 {/* Cerrar sesión + versión */}

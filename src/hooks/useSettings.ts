@@ -70,6 +70,7 @@ export function useSettings() {
     }, [orchardBlocks]);
 
     // Notification state
+    const [notifRefused, setNotifRefused] = useState(false);
     const [notifEnabled, setNotifEnabled] = useState(() => notificationService.getPrefs().enabled);
     const [notifTypes, setNotifTypes] = useState(() => notificationService.getPrefs().types);
     const [notifTestSent, setNotifTestSent] = useState(false);
@@ -201,6 +202,7 @@ export function useSettings() {
 
     const handleNotifToggle = async (enabled: boolean) => {
         const ok = await notificationService.setEnabled(enabled);
+        setNotifRefused(!ok);
         if (ok) setNotifEnabled(enabled);
     };
 
@@ -236,7 +238,7 @@ export function useSettings() {
         // Save
         isSaving, saveStatus, saveError, hasChanges, handleSave,
         // Notifications
-        notifEnabled, notifTypes, notifTestSent,
+        notifEnabled, notifRefused, notifTypes, notifTestSent,
         handleNotifToggle, handleNotifType, handleSendTest,
     };
 }
