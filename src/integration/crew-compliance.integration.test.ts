@@ -59,7 +59,7 @@ function resetStore(overrides: Record<string, unknown> = {}) {
         crew: [] as any, settings: { piece_rate: 3.50, min_wage_rate: 23.95, bins_per_row: 20 } as any,
         currentUser: { id: 'mgr1', name: 'Manager', role: 'manager' },
         orchard: { id: 'o1', name: 'Test Orchard' }, clockSkew: 0,
-        alerts: [], payroll: { totalPiece: 0, totalMinimum: 0, finalTotal: 0 },
+        payroll: { totalPiece: 0, totalMinimum: 0, finalTotal: 0 },
         rowAssignments: [],
         ...overrides,
     } as any);
@@ -192,20 +192,6 @@ describe('Compliance — Integration', () => {
 
         // (8×$23.95 − 2×$3.50) × 1.5 = $276.90
         expect(useHarvestStore.getState().payroll.totalMinimum).toBeCloseTo(276.9, 1);
-    });
-
-    it('compliance alerts array populated after recalculate', () => {
-        resetStore({
-            crew: [
-                { id: 'p1', name: 'Worker', status: 'active', checked_in_today: true, total_buckets_today: 0, hours: 8, current_row: 1, role: 'picker', avatar: 'W' },
-            ],
-        });
-
-        useHarvestStore.getState().recalculateIntelligence();
-
-        const state = useHarvestStore.getState();
-        expect(Array.isArray(state.alerts)).toBe(true);
-        // With 8 hours on shift, there should be break-related alerts
     });
 });
 

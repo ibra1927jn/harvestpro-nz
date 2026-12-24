@@ -3,6 +3,7 @@ import type { TranslationDict } from '../../types';
 const manager: TranslationDict = {
     'analytics.eta_complete': 'Complete!',
     'analytics.eta_awaiting': 'Awaiting data...',
+    'analytics.eta_not_today': 'Not today at this pace',
     'mgr.page_title': 'Harvest Manager',
     'mgr.page_subtitle': '{orchard} • Live',
     'mgr.row_history_by_team': 'Row history by team',

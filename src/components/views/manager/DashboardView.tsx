@@ -10,7 +10,7 @@ import { useTranslation } from '@/i18n';
 import { HarvestState, Picker, BucketRecord, Tab } from '../../../types';
 import { useHarvestStore } from '../../../stores/useHarvestStore';
 import { analyticsService } from '../../../services/analytics.service';
-import { todayNZST, nzDayRangeMs, yesterdayNZST } from '@/utils/nzst';
+import { todayNZST } from '@/utils/nzst';
 import { useHarvestMetrics } from '@/hooks/useHarvestMetrics';
 import VelocityChart from './VelocityChart';
 import VelocityHourDrilldown from './VelocityHourDrilldown';
@@ -18,7 +18,8 @@ import WageShieldPanel from './WageShieldPanel';
 import GoalProgress from './GoalProgress';
 import PerformanceFocus from './PerformanceFocus';
 import TeamLeadersSidebar from './TeamLeadersSidebar';
-import { selectPresentPickers } from '@/services/harvestMetrics/roster';
+import { selectPickers, selectPresentPickers } from '@/services/harvestMetrics/roster';
+import { bucketsPerHour } from '@/services/harvestMetrics/buckets';
 import { SimulationBanner } from '../../SimulationBanner';
 import { TrustBadges } from '../../common/TrustBadges';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
@@ -27,11 +28,12 @@ import DashboardStatCard from './DashboardStatCard';
 import DashboardEmptyState from './DashboardEmptyState';
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import OrchardReadNotice from '@/components/common/OrchardReadNotice';
+import ContractRatesNotice from '@/components/common/ContractRatesNotice';
 import PredictionsCard from './PredictionsCard';
 import { useVelocityDrilldown } from '@/hooks/useVelocityDrilldown';
 import { UnclosedShiftsAlert } from '@/components/common/UnclosedShiftsAlert';
 import RejectedScansAlert from '@/components/common/RejectedScansAlert';
-import { formatNZD, formatNZDateTime } from '@/utils/nzFormat';
+import { formatNZD, formatNZDateTime, formatNZTime } from '@/utils/nzFormat';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
 
 interface DashboardViewProps {
@@ -54,12 +56,13 @@ const DashboardView: React.FC<DashboardViewProps> = ({
   onUserSelect,
 }) => {
   const { t } = useTranslation();
-  const { settings, orchard, dataStatus } = useHarvestStore();
+  const { settings, orchard, dataStatus, lastSyncAt, contractRates, buckets: localScans } = useHarvestStore();
 
   // Fuente única de verdad para KPIs (mismos datos que InsightsView)
   const {
     kpis,
     hoursElapsed: metricsHoursElapsed,
+    now,
   } = useHarvestMetrics();
 
   const shiftStart = settings.shift_start_time ?? '07:00';
@@ -67,41 +70,17 @@ const DashboardView: React.FC<DashboardViewProps> = ({
   // Drill-down del gráfico de velocidad
   const velocityDrilldown = useVelocityDrilldown(bucketRecords, crew);
 
-  // 1. Calculate Velocity (Buckets/Hr) - Last 2 Hours
-  const velocity = useMemo(() => {
-    if (!bucketRecords.length) return 0;
-    const now = Date.now();
-    const twoHoursAgo = now - 2 * 60 * 60 * 1000;
-    const recentCount = bucketRecords.filter(
-      (r: BucketRecord) => new Date(r.created_at || r.scanned_at || '').getTime() > twoHoursAgo
-    ).length;
-    return Math.round(recentCount / 2);
-  }, [bucketRecords]);
-
-  // 1b. Production trend vs yesterday
-  const productionTrend = useMemo(() => {
-    if (!bucketRecords.length) return 0;
-    // yesterdayNZST() deriva del calendario NZ, no de "ahora - 24h UTC" — correcto en DST
-    const today = nzDayRangeMs(todayNZST());
-    const yesterday = nzDayRangeMs(yesterdayNZST());
-    let todayCount = 0;
-    let yesterdayCount = 0;
-    for (const r of bucketRecords) {
-      const ms = Date.parse(r.created_at || r.scanned_at || '');
-      if (ms >= today.start && ms < today.end) todayCount++;
-      else if (ms >= yesterday.start && ms < yesterday.end) yesterdayCount++;
-    }
-
-    if (yesterdayCount === 0) return 0;
-    return Math.round(((todayCount - yesterdayCount) / yesterdayCount) * 100);
-  }, [bucketRecords]);
+  // 1. Ritmo de las últimas 2 h, con la hora de cada escaneo (no la de llegada al servidor)
+  const velocity = useMemo(() => bucketsPerHour(bucketRecords, now), [bucketRecords, now]);
 
   // 2. Financial Calculations — desde useHarvestMetrics (misma fuente que InsightsView)
-  const alerts = useHarvestStore(state => state.alerts);
   // kpis.totalBins y kpis.totalLabour vienen del hook, calculados desde bucketRecords del store
 
   // Pickers trabajando ahora (fichados hoy y sin salida) — misma definición en Mapa, Runner y Team Leader
   const activeCrew = selectPresentPickers(crew).length;
+
+  // Meta por hora del gráfico: los pickers que han venido hoy (al irse a casa la meta no baja)
+  const cameToday = selectPickers(crew).filter(p => p.checked_in_today || p.check_in).length;
 
   // Animated counters for stat cards (staggered delays)
   const animVelocity = useAnimatedCounter(velocity, 1000, 200);
@@ -115,7 +94,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
 
   // 4. Hora estimada de la meta al ritmo actual (sin hora de fin de turno)
   const etaInfo = useMemo(() => {
-    return analyticsService.calculateETA(stats.tons, target, velocity, 72);
+    return analyticsService.calculateETA(stats.tons, target, velocity);
   }, [stats.tons, target, velocity]);
 
   // 5. Hours elapsed — desde useHarvestMetrics (shift-anchored, no re-calc en cada render)
@@ -130,11 +109,10 @@ const DashboardView: React.FC<DashboardViewProps> = ({
 
   // 6. Export Handler
   const handleExport = useCallback(() => {
-    const now = new Date();
     const metadata = {
-      generated_at: formatNZDateTime(now),
-      last_sync: formatNZDateTime(now),
-      pending_queue_count: 0,
+      generated_at: formatNZDateTime(new Date()),
+      last_sync: lastSyncAt ? formatNZDateTime(lastSyncAt) : 'never',
+      pending_queue_count: (localScans ?? []).filter(b => !b.synced).length,
       orchard_name: orchard?.name || 'Orchard',
       is_offline_data: !navigator.onLine,
     };
@@ -144,12 +122,13 @@ const DashboardView: React.FC<DashboardViewProps> = ({
       bucketRecords,
       paySettings,
       teamLeaders,
-      metadata
+      metadata,
+      contractRates,
     );
 
     const filename = `harvest_report_${todayNZST()}.csv`;
     analyticsService.downloadCSV(csv, filename);
-  }, [crew, bucketRecords, paySettings, teamLeaders, orchard?.name]);
+  }, [crew, bucketRecords, paySettings, teamLeaders, orchard?.name, lastSyncAt, localScans, contractRates]);
 
   // Live clock (updates every minute)
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -189,6 +168,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
       <SimulationBanner />
       <TrustBadges />
       <OrchardReadNotice />
+      <ContractRatesNotice />
       {orchard?.id && <UnclosedShiftsAlert orchardId={orchard.id} />}
       {orchard?.id && <RejectedScansAlert orchardId={orchard.id} />}
 
@@ -197,7 +177,8 @@ const DashboardView: React.FC<DashboardViewProps> = ({
         <div>
           <h1 className="text-2xl font-black text-text-main">{t('dashboard.title')}</h1>
           <p className="text-sm text-text-muted font-medium">
-            {t('dashboard.live_monitoring')} • {orchard?.name || t('runner.orchard')}
+            {orchard?.name || t('runner.orchard')}
+            {lastSyncAt ? <> • {t('dashboard.updated_at', { time: formatNZTime(lastSyncAt) })}</> : null}
           </p>
           <div className="flex items-center gap-3 mt-1.5">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full">
@@ -240,7 +221,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({
           title={t('dashboard.production')}
           value={animBuckets}
           unit={t('dashboard.buckets')}
-          trend={productionTrend}
           icon="inventory_2"
           iconBg="bg-indigo-50"
           iconColor="text-indigo-600"
@@ -286,9 +266,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
           <ComponentErrorBoundary componentName="Velocity Chart">
             <VelocityChart
               bucketRecords={bucketRecords}
-              targetVelocity={Math.round(
-                ((settings.min_buckets_per_hour || 3.6) * selectPresentPickers(crew).length) / 2
-              )}
+              targetVelocity={Math.round((settings.min_buckets_per_hour || 3.6) * cameToday)}
               shiftStart={shiftStart}
               onBarClick={velocityDrilldown.open}
             />
@@ -313,7 +291,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({
             crew={crew}
             teamLeaders={teamLeaders}
             settings={paySettings}
-            alerts={alerts}
             onUserSelect={onUserSelect}
           />
           <TeamLeadersSidebar

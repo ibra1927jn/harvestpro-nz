@@ -31,7 +31,7 @@ export const CANONICAL_TRANSLATIONS: SmellEntry[] = [
 
     // ── Dashboard ─────────────────────────────────────────────────
     { section: 'dashboard', key: 'dashboard.title',              en: 'Orchard Overview' },
-    { section: 'dashboard', key: 'dashboard.live_monitoring',    en: 'Live monitoring' },
+    { section: 'dashboard', key: 'dashboard.updated_at',         en: 'Updated {time}' },
     { section: 'dashboard', key: 'dashboard.velocity',           en: 'Velocity' },
     { section: 'dashboard', key: 'dashboard.production',         en: 'Production' },
     { section: 'dashboard', key: 'dashboard.active_crew',        en: 'Active Crew' },

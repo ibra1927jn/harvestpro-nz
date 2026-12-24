@@ -8,7 +8,6 @@ const ORCHARD_MAP_KEYS = [
     'orchardMap.buckets',
     'orchardMap.blocks',
     'orchardMap.rows',
-    'orchardMap.live',
     'orchardMap.variety_filter',
     'orchardMap.all',
     'orchardMap.status.empty',
@@ -25,7 +24,6 @@ const ORCHARD_MAP_KEYS = [
     'orchardMap.block.progress',
     'orchardMap.block.view_rows',
     // Vista Lista (Row List View)
-    'orchardMap.list.live_control',
     'orchardMap.list.pickers_online',
     'orchardMap.list.row_count',
     'orchardMap.list.total_yield',
@@ -34,7 +32,6 @@ const ORCHARD_MAP_KEYS = [
     'orchardMap.list.col.status',
     'orchardMap.list.col.harvest_progress',
     'orchardMap.list.col.units',
-    'orchardMap.list.col.eta',
     'orchardMap.list.status.active',
     'orchardMap.list.status.idle',
 ];

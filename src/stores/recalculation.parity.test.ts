@@ -10,16 +10,13 @@ vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error
 import { useHarvestStore } from './useHarvestStore';
 import type { HarvestStoreState } from './storeTypes';
 import { bucketsOfNZDay } from '@/hooks/useManagerActions';
-import { checkPickerCompliance, type ComplianceViolation } from '@/services/compliance.service';
-import { computePerPicker, dayPay, isNZPublicHoliday, nzDateOf, PAY_RULES, shiftHours } from '@/services/harvestMetrics';
+import { computePerPicker, shiftHours } from '@/services/harvestMetrics';
 import { selectPresentPickers } from '@/services/harvestMetrics/roster';
 import { setClock } from '@/test/fixedClock';
 import type { BucketRecord, Picker } from '@/types';
 
 const TZ = 'Pacific/Auckland';
 const dateBefore = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
-/** new Date(nowNZST()): la hora actual sin los milisegundos */
-const nowBefore = () => new Date(`${new Date().toISOString().slice(0, 19)}Z`);
 
 function recalculateBefore(state: HarvestStoreState) {
   const { crew, settings } = state;
@@ -31,29 +28,15 @@ function recalculateBefore(state: HarvestStoreState) {
   const byId = new Map(perPicker.map(m => [m.pickerId, m]));
   let piece = 0;
   let topUp = 0;
-  for (const m of perPicker) { piece += m.pieceRateEarnings; topUp += m.topUp; }
-  const alerts: ComplianceViolation[] = [];
-  for (const p of active) {
-    const m = byId.get(p.id);
-    const hours = m?.hoursWorked ?? 0;
-    const status = checkPickerCompliance({
-      pickerId: p.id, bucketCount: m?.bins ?? 0, hoursWorked: hours, consecutiveMinutesWorked: 120, totalMinutesToday: hours * 60,
-      lastRestBreakAt: null, lastMealBreakAt: p.break_start ? new Date(p.break_start) : null, lastHydrationAt: null,
-      workStartTime: p.check_in ? new Date(p.check_in) : new Date(nowBefore().getTime() - hours * 3600000),
-      pay: m ? dayPay({
-        buckets: m.bins, pieceEarnings: m.pieceRateEarnings, hours, pieceRate: settings.piece_rate || 6.5,
-        minWage: settings.min_wage_rate || PAY_RULES.minWageFloor, isPublicHoliday: isNZPublicHoliday(nzDateOf(new Date())),
-      }) : undefined,
-    });
-    alerts.push(...status.violations.map(v => ({ ...v, details: { ...v.details, pickerId: p.id, pickerName: p.name } })));
-  }
+  // Con el plus de festivo: cubetas + complemento se quedaba corto un festivo
+  let total = 0;
+  for (const m of perPicker) { piece += m.pieceRateEarnings; topUp += m.topUp; total += m.earned; }
   const totalBuckets = perPicker.reduce((sum, m) => sum + m.bins, 0);
   const cents = (n: number) => Math.round(n * 100) / 100;
   return {
-    alerts,
-    payroll: { totalPiece: cents(piece), totalMinimum: cents(topUp), finalTotal: cents(piece + topUp) },
+    payroll: { totalPiece: cents(piece), totalMinimum: cents(topUp), finalTotal: cents(total) },
     totalBuckets,
-    tons: totalBuckets * 0.025,
+    tons: (totalBuckets * 25) / 1000,
     presentCount: selectPresentPickers(crew).length,
     people: crew.map(p => {
       const m = byId.get(p.id);
@@ -104,7 +87,7 @@ const NOWS: [string, string][] = [
 describe('same numbers as before', () => {
   afterEach(() => { vi.useRealTimers(); });
 
-  it.each(NOWS)('pay, hours, buckets, tons and alerts: %s', (_name, now) => {
+  it.each(NOWS)('pay, hours, buckets and tons: %s', (_name, now) => {
     setClock(now);
     useHarvestStore.setState({
       ...generateDay(now, now.length * 7 + Date.parse(now) % 1000),
@@ -117,12 +100,10 @@ describe('same numbers as before', () => {
     const after = useHarvestStore.getState();
 
     expect(before.totalBuckets).toBeGreaterThan(1000);
-    expect(before.alerts.length).toBeGreaterThan(50);
     expect(after.payroll).toEqual(before.payroll);
     expect(after.stats).toMatchObject({ totalBuckets: before.totalBuckets, tons: before.tons, payEstimate: before.payroll.finalTotal });
     expect(after.presentCount).toBe(before.presentCount);
     expect(after.crew.map(p => [p.id, p.total_buckets_today, p.hours])).toEqual(before.people);
-    expect(after.alerts).toEqual(before.alerts);
   });
 
   it.each(NOWS)('buckets of today: %s', (_name, now) => {
@@ -138,16 +119,20 @@ describe('same numbers as before', () => {
 describe('one clock reading per recalculation', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 
-  it('every alert of the same recalculation carries the same time', () => {
+  // Se comprobaba con la hora de los avisos de descanso, que ya no existen (eran inventados)
+  it('two people who started together have the same hours', () => {
+    const start = '2026-04-14T20:00:00.000Z';
     let ms = Date.parse('2026-04-15T02:00:00.000Z');
-    useHarvestStore.setState({ ...generateDay('2026-04-15T02:00:00.000Z', 5), orchard: { id: 'o1' } });
+    const crew = generateDay('2026-04-15T02:00:00.000Z', 5).crew
+      .map(p => ({ ...p, checked_in_today: true, check_in: start, check_out: null, break_start: null, shifts: undefined })) as unknown as Picker[];
+    useHarvestStore.setState({ crew, bucketRecords: [], buckets: [], orchard: { id: 'o1' } });
     vi.spyOn(Date, 'now').mockImplementation(() => (ms += 1500)); // un móvil lento
     const RealDate = Date;
     vi.stubGlobal('Date', new Proxy(RealDate, { construct: (T, a: []) => (a.length ? new T(...a) : new T((ms += 1500))) }));
     useHarvestStore.getState().recalculateIntelligence();
     vi.unstubAllGlobals();
-    const times = new Set(useHarvestStore.getState().alerts.map(a => a.occurredAt.getTime()));
-    expect(useHarvestStore.getState().alerts.length).toBeGreaterThan(50);
-    expect(times.size).toBe(1);
+    const hours = new Set(useHarvestStore.getState().crew.map(p => p.hours));
+    expect(hours.size).toBe(1);
+    expect([...hours][0]).toBeGreaterThan(5.9);
   });
 });

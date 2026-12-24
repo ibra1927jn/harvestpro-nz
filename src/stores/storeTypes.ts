@@ -4,7 +4,7 @@
  * This file exists to prevent circular imports between slices and the orchestrator.
  * All slice interfaces are defined here and composed into the full HarvestStoreState.
  */
-import { ComplianceViolation } from '@/services/compliance.service';
+import type { ContractRates } from '@/services/harvestMetrics/perPicker';
 import {
     Picker,
     Bin,
@@ -81,7 +81,9 @@ export interface BucketSlice {
 }
 
 export interface IntelligenceSlice {
-    alerts: ComplianceViolation[];
+    /** Contratos de la plantilla; sin leer (o quien no los ve), undefined: pago con el mínimo de la empresa */
+    contractRates?: ContractRates;
+    contractsStatus?: ReadStatus;
     payroll: {
         totalPiece: number;
         totalMinimum: number;

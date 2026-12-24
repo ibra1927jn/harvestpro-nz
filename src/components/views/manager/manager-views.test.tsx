@@ -123,8 +123,8 @@ describe('GoalProgress', () => {
   it('shows pace and buckets left to the goal when hoursElapsed > 0.5', () => {
     render(<GoalProgress {...defaultProps} hoursElapsed={4} totalBuckets={200} velocity={50} />);
     expect(screen.getByText('Pace: 50 buckets/h')).toBeTruthy();
-    // 10 t × 72 = 720 cubetas de meta − 200 = 520
-    expect(screen.getByText('520 buckets to goal')).toBeTruthy();
+    // 10 t × 40 cubetas de 25 kg = 400 cubetas de meta − 200 = 200
+    expect(screen.getByText('200 buckets to goal')).toBeTruthy();
     expect(screen.queryByText(/Projected end-of-day/)).toBeNull();
   });
 

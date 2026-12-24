@@ -81,7 +81,8 @@ describe('getDailyTrendsV2 — costPerBin', () => {
         const svc = new AnalyticsTrendsService();
         const out = await svc.getDailyTrendsV2('o1', '2026-10-10', '2026-10-12', 6.5, settings);
 
-        expect(repo.getPayInputs).toHaveBeenCalledWith('o1', '2026-10-10', '2026-10-12');
+        // Un día más por cada lado: las cubetas de después de medianoche son del turno que las cubre
+        expect(repo.getPayInputs).toHaveBeenCalledWith('o1', '2026-10-09', '2026-10-13');
         // El 12 no tiene cubetas: no hay punto (el gráfico no pinta un 0 engañoso)
         expect(out.costPerBin.map(p => p.label)).toEqual(['2026-10-10', '2026-10-11']);
 
@@ -132,12 +133,12 @@ describe('getDailyPay — precio de cada día (piece_rates)', () => {
             { orchardId: 'o1', variety: null, effectiveDate: '2026-10-11', pieceRate: 8 },
         ]);
         const pay = await new AnalyticsTrendsService().getDailyPay('o1', '2026-10-10', '2026-10-11', { piece_rate: 8, min_wage_rate: 23.95 });
-        expect(loadRange).toHaveBeenCalledWith('2026-10-10', '2026-10-11', 'o1');
+        expect(loadRange).toHaveBeenCalledWith('2026-10-09', '2026-10-12', 'o1');
         expect(pay.get('2026-10-10')?.pieceEarnings).toBe(65);
         expect(pay.get('2026-10-11')?.pieceEarnings).toBe(80);
     });
 
-    it('con los precios ya cargados no los vuelve a pedir; sin poder leerlos, piece_rate', async () => {
+    it('con los precios ya cargados no los vuelve a pedir; sin poder leerlos, falla (antes pagaba todo al precio general sin decirlo)', async () => {
         const svc = new AnalyticsTrendsService();
         const pay = await svc.getDailyPay('o1', '2026-10-10', '2026-10-11', {
             piece_rate: 6.5, min_wage_rate: 23.95,
@@ -147,7 +148,51 @@ describe('getDailyPay — precio de cada día (piece_rates)', () => {
         expect([pay.get('2026-10-10')?.pieceEarnings, pay.get('2026-10-11')?.pieceEarnings]).toEqual([65, 70]);
 
         loadRange.mockRejectedValue(new Error('offline'));
-        const fallback = await svc.getDailyPay('o1', '2026-10-10', '2026-10-11', { piece_rate: 6.5, min_wage_rate: 23.95 });
-        expect(fallback.get('2026-10-11')?.pieceEarnings).toBe(65);
+        await expect(svc.getDailyPay('o1', '2026-10-10', '2026-10-11', { piece_rate: 6.5, min_wage_rate: 23.95 })).rejects.toThrow('offline');
+    });
+});
+
+describe('getDailyPay — igual que nómina', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        loadRange.mockResolvedValue([]);
+    });
+
+    it('un turno de noche se paga entero el día en que empezó', async () => {
+        // 18:00 a 02:00: 8 h. 40 cubetas, 20 de ellas después de medianoche
+        repo.getPayInputs.mockResolvedValue({
+            attendance: [{ ...shift('p1', '2026-10-10'), check_in: '2026-10-10T18:00:00+13:00', check_out: '2026-10-11T02:00:00+13:00' }],
+            buckets: [
+                ...Array.from({ length: 20 }, (_, i) => ({ picker_id: 'p1', orchard_id: 'o1', variety: null, quality_grade: 'A', scanned_at: `2026-10-10T22:${10 + i}:00+13:00` })),
+                ...Array.from({ length: 20 }, (_, i) => ({ picker_id: 'p1', orchard_id: 'o1', variety: null, quality_grade: 'A', scanned_at: `2026-10-11T01:${10 + i}:00+13:00` })),
+            ],
+        });
+        const pay = await new AnalyticsTrendsService().getDailyPay('o1', '2026-10-10', '2026-10-11', settings);
+        // 40 × 6.50 = 260 > 8 × 23.95: sin complemento y nada el día 11
+        expect(pay.get('2026-10-10')).toMatchObject({ buckets: 40, pieceEarnings: 260, topUp: 0, total: 260 });
+        expect(pay.get('2026-10-11')).toMatchObject({ buckets: 0, total: 0 });
+    });
+
+    it('la tarifa del contrato sube el complemento, y el total lleva el plus de festivo', async () => {
+        // Labour Day 2026: 26 de octubre
+        repo.getPayInputs.mockResolvedValue({
+            attendance: [shift('p1', '2026-10-23'), shift('p1', '2026-10-26')],
+            buckets: [...buckets('p1', '2026-10-23', 10), ...buckets('p1', '2026-10-26', 60)],
+        });
+        const contracts = new Map([['p1', [{ hourly_rate: 30, start_date: '2026-01-01', end_date: null, status: 'active' }]]]);
+        const pay = await new AnalyticsTrendsService().getDailyPay('o1', '2026-10-23', '2026-10-26', { ...settings, contracts });
+        expect(pay.get('2026-10-23')).toMatchObject({ pieceEarnings: 65, topUp: 175, total: 240 });
+        // 60 × 6.50 = 390 + la mitad (195) = 585 > 8 × 30 × 1.5
+        expect(pay.get('2026-10-26')).toMatchObject({ pieceEarnings: 390, holidayPremium: 195, topUp: 0, total: 585 });
+    });
+
+    it('sumar muchas personas no deja decimales de más', async () => {
+        const ids = Array.from({ length: 30 }, (_, i) => `p${i}`);
+        repo.getPayInputs.mockResolvedValue({
+            attendance: ids.map(id => ({ ...shift(id, '2026-10-10'), check_out: '2026-10-10T07:20:00+13:00' })), buckets: [],
+        });
+        const pay = await new AnalyticsTrendsService().getDailyPay('o1', '2026-10-10', '2026-10-10', settings);
+        const total = pay.get('2026-10-10')?.total ?? 0;
+        expect(String(total)).toMatch(/^\d+(\.\d{1,2})?$/);
     });
 });

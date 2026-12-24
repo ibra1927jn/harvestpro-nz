@@ -13,6 +13,11 @@ vi.mock('@/repositories/analytics-trends.repository', () => ({
   },
 }));
 
+// Sin precios puestos ese día. Antes la lectura salía a la red, fallaba y se seguía sin decirlo
+vi.mock('@/repositories/piece-rates.repository', () => ({
+  pieceRatesRepository: { loadRange: vi.fn(async () => []) },
+}));
+
 vi.mock('@/utils/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));

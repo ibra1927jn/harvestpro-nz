@@ -4,11 +4,12 @@
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import { nzMidnight, nzEndOfDay } from '@/utils/nzst';
+import { countsAsBucket } from '@/services/harvestMetrics/buckets';
 
 export interface DailyAggregate {
     /** Fecha en formato YYYY-MM-DD (fecha local NZ, no UTC) */
     date: string;
-    /** Número de scans (cubetas) en ese día NZ */
+    /** Cubetas de ese día NZ, sin las rechazadas (las mismas que cuentan en el resto de la app) */
     total_buckets: number;
     /** Número de pickers distintos con al menos un scan ese día NZ */
     workforce_count: number;
@@ -126,7 +127,8 @@ export const analyticsTrendsRepository = {
 
         // Paginación completa: 1000 filas por página (default supabase-js)
         const PAGE_SIZE = 1000;
-        const allRows: { scanned_at: string; picker_id: string | null }[] = [];
+        type Row = { scanned_at: string; picker_id: string | null; quality_grade: string | null };
+        const allRows: Row[] = [];
         let page = 0;
 
         // eslint-disable-next-line no-constant-condition
@@ -136,7 +138,7 @@ export const analyticsTrendsRepository = {
 
             const { data, error } = await supabase
                 .from('bucket_records')
-                .select('scanned_at, picker_id')
+                .select('scanned_at, picker_id, quality_grade')
                 .eq('orchard_id', orchardId)
                 .gte('scanned_at', utcFromStr)
                 .lt('scanned_at', utcToStr)
@@ -148,7 +150,7 @@ export const analyticsTrendsRepository = {
             if (error) throw error;
             if (!data || data.length === 0) break;
 
-            allRows.push(...(data as { scanned_at: string; picker_id: string | null }[]));
+            allRows.push(...(data as Row[]));
 
             if (data.length < PAGE_SIZE) break; // última página
             page++;
@@ -166,7 +168,7 @@ export const analyticsTrendsRepository = {
                 byDay.set(dayNZ, { total_buckets: 0, pickers: new Set() });
             }
             const entry = byDay.get(dayNZ)!;
-            entry.total_buckets++;
+            if (countsAsBucket(row)) entry.total_buckets++;
             if (row.picker_id) entry.pickers.add(row.picker_id);
         }
 

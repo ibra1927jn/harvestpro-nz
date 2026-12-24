@@ -141,12 +141,12 @@ describe('GoalProgress', () => {
     it('shows pace and buckets to goal (no end-of-day projection) when hoursElapsed > 0.5', () => {
         const { container } = render(
             <GoalProgress progress={50} currentTons={2} targetTons={4} eta="14:00" etaStatus="projected"
-                velocity={50} totalBuckets={200} hoursElapsed={4} />
+                velocity={50} totalBuckets={80} hoursElapsed={4} />
         );
         expect(container.textContent).toContain('At this pace: 14:00');
         expect(container.textContent).toContain('Pace: 50 buckets/h');
-        // 4 t × 72 = 288 cubetas de meta − 200 = 88
-        expect(container.textContent).toContain('88 buckets to goal');
+        // 4 t × 40 cubetas de 25 kg = 160 − 80 (las 2 t que lleva) = 80
+        expect(container.textContent).toContain('80 buckets to goal');
         expect(container.textContent).not.toContain('Projected');
     });
 

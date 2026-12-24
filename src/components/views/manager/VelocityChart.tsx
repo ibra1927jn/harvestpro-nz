@@ -18,6 +18,7 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from '@/i18n';
 import { analyticsService } from '../../../services/analytics.service';
 import { buildShiftSlotsUntilNow } from '@/utils/time';
+import { countsAsBucket, scannedMs } from '@/services/harvestMetrics/buckets';
 import { BucketRecord } from '../../../types';
 
 interface VelocityChartProps {
@@ -68,11 +69,9 @@ const VelocityChart: React.FC<VelocityChartProps> = ({
             // Modo ventana de turno: desde el inicio hasta la hora actual
             const slots = buildShiftSlotsUntilNow(shiftStart);
             const nowMs = Date.now();
+            const times = bucketRecords.filter(countsAsBucket).map(scannedMs);
             return slots.map(slot => {
-                const count = bucketRecords.filter(r => {
-                    const ts = new Date(r.scanned_at || r.created_at || '').getTime();
-                    return !isNaN(ts) && ts >= slot.slotStartMs && ts < slot.slotEndMs;
-                }).length;
+                const count = times.filter(ts => ts >= slot.slotStartMs && ts < slot.slotEndMs).length;
                 return {
                     hour24: slot.hour,
                     count,
@@ -103,6 +102,8 @@ const VelocityChart: React.FC<VelocityChartProps> = ({
     );
 
     const showCurrentLegend = bars.some(b => b.isCurrentHour && b.count > 0);
+    // Sin nadie fichado no hay meta: ni línea ni «por encima»
+    const hasTarget = targetVelocity > 0;
     const hasBelowTarget = bars.some(b => !b.isCurrentHour && b.count > 0 && b.count < targetVelocity);
     const isClickable = onBarClick !== undefined;
 
@@ -138,15 +139,11 @@ const VelocityChart: React.FC<VelocityChartProps> = ({
                         </div>
                         <p className="text-sm font-bold text-slate-500">{t('dashboard.velocity.awaiting')}</p>
                         <p className="text-xs text-slate-400 mt-1">{t('dashboard.velocity.awaiting_desc')}</p>
-                        <div className="flex items-center gap-2 mt-3 text-[10px] text-slate-400">
-                            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-                            {t('dashboard.velocity.live')}
-                        </div>
                     </div>
                 ) : (
                     <div className="relative">
                         {/* Línea target */}
-                        <div
+                        {hasTarget && <div
                             className="absolute left-0 right-0 pointer-events-none z-10"
                             style={{ top: `${targetLinePos * 1.4}px` }}
                         >
@@ -156,12 +153,12 @@ const VelocityChart: React.FC<VelocityChartProps> = ({
                                     {t('dashboard.velocity.target_line').replace('{n}', String(targetVelocity))}
                                 </span>
                             </div>
-                        </div>
+                        </div>}
 
                         <div className="h-[180px] flex items-end gap-2">
                             {bars.map((data, idx) => {
                                 const height = maxCount > 0 ? (data.count / maxCount) * 100 : 0;
-                                const isAboveTarget = data.count >= targetVelocity;
+                                const isAboveTarget = hasTarget && data.count >= targetVelocity;
                                 const isCurrentHour = data.isCurrentHour;
                                 const isHovered = hoveredIdx === idx;
                                 const pctVsTarget = targetVelocity > 0
@@ -202,8 +199,7 @@ const VelocityChart: React.FC<VelocityChartProps> = ({
                                                 <p className="font-bold">{hourLabel}</p>
                                                 <p>
                                                     {t('dashboard.velocity.tooltip_bins').replace('{n}', String(data.count))}
-                                                    {' · '}
-                                                    {t('dashboard.velocity.tooltip_target_pct').replace('{pct}', String(pctVsTarget))}
+                                                    {hasTarget && <> · {t('dashboard.velocity.tooltip_target_pct').replace('{pct}', String(pctVsTarget))}</>}
                                                 </p>
                                                 {isClickable && (
                                                     <p className="text-slate-400 mt-0.5">{t('dashboard.velocity.tap_for_details')}</p>
@@ -247,20 +243,20 @@ const VelocityChart: React.FC<VelocityChartProps> = ({
                             {t('dashboard.velocity.current_hour')}
                         </span>
                     )}
-                    <span className="flex items-center gap-1">
+                    {hasTarget && <span className="flex items-center gap-1">
                         <span className="w-3 h-3 rounded bg-green-500"></span>
                         {t('dashboard.velocity.above_target')}
-                    </span>
+                    </span>}
                     {hasBelowTarget && (
                         <span className="flex items-center gap-1">
                             <span className="w-3 h-3 rounded bg-blue-800"></span>
                             {t('dashboard.velocity.below_target')}
                         </span>
                     )}
-                    <span className="flex items-center gap-1">
+                    {hasTarget && <span className="flex items-center gap-1">
                         <span className="w-6 border-t-2 border-dashed border-slate-400"></span>
                         {t('dashboard.velocity.target_line').replace('{n}', String(targetVelocity))}
-                    </span>
+                    </span>}
                     {isClickable && (
                         <span className="flex items-center gap-1 text-blue-400">
                             <span aria-hidden="true" className="material-symbols-outlined text-[12px]">touch_app</span>

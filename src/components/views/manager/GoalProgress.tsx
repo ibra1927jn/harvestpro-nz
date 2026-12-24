@@ -9,13 +9,14 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from '@/i18n';
 import { formatNZNumber } from '@/utils/nzFormat';
+import { tonsToBuckets } from '@/services/harvestMetrics/buckets';
 
 interface GoalProgressProps {
     progress: number;
     currentTons: number;
     targetTons: number;
     eta: string;
-    etaStatus: 'complete' | 'no_data' | 'projected';
+    etaStatus: 'complete' | 'no_data' | 'projected' | 'not_today';
     /** Cubetas por hora (ritmo de las últimas 2 h) */
     velocity?: number;
     totalBuckets?: number;
@@ -41,8 +42,7 @@ const GoalProgress: React.FC<GoalProgressProps> = ({
         return () => clearTimeout(timeout);
     }, [progress]);
 
-    const targetBuckets = Math.round(targetTons * 72); // ~72 cubetas por tonelada
-    const remainingBuckets = Math.max(0, targetBuckets - totalBuckets);
+    const remainingBuckets = Math.max(0, tonsToBuckets(targetTons) - totalBuckets);
 
     return (
         <div className="bg-gradient-to-br from-indigo-600 to-indigo-700 text-white p-6 !rounded-3xl shadow-xl relative overflow-hidden dash-card-enter">

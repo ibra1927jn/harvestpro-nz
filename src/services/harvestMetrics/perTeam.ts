@@ -5,9 +5,11 @@
  */
 import type { Picker } from '@/types';
 import type { PickerMetrics } from './perPicker';
+import { round2 } from './pay';
 
 export interface TeamMetrics {
-    teamLeaderName: string;
+    /** null = sin team leader en la plantilla (la pantalla pone el texto en su idioma) */
+    teamLeaderName: string | null;
     teamLeaderId: string;
     pickerCount: number;
     totalBins: number;
@@ -32,18 +34,18 @@ export function computePerTeam(
 
     const teamMap = new Map<string, PickerMetrics[]>();
     for (const pm of pickerMetrics) {
-        const key = pm.teamLeaderId ?? 'unassigned';
+        // Un team leader que ya no está en la plantilla: su gente va con los que no tienen
+        const key = pm.teamLeaderId && leaderMap.has(pm.teamLeaderId) ? pm.teamLeaderId : 'unassigned';
         if (!teamMap.has(key)) teamMap.set(key, []);
         teamMap.get(key)!.push(pm);
     }
 
     const teams: TeamMetrics[] = [];
     for (const [leaderId, members] of teamMap) {
-        const leader = leaderMap.get(leaderId);
-        const teamLeaderName = leader?.name ?? 'Unassigned';
+        const teamLeaderName = leaderMap.get(leaderId)?.name ?? null;
         const totalBins = members.reduce((s, m) => s + m.bins, 0);
-        const totalHours = members.reduce((s, m) => s + m.hoursWorked, 0);
-        const totalEarnings = members.reduce((s, m) => s + m.earned, 0);
+        const totalHours = round2(members.reduce((s, m) => s + m.hoursWorked, 0));
+        const totalEarnings = round2(members.reduce((s, m) => s + m.earned, 0));
         const costPerBin = totalBins > 0 ? totalEarnings / totalBins : 0;
 
         teams.push({

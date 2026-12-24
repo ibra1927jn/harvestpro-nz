@@ -4,6 +4,7 @@
  * Pure helper — sin React.
  */
 import type { BucketRecord, Picker } from '@/types';
+import { countsAsBucket, scannedMs } from './buckets';
 
 export interface DrilldownPickerRow {
     pickerId: string;
@@ -39,18 +40,13 @@ export function drilldownForHour(
     slotEndMs: number,
     hourLabel: string
 ): DrilldownData {
-    // Filtrar scans del slot actual
-    const inSlot = bucketRecords.filter(r => {
-        const t = new Date(r.scanned_at || r.created_at || '').getTime();
-        return !isNaN(t) && t >= slotStartMs && t < slotEndMs;
-    });
+    // Las que cuentan en el resto del panel (sin rechazos ni borradas)
+    const counted = bucketRecords.filter(countsAsBucket);
+    const between = (from: number, to: number) => counted.filter(r => scannedMs(r) >= from && scannedMs(r) < to);
+    const inSlot = between(slotStartMs, slotEndMs);
 
     // Filtrar scans de la hora ANTERIOR (para tendencia)
-    const prevSlotStart = slotStartMs - 3_600_000;
-    const inPrevSlot = bucketRecords.filter(r => {
-        const t = new Date(r.scanned_at || r.created_at || '').getTime();
-        return !isNaN(t) && t >= prevSlotStart && t < slotStartMs;
-    });
+    const inPrevSlot = between(slotStartMs - 3_600_000, slotStartMs);
 
     // Agrupar por picker
     const binsByPicker = new Map<string, number>();

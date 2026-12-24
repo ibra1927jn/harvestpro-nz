@@ -16,6 +16,7 @@ import { MOBILE_TABS, DESKTOP_NAV } from '@/config/navigation/manager.nav';
 import { useTranslation } from '@/i18n';
 import { useOfflineQueue } from '@/hooks/useOfflineQueue';
 import { useManagerActions } from '@/hooks/useManagerActions';
+import { useContractRates } from '@/stores/contractRates';
 import { notificationService } from '@/services/notification.service';
 import { analytics } from '@/config/analytics';
 import OnboardingWizard, { isOnboardingCompleted } from '@/components/manager/OnboardingWizard';
@@ -100,6 +101,7 @@ const Manager = () => {
     label: t(`nav.${item.id}`) !== `nav.${item.id}` ? t(`nav.${item.id}`) : item.label,
   }));
   useOfflineQueue(fetchGlobalData);
+  useContractRates();
 
   // Onboarding: mostrar wizard si no hay crew, no hay settings y no fue completado
   const [onboardingDone, setOnboardingDone] = useState(() => isOnboardingCompleted());
