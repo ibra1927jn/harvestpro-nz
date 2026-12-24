@@ -1,122 +1,42 @@
 /**
- * backlog.test.ts — Tests para binBacklogSeries
+ * backlog.test.ts — bins pedidos y aún sin recoger, hora a hora.
  */
 import { describe, it, expect } from 'vitest';
-import { binBacklogSeries } from './backlog';
-import type { BinFillEvent, PickupRun } from './backlog';
+import { binBacklogSeries, type PickupRun } from './backlog';
 
-// Helper: crea ISO timestamp para hoy a H:MM en UTC+12 (NZ)
-// Usamos offsets relativos a "ahora" para evitar problemas de timezone.
-// Para tests deterministas, construimos timestamps con offset +12:00 explícito.
-const makeNZTimestamp = (date: string, hour: number, minute = 0): string => {
-  const hh = String(hour).padStart(2, '0');
-  const mm = String(minute).padStart(2, '0');
-  return `${date}T${hh}:${mm}:00+12:00`;
-};
-
-// Fecha de referencia fija para todos los tests
-const TEST_DATE = '2026-04-14';
-const makeTs = (hour: number, minute = 0) => makeNZTimestamp(TEST_DATE, hour, minute);
-
-// now = 12:00 NZ → buildShiftSlots retornará slots 07-11 (los completados)
-const nowAt12 = new Date(`${TEST_DATE}T12:00:00+12:00`);
+const at = (hhmm: string, date = '2026-04-14') => `${date}T${hhmm}:00+12:00`;
+const run = (requested: string, completed: string | null, bins = 1): PickupRun => ({
+  id: `${requested}-${bins}`, runnerId: 'ru1', runnerName: 'Ana', binsCount: bins,
+  requestedAt: requested, completedAt: completed,
+  durationSec: completed ? (Date.parse(completed) - Date.parse(requested)) / 1000 : null,
+});
+const byHour = (runs: PickupRun[], now: string) =>
+  Object.fromEntries(binBacklogSeries({ runs, shiftStart: '07:00', now: new Date(now) }).map(p => [p.hour, p.pending]));
 
 describe('binBacklogSeries', () => {
-  it('devuelve array vacío con fills y runs vacíos', () => {
-    const result = binBacklogSeries({
-      fills: [],
-      runs: [],
-      shiftStart: '07:00',
-      now: nowAt12,
-    });
-
-    expect(Array.isArray(result)).toBe(true);
-    // Puede devolver slots con pending=0 o array vacío — lo importante es que pending=0
-    for (const point of result) {
-      expect(point.pending).toBe(0);
-    }
+  it('sin solicitudes no hay bins pendientes', () => {
+    expect(Object.values(byHour([], at('12:00'))).every(n => n === 0)).toBe(true);
   });
 
-  it('calcula backlog acumulado correctamente con fills y pickups', () => {
-    // Fills: hora 8, 9, 10 (una cubeta cada hora)
-    const fills: BinFillEvent[] = [
-      { binId: 'b1', filledAt: makeTs(8, 10) },
-      { binId: 'b2', filledAt: makeTs(9, 5) },
-      { binId: 'b3', filledAt: makeTs(10, 15) },
-    ];
-
-    // Runs: uno completa en hora 9 (1 bin), otro en hora 11
-    // PERO now=12:00 → slot 11 está activo
-    const nowAt12Extended = new Date(`${TEST_DATE}T12:00:00+12:00`);
-    const runs: PickupRun[] = [
-      {
-        id: 'r1', runnerId: 'ru1', runnerName: 'Ana',
-        requestedAt: makeTs(8, 30), completedAt: makeTs(9, 30),
-        durationSec: 3600, binsCount: 1,
-      },
-      {
-        id: 'r2', runnerId: 'ru1', runnerName: 'Ana',
-        requestedAt: makeTs(10, 30), completedAt: makeTs(11, 30),
-        durationSec: 3600, binsCount: 1,
-      },
-    ];
-
-    const result = binBacklogSeries({
-      fills,
-      runs,
-      shiftStart: '07:00',
-      now: nowAt12Extended,
-    });
-
-    // Slots activos: 7,8,9,10,11 (now=12:00)
-    // Hora 7: 0 fills, 0 pickups → pending=0
-    // Hora 8: 1 fill, 0 pickups → pending=1
-    // Hora 9: 1 fill, 1 pickup (r1 completa a 9:30) → pending=1
-    // Hora 10: 1 fill, 0 pickups → pending=2
-    // Hora 11: 0 fills, 1 pickup (r2 completa a 11:30) → pending=1
-    const byHour = Object.fromEntries(result.map(p => [p.hour, p.pending]));
-
-    expect(byHour[7]).toBe(0);
-    expect(byHour[8]).toBe(1);
-    expect(byHour[9]).toBe(1);
-    expect(byHour[10]).toBe(2);
-    expect(byHour[11]).toBe(1);
+  it('cada bin cuenta desde que se pide hasta que se recoge', () => {
+    const series = byHour([
+      run(at('08:10'), at('08:40'), 3),   // pedido y recogido dentro de la misma hora
+      run(at('08:30'), at('09:30'), 2),
+      run(at('10:30'), null, 4),          // sigue esperando
+    ], at('11:30'));
+    expect(series).toMatchObject({ 7: 0, 8: 2, 9: 0, 10: 4, 11: 4 });
   });
 
-  it('el backlog nunca es negativo (clamp a 0)', () => {
-    // Más pickups que fills en el primer slot
-    const fills: BinFillEvent[] = [
-      { binId: 'b1', filledAt: makeTs(8, 10) },
-    ];
-    const runs: PickupRun[] = [
-      {
-        id: 'r1', runnerId: 'ru1', runnerName: 'Ana',
-        requestedAt: makeTs(7, 30), completedAt: makeTs(7, 50),
-        durationSec: 1200, binsCount: 5, // 5 bins recogidas cuando aún no hay fills
-      },
-    ];
-
-    const result = binBacklogSeries({
-      fills,
-      runs,
-      shiftStart: '07:00',
-      now: nowAt12,
-    });
-
-    for (const point of result) {
-      expect(point.pending).toBeGreaterThanOrEqual(0);
-    }
+  it('lo que quedó de ayer sin recoger sigue pendiente hoy', () => {
+    expect(byHour([run(at('16:00', '2026-04-13'), null, 5)], at('08:30'))).toMatchObject({ 7: 5, 8: 5 });
   });
 
-  it('devuelve array vacío o longitud 0 si now es antes del inicio del turno', () => {
-    const beforeShift = new Date(`${TEST_DATE}T06:00:00+12:00`);
-    const result = binBacklogSeries({
-      fills: [],
-      runs: [],
-      shiftStart: '07:00',
-      now: beforeShift,
-    });
+  it('la hora en curso se mide ahora, no al final de la hora', () => {
+    // Recogido a las 9:50 según el servidor; a las 9:20 aún está pendiente
+    expect(byHour([run(at('09:05'), at('09:50'), 2)], at('09:20'))).toMatchObject({ 9: 2 });
+  });
 
-    expect(result).toHaveLength(0);
+  it('antes de empezar el turno no hay horas que enseñar', () => {
+    expect(binBacklogSeries({ runs: [], shiftStart: '07:00', now: new Date(at('06:00')) })).toEqual([]);
   });
 });

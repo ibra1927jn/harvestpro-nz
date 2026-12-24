@@ -78,6 +78,19 @@ describe('useRunnerWarehouse', () => {
         expect(result.current.zones.map(z => z.zone)).toEqual(['A']);
     });
 
+    it('sin cobertura se conservan los bins y mis solicitudes, y se avisa', async () => {
+        const { result } = renderHook(() => useRunnerWarehouse());
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        expect(result.current.loadFailed).toBe(false);
+        const down = new TypeError('Failed to fetch');
+        svc.fetchBinInventory.mockRejectedValueOnce(down);
+        svc.fetchTransportRequests.mockRejectedValueOnce(down);
+        await act(async () => { await result.current.reload(); });
+        expect(result.current.myRequests.map(r => r.id)).toEqual(['mine-pending', 'mine-assigned']);
+        expect(result.current.zones.map(z => z.zone)).toEqual(['A']);
+        expect(result.current.loadFailed).toBe(true);
+    });
+
     it('pedir recogida crea una solicitud real (zona Warehouse, mis datos) y sale al momento en mis solicitudes', async () => {
         const { result } = renderHook(() => useRunnerWarehouse());
         await waitFor(() => expect(result.current.loading).toBe(false));

@@ -3,6 +3,7 @@
  */
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
+import { nzMidnight, todayNZST } from '@/utils/nzst';
 
 /** Columnas de fleet_vehicles que se pueden dar de alta o editar desde Flota */
 export interface VehicleWrite {
@@ -29,10 +30,11 @@ function requireRows(data: unknown[] | null, what: string): void {
 export const logisticsRepository = {
     /* ── Bins ── */
     async getBinStatuses(orchardId?: string) {
-        let query = supabase.from('bins').select('status').is('deleted_at', null);
-        if (orchardId) query = query.eq('orchard_id', orchardId);
-        const { data } = await query;
-        return data || [];
+        return fetchAllRows((from, to) => {
+            let query = supabase.from('bins').select('status').is('deleted_at', null);
+            if (orchardId) query = query.eq('orchard_id', orchardId);
+            return query.order('id').range(from, to);
+        });
     },
 
     /** Bins vivos del huerto (todos: por páginas, orden estable), los últimos primero */
@@ -75,7 +77,8 @@ export const logisticsRepository = {
     async getFleetStatuses(orchardId?: string) {
         let query = supabase.from('fleet_vehicles').select('status').is('deleted_at', null);
         if (orchardId) query = query.eq('orchard_id', orchardId);
-        const { data } = await query;
+        const { data, error } = await query;
+        if (error) throw error;
         return data || [];
     },
 
@@ -105,11 +108,12 @@ export const logisticsRepository = {
         requireRows(data, 'Vehicle');
     },
 
-    async getVehicleNames(ids: string[]): Promise<Record<string, string>> {
+    async getVehicleNames(ids: string[]): Promise<Record<string, { name: string; driver_name: string | null }>> {
         if (ids.length === 0) return {};
-        const { data } = await supabase.from('fleet_vehicles')
+        const { data, error } = await supabase.from('fleet_vehicles')
             .select('id, name, driver_name').in('id', ids);
-        return Object.fromEntries((data || []).map(v => [v.id, v.name]));
+        if (error) throw error;
+        return Object.fromEntries((data || []).map(v => [v.id, { name: v.name, driver_name: v.driver_name }]));
     },
 
     /* ── Transport Requests ── */
@@ -117,7 +121,8 @@ export const logisticsRepository = {
         let query = supabase.from('transport_requests')
             .select('status').in('status', ['pending', 'assigned']);
         if (orchardId) query = query.eq('orchard_id', orchardId);
-        const { data } = await query;
+        const { data, error } = await query;
+        if (error) throw error;
         return data || [];
     },
 
@@ -131,14 +136,20 @@ export const logisticsRepository = {
         return data || [];
     },
 
-    async getCompletedRequests(orchardId?: string, limit = 50) {
-        let query = supabase.from('transport_requests')
-            .select('id, zone, bins_count, created_at, completed_at, assigned_vehicle, requester_name, notes, status')
-            .in('status', ['completed', 'cancelled'])
-            .order('completed_at', { ascending: false }).limit(limit);
-        if (orchardId) query = query.eq('orchard_id', orchardId);
-        const { data, error } = await query;
-        if (error) throw error;
-        return data || [];
+    /**
+     * Viajes completados hoy (día de Nueva Zelanda), los últimos primero. Las
+     * canceladas no son viajes: sin hora de fin, salían las primeras y con 50
+     * el historial se quedaba vacío.
+     */
+    async getCompletedRequests(orchardId?: string) {
+        const since = nzMidnight(todayNZST());
+        return fetchAllRows((from, to) => {
+            let query = supabase.from('transport_requests')
+                .select('id, zone, bins_count, created_at, completed_at, assigned_vehicle, requested_by, requester_name')
+                .eq('status', 'completed')
+                .gte('completed_at', since);
+            if (orchardId) query = query.eq('orchard_id', orchardId);
+            return query.order('completed_at', { ascending: false }).order('id').range(from, to);
+        });
     },
 };

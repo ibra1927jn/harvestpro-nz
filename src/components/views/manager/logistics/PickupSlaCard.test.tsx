@@ -12,36 +12,28 @@ function renderWithI18n(ui: React.ReactElement) {
 
 describe('PickupSlaCard', () => {
     it('muestra "no data" cuando avgPickupSec === 0', () => {
-        const { container } = renderWithI18n(<PickupSlaCard avgPickupSec={0} avgCycleSec={0} />);
+        const { container } = renderWithI18n(<PickupSlaCard avgPickupSec={0} />);
         // Debe renderizarse algo pero sin las métricas 00:00
         expect(container.querySelector('.text-3xl')).toBeNull();
     });
 
     it('renderiza avgPickup en formato mm:ss', () => {
         const { getByText } = renderWithI18n(
-            <PickupSlaCard avgPickupSec={125} avgCycleSec={300} />,
+            <PickupSlaCard avgPickupSec={125} />,
         );
         expect(getByText('02:05')).toBeInTheDocument();
     });
 
-    it('renderiza avgCycle en formato mm:ss', () => {
-        const { getByText } = renderWithI18n(
-            <PickupSlaCard avgPickupSec={10} avgCycleSec={3725} />,
-        );
-        expect(getByText('62:05')).toBeInTheDocument();
-    });
-
     it('padStart a 2 dígitos', () => {
         const { getByText } = renderWithI18n(
-            <PickupSlaCard avgPickupSec={5} avgCycleSec={9} />,
+            <PickupSlaCard avgPickupSec={5} />,
         );
         expect(getByText('00:05')).toBeInTheDocument();
-        expect(getByText('00:09')).toBeInTheDocument();
     });
 
     it('trunca fracciones (floor) en mm y ss', () => {
         const { getByText } = renderWithI18n(
-            <PickupSlaCard avgPickupSec={125.99} avgCycleSec={300} />,
+            <PickupSlaCard avgPickupSec={125.99} />,
         );
         expect(getByText('02:05')).toBeInTheDocument();
     });

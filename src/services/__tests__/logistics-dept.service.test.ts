@@ -75,13 +75,9 @@ describe('logistics-dept.service', () => {
             expect(summary.pendingRequests).toBe(2);
         });
 
-        it('returns zeroes on error', async () => {
+        it('fails instead of counting zero bins and vehicles', async () => {
             mockGetBinStatuses.mockRejectedValue(new Error('DB error'));
-            const summary = await fetchLogisticsSummary('o-1');
-            expect(summary).toEqual({
-                fullBins: 0, emptyBins: 0, activeTractors: 0,
-                pendingRequests: 0, binsInTransit: 0,
-            });
+            await expect(fetchLogisticsSummary('o-1')).rejects.toThrow('DB error');
         });
     });
 
@@ -117,10 +113,9 @@ describe('logistics-dept.service', () => {
             expect(fleet[0].zone).toBe('Unassigned');
         });
 
-        it('returns empty array on error', async () => {
+        it('fails instead of pretending the list is empty', async () => {
             mockGetFleetAll.mockRejectedValue(new Error('err'));
-            const fleet = await fetchFleet('o-1');
-            expect(fleet).toEqual([]);
+            await expect(fetchFleet('o-1')).rejects.toThrow('err');
         });
     });
 
@@ -140,9 +135,9 @@ describe('logistics-dept.service', () => {
             expect(bins[1].fill_percentage).toBe(50);
         });
 
-        it('returns empty array on error', async () => {
+        it('fails instead of pretending the list is empty', async () => {
             mockGetBinInventory.mockRejectedValue(new Error('err'));
-            expect(await fetchBinInventory('o-1')).toEqual([]);
+            await expect(fetchBinInventory('o-1')).rejects.toThrow('err');
         });
     });
 
@@ -162,29 +157,37 @@ describe('logistics-dept.service', () => {
             expect(requests).toHaveLength(1);
             expect(requests[0].priority).toBe('high');
         });
+
+        it('fails instead of pretending the list is empty', async () => {
+            mockGetActiveRequests.mockRejectedValue(new Error('err'));
+            await expect(fetchTransportRequests('o-1')).rejects.toThrow('err');
+        });
     });
 
     describe('fetchTransportHistory', () => {
         it('computes duration and maps vehicle names', async () => {
             mockGetCompletedRequests.mockResolvedValue([
                 {
-                    id: 'h-1', assigned_vehicle: 'v-1', requester_name: 'John',
+                    id: 'h-1', assigned_vehicle: 'v-1', requested_by: 'u-1', requester_name: 'John',
                     zone: 'A', bins_count: 3,
                     created_at: '2026-03-04T10:00:00Z',
                     completed_at: '2026-03-04T10:30:00Z',
                 },
             ]);
-            mockGetVehicleNames.mockResolvedValue({ 'v-1': 'Big Tractor' });
+            mockGetVehicleNames.mockResolvedValue({ 'v-1': { name: 'Big Tractor', driver_name: 'Dana' } });
 
             const history = await fetchTransportHistory('o-1');
             expect(history).toHaveLength(1);
             expect(history[0].tractor_name).toBe('Big Tractor');
             expect(history[0].duration_minutes).toBe(30);
+            // Quien conduce es el del vehículo; quien lo pidió va aparte
+            expect(history[0].driver_name).toBe('Dana');
+            expect(history[0]).toMatchObject({ requested_by: 'u-1', requester_name: 'John' });
         });
 
-        it('returns empty array on error', async () => {
+        it('fails instead of pretending the list is empty', async () => {
             mockGetCompletedRequests.mockRejectedValue(new Error('err'));
-            expect(await fetchTransportHistory('o-1')).toEqual([]);
+            await expect(fetchTransportHistory('o-1')).rejects.toThrow('err');
         });
     });
 });

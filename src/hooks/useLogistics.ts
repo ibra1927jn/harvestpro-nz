@@ -17,6 +17,8 @@ import { logger } from '@/utils/logger';
 /** Espera para juntar varios cambios de realtime en una recarga */
 export const LOGISTICS_REFRESH_DEBOUNCE_MS = 2000;
 
+type LogisticsPart = 'requests' | 'fleet' | 'bins';
+
 export interface UseLogisticsResult {
     summary: LogisticsSummary;
     tractors: Tractor[];
@@ -24,6 +26,8 @@ export interface UseLogisticsResult {
     requests: TransportRequest[];
     history: TransportLog[];
     isLoading: boolean;
+    /** La última carga falló en algo: lo que se ve es lo último que se pudo leer */
+    loadFailed: boolean;
     reload: () => Promise<void>;
     /** Vuelve a leer flota y resumen (tras guardar un vehículo) */
     refreshFleet: () => Promise<void>;
@@ -41,81 +45,78 @@ export function useLogistics(): UseLogisticsResult {
     const [history, setHistory] = useState<TransportLog[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
+    const [failedParts, setFailedParts] = useState<Partial<Record<LogisticsPart | 'summary', boolean>>>({});
+    const loadFailed = Object.values(failedParts).some(Boolean);
+
+    /**
+     * Carga lo pedido y pinta lo que llegó. Lo que falla (sin cobertura) se queda
+     * como estaba: una lista vacía parecería que no hay flota ni solicitudes.
+     */
+    const load = useCallback(async (want: Partial<Record<LogisticsPart, boolean>>) => {
+        const jobs: [LogisticsPart | 'summary', Promise<unknown>][] = [['summary', fetchLogisticsSummary().then(setSummary)]];
+        if (want.fleet) jobs.push(['fleet', fetchFleet().then(setTractors)]);
+        if (want.bins) jobs.push(['bins', fetchBinInventory().then(setBins)]);
+        // Una solicitud completada pasa al historial: van juntos
+        if (want.requests) jobs.push(['requests', Promise.all([
+            fetchTransportRequests().then(setRequests),
+            fetchTransportHistory().then(setHistory),
+        ])]);
+        const results = await Promise.all(jobs.map(async ([part, job]) => {
+            try {
+                await job;
+                return [part, false] as const;
+            } catch (err) {
+                logger.warn(`[Logistics] Failed to load ${part}:`, err);
+                return [part, true] as const;
+            }
+        }));
+        setFailedParts(prev => ({ ...prev, ...Object.fromEntries(results) }));
+    }, []);
+
     const reload = useCallback(async () => {
-        setIsLoading(true);
-        try {
-            const [sum, fleet, binData, reqs, hist] = await Promise.all([
-                fetchLogisticsSummary(),
-                fetchFleet(),
-                fetchBinInventory(),
-                fetchTransportRequests(),
-                fetchTransportHistory(),
-            ]);
-            setSummary(sum);
-            setTractors(fleet);
-            setBins(binData);
-            setRequests(reqs);
-            setHistory(hist);
-        } catch (err) {
-            logger.warn('[Logistics] Failed to load logistics data:', err);
-        } finally {
-            setIsLoading(false);
-        }
-    }, []);
-
-    const refreshFleet = useCallback(async () => {
-        const [fleet, sum] = await Promise.all([fetchFleet(), fetchLogisticsSummary()]);
-        setTractors(fleet);
-        setSummary(sum);
-    }, []);
-
-    const refreshBins = useCallback(async () => {
-        const [binData, sum] = await Promise.all([fetchBinInventory(), fetchLogisticsSummary()]);
-        setBins(binData);
-        setSummary(sum);
-    }, []);
+        await load({ fleet: true, bins: true, requests: true });
+        setIsLoading(false);
+    }, [load]);
+    const refreshFleet = useCallback(() => load({ fleet: true }), [load]);
+    const refreshBins = useCallback(() => load({ bins: true }), [load]);
 
     useEffect(() => {
-        reload();
+        void reload();
 
         // Realtime: los cambios que llegan seguidos (asignar, completar, varias
         // peticiones a la vez) se juntan en una sola recarga a los 2 s. Antes
         // cada evento lanzaba 2 consultas más el resumen de 3.
-        let pending = { requests: false, fleet: false, bins: false };
+        let pending: Partial<Record<LogisticsPart, boolean>> = {};
         let timer: ReturnType<typeof setTimeout> | null = null;
         const flush = () => {
             timer = null;
             const want = pending;
-            pending = { requests: false, fleet: false, bins: false };
-            Promise.all([
-                want.requests ? fetchTransportRequests() : null,
-                want.fleet ? fetchFleet() : null,
-                want.bins ? fetchBinInventory() : null,
-                fetchLogisticsSummary(),
-            ]).then(([reqs, fleet, binData, sum]) => {
-                if (reqs) setRequests(reqs);
-                if (fleet) setTractors(fleet);
-                if (binData) setBins(binData);
-                setSummary(sum);
-            }).catch(err => logger.warn('[Logistics] Realtime refresh failed:', err));
+            pending = {};
+            void load(want);
         };
-        const schedule = (what: 'requests' | 'fleet' | 'bins') => {
+        const schedule = (what: LogisticsPart) => {
             pending[what] = true;
             if (!timer) timer = setTimeout(flush, LOGISTICS_REFRESH_DEBOUNCE_MS);
         };
+        // Tras un corte el servidor no reenvía lo que pasó mientras tanto: se vuelve a cargar
+        let joined = false;
         const channel = supabase
             .channel('logistics-realtime')
             .on('postgres_changes', { event: '*', schema: 'public', table: 'transport_requests' }, () => schedule('requests'))
             .on('postgres_changes', { event: '*', schema: 'public', table: 'fleet_vehicles' }, () => schedule('fleet'))
             // Bins que cambian los runners al escanear (o otro puesto de Logística)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'bins' }, () => schedule('bins'))
-            .subscribe();
+            .subscribe(status => {
+                if (status !== 'SUBSCRIBED') return;
+                if (joined) void reload();
+                joined = true;
+            });
 
         return () => {
             if (timer) clearTimeout(timer);
             supabase.removeChannel(channel);
         };
-    }, [reload]);
+    }, [reload, load]);
 
-    return { summary, tractors, bins, requests, history, isLoading, reload, refreshFleet, refreshBins };
+    return { summary, tractors, bins, requests, history, isLoading, loadFailed, reload, refreshFleet, refreshBins };
 }

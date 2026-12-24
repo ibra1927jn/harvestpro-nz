@@ -49,7 +49,7 @@ const BIN_STATUS: Record<BinInventory['status'], { key: string; dot: string }> =
 
 const WarehouseView: React.FC<WarehouseViewProps> = ({ inventory }) => {
     const { t } = useTranslation();
-    const { zones, myRequests, loading, requestPickup, cancelMine } = useRunnerWarehouse();
+    const { zones, myRequests, loading, loadFailed, requestPickup, cancelMine } = useRunnerWarehouse();
     const { toast, showToast, hideToast } = useToast();
     const [requesting, setRequesting] = useState(false);
     const fullBins = inventory?.full_bins || 0;
@@ -110,6 +110,12 @@ const WarehouseView: React.FC<WarehouseViewProps> = ({ inventory }) => {
                     <p className="text-xs font-bold text-amber-700 flex items-center gap-1.5">
                         <span aria-hidden="true" className="material-symbols-outlined text-base">warning</span>
                         {t('runner.warehouse.critical')}
+                    </p>
+                )}
+
+                {loadFailed && (
+                    <p role="alert" className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-sm font-medium text-amber-800">
+                        {t('logi.load_failed')}
                     </p>
                 )}
 

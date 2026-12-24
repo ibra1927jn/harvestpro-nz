@@ -71,18 +71,21 @@ export function useRunnerWarehouse() {
     const [bins, setBins] = useState<BinInventory[]>([]);
     const [requests, setRequests] = useState<TransportRequest[]>([]);
     const [loading, setLoading] = useState(true);
+    /** La última carga falló: lo que se ve es lo último que se pudo leer */
+    const [loadFailed, setLoadFailed] = useState(false);
 
     const reload = useCallback(async () => {
         if (!orchardId) { setLoading(false); return; }
-        try {
-            const [b, r] = await Promise.all([fetchBinInventory(orchardId), fetchTransportRequests(orchardId)]);
-            setBins(b);
-            setRequests(r);
-        } catch (e) {
-            logger.warn('[RunnerWarehouse] reload failed', e);
-        } finally {
-            setLoading(false);
-        }
+        // Sin cobertura se queda lo último que se vio: vaciar la lista parecería
+        // que no hay bins ni solicitudes
+        const results = await Promise.allSettled([
+            fetchBinInventory(orchardId).then(setBins),
+            fetchTransportRequests(orchardId).then(setRequests),
+        ]);
+        const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+        if (failed.length > 0) logger.warn('[RunnerWarehouse] reload failed', failed.map(f => f.reason));
+        setLoadFailed(failed.length > 0);
+        setLoading(false);
     }, [orchardId]);
 
     useEffect(() => {
@@ -165,5 +168,5 @@ export function useRunnerWarehouse() {
         setRequests(prev => prev.map(r => r.id === request.id ? { ...r, status: 'cancelled' } : r));
     }, [userId]);
 
-    return { bins, zones, myRequests, loading, reload, requestPickup, cancelMine };
+    return { bins, zones, myRequests, loading, loadFailed, reload, requestPickup, cancelMine };
 }

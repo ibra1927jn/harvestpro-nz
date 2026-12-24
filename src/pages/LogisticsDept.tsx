@@ -8,6 +8,7 @@
 import React, { useState, useCallback } from 'react';
 import ResponsiveLayout from '@/components/common/ResponsiveLayout';
 import LogisticsWorkspace, { isLogisticsTabId, type LogisticsTabId } from '@/components/views/logistics/LogisticsWorkspace';
+import { useLogistics } from '@/hooks/useLogistics';
 import { LOG_NAV_ITEMS } from '@/config/navigation/logistics.nav';
 import { useTranslation } from '@/i18n';
 import { useMessaging } from '@/context/MessagingContext';
@@ -16,6 +17,7 @@ import ChatTabView from '@/components/common/messaging/ChatTabView';
 
 const LogisticsDept: React.FC = () => {
     const { t } = useTranslation();
+    const logistics = useLogistics();
     const [activeTab, setActiveTab] = useState<LogisticsTabId | typeof CHAT_TAB_ID>('fleet');
     const { unreadCount } = useMessaging();
     const [pendingRequests, setPendingRequests] = useState(0);
@@ -40,7 +42,7 @@ const LogisticsDept: React.FC = () => {
             {/* El espacio de logística sigue montado bajo el chat: el contador de solicitudes no se pierde */}
             {activeTab === CHAT_TAB_ID && <ChatTabView />}
             <div hidden={activeTab === CHAT_TAB_ID}>
-                <LogisticsWorkspace activeTab={activeTab === CHAT_TAB_ID ? 'fleet' : activeTab} onTabChange={setActiveTab} onPendingRequests={onPendingRequests} />
+                <LogisticsWorkspace logistics={logistics} activeTab={activeTab === CHAT_TAB_ID ? 'fleet' : activeTab} onTabChange={setActiveTab} onPendingRequests={onPendingRequests} />
             </div>
         </ResponsiveLayout>
     );
