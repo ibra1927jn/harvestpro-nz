@@ -99,6 +99,14 @@ describe('exportCSV', () => {
         expect(() => exportCSV(makeContext({ pickers: [] }) as any)).not.toThrow();
     });
 
+    it('keeps columns aligned and defuses formulas in names', () => {
+        const parts: string[] = [];
+        vi.stubGlobal('Blob', class { constructor(p: string[]) { parts.push(...p); } });
+        exportCSV(makeContext({ pickers: [makePicker({ picker_name: '=cmd(1),x' })], crew: [] }) as any);
+        vi.unstubAllGlobals();
+        expect(parts.join('')).toContain(`,"'=cmd(1),x",Unassigned,`);
+    });
+
     it('sorts pickers by buckets descending in CSV', () => {
         // Just ensuring the flow runs without error for sorted pickers
         exportCSV(makeContext() as any);
@@ -143,6 +151,31 @@ describe('exportPDF', () => {
         exportPDF(makeContext() as any);
         expect(htmlOf(frame())).toContain('<!DOCTYPE html>');
         expect(htmlOf(frame())).toContain('@page');
+    });
+
+    // Un team leader escribe los nombres y el informe lo abre el manager
+    it('shows a name with HTML as text and never as markup', () => {
+        const evil = `Ana<img src=x onerror="steal()">`;
+        const { frame } = mockPrintWindow();
+        exportPDF(makeContext({
+            pickers: [makePicker({ picker_id: evil, picker_name: evil })],
+            teamRankings: [makeTeam({ name: evil })],
+            crew: [{ id: 'l1', picker_id: 'L1', name: evil }, { id: 'c1', picker_id: evil, name: evil, team_leader_id: 'l1' }],
+            binsTrend: [makeTrend(evil, 5)],
+            orchardName: evil,
+        }) as any);
+        const html = htmlOf(frame());
+        expect(html).toContain('Ana&lt;img');
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        expect(doc.querySelectorAll('img, script, [onerror]')).toHaveLength(0);
+    });
+
+    it('the print frame cannot run scripts', () => {
+        const { frame } = mockPrintWindow();
+        exportPDF(makeContext() as any);
+        const sandbox = frame().getAttribute('sandbox');
+        expect(sandbox).not.toBeNull();
+        expect(sandbox).not.toContain('allow-scripts');
     });
 });
 

@@ -4,10 +4,9 @@
 // =============================================
 import { MINIMUM_WAGE, PIECE_RATE } from '../types';
 import { statusLine, type PayrollExportData } from './export.service';
+import { escapeHtml as escHtml } from '@/utils/escape';
 
-/** Escape HTML entities to prevent XSS in PDF export */
-export const escHtml = (s: string): string =>
-    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export { escHtml };
 
 /**
  * Generate PDF-ready HTML content from payroll data

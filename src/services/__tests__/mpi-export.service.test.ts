@@ -79,4 +79,44 @@ describe('mpi-export.service', () => {
     expect(csv).toContain('Lapin');
     expect(csv.split('\n').length).toBe(2); // header + 1 row
   });
+
+  it('exportAsCSV keeps quotes and commas inside the cell and defuses formulas', async () => {
+    const { mpiExportService } = await import('@/services/mpi-export.service');
+    const batch = {
+      export_id: 'MPI-TEST-001',
+      orchard_id: 'test-orchard',
+      generated_at: '2026-03-19T10:00:00Z',
+      date_range: { start: '2026-03-12', end: '2026-03-19' },
+      total_bins: 1,
+      complete_bins: 1,
+      incomplete_bins: 0,
+      compliance_percentage: 100,
+      records: [
+        {
+          bin_id: 'BIN-001',
+          orchard_id: 'test-orchard',
+          orchard_name: 'Test Orchard',
+          block_name: 'Block "A", north',
+          row_numbers: [1, 2, 3],
+          variety: 'Lapin',
+          harvest_date: '2026-03-19',
+          harvest_time: '08:00:00',
+          picker_ids: ['p1'],
+          picker_names: ['=HYPERLINK(1)'],
+          quality_grade: 'A',
+          weight_kg: 250,
+          bucket_count: 45,
+          coolstore_entry_at: '2026-03-19T12:00:00Z',
+          packhouse_receipt_at: null,
+          export_lot_id: null,
+          completeness_score: 80,
+          missing_fields: ['packhouse_receipt'],
+        },
+      ],
+    };
+
+    const csv = mpiExportService.exportAsCSV(batch);
+    expect(csv).toContain('"Block ""A"", north"');
+    expect(csv).toContain("'=HYPERLINK(1)");
+  });
 });

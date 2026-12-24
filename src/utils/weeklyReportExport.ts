@@ -24,6 +24,7 @@ import {
     buildTeamBreakdown,
 } from './weeklyReportSections';
 import { todayNZST } from '@/utils/nzst';
+import { escapeCsvCell, escapeHtml } from '@/utils/escape';
 
 interface CrewMember {
     id: string;
@@ -66,7 +67,7 @@ export function exportCSV(ctx: ExportContext): void {
         const teamName = getTeamName(p, ctx.crew);
         const bpa = p.hours_worked > 0 ? p.buckets / p.hours_worked : 0;
         return [
-            i + 1, p.picker_id, p.picker_name, teamName,
+            i + 1, escapeCsvCell(p.picker_id), escapeCsvCell(p.picker_name), escapeCsvCell(teamName),
             p.buckets, p.hours_worked.toFixed(1), bpa.toFixed(1),
             p.piece_rate_earnings.toFixed(2), p.top_up_required.toFixed(2),
             p.total_earnings.toFixed(2), p.is_below_minimum ? 'YES' : 'NO',
@@ -93,6 +94,9 @@ export function exportPDF(ctx: ExportContext): boolean {
     // En mayúsculas: el detector de iconos (scripts/icons) lee 'iframe' como icono
     const frame = document.createElement('IFRAME') as HTMLIFrameElement;
     frame.setAttribute('aria-hidden', 'true');
+    // Sin allow-scripts: aunque algo se escapara sin limpiar, aquí no corre código
+    // (same-origin y modals hacen falta para poder llamar a print() desde fuera)
+    frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
     frame.setAttribute('data-testid', 'weekly-report-print');
     frame.style.position = 'fixed';
     frame.style.width = '0';
@@ -165,7 +169,7 @@ function buildPdfHtml(ctx: ExportContext): string {
     const teamBreakdownHtml = buildTeamBreakdown(ctx.teamRankings, sortedPickers, ctx.crew, ctx.avgBPA);
 
     return `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Weekly Report - ${ctx.orchardName}</title>
+<html><head><meta charset="utf-8"><title>Weekly Report - ${escapeHtml(ctx.orchardName)}</title>
 <style>
     @page { size: A4 landscape; margin: 8mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -188,7 +192,7 @@ function buildPdfHtml(ctx: ExportContext): string {
                 <div style="width: 28px; height: 28px; background: rgba(255,255,255,0.15); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px;">🍒</div>
                 <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: rgba(255,255,255,0.5); font-weight: 700;">Weekly Harvest Report</span>
             </div>
-            <h1 style="font-size: 20px; font-weight: 900; margin: 2px 0;">${ctx.orchardName}</h1>
+            <h1 style="font-size: 20px; font-weight: 900; margin: 2px 0;">${escapeHtml(ctx.orchardName)}</h1>
             <p style="font-size: 11px; color: rgba(255,255,255,0.9); font-weight: 600; margin-top: 2px;">📅 ${periodLabel}</p>
         </div>
         <div style="text-align: right;">

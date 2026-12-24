@@ -31,7 +31,7 @@ describe('analyticsService.generateDailyReport', () => {
         const csv = analyticsService.generateDailyReport(crew, buckets, { piece_rate: 6.5, min_wage_rate: 23.95 }, [], {
             generated_at: today, last_sync: today, pending_queue_count: 0, orchard_name: 'Test', is_offline_data: false,
         });
-        const line = csv.split('\n').find(l => l.startsWith('"Ana"'))!;
+        const line = csv.split('\n').find(l => l.startsWith('Ana,'))!;
         const cols = line.split(',');
         expect(cols[2]).toBe('10');          // cubetas escaneadas
         expect(cols[3]).toBe('7.5');         // horas pagables

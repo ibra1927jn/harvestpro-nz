@@ -3,15 +3,8 @@
  * NZ Payroll format adapters: Xero & PaySauce CSV generation
  */
 import type { PayrollExportData } from './export.service';
+import { escapeCsvCell as escCsv } from '@/utils/escape';
 
-// CSV cell sanitizer (protect against formula injection)
-const escCsv = (val: string): string => {
-    let s = String(val);
-    // Antes devolvía aquí sin entrecomillar: "=x,y" partía la fila en dos columnas
-    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-    if (/[,"\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-    return s;
-};
 
 /**
  * Cantidad y tarifa de la línea de complemento al mínimo, de forma que

@@ -8,6 +8,7 @@
 import { PickerBreakdown } from '@/services/payroll.service';
 import { TeamRanking } from '@/hooks/useWeeklyReport';
 import { NZ_MINIMUM_WAGE_2026 } from '@/constants/nz-law';
+import { escapeHtml } from '@/utils/escape';
 
 /** NZ Minimum Wage — imported from nz-law constants (B6-01 fix) */
 const NZ_MIN_WAGE = NZ_MINIMUM_WAGE_2026;
@@ -53,7 +54,7 @@ export function buildInsightStrip(bestPicker: PickerBreakdown | undefined, total
     return `<div style="margin: 8px 30px 0; display: flex; gap: 8px; font-size: 10px;">
     <div style="flex: 1; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 6px 10px; display: flex; align-items: center; gap: 6px;">
         <span style="font-size: 14px;">⭐</span>
-        <span style="font-weight: 800; color: #92400e;">${bestPicker?.picker_name || 'N/A'}</span>
+        <span style="font-weight: 800; color: #92400e;">${escapeHtml(bestPicker?.picker_name || 'N/A')}</span>
         <span style="color: #a16207; margin-left: auto;">${bestPicker ? bestPicker.buckets + ' bins • $' + bestPicker.total_earnings.toFixed(0) : '—'}</span>
     </div>
     <div style="flex: 1; background: ${totalTopUp > 0 ? '#fef2f2' : '#f0fdf4'}; border: 1px solid ${totalTopUp > 0 ? '#fecdd3' : '#bbf7d0'}; border-radius: 6px; padding: 6px 10px; display: flex; align-items: center; gap: 6px;">
@@ -79,7 +80,7 @@ export function buildTeamRows(teamRankings: TeamRanking[], avgBPA: number): stri
         const barCol = i === 0 ? '#f59e0b' : i === 1 ? '#94a3b8' : i === 2 ? '#f97316' : '#6366f1';
         return `<tr style="border-bottom: 1px solid #f1f5f9; background: ${i % 2 === 0 ? '#fff' : '#fafbfc'};">
             <td style="padding: 5px 8px; text-align: center; font-size: 13px; width: 30px;">${medal}</td>
-            <td style="padding: 5px 8px; font-weight: 700; font-size: 11px; color: #1e293b;">${t.name}</td>
+            <td style="padding: 5px 8px; font-weight: 700; font-size: 11px; color: #1e293b;">${escapeHtml(t.name)}</td>
             <td style="padding: 5px 8px; text-align: right; font-weight: 700; font-size: 11px; color: #0284c7;">${t.buckets}</td>
             <td style="padding: 5px 8px; width: 200px;">
                 <div style="background: #f1f5f9; border-radius: 4px; height: 12px; overflow: hidden;">
@@ -127,9 +128,9 @@ export function buildPickerRows(sortedPickers: PickerBreakdown[], crew: CrewMemb
         return `<tr style="border-bottom:1px solid #f1f5f9;background:${bg};">
             <td style="width:3px;background:${tier};padding:0;"></td>
             <td style="padding:4px 6px;text-align:center;font-size:10px;color:#94a3b8;font-weight:700;">${i + 1}</td>
-            <td style="padding:4px 6px;text-align:center;font-family:monospace;font-size:10px;color:#6366f1;font-weight:700;">${p.picker_id}</td>
-            <td style="padding:4px 6px;font-size:10px;font-weight:600;color:#1e293b;">${p.picker_name}</td>
-            <td style="padding:4px 6px;font-size:9px;color:#64748b;">${teamName}</td>
+            <td style="padding:4px 6px;text-align:center;font-family:monospace;font-size:10px;color:#6366f1;font-weight:700;">${escapeHtml(p.picker_id)}</td>
+            <td style="padding:4px 6px;font-size:10px;font-weight:600;color:#1e293b;">${escapeHtml(p.picker_name)}</td>
+            <td style="padding:4px 6px;font-size:9px;color:#64748b;">${escapeHtml(teamName)}</td>
             <td style="padding:4px 6px;text-align:center;font-size:10px;font-weight:700;color:#64748b;">${days}d</td>
             <td style="padding:4px 6px;text-align:right;font-size:11px;font-weight:800;color:#0284c7;">${p.buckets}</td>
             <td style="padding:4px 6px;text-align:right;font-size:10px;color:#475569;">${avgPerDay}</td>
@@ -213,8 +214,8 @@ export function buildTeamBreakdown(teamRankings: TeamRanking[], sortedPickers: P
             return `<tr style="border-bottom:1px solid #f1f5f9;background:${bg};">
                 <td style="width:3px;background:${tier};padding:0;"></td>
                 <td style="padding:4px 6px;text-align:center;font-size:10px;color:#94a3b8;font-weight:700;">${i + 1}</td>
-                <td style="padding:4px 6px;font-family:monospace;font-size:10px;color:#6366f1;font-weight:700;">${p.picker_id}</td>
-                <td style="padding:4px 6px;font-size:10px;font-weight:600;color:#1e293b;">${p.picker_name}</td>
+                <td style="padding:4px 6px;font-family:monospace;font-size:10px;color:#6366f1;font-weight:700;">${escapeHtml(p.picker_id)}</td>
+                <td style="padding:4px 6px;font-size:10px;font-weight:600;color:#1e293b;">${escapeHtml(p.picker_name)}</td>
                 <td style="padding:4px 6px;text-align:center;font-size:10px;color:#64748b;">${days}d</td>
                 <td style="padding:4px 6px;text-align:right;font-size:11px;font-weight:800;color:#0284c7;">${p.buckets}</td>
                 <td style="padding:4px 6px;text-align:right;font-size:10px;color:#475569;">${avgPd}</td>
@@ -231,7 +232,7 @@ export function buildTeamBreakdown(teamRankings: TeamRanking[], sortedPickers: P
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
                 <div style="display:flex;align-items:center;gap:8px;">
                     <span style="font-size:16px;">${ti === 0 ? '🥇' : ti === 1 ? '🥈' : ti === 2 ? '🥉' : '👤'}</span>
-                    <span style="font-size:14px;font-weight:800;color:#1e293b;">${team.name}'s Team</span>
+                    <span style="font-size:14px;font-weight:800;color:#1e293b;">${escapeHtml(team.name)}'s Team</span>
                     <span style="font-size:10px;color:#94a3b8;">${teamPickers.length} pickers</span>
                 </div>
                 <div style="display:flex;gap:8px;font-size:9px;">

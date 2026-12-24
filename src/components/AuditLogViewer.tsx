@@ -9,6 +9,7 @@ import { useAuditLogs, type AuditFilters } from '../hooks/useAuditLogs';
 import { format } from 'date-fns';
 
 import { toNZST } from '@/utils/nzst';
+import { escapeCsvCell } from '@/utils/escape';
 
 export function AuditLogViewer() {
     const [filters, setFilters] = useState<AuditFilters>({
@@ -33,7 +34,7 @@ export function AuditLogViewer() {
             log.record_id || 'N/A',
         ]);
 
-        const csv = [headers, ...rows].map((row) => row.join(',')).join('\n');
+        const csv = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\n');
         const blob = new Blob([csv], { type: 'text/csv' });
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');

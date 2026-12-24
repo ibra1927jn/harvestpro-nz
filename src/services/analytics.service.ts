@@ -8,6 +8,7 @@ import { formatNZTime } from '@/utils/nzFormat';
 import { translate } from '@/i18n';
 import { computePerPicker } from './harvestMetrics/perPicker';
 import { PAY_RULES } from './harvestMetrics/pay';
+import { escapeCsvCell } from '@/utils/escape';
 import { AnalyticsTrendsService, analyticsTrendsService } from './analytics-trends.service';
 
 interface ReportRow {
@@ -151,9 +152,8 @@ class AnalyticsService extends AnalyticsTrendsService {
         if (metadata.is_offline_data) lines.push(`# ⚠️ OFFLINE DATA - ${metadata.pending_queue_count} scans pending sync from other devices`);
         lines.push('');
         lines.push('Name,Picker ID,Buckets,Hours,Hours Source,Rate (bkt/hr),Piece Earnings ($),Min Wage ($),Top-Up ($),Total Pay ($),Status,Team Leader');
-        const q = (s: string) => `"${String(s).replace(/"/g, '""').replace(/^([=+\-@\t\r])/, "'$1")}"`;
         rows.forEach(r => {
-            lines.push([q(r.name), q(r.picker_id ?? ''), r.buckets, r.hours_worked, r.hours_source, r.rate, r.earnings.toFixed(2), r.min_wage_earnings.toFixed(2), r.top_up.toFixed(2), r.total.toFixed(2), r.status.toUpperCase(), q(r.team_leader)].join(','));
+            lines.push([escapeCsvCell(r.name), escapeCsvCell(r.picker_id ?? ''), r.buckets, r.hours_worked, r.hours_source, r.rate, r.earnings.toFixed(2), r.min_wage_earnings.toFixed(2), r.top_up.toFixed(2), r.total.toFixed(2), r.status.toUpperCase(), escapeCsvCell(r.team_leader)].join(','));
         });
 
         const totalBuckets = rows.reduce((sum, r) => sum + r.buckets, 0);

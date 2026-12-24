@@ -5,16 +5,8 @@ import type { PickerBreakdown } from '@/services/payroll.service';
 import { generateXeroCSV, generatePaySauceCSV } from './export-payroll-formats.service';
 import { generatePDFContent } from './export-pdf-template.service';
 import { analytics } from '@/config/analytics';
+import { escapeCsvCell as escCsv } from '@/utils/escape';
 
-// 🔧 V2: Sanitize CSV cells to prevent formula injection in Excel/Sheets
-const escCsv = (val: string): string => {
-  let s = String(val);
-  // Prefijo contra fórmulas y, además, comillas si hace falta (antes se saltaba las comillas)
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  // Wrap in quotes if contains comma, quote, or newline
-  if (/[,"\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
-};
 
 // Types
 export interface PayrollExportData {

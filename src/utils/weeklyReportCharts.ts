@@ -9,6 +9,7 @@
 import { PickerBreakdown } from '@/services/payroll.service';
 import { TrendDataPoint } from '@/components/charts/TrendLineChart';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
+import { escapeHtml } from '@/utils/escape';
 
 // ── SVG Sparkline builder ──
 export function buildSparkline(data: TrendDataPoint[], color: string): string {
@@ -99,7 +100,7 @@ export function buildCostAnalysis(sortedPickers: PickerBreakdown[]): string {
     const bottom5Eff = [...pickersWithCost].sort((a, b) => b.costPerBin - a.costPerBin).slice(0, 5);
     const costRow = (list: typeof top5Eff, isBottom: boolean) => list.map((p, i) => `<tr style="border-bottom:1px solid #f1f5f9;background:${i % 2 === 0 ? '#fff' : '#f8fafc'};">
         <td style="padding:4px 8px;font-size:10px;color:#94a3b8;font-weight:700;">${i + 1}</td>
-        <td style="padding:4px 8px;font-size:10px;font-weight:600;color:#1e293b;">${p.picker_name}</td>
+        <td style="padding:4px 8px;font-size:10px;font-weight:600;color:#1e293b;">${escapeHtml(p.picker_name)}</td>
         <td style="padding:4px 8px;text-align:right;font-size:10px;font-weight:800;color:#0284c7;">${p.buckets}</td>
         <td style="padding:4px 8px;text-align:right;font-size:10px;color:#475569;">$${p.total_earnings.toFixed(2)}</td>
         <td style="padding:4px 8px;text-align:right;font-size:11px;font-weight:800;color:${isBottom ? '#dc2626' : '#059669'};">$${p.costPerBin.toFixed(2)}</td>
@@ -131,7 +132,7 @@ export function buildDailySummary(binsTrend: TrendDataPoint[], workforceTrend: T
         const estCost = bins * costPerBin;
         const estCpb = bins > 0 ? estCost / bins : 0;
         return `<tr style="border-bottom:1px solid #f1f5f9;background:${i % 2 === 0 ? '#fff' : '#f8fafc'};">
-            <td style="padding:5px 10px;font-weight:700;font-size:11px;color:#1e293b;">${d.label || dayNames[i] || 'Day ' + (i + 1)}</td>
+            <td style="padding:5px 10px;font-weight:700;font-size:11px;color:#1e293b;">${escapeHtml(d.label || dayNames[i] || 'Day ' + (i + 1))}</td>
             <td style="padding:5px 10px;text-align:center;font-size:10px;font-weight:700;color:#4338ca;">${pickers}</td>
             <td style="padding:5px 10px;text-align:right;font-size:11px;font-weight:800;color:#0284c7;">${bins}</td>
             <td style="padding:5px 10px;text-align:right;font-size:10px;color:#64748b;">${estHours.toFixed(0)}h</td>

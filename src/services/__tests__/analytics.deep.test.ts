@@ -102,8 +102,11 @@ describe('AnalyticsService.generateDailyReport', () => {
     it('excludes team_leaders and runners from report rows', () => {
         const csv = analyticsService.generateDailyReport(crew, [], settings, teamLeaders, metadata);
         // Carlos (team_leader) should not appear as a data row
-        const dataLines = csv.split('\n').filter(l => l.startsWith('"'));
-        expect(dataLines.length).toBe(1); // Only Alice
+        const lines = csv.split('\n');
+        const header = lines.findIndex(l => l.startsWith('Name,'));
+        const dataLines = lines.slice(header + 1, lines.indexOf('', header));
+        expect(dataLines).toHaveLength(1); // Only Alice
+        expect(dataLines[0]).toContain('Alice');
     });
 });
 

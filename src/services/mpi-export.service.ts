@@ -12,6 +12,7 @@ import { supabase } from '@/services/supabase';
 import { logger } from '@/utils/logger';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import { nzMidnight, nzEndOfDay } from '@/utils/nzst';
+import { escapeCsvCell } from '@/utils/escape';
 
 // =============================================
 // TYPES
@@ -300,7 +301,7 @@ export const mpiExportService = {
       r.completeness_score,
     ]);
 
-    return [headers.join(','), ...rows.map(row => row.map(cell => `"${cell}"`).join(','))].join(
+    return [headers.join(','), ...rows.map(row => row.map(escapeCsvCell).join(','))].join(
       '\n'
     );
   },
