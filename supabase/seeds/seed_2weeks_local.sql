@@ -5,6 +5,21 @@
 -- Pickers: 20 | Variedad: Royal Gala | ~450-600 buckets/día
 -- =============================================
 
+-- Todo o nada: psql sigue tras un error, y sin esto escribiria aunque lo de abajo se niegue
+BEGIN;
+
+-- Solo para bases sin gente de verdad: se niega si hay alguna cuenta que no sea de ejemplo.
+-- Con una cuenta tuya de pruebas: PGOPTIONS='-c harvestpro.allow_demo_seed=yes' psql ...
+DO $$
+BEGIN
+  IF coalesce(current_setting('harvestpro.allow_demo_seed', true), '') <> 'yes' AND EXISTS (
+    SELECT 1 FROM auth.users
+    WHERE email !~* '^((manager|lead|runner[12]?|qc|payroll|admin|hr|logistics|tl[12])@harvestpro\.nz|.*@(loadsim\.nz|centralpac\.sim))$'
+  ) THEN
+    RAISE EXCEPTION 'Esta base tiene cuentas que no son de ejemplo: aqui no se meten datos de prueba ni contrasenas 111111.';
+  END IF;
+END $$;
+
 DO $$
 DECLARE
   v_orchard_id    UUID := 'e1337e6a-54cc-431c-9c00-980e8ea270a4';
@@ -294,3 +309,5 @@ BEGIN
   RAISE NOTICE 'Pickers: 20 | Staff: 4 | Días: 14';
   RAISE NOTICE 'Login: manager@harvestpro.nz / 111111';
 END $$;
+
+COMMIT;

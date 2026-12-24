@@ -113,6 +113,19 @@ def main():
             for seed in SEEDS:
                 run(['docker', 'exec', container, 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1',
                      '-U', 'postgres', '-d', 'postgres', '-f', '/tmp/harvestpro-validation/seeds/' + seed], seed)
+            # Con una cuenta de verdad dentro ningún seed escribe nada, ni como lo lanza el
+            # README (psql -f, que sigue después de un error)
+            psql = ['docker', 'exec', container, 'psql', '-X', '-q', '-At', '-U', 'postgres', '-d', 'postgres']
+            rows = "SELECT (SELECT count(*) FROM auth.users), (SELECT count(*) FROM users), (SELECT count(*) FROM pickers), " \
+                   "(SELECT count(*) FROM bucket_records), (SELECT count(*) FROM daily_attendance), (SELECT count(*) FROM orchards)"
+            run(psql + ['-c', "INSERT INTO auth.users (id, email) VALUES (gen_random_uuid(), 'owner@example.nz')"], 'Real account')
+            before = run(psql + ['-c', rows], 'Rows before').stdout
+            for seed in SEEDS:
+                refused = run(psql + ['-f', '/tmp/harvestpro-validation/seeds/' + seed],
+                              f'{seed} with a real account (must refuse)', quiet=True, check=False).stdout
+                if 'no son de ejemplo' not in refused or run(psql + ['-c', rows], 'Rows after').stdout != before:
+                    raise RuntimeError(f'{seed} wrote over a database with real accounts')
+            run(psql + ['-c', "DELETE FROM auth.users WHERE email = 'owner@example.nz'"], 'Remove the real account')
             run(['docker', 'exec', '--user', 'postgres', '-e', 'DB_URL=postgresql:///postgres', container,
                  'bash', '/tmp/harvestpro-validation/scripts/test-db-security.sh'], 'SQL security')
         finally:

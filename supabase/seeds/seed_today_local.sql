@@ -4,6 +4,21 @@
 -- ON CONFLICT DO NOTHING — seguro para re-ejecutar
 -- Datos TEST: reutiliza un runner existente del huerto local, sin crear usuarios.
 
+-- Todo o nada: psql sigue tras un error, y sin esto escribiria aunque lo de abajo se niegue
+BEGIN;
+
+-- Solo para bases sin gente de verdad: se niega si hay alguna cuenta que no sea de ejemplo.
+-- Con una cuenta tuya de pruebas: PGOPTIONS='-c harvestpro.allow_demo_seed=yes' psql ...
+DO $$
+BEGIN
+  IF coalesce(current_setting('harvestpro.allow_demo_seed', true), '') <> 'yes' AND EXISTS (
+    SELECT 1 FROM auth.users
+    WHERE email !~* '^((manager|lead|runner[12]?|qc|payroll|admin|hr|logistics|tl[12])@harvestpro\.nz|.*@(loadsim\.nz|centralpac\.sim))$'
+  ) THEN
+    RAISE EXCEPTION 'Esta base tiene cuentas que no son de ejemplo: aqui no se meten datos de prueba ni contrasenas 111111.';
+  END IF;
+END $$;
+
 DO $$
 DECLARE
     scanner_id uuid;
@@ -94,3 +109,5 @@ SELECT 'in_velocity_window' as label, COUNT(*) as count
 FROM public.bucket_records
 WHERE orchard_id = 'e1337e6a-54cc-431c-9c00-980e8ea270a4'
   AND scanned_at > NOW() - INTERVAL '2 hours';
+
+COMMIT;

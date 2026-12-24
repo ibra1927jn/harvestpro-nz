@@ -6,10 +6,18 @@
 -- Orden: 00_bootstrap -> 2weeks_local -> role_users -> today_local
 -- =============================================
 
+-- Todo o nada: psql sigue tras un error, y sin esto escribiria aunque lo de abajo se niegue
+BEGIN;
+
+-- Solo para bases sin gente de verdad: se niega si hay alguna cuenta que no sea de ejemplo.
+-- Con una cuenta tuya de pruebas: PGOPTIONS='-c harvestpro.allow_demo_seed=yes' psql ...
 DO $$
 BEGIN
-  IF current_database() <> 'postgres' OR current_setting('server_version_num')::int < 0 THEN
-    RAISE EXCEPTION 'solo para local';
+  IF coalesce(current_setting('harvestpro.allow_demo_seed', true), '') <> 'yes' AND EXISTS (
+    SELECT 1 FROM auth.users
+    WHERE email !~* '^((manager|lead|runner[12]?|qc|payroll|admin|hr|logistics|tl[12])@harvestpro\.nz|.*@(loadsim\.nz|centralpac\.sim))$'
+  ) THEN
+    RAISE EXCEPTION 'Esta base tiene cuentas que no son de ejemplo: aqui no se meten datos de prueba ni contrasenas 111111.';
   END IF;
 END $$;
 
@@ -47,3 +55,5 @@ UPDATE auth.users SET confirmation_token=COALESCE(confirmation_token,''), recove
 INSERT INTO auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
 SELECT gen_random_uuid(), u.id, u.id::text, 'email', jsonb_build_object('sub',u.id::text,'email',u.email,'email_verified',true), now(), now(), now()
 FROM auth.users u WHERE NOT EXISTS (SELECT 1 FROM auth.identities i WHERE i.user_id=u.id);
+
+COMMIT;

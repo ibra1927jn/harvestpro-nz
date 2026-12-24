@@ -6,10 +6,18 @@
 -- ⚠️  PRODUCCIÓN GUARD: NO correr en prod (contraseñas triviales)
 -- =============================================
 
+-- Todo o nada: psql sigue tras un error, y sin esto escribiria aunque lo de abajo se niegue
+BEGIN;
+
+-- Solo para bases sin gente de verdad: se niega si hay alguna cuenta que no sea de ejemplo.
+-- Con una cuenta tuya de pruebas: PGOPTIONS='-c harvestpro.allow_demo_seed=yes' psql ...
 DO $$
 BEGIN
-  IF current_database() ILIKE '%prod%' OR current_database() ILIKE '%production%' THEN
-    RAISE EXCEPTION '🚫 BLOCKED: contraseñas triviales — no ejecutar en producción.';
+  IF coalesce(current_setting('harvestpro.allow_demo_seed', true), '') <> 'yes' AND EXISTS (
+    SELECT 1 FROM auth.users
+    WHERE email !~* '^((manager|lead|runner[12]?|qc|payroll|admin|hr|logistics|tl[12])@harvestpro\.nz|.*@(loadsim\.nz|centralpac\.sim))$'
+  ) THEN
+    RAISE EXCEPTION 'Esta base tiene cuentas que no son de ejemplo: aqui no se meten datos de prueba ni contrasenas 111111.';
   END IF;
 END $$;
 
@@ -97,3 +105,5 @@ WHERE p.id = c.id;
 UPDATE public.users
 SET privacy_consent_at = now()
 WHERE privacy_consent_at IS NULL AND email LIKE '%@harvestpro.nz';
+
+COMMIT;
