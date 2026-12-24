@@ -12,6 +12,8 @@ import { countPresence, presenceOf } from '@/services/presence';
 interface TeamLeaderCardProps {
     leader: Picker;
     crew: Picker[];
+    /** Quién del equipo coincide con la búsqueda: la tarjeta sale abierta y solo con ellos */
+    found?: Picker[];
     onSelectUser: (user: Picker) => void;
     settings: HarvestSettings | null;
     staggerIndex?: number;
@@ -20,9 +22,10 @@ interface TeamLeaderCardProps {
     leaveToday?: ReadonlyMap<string, LeaveOnDay>;
 }
 
-const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, onSelectUser, settings, staggerIndex = 0, onRemoveUser, leaveToday }) => {
+const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, found, onSelectUser, settings, staggerIndex = 0, onRemoveUser, leaveToday }) => {
     const { t } = useTranslation();
-    const [isExpanded, setIsExpanded] = useState(false);
+    const [openByHand, setIsExpanded] = useState(false);
+    const isExpanded = openByHand || !!found;
     const [unlinking, setUnlinking] = useState<string | null>(null);
     const [confirmId, setConfirmId] = useState<string | null>(null);
 
@@ -78,7 +81,7 @@ const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, onSelectU
         >
             {/* LEADER HEADER (Click to Expand) */}
             <div
-                onClick={() => setIsExpanded(!isExpanded)}
+                onClick={() => setIsExpanded(!openByHand)}
                 className="p-4 flex items-center gap-4 cursor-pointer hover:bg-slate-50 transition-colors"
             >
                 {/* Avatar — click opens profile directly */}
@@ -156,7 +159,7 @@ const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, onSelectU
             </div>
 
             {/* EXPANDABLE CREW LIST */}
-            <div className={`border-t border-border-light bg-slate-50/50 overflow-hidden transition-all duration-300 ease-in-out ${isExpanded ? 'max-h-[5000px] opacity-100' : 'max-h-0 opacity-0'}`}>
+            <div data-testid={`crew-${leader.id}`} className={`border-t border-border-light bg-slate-50/50 overflow-hidden transition-all duration-300 ease-in-out ${isExpanded ? 'max-h-[5000px] opacity-100' : 'max-h-0 opacity-0'}`}>
                 <div className="p-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                     {/* Add Leader as first item in list */}
                     <div
@@ -176,7 +179,7 @@ const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, onSelectU
                     </div>
 
                     {/* Crew Members */}
-                    {crew.map(member => {
+                    {(found ?? crew).map(member => {
                         const isLowPerf = (member.total_buckets_today / (member.hours || 1)) < (settings?.min_buckets_per_hour || 3.6) && (member.hours > 0.5);
 
                         return (

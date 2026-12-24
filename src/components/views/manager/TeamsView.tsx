@@ -19,6 +19,7 @@ import { useLeaveOnDay } from '@/hooks/useLeave';
 import { useToast } from '@/hooks/useToast';
 import Toast from '@/components/ui/Toast';
 import { logger } from '@/utils/logger';
+import { matchesSearch, searchWords } from '@/utils/searchText';
 import { PresenceBadge } from '@/components/common/PresenceBadge';
 import { presenceOf } from '@/services/presence';
 
@@ -73,8 +74,14 @@ const TeamsView: React.FC<TeamsViewProps> = ({
         return { leaders, runners, groupedCrew: grouped, unassigned: selectUnassigned(crew) };
     }, [crew]);
 
-    const filteredLeaders = leaders.filter(l => l.name?.toLowerCase().includes(search.toLowerCase()));
-    const filteredRunners = runners.filter(r => r.name?.toLowerCase().includes(search.toLowerCase()));
+    // Por nombre o número de pegatina. Si quien coincide es un picker, su equipo sale abierto y solo con él
+    const searching = searchWords(search).length > 0;
+    const matches = (p: Picker) => matchesSearch(search, p.name, p.picker_id);
+    const foundIn = (leader: Picker) => (matches(leader) ? undefined : groupedCrew[leader.id].filter(matches));
+    const filteredLeaders = leaders.filter(l => foundIn(l)?.length !== 0);
+    const filteredRunners = runners.filter(matches);
+    const filteredUnassigned = unassigned.filter(matches);
+    const noResults = searching ? t('staff.no_results', { q: search.trim() }) : undefined;
 
     // Estado vacio global: sin equipo completo
     const isCrewEmpty = crew.length === 0;
@@ -117,6 +124,7 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                                 onSelectUser={setSelectedUser}
                                 onRemoveUser={removeUser}
                                 leaveToday={leaveToday}
+                                noResults={noResults}
                             />
                         </div>
 
@@ -139,6 +147,7 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                                             key={leader.id}
                                             leader={leader}
                                             crew={groupedCrew[leader.id] || []}
+                                            found={foundIn(leader)}
                                             onSelectUser={setSelectedUser}
                                             settings={settings}
                                             staggerIndex={idx}
@@ -147,6 +156,8 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                                         />
                                     ))}
                                 </div>
+                            ) : noResults ? (
+                                <p className="text-sm text-text-muted">{noResults}</p>
                             ) : (
                                 <EmptyState
                                     icon="group_off"
@@ -163,15 +174,15 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                         </section>
 
                         {/* Pickers sin team leader: antes no salían en ninguna parte */}
-                        {unassigned.length > 0 && (
+                        {filteredUnassigned.length > 0 && (
                             <section className="glass-card p-5" data-testid="unassigned-pickers">
                                 <h3 className="text-lg font-black flex items-center gap-2 mb-3">
                                     <span aria-hidden="true" className="material-symbols-outlined text-amber-500">person_off</span>
                                     {t('mgr.without_leader')}
-                                    <span className="text-xs bg-amber-50 text-amber-700 px-3 py-1 rounded-full font-bold">{unassigned.length}</span>
+                                    <span className="text-xs bg-amber-50 text-amber-700 px-3 py-1 rounded-full font-bold">{filteredUnassigned.length}</span>
                                 </h3>
                                 <div className="flex flex-wrap gap-2">
-                                    {unassigned.map(p => (
+                                    {filteredUnassigned.map(p => (
                                         <button
                                             key={p.id}
                                             type="button"
