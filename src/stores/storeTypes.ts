@@ -103,7 +103,16 @@ export interface RowSlice {
 }
 
 // Orchestrator-only state (not in any slice)
+/** ¿Se ha podido leer? 'loading' = todavía no se sabe */
+export type ReadStatus = 'loading' | 'ok' | 'failed';
+
 export interface OrchestratorSlice {
+    /**
+     * Última lectura de gente, cubetas y ajustes de pago del huerto. 'failed' =
+     * lo que hay en memoria puede faltar o ser viejo: las pantallas lo dicen en
+     * vez de enseñar ceros como si fueran el dato.
+     */
+    dataStatus: ReadStatus;
     /** orchard_id: el huerto que tiene en el servidor (null = ninguno; undefined = no se sabe) */
     currentUser: { name: string; role: string | null; id?: string; orchard_id?: string | null } | null;
     inventory: Bin[];
@@ -123,7 +132,7 @@ export interface OrchestratorSlice {
     attendanceChangedAt: number;
     // Orchestrator actions
     setGlobalState: (data: Partial<HarvestStoreState>) => void;
-    fetchGlobalData: () => Promise<void>;
+    fetchGlobalData: (orchardId?: string) => Promise<void>;
     setSimulationMode: (enabled: boolean) => void;
     setDayClosed: (closed: boolean) => void;
     reset: () => void;

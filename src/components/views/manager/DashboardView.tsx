@@ -25,6 +25,8 @@ import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
 import { useAnimatedCounter } from '@/hooks/useAnimatedCounter';
 import DashboardStatCard from './DashboardStatCard';
 import DashboardEmptyState from './DashboardEmptyState';
+import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
+import OrchardReadNotice from '@/components/common/OrchardReadNotice';
 import PredictionsCard from './PredictionsCard';
 import { useVelocityDrilldown } from '@/hooks/useVelocityDrilldown';
 import { UnclosedShiftsAlert } from '@/components/common/UnclosedShiftsAlert';
@@ -52,7 +54,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
   onUserSelect,
 }) => {
   const { t } = useTranslation();
-  const { settings, orchard } = useHarvestStore();
+  const { settings, orchard, dataStatus } = useHarvestStore();
 
   // Fuente única de verdad para KPIs (mismos datos que InsightsView)
   const {
@@ -165,6 +167,16 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     hour12: true,
   });
 
+  // Cubetas sin leer (sin señal o aún cargando): ni ceros ni «no hay datos» como si fueran el dato
+  if (bucketRecords.length === 0 && (dataStatus === 'loading' || dataStatus === 'failed')) {
+    return (
+      <div className="p-4 md:p-6 max-w-7xl mx-auto pb-24 space-y-4">
+        <h1 className="text-2xl font-black text-text-main">{t('dashboard.title')}</h1>
+        {dataStatus === 'failed' ? <OrchardReadNotice /> : <LoadingSkeleton type="metric" count={4} />}
+      </div>
+    );
+  }
+
   // Empty state when no data at all
   const isEmpty = crew.length === 0 && bucketRecords.length === 0;
 
@@ -176,6 +188,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto pb-24 animate-fade-in">
       <SimulationBanner />
       <TrustBadges />
+      <OrchardReadNotice />
       {orchard?.id && <UnclosedShiftsAlert orchardId={orchard.id} />}
       {orchard?.id && <RejectedScansAlert orchardId={orchard.id} />}
 

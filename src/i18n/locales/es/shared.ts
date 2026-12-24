@@ -109,7 +109,6 @@ const shared: TranslationDict = {
     'orchards.select': 'Elegir huerto',
     'orchards.available': 'Huertos disponibles',
     'orchards.rows_n': '{n} hileras',
-    'trust.system_status': 'Estado del sistema',
     'ui.panel': 'Panel',
     'ui.close_panel': 'Cerrar panel',
     'ui.select': 'Seleccionar...',

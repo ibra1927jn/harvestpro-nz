@@ -117,6 +117,8 @@ export const loadedDay = (): string | null => bucketsLoadedKey?.split('|')[1] ??
 /** Cada cuánto, como mucho, se vuelven a pedir los bins al desbloquear el móvil */
 export const BINS_REFRESH_MS = 5 * 60_000;
 let binsLoadedAt = 0;
+/** Los ajustes de pago no se pudieron leer: el siguiente refresco los vuelve a pedir */
+let settingsUnread = false;
 
 export async function fetchOrchardData(
   get: StoreGetter,
@@ -128,7 +130,7 @@ export async function fetchOrchardData(
   if (isWithoutOrchard(state.currentUser)) {
     // Ni el que tenía ni «el primero» de la lista
     stopOrchardRealtime();
-    set({ orchard: null, crew: [], bucketRecords: [], rowAssignments: [], inventory: [], lastSyncAt: null });
+    set({ orchard: null, crew: [], bucketRecords: [], rowAssignments: [], inventory: [], lastSyncAt: null, dataStatus: 'ok' });
     return null;
   }
   const lastSync = state.lastSyncAt;
@@ -146,21 +148,40 @@ export async function fetchOrchardData(
   // huerto, ajustes de pago y bloques/filas ya están en memoria. En el campo el
   // teléfono se bloquea y desbloquea decenas de veces al día y cada vez se
   // repetían 11 consultas (prueba de carga 2026-10-21).
-  const light = !!opts.catchUp && useDelta && !!state.orchard?.id && !orchardId;
+  const light = !!opts.catchUp && useDelta && !settingsUnread && !!state.orchard?.id && !orchardId;
   let activeOrchard: ActiveOrchard;
   if (light) {
     activeOrchard = state.orchard as ActiveOrchard;
   } else {
-    activeOrchard = await loadActiveOrchard(orchardId ?? state.orchard?.id, state.orchard);
-    const settings = activeOrchard ? await storeSyncRepository.getSettings(activeOrchard.id) : null;
+    let settings: Awaited<ReturnType<typeof storeSyncRepository.getSettings>> = null;
+    let unread = false;
+    try {
+      activeOrchard = await loadActiveOrchard(orchardId ?? state.orchard?.id, state.orchard);
+    } catch (e) {
+      if (get().orchard?.id === state.orchard?.id) markUnread(get, set);
+      throw e;
+    }
+    try {
+      if (activeOrchard) settings = await storeSyncRepository.getSettings(activeOrchard.id);
+    } catch (e) {
+      // Se quedan los últimos precios conocidos, y la pantalla dice que no se ha podido leer
+      logger.warn('[Sync] Pay settings could not be read — keeping the last known ones:', e);
+      unread = true;
+    }
     // A la persona la cambiaron de huerto mientras tanto y el nuevo ya está cargado: este no lo pisa
     const current = get().orchard;
     if (current?.id !== state.orchard?.id && current?.id !== activeOrchard?.id) return current;
+    settingsUnread = unread;
     set({
       orchard: activeOrchard,
       settings: settings || state.settings,
-      // Cuadrilla y cubetas en memoria son de otro huerto: fuera aunque la carga de abajo falle
-      ...(state.orchard?.id && state.orchard.id !== activeOrchard?.id ? { crew: [], bucketRecords: [], lastSyncAt: null } : {}),
+      // Cuadrilla, cubetas y bloques en memoria son de otro huerto: fuera aunque la carga de abajo falle
+      ...(state.orchard?.id && state.orchard.id !== activeOrchard?.id
+        ? {
+            crew: [], bucketRecords: [], lastSyncAt: null, dataStatus: 'loading' as const,
+            orchardBlocks: [], rowTargets: {}, selectedBlockId: null, blocksStatus: 'loading' as const,
+          }
+        : {}),
     });
   }
 
@@ -175,6 +196,7 @@ export async function fetchOrchardData(
 
   try {
     await loadCrewAndBuckets({ state, set: setIfCurrent, orchardKey, today, startOfDayNZ, useDelta, lastSync, now });
+    setIfCurrent({ dataStatus: settingsUnread ? 'failed' : 'ok' });
     if (isCurrent()) {
       const previousDay = loadedDay();
       bucketsLoadedKey = `${orchardKey}|${today}`;
@@ -183,7 +205,8 @@ export async function fetchOrchardData(
     }
   } catch (syncError) {
     logger.warn('[Sync] Delta/full sync failed — falling back to simple fetch:', syncError);
-    await loadSimple(setIfCurrent, orchardKey, today, startOfDayNZ);
+    const complete = await loadSimple(setIfCurrent, orchardKey, today, startOfDayNZ);
+    setIfCurrent({ dataStatus: complete && !settingsUnread ? 'ok' : 'failed' });
   }
 
   if (activeOrchard?.id) {
@@ -191,7 +214,7 @@ export async function fetchOrchardData(
     await loadDayClosure(setIfCurrent, activeOrchard.id, today);
     await loadShiftsElsewhere(get, setIfCurrent, activeOrchard.id, today);
     if (!isCurrent()) return get().orchard;
-    if (!light) await get().fetchBlocks(activeOrchard.id);
+    if (!light || get().blocksStatus === 'failed') await get().fetchBlocks(activeOrchard.id);
     await loadRowAssignments(get, setIfCurrent, activeOrchard.id);
     // Bins: al desbloquear solo si hace más de BINS_REFRESH_MS (los bins no
     // llegan por realtime y cambian poco; era la consulta que más datos bajaba
@@ -212,19 +235,20 @@ export async function fetchOrchardData(
  * Carga simple cuando la normal falla. Lo que tampoco se pueda leer se queda
  * como estaba: antes, bloquear y desbloquear el móvil sin cobertura vaciaba la
  * cuadrilla y el runner ya no podía apuntar cubetas («not checked in»).
+ * Devuelve si se ha leído todo (gente y cubetas).
  */
-async function loadSimple(set: StoreSetter, orchardKey: string, today: string, startOfDayNZ: string): Promise<void> {
+async function loadSimple(set: StoreSetter, orchardKey: string, today: string, startOfDayNZ: string): Promise<boolean> {
   const [pickersRes, bucketsData] = await Promise.all([
     storeSyncRepository.getPickersQuery(orchardKey, today),
     fetchAllRows<BucketRecord>((from, to) =>
-      storeSyncRepository.getBucketRecordsQuery(orchardKey, startOfDayNZ).order('id').range(from, to)
+      storeSyncRepository.getBucketRecordsQuery(orchardKey, startOfDayNZ).is('deleted_at', null).order('id').range(from, to)
     ).catch(() => null),
   ]);
   const crew = pickersRes.error || !pickersRes.data ? null : pickersRes.data.map(mapPickerWithAttendance);
   if (!crew && !bucketsData) {
     // Sin red: lastSyncAt tampoco cambia, así el próximo delta trae todo lo de este hueco
     logger.warn('[Sync] Nothing could be read — keeping the data already on this device');
-    return;
+    return false;
   }
   set({
     ...(crew ? { crew } : {}),
@@ -232,6 +256,12 @@ async function loadSimple(set: StoreSetter, orchardKey: string, today: string, s
     lastSyncAt: null,
   });
   logger.info(`[Sync] Fallback load: ${crew?.length ?? 'kept'} pickers, ${bucketsData?.length ?? 'kept'} buckets`);
+  return !!crew && !!bucketsData;
+}
+
+/** Ni el huerto se ha podido leer: tampoco hay gente, cubetas ni bloques nuevos */
+function markUnread(get: StoreGetter, set: StoreSetter): void {
+  set({ dataStatus: 'failed', ...(get().blocksStatus === 'loading' ? { blocksStatus: 'failed' as const } : {}) });
 }
 
 type ActiveOrchard = { id: string; name?: string; total_rows?: number } | null;

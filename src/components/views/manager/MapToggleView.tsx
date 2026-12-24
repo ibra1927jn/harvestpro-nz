@@ -13,6 +13,7 @@ import { Picker, BucketRecord, Tab } from '@/types';
 import OrchardMapView from './OrchardMapView';
 import { HeatMapView } from './HeatMapView';
 import RowListView from './RowListView';
+import OrchardReadNotice from '@/components/common/OrchardReadNotice';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
 import { useTranslation } from '@/i18n';
 import { useHarvestStore } from '@/stores/useHarvestStore';
@@ -52,6 +53,7 @@ const MapToggleView: React.FC<MapToggleViewProps> = ({
     const runners = selectPresentPickers(crew);
     // Filas reales del huerto (los bloques pueden tener huecos); sin bloques, 1..totalRows
     const orchardBlocks = useHarvestStore(s => s.orchardBlocks);
+    const blocksStatus = useHarvestStore(s => s.blocksStatus);
     const rowNumbers = React.useMemo(() => {
         const all = new Set<number>();
         for (const b of orchardBlocks ?? []) for (const n of blockRowNumbers(b)) all.add(n);
@@ -78,6 +80,8 @@ const MapToggleView: React.FC<MapToggleViewProps> = ({
                     ))}
                 </div>
             </div>
+
+            <OrchardReadNotice of={blocksStatus === 'failed' ? 'blocksStatus' : 'dataStatus'} className="mx-4 mt-3" />
 
             {/* Content — key-based transitions */}
             <div className="flex-1 overflow-y-auto pb-24">

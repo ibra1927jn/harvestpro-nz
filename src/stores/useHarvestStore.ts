@@ -145,6 +145,7 @@ export const useHarvestStore = create<HarvestStoreState>()(
       currentUser: null,
       inventory: [],
       orchard: null,
+      dataStatus: 'loading',
       serverTimestamp: null,
       clockSkew: 0,
       simulationMode: false,

@@ -17,10 +17,14 @@ export const storeSyncRepository = {
         return data?.[0] || null;
     },
 
-    /** Get harvest settings for an orchard — maybeSingle evita 406 si la fila no existe aún */
+    /**
+     * Ajustes del huerto; null si la fila no existe aún (maybeSingle evita el 406).
+     * Si no se han podido leer, error: los precios por defecto no son los del huerto.
+     */
     async getSettings(orchardId: string) {
-        const { data } = await supabase
+        const { data, error } = await supabase
             .from('harvest_settings').select('*').eq('orchard_id', orchardId).maybeSingle();
+        if (error) throw error;
         if (!data) return data;
         // Precios por cubeta que valen HOY (piece_rates): el general y el de cada
         // variedad. piece_rate pasa a ser el general de hoy (lo que enseñan el TL,

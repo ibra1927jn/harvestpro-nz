@@ -83,7 +83,7 @@ const Manager = () => {
   const openPickerProfile = useHarvestStore(s => s.openPickerProfile);
   // Huerto sin bloques/filas en temporada activa: aviso con enlace a «Estructura del huerto»
   const orchardBlockCount = useHarvestStore(s => (s.orchardBlocks ?? []).length);
-  const blocksLoading = useHarvestStore(s => s.blocksLoading);
+  const blocksRead = useHarvestStore(s => s.blocksStatus === 'ok');
   const { t } = useTranslation();
   // Confirmaciones de la página (asignar fila: el modal ya se ha cerrado)
   const { toast, showToast, hideToast } = useToast();
@@ -142,6 +142,7 @@ const Manager = () => {
   const renderContent = () => {
     switch (activeTab) {
       case 'dashboard':
+      default: // pestaña desconocida: el panel, con sus cubetas
         return (
           <ComponentErrorBoundary componentName="Dashboard">
             <DashboardView
@@ -239,18 +240,6 @@ const Manager = () => {
         );
       case 'more':
         return <MoreMenuView onNavigate={tab => setActiveTab(tab)} />;
-      default:
-        return (
-          <ComponentErrorBoundary componentName="Dashboard">
-            <DashboardView
-              stats={stats}
-              teamLeaders={teamLeaders}
-              crew={crew}
-              presentCount={presentCount}
-              setActiveTab={setActiveTab}
-            />
-          </ComponentErrorBoundary>
-        );
     }
   };
 
@@ -275,7 +264,7 @@ const Manager = () => {
 
   /* ── Aviso: huerto sin filas (no se puede trabajar el mapa ni los precios por variedad) ── */
   const renderNoRowsBanner = () => {
-    if (activeTab !== 'dashboard' || blocksLoading || orchardBlockCount > 0 || !orchard?.id) return null;
+    if (activeTab !== 'dashboard' || !blocksRead || orchardBlockCount > 0 || !orchard?.id) return null;
     return (
       <div className="mx-4 mt-4 md:mx-0 md:mt-0 md:mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="no-rows-banner">
         <span aria-hidden="true" className="material-symbols-outlined text-amber-600">grid_view</span>

@@ -19,6 +19,7 @@ vi.mock('@/components/ui/ComponentErrorBoundary', () => ({
 }));
 
 import MapToggleView from './MapToggleView';
+import { useHarvestStore } from '@/stores/useHarvestStore';
 
 describe('MapToggleView', () => {
     const defaultProps = {
@@ -31,6 +32,12 @@ describe('MapToggleView', () => {
         blockName: 'Block A',
         setActiveTab: vi.fn(),
     };
+
+    it.each([['failed', 1], ['ok', 0]] as const)('blocks %s: says when they could not be read', (blocksStatus, notices) => {
+        useHarvestStore.setState({ blocksStatus, dataStatus: 'ok' });
+        render(<MapToggleView {...defaultProps} />);
+        expect(screen.queryAllByRole('alert')).toHaveLength(notices);
+    });
 
     it('renders toggle buttons', () => {
         render(<MapToggleView {...defaultProps} />);
