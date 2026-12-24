@@ -91,7 +91,6 @@ export const userService = {
                         date: today,
                         status: 'present',
                         check_in: nowNZST(),
-                        verified_by: userId // 🔧 R9-Fix6: Use actual assigning user, not zeroed UUID
                     });
                 }
             } catch (e) {

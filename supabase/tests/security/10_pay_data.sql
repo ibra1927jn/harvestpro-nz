@@ -78,7 +78,10 @@ SELECT sec_test.deny('B.team_leader', 'cannot close a shift of another orchard w
 SELECT sec_test.deny('B.team_leader', 'cannot move a timesheet to another orchard',
     $$UPDATE daily_attendance SET orchard_id = {B} WHERE id = {A.att_rotated}$$);
 -- approve-timesheet (manager/admin)
-SELECT sec_test.allow(w, 'approves a timesheet', $$UPDATE daily_attendance SET verified_by = auth.uid() WHERE id = {A.att}$$)
+SELECT sec_test.allow(w, 'approves a timesheet', $$UPDATE daily_attendance SET verified_by = auth.uid() WHERE id = {A.att_tl}$$)
+FROM unnest(ARRAY['A.manager', 'A.admin']) AS w;
+-- Un turno abierto no se aprueba tampoco por UPDATE directo (20261224010000)
+SELECT sec_test.deny(w, 'cannot approve an open shift', $$UPDATE daily_attendance SET verified_by = auth.uid() WHERE id = {A.att}$$, ARRAY['22023'])
 FROM unnest(ARRAY['A.manager', 'A.admin']) AS w;
 SELECT sec_test.deny('A.runner', 'cannot delete attendance', $$DELETE FROM daily_attendance WHERE id = {A.att}$$);
 
