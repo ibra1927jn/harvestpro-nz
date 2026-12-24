@@ -7,7 +7,7 @@
 import { pickerHistoryRepository } from '@/repositories/picker-history.repository';
 import { logger } from '@/utils/logger';
 import { nzMidnight } from '@/utils/nzst';
-import { attendanceRowOf, payForRange, pieceRateOn, nzDateOf, PAY_RULES } from '@/services/harvestMetrics/pay';
+import { attendanceRowOf, contractRateOn, payForRange, pieceRateOn, nzDateOf, type ContractRate } from '@/services/harvestMetrics/pay';
 import { loadOrchardNames } from '@/repositories/pay-rates.repository';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { countCriteriaFailures, type CriterionFailureCount } from '@/services/qcCriteria';
@@ -135,6 +135,15 @@ class PickerHistoryService {
       const daysElsewhere = await Promise.resolve()
         .then(() => pickerHistoryRepository.getDaysElsewhere(pickerId, sinceStr))
         .catch(() => new Set<string>());
+      // Mínimo por hora como en nómina: el de la empresa o, si es mayor, la tarifa
+      // del contrato ESE día (el legal lo pone pay.ts)
+      const contracts = await Promise.resolve()
+        .then(() => pickerHistoryRepository.getContracts(pickerId))
+        .catch((err): ContractRate[] => {
+          logger.warn('[PickerHistory] Contracts not available, using the minimum wage:', err);
+          return [];
+        });
+      const companyMinWage = priceBook?.companyMinWage ?? 0;
 
       // --- Compute daily records ---
       // Horas y pago de cada día con el cálculo único (harvestMetrics/pay.ts):
@@ -172,7 +181,7 @@ class PickerHistoryService {
             pieceRate: pieceRateOn(rates, b.orchard_id, b.variety, nzDateOf(b.scanned_at), orchardFallbacks[b.orchard_id ?? ''] ?? fallback),
           })),
           pieceRate: fallback,
-          minWage: setup?.min_wage_rate || PAY_RULES.minWageFloor,
+          minWage: Math.max(companyMinWage, contractRateOn(contracts, date)),
         });
         if (!pay) continue;
         const unpriced = !!pricedOrchards && dayBuckets.some(b => !!b.orchard_id && !pricedOrchards.has(b.orchard_id));

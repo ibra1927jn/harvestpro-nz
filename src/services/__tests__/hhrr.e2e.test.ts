@@ -169,6 +169,7 @@ vi.mock('@/repositories/store-sync.repository', () => ({
   },
 }));
 
+import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import {
   fetchHRSummary,
   fetchEmployees,
@@ -312,6 +313,21 @@ describe('hhrr.service — E2E deep tests', () => {
       expect(alice.hourly_earnings).toBe(187.5); // 7.5 × 25 (tarifa del contrato)
       expect(alice.total_pay).toBe(187.5); // cubetas + complemento hasta el mínimo
       expect(alice.wage_shield_applied).toBe(true);
+    });
+
+    it('server down: the contract rate counts only on the days the contract covers', async () => {
+      const contract = { id: 'c1', employee_id: 'u1', type: 'seasonal', end_date: '2026-12-31', hourly_rate: 25 };
+      mockGetByEmployeeIds.mockResolvedValueOnce([{ ...contract, start_date: '2026-03-11' }]); // empieza mañana
+      expect((await fetchPayroll('o1'))[0].total_pay).toBe(176.25); // 7.5 × 23.50, el mínimo legal de ese día
+      mockGetByEmployeeIds.mockResolvedValueOnce([{ ...contract, start_date: '2026-03-10' }]);
+      expect((await fetchPayroll('o1'))[0].total_pay).toBe(187.5);
+    });
+
+    it('server down: the company minimum counts too', async () => {
+      const spy = vi.spyOn(pieceRatesRepository, 'loadForPay')
+        .mockResolvedValueOnce({ rates: [], orchardFallbacks: {}, companyMinWage: 26 });
+      expect((await fetchPayroll('o1'))[0].total_pay).toBe(195); // 7.5 × 26, más que los 25 del contrato
+      spy.mockRestore();
     });
 
     it('returns empty on error', async () => {

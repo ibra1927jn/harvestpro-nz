@@ -67,10 +67,11 @@ describe('pieceRatesRepository', () => {
 
     it('loadForPay: precios del rango + harvest_settings.piece_rate de cada huerto', async () => {
         fromSpy.mockImplementation(((table: string) => table === 'harvest_settings'
-            ? chain({ data: [{ orchard_id: 'o1', piece_rate: '6.5' }, { orchard_id: 'o2', piece_rate: null }], error: null })
+            ? chain({ data: [{ orchard_id: 'o1', piece_rate: '6.5', min_wage_rate: '24.5' }, { orchard_id: 'o2', piece_rate: null, min_wage_rate: null }], error: null })
             : chain({ data: [], error: null })) as never);
         const out = await pieceRatesRepository.loadForPay('2026-10-19', '2026-10-25');
-        expect(out).toEqual({ rates: [], orchardFallbacks: { o1: 6.5 } });
+        // companyMinWage: el mínimo configurado más alto, como calculate-payroll
+        expect(out).toEqual({ rates: [], orchardFallbacks: { o1: 6.5 }, companyMinWage: 24.5 });
     });
 
     it('setForDay: actualiza la fila de ese día si existe', async () => {

@@ -5,6 +5,7 @@
  */
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
+import { PAY_CONTRACT_STATUSES, type ContractRate } from '@/services/harvestMetrics/pay';
 
 /** Inspección de un picker (qc_inspections o la tabla antigua, sin criterios) */
 export interface PickerInspectionRow {
@@ -73,6 +74,21 @@ export const pickerHistoryRepository = {
         const { data, error } = await supabase.rpc('picker_days_elsewhere', { p_picker_id: pickerId, p_since: sinceDate });
         if (error || !Array.isArray(data)) return new Set();
         return new Set((data as { day: string }[]).map(r => String(r.day).slice(0, 10)));
+    },
+
+    /**
+     * Contratos de la persona que cuentan para el pago (también terminados).
+     * El team leader no lee contratos (RLS): le llega vacío.
+     */
+    async getContracts(pickerId: string): Promise<ContractRate[]> {
+        const { data, error } = await supabase
+            .from('contracts')
+            .select('hourly_rate, start_date, end_date, status, updated_at')
+            .eq('employee_id', pickerId)
+            .is('deleted_at', null)
+            .in('status', [...PAY_CONTRACT_STATUSES]);
+        if (error) throw error;
+        return (data ?? []) as ContractRate[];
     },
 
     /** Get quality inspections for a picker since a given ISO timestamp */

@@ -62,6 +62,12 @@ export interface PieceRatesForRange {
     rates: DailyPieceRate[];
     /** harvest_settings.piece_rate de cada huerto: el fallback si un huerto no tiene ninguno */
     orchardFallbacks: Record<string, number>;
+    /**
+     * Mínimo por hora de la empresa: el más alto configurado, como
+     * calculate-payroll (0 si no hay ninguno; el legal lo pone pay.ts). Solo
+     * de los huertos cuya configuración lee esta cuenta.
+     */
+    companyMinWage: number;
 }
 
 export const pieceRatesRepository = {
@@ -70,17 +76,19 @@ export const pieceRatesRepository = {
         return (await loadRows(from, to, orchardId)).map(toDailyPieceRate);
     },
 
-    /** Precios del rango + el precio general guardado de cada huerto */
+    /** Precios del rango + el precio general guardado de cada huerto y el mínimo de la empresa */
     async loadForPay(from: string, to: string): Promise<PieceRatesForRange> {
         const [rates, { data: settings }] = await Promise.all([
             this.loadRange(from, to),
-            supabase.from('harvest_settings').select('orchard_id, piece_rate'),
+            supabase.from('harvest_settings').select('orchard_id, piece_rate, min_wage_rate'),
         ]);
         const orchardFallbacks: Record<string, number> = {};
-        for (const s of (settings ?? []) as { orchard_id: string; piece_rate: number | null }[]) {
+        let companyMinWage = 0;
+        for (const s of (settings ?? []) as { orchard_id: string; piece_rate: number | null; min_wage_rate: number | null }[]) {
             if (s.piece_rate != null) orchardFallbacks[s.orchard_id] = Number(s.piece_rate);
+            companyMinWage = Math.max(companyMinWage, Number(s.min_wage_rate ?? 0));
         }
-        return { rates, orchardFallbacks };
+        return { rates, orchardFallbacks, companyMinWage };
     },
 
     /** Filas del huerto de los últimos `days` días (y la vigente antes), para el historial */
