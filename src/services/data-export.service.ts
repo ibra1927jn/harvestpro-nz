@@ -40,6 +40,8 @@ export interface UserDataExport {
     scanned_at: string;
     quality_grade: string | null;
     orchard_id: string;
+    /** El manager la quitó de la paga: sigue siendo un dato suyo, pero no cuenta */
+    taken_out_of_pay_at: string | null;
   }>;
   consentHistory: Array<{
     consent_type: string;
@@ -89,12 +91,12 @@ export const dataExportService = {
       // 3. Cubos escaneados (la tabla es bucket_records; 'bucket_scans' no existe)
       // Todas (una temporada son ~3.500 por persona; .limit(5000) no sirve:
       // PostgREST corta igual en 1000). Exportación legal: tiene que estar completa.
-      let scans: { id: string; scanned_at: string | null; quality_grade: string | null; orchard_id: string | null }[] = [];
+      let scans: { id: string; scanned_at: string | null; quality_grade: string | null; orchard_id: string | null; deleted_at: string | null }[] = [];
       try {
         scans = await fetchAllRows((from, to) =>
           supabase
             .from('bucket_records')
-            .select('id, scanned_at, quality_grade, orchard_id')
+            .select('id, scanned_at, quality_grade, orchard_id, deleted_at')
             .eq('picker_id', userId)
             .order('scanned_at', { ascending: false })
             .order('id')
@@ -142,6 +144,7 @@ export const dataExportService = {
           scanned_at: s.scanned_at as string,
           quality_grade: s.quality_grade as string | null,
           orchard_id: s.orchard_id as string,
+          taken_out_of_pay_at: (s.deleted_at as string | null | undefined) ?? null,
         })),
         consentHistory: (consents || []).map((c: Record<string, unknown>) => ({
           consent_type: c.consent_type as string,

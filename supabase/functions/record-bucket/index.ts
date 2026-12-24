@@ -9,6 +9,7 @@ import {
 } from '../_shared/security.ts'
 import { AuthError, dbErrorKind, dbFailure, refusalText, rejectionHint } from '../_shared/errors.ts'
 import { z } from 'npm:zod@^4.3.6'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { checkScanTime, measuredSkew } from '../_shared/scan-time.ts'
 
 /**
@@ -80,6 +81,15 @@ function isTransientConflict(code: string): boolean {
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
+/** ¿Ya está ese id? Con la service role: quien escanea no ve (RLS) una cubeta quitada de la paga */
+function findStored(id: unknown) {
+    return createClient(
+        Deno.env.get('SUPABASE_URL') ?? '',
+        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+        { auth: { persistSession: false, autoRefreshToken: false } },
+    ).from('bucket_records').select('id').eq('id', id).maybeSingle()
+}
+
 type InsertOutcome = { status: 'saved' | 'duplicate' | 'rejected' | 'retry'; reason?: string }
 
 /**
@@ -115,7 +125,7 @@ async function insertScan(supabase: any, row: Record<string, unknown> & { scanne
         // Los triggers (día/semana de pago cerrados) saltan ANTES que la clave
         // única: un reenvío de algo ya guardado volvía "rejected" aunque la
         // cubeta está en la tabla (y pagada). Si el id ya existe es "duplicate".
-        const { data: existing, error: lookupError } = await supabase.from('bucket_records').select('id').eq('id', row.id).maybeSingle()
+        const { data: existing, error: lookupError } = await findStored(row.id)
         if (existing) return { status: 'duplicate' }
         // Sin saber si ya está guardada no se da por perdida
         if (lookupError) return { status: 'retry', reason: error.message }

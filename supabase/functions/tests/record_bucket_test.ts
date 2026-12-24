@@ -129,6 +129,33 @@ Deno.test({ name: 'record-bucket', ...testOpts, fn: async t => {
             assertStringIncludes(res[0].reason ?? '', 'PAY_WEEK_CLOSED')
         })
 
+        await t.step('a bucket taken out of the pay stays out when the phone sends it again, also once its week is closed', async () => {
+            const monday = randomMonday(2021)
+            const scan = { id: crypto.randomUUID(), picker_id: picker.badge, orchard_id: orchard, scanned_at: nzTime(addDays(monday, 2), '10:00') }
+            const first = await call('record-bucket', { token: runner.token, body: { scans: [scan] } })
+            assertEquals((first.json.results as Result[])[0].status, 'saved', show(first))
+            must(await service.from('bucket_records').update({ deleted_at: new Date().toISOString() }).eq('id', scan.id), 'take out')
+
+            const again = await call('record-bucket', { token: runner.token, body: { scans: [scan] } })
+            assertEquals((again.json.results as Result[])[0].status, 'duplicate', show(again))
+
+            // Con la semana cerrada salta antes su trigger, y quien escanea no ve las quitadas:
+            // volvía «rechazada» y el manager la veía como una cubeta perdida
+            must(await service.from('pay_weeks').insert({
+                week_start: monday, week_end: addDays(monday, 6), status: 'closed',
+                closed_at: new Date().toISOString(), snapshot: { eft: true }, total_earnings: 0,
+            }), 'pay_weeks.insert')
+            onCleanup(() => service.from('pay_weeks').delete().eq('week_start', monday))
+            const late = await call('record-bucket', { token: runner.token, body: { scans: [scan] } })
+            assertEquals((late.json.results as Result[])[0].status, 'duplicate', show(late))
+            const { count } = await service.from('rejected_scans').select('id', { count: 'exact', head: true }).eq('id', scan.id).eq('kind', 'rejected')
+            assertEquals(count, 0)
+            const { data } = must(await service.from('bucket_records').select('deleted_at').eq('id', scan.id).single(), 'read')
+            assert(data!.deleted_at, 'still taken out')
+            // El borrado de la limpieza tiene que poder con su semana cerrada
+            must(await service.from('pay_weeks').delete().eq('week_start', monday), 'pay_weeks.delete')
+        })
+
         await t.step('single scan: badge resolved; unknown badge and other orchard → 400', async () => {
             const ok = await call('record-bucket', {
                 token: runner.token,
