@@ -55,6 +55,22 @@ describe('ContractsTab — hourly rate typed by hand', () => {
         expect((await screen.findByRole('status')).textContent).toMatch(/days already worked keep/);
     });
 
+    it('correcting an impossible rate from before the cap does not say that the days worked keep it', async () => {
+        render(<ContractsTab employees={[{ ...employee, hourly_rate: 2550 } as Employee]} summary={summary} />);
+        fireEvent.click(screen.getByText('2550').closest('button')!);
+        fireEvent.change(screen.getByDisplayValue('2550'), { target: { value: '25.50' } });
+        fireEvent.keyDown(screen.getByDisplayValue('25.50'), { key: 'Enter' });
+        expect((await screen.findByRole('status')).textContent).toMatch(/Hourly rate saved$/);
+    });
+
+    it('a contract with an impossible rate says to correct it, not the database text', async () => {
+        // Como lo da supabase-js: un objeto, no un Error
+        mockChangeContract.mockRejectedValue({ code: '23514', message: 'new row for relation "contracts" violates check constraint "contracts_hourly_rate_range"' });
+        render(<ContractsTab employees={[employee]} summary={summary} />);
+        typeRate('25');
+        expect((await screen.findByRole('status')).textContent).toMatch(/Alice.*25\.50.*\$200/);
+    });
+
     it.each(['2550', 'abc', '1e9', '25.505'])('%s is refused with the reason and nothing is sent', (typed) => {
         render(<ContractsTab employees={[employee]} summary={summary} />);
         typeRate(typed);

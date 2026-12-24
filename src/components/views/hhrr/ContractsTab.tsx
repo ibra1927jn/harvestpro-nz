@@ -79,7 +79,13 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
         setTimeout(() => setToast(null), type === 'warning' ? 6000 : 3000);
     };
 
-    const reason = (e: unknown) => (e instanceof Error ? e.message : t('hr.contracts.not_saved'));
+    const reason = (e: unknown) => {
+        // Un contrato con una tarifa imposible de antes del tope no deja guardar nada hasta
+        // corregirla (los errores de la base llegan como objeto, no como Error)
+        const { message } = (e ?? {}) as { message?: string };
+        if (message?.includes('contracts_hourly_rate_range')) return t('hr.contracts.rate_invalid', { max: MAX_HOURLY_RATE });
+        return e instanceof Error ? e.message : t('hr.contracts.not_saved');
+    };
 
     // Cambios sobre el contrato de verdad (por su id), esperando a que se guarde.
     // Antes se usaba el id de la persona como id de contrato: no cambiaba nada
@@ -108,8 +114,10 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
     const handleRate = (emp: Employee, text: string) => {
         const rate = readRate(emp, text);
         if (rate === null) return;
-        // Bajarla no toca lo ya trabajado (contractRateOn): se dice al guardar
-        void run(emp, () => changeContract(emp.contract_id!, { hourly_rate: rate }), t(rate < emp.hourly_rate ? 'hr.contracts.rate_lowered' : 'hr.contracts.rate_saved'));
+        // Bajarla no toca lo ya trabajado (contractRateOn): se dice al guardar. Una
+        // imposible de antes del tope nunca valió: la base no la recuerda (20261224092000)
+        const keepsOld = rate < emp.hourly_rate && emp.hourly_rate <= MAX_HOURLY_RATE;
+        void run(emp, () => changeContract(emp.contract_id!, { hourly_rate: rate }), t(keepsOld ? 'hr.contracts.rate_lowered' : 'hr.contracts.rate_saved'));
     };
 
     const orchardFor = (emp: Employee) => emp.orchard_id || storeOrchardId;
