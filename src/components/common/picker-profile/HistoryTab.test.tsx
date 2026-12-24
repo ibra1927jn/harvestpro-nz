@@ -37,8 +37,8 @@ describe('HistoryTab — day partly in another orchard', () => {
         expect(screen.getByTitle(/whose price you cannot see/)).toBeTruthy();
     });
 
-    it('without signal the contract is not read: "—" says so', () => {
-        render(<HistoryTab dailyBuckets={[]} history={history([{ ...rec, date: '2026-10-13', earnings: null, contractUnread: true }])} />);
-        expect(screen.getByTitle(/contract could not be read/).textContent).toBe('—');
+    it('without signal the price or the contract is not read: "—" says so', () => {
+        render(<HistoryTab dailyBuckets={[]} history={history([{ ...rec, date: '2026-10-13', earnings: null, payUnread: true }])} />);
+        expect(screen.getByTitle(/could not be read, so the pay is not worked out/).textContent).toBe('—');
     });
 });

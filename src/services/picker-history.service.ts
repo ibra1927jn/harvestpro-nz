@@ -6,7 +6,7 @@
  */
 import { pickerHistoryRepository } from '@/repositories/picker-history.repository';
 import { logger } from '@/utils/logger';
-import { nzMidnight } from '@/utils/nzst';
+import { addDaysYMD, nzMidnight } from '@/utils/nzst';
 import { attendanceRowOf, contractRateOn, payForRange, pieceRateOn, nzDateOf, type ContractRate } from '@/services/harvestMetrics/pay';
 import { loadOrchardNames } from '@/repositories/pay-rates.repository';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
@@ -43,10 +43,10 @@ export interface DailyRecord {
    */
   partElsewhere?: boolean;
   /**
-   * No se pudieron leer sus contratos (sin señal no hay copia de ellos en el móvil):
-   * con tarifa por encima del mínimo el pago saldría corto, así que no se calcula
+   * No se pudieron leer los precios o sus contratos (sin señal no hay copia de ellos en
+   * el móvil): el pago saldría con un precio inventado o corto, así que no se calcula
    */
-  contractUnread?: boolean;
+  payUnread?: boolean;
   /** Horas estimadas (turno sin cerrar) */
   estimated?: boolean;
   variety: string | null;
@@ -116,25 +116,25 @@ class PickerHistoryService {
       // Fechas en hora NZ (antes UTC: los escaneos de antes de las 13:00 caían en el día anterior)
       const sinceStr = nzDateOf(new Date(Date.now() - days * 86_400_000));
       const sinceIso = nzMidnight(sinceStr);
+      // Un día más: las cubetas de madrugada son del turno de noche que empezó el día antes
+      const readFrom = addDaysYMD(sinceStr, -1);
 
-      const attendance = await pickerHistoryRepository.getAttendanceSince(pickerId, sinceStr);
+      const attendance = await pickerHistoryRepository.getAttendanceSince(pickerId, readFrom);
 
       // 4. Get bucket records (last N days)
-      const buckets = await pickerHistoryRepository.getBucketRecordsSince(pickerId, sinceIso);
+      const buckets = await pickerHistoryRepository.getBucketRecordsSince(pickerId, nzMidnight(readFrom));
 
       // 5. Get quality inspections
       const inspections = await pickerHistoryRepository.getInspectionsSince(pickerId, sinceIso);
 
       // 6. Get day setups for variety info
-      const daySetups = await pickerHistoryRepository.getDaySetupsSince(orchardId, sinceStr);
+      const daySetups = await pickerHistoryRepository.getDaySetupsSince(orchardId, readFrom);
       // Precio de cada día (piece_rates): un cambio de hoy no reescribe los días pasados
-      const priceBook = await pieceRatesRepository.loadForPay(sinceStr, nzDateOf(new Date())).catch(() => null);
+      const priceBook = await pieceRatesRepository.loadForPay(readFrom, nzDateOf(new Date())).catch(() => null);
+      let payUnread = !priceBook || !!priceBook.settingsUnread;
       const { rates, orchardFallbacks } = priceBook ?? { rates: [], orchardFallbacks: {} as Record<string, number> };
-      // Huertos cuyo precio lee esta cuenta (el suyo; admin, RRHH y nómina, todos).
-      // Sin respuesta del servidor no se oculta nada (se usa el respaldo, como antes).
-      const pricedOrchards = priceBook
-        ? new Set<string>([orchardId, ...rates.map(r => r.orchardId ?? ''), ...Object.keys(orchardFallbacks)])
-        : null;
+      // Huertos cuyo precio lee esta cuenta (el suyo; admin, RRHH y nómina, todos)
+      const pricedOrchards = new Set<string>([orchardId, ...rates.map(r => r.orchardId ?? ''), ...Object.keys(orchardFallbacks)]);
       const orchardNames = await loadOrchardNames().catch(() => ({} as Record<string, string>));
       // Días con trabajo en otro huerto (solo fechas): si aquí no se ven sus filas,
       // el día está incompleto y su pago no se puede calcular
@@ -143,12 +143,11 @@ class PickerHistoryService {
         .catch(() => new Set<string>());
       // Mínimo por hora como en nómina: el de la empresa o, si es mayor, la tarifa
       // del contrato ESE día (el legal lo pone pay.ts)
-      let contractUnread = false;
       const contracts = await Promise.resolve()
         .then(() => pickerHistoryRepository.getContracts(pickerId))
         .catch((err): ContractRate[] => {
           logger.warn('[PickerHistory] Contracts not available, the pay is not worked out:', err);
-          contractUnread = true;
+          payUnread = true;
           return [];
         });
       const companyMinWage = priceBook?.companyMinWage ?? 0;
@@ -162,55 +161,42 @@ class PickerHistoryService {
       type AttRow = { date: string; orchard_id?: string | null; check_in?: string | null; check_out?: string | null; break_start?: string | null; break_minutes?: number | null; deleted_at?: string | null };
       type BktRow = { scanned_at: string; orchard_id?: string | null; variety?: string | null; quality_grade?: string | null; deleted_at?: string | null };
 
-      // Varios tramos el mismo día (p. ej. mañana en un huerto y tarde en otro)
-      const attByDay = new Map<string, AttRow[]>();
-      (attendance as AttRow[]).filter(a => !a.deleted_at).forEach(a => {
-        const list = attByDay.get(a.date) ?? [];
-        list.push(a);
-        attByDay.set(a.date, list);
-      });
-      const bktByDay = new Map<string, BktRow[]>();
-      (buckets as BktRow[]).filter(b => !b.deleted_at && b.scanned_at).forEach(b => {
+      const setupOf = (date: string) => daySetups.find((d: { date: string }) => d.date === date);
+      const priceOf = (b: BktRow): number => {
         const day = nzDateOf(b.scanned_at);
-        const list = bktByDay.get(day) ?? [];
-        list.push(b);
-        bktByDay.set(day, list);
+        return pieceRateOn(rates, b.orchard_id, b.variety, day, orchardFallbacks[b.orchard_id ?? ''] ?? setupOf(day)?.piece_rate ?? 6.5);
+      };
+      // Todo el periodo de una vez: día a día, un turno de noche se partía en dos
+      const [pay] = payForRange({
+        attendance: (attendance as AttRow[]).filter(a => !a.deleted_at).map(a => attendanceRowOf({ ...a, picker_id: pickerId })),
+        buckets: (buckets as BktRow[]).filter(b => !b.deleted_at && b.scanned_at).map(b => ({
+          pickerId, scannedAt: b.scanned_at, qualityGrade: b.quality_grade, orchardId: b.orchard_id, variety: b.variety, pieceRate: priceOf(b),
+        })),
+        pieceRate: 6.5,
+        minWage: (_, date) => Math.max(companyMinWage, contractRateOn(contracts, date)),
       });
 
-      for (const date of new Set([...attByDay.keys(), ...bktByDay.keys()])) {
-        const shifts = attByDay.get(date) ?? [];
-        const dayBuckets = bktByDay.get(date) ?? [];
-        const setup = daySetups.find((d: { date: string }) => d.date === date);
-        const fallback = setup?.piece_rate || 6.5;
-        const [pay] = payForRange({
-          attendance: shifts.map(a => attendanceRowOf({ ...a, picker_id: pickerId, date })),
-          buckets: dayBuckets.map(b => ({
-            pickerId, scannedAt: b.scanned_at, qualityGrade: b.quality_grade, orchardId: b.orchard_id, variety: b.variety,
-            pieceRate: pieceRateOn(rates, b.orchard_id, b.variety, nzDateOf(b.scanned_at), orchardFallbacks[b.orchard_id ?? ''] ?? fallback),
-          })),
-          pieceRate: fallback,
-          minWage: Math.max(companyMinWage, contractRateOn(contracts, date)),
-        });
-        if (!pay) continue;
-        const unpriced = !!pricedOrchards && dayBuckets.some(b => !!b.orchard_id && !pricedOrchards.has(b.orchard_id));
-        const partElsewhere = daysElsewhere.has(date)
-          && !shifts.some(s => !!s.orchard_id && s.orchard_id !== orchardId)
-          && !dayBuckets.some(b => !!b.orchard_id && b.orchard_id !== orchardId);
-        const noPay = unpriced || partElsewhere || contractUnread;
-        dailyMap.set(date, {
-          date,
-          buckets: pay.buckets,
-          hours: pay.hours,
-          earnings: noPay ? null : pay.total,
-          topUp: noPay ? undefined : pay.topUp,
+      for (const day of pay?.dayDetails ?? []) {
+        if (day.date < sinceStr) continue;
+        const setup = setupOf(day.date);
+        // Huertos donde fichó o cogió cubetas ese día (puede ser más de uno)
+        const shiftOrchards = [...new Set(day.segments.map(s => s.orchardId).filter((o): o is string => !!o))];
+        const bucketOrchards = day.pieceLines.map(l => l.orchardId).filter((o): o is string => !!o);
+        const unpriced = bucketOrchards.some(o => !pricedOrchards.has(o));
+        const partElsewhere = daysElsewhere.has(day.date) && ![...shiftOrchards, ...bucketOrchards].some(o => o !== orchardId);
+        const noPay = unpriced || partElsewhere || payUnread;
+        dailyMap.set(day.date, {
+          date: day.date,
+          buckets: day.buckets,
+          hours: day.hours,
+          earnings: noPay ? null : day.total,
+          topUp: noPay ? undefined : day.topUp,
           ...(partElsewhere ? { partElsewhere: true } : {}),
-          ...(contractUnread ? { contractUnread: true } : {}),
-          estimated: pay.estimatedDays > 0,
-          // Variedades recogidas ese día y huertos donde trabajó (puede ser más de uno)
-          variety: [...new Set(dayBuckets.map(b => b.variety).filter((v): v is string => !!v))].join(', ') || setup?.variety || null,
+          ...(payUnread ? { payUnread: true } : {}),
+          estimated: day.estimated,
+          variety: Object.keys(day.bucketsByVariety).filter(v => v !== '—').join(', ') || setup?.variety || null,
           team_leader_name: teamLeaderName,
-          orchard_name: [...new Set(shifts.map(s => s.orchard_id).filter((o): o is string => !!o))]
-            .map(o => orchardNames[o] ?? o.slice(0, 8)).join(' + ') || orchardName || null,
+          orchard_name: shiftOrchards.map(o => orchardNames[o] ?? o.slice(0, 8)).join(' + ') || orchardName || null,
         });
       }
 
@@ -228,7 +214,7 @@ class PickerHistoryService {
       const quality = this.computeQuality(inspections);
 
       // --- Risk badges ---
-      const riskBadges = this.computeRiskBadges(attendance, dailyRecords, quality, daySetups);
+      const riskBadges = this.computeRiskBadges(attendance.filter((a: { date: string }) => a.date >= sinceStr), dailyRecords, quality, daySetups);
 
       // --- Team leaders worked with ---
       const teamLeadersWorkedWith = [
@@ -295,9 +281,10 @@ class PickerHistoryService {
     const badges: RiskBadge[] = [];
 
     // 🔋 Fatigue: 10+ consecutive days worked
-    const sortedDates = attendance
+    // Días distintos: con dos turnos el mismo día la cuenta volvía a empezar
+    const sortedDates = [...new Set(attendance
       .filter(a => a.status === 'present' || a.status === 'late')
-      .map(a => a.date)
+      .map(a => a.date))]
       .sort();
     let consecutiveDays = 1;
     let maxConsecutive = 1;

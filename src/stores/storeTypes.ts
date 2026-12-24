@@ -4,7 +4,7 @@
  * This file exists to prevent circular imports between slices and the orchestrator.
  * All slice interfaces are defined here and composed into the full HarvestStoreState.
  */
-import { ComplianceViolation } from '@/services/compliance.service';
+import type { ContractRates } from '@/services/harvestMetrics/perPicker';
 import {
     Picker,
     Bin,
@@ -82,7 +82,10 @@ export interface BucketSlice {
 }
 
 export interface IntelligenceSlice {
-    alerts: ComplianceViolation[];
+    /** Contratos de la plantilla; sin leer (o quien no los ve), undefined: pago con el mínimo de la empresa */
+    contractRates?: ContractRates;
+    /** Solo los pide la página del manager: en las demás se queda en 'loading' */
+    contractsStatus?: ReadStatus;
     payroll: {
         totalPiece: number;
         totalMinimum: number;
@@ -104,7 +107,16 @@ export interface RowSlice {
 }
 
 // Orchestrator-only state (not in any slice)
+/** ¿Se ha podido leer? 'loading' = todavía no se sabe */
+export type ReadStatus = 'loading' | 'ok' | 'failed';
+
 export interface OrchestratorSlice {
+    /**
+     * Última lectura de gente, cubetas y ajustes de pago del huerto. 'failed' =
+     * lo que hay en memoria puede faltar o ser viejo: las pantallas lo dicen en
+     * vez de enseñar ceros como si fueran el dato.
+     */
+    dataStatus: ReadStatus;
     /** orchard_id: el huerto que tiene en el servidor (null = ninguno; undefined = no se sabe) */
     currentUser: { name: string; role: string | null; id?: string; orchard_id?: string | null } | null;
     inventory: Bin[];

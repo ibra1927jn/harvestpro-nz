@@ -1,123 +1,86 @@
 /**
- * RowListView — Deep render + interaction tests
+ * RowListView — cubetas por fila de verdad (no el total del día de quien está en ella)
  */
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@/test-utils';
 import RowListView from './RowListView';
+import { useHarvestStore } from '@/stores/useHarvestStore';
+import type { BucketRecord, OrchardBlock, Picker } from '@/types';
 
-const makeRunner = (id: string, name: string, row: number, buckets: number) => ({
-    id, name, role: 'runner',
-    picker_id: `RN-${id}`,
-    status: 'active' as const,
-    current_row: row,
-    total_buckets_today: buckets,
-    hours: 4,
-    team_leader_id: null,
-    orchard_id: 'o1',
-}) as any;
+const picker = (id: string, row: number, totalToday: number) => ({
+    id, picker_id: id, name: id, role: 'picker', status: 'active', current_row: row, total_buckets_today: totalToday,
+    check_in: '2026-12-15T18:00:00Z',
+}) as unknown as Picker;
+
+/** n cubetas en una fila, una cada `everyMin` minutos */
+const buckets = (row: number, n: number, over: Partial<BucketRecord> = {}, everyMin = 10) =>
+    Array.from({ length: n }, (_, i) => ({
+        id: `${row}-${i}-${JSON.stringify(over)}`, picker_id: 'a', row_number: row, quality_grade: 'A',
+        scanned_at: new Date(Date.UTC(2026, 11, 15, 19, i * everyMin)).toISOString(), ...over,
+    }) as BucketRecord);
+
+const props = {
+    // «a» lleva 90 cubetas hoy, pero solo 12 en la fila 1
+    crew: [picker('a', 1, 90), picker('b', 4, 40), picker('c', 0, 0)],
+    bucketRecords: [
+        ...buckets(1, 12), ...buckets(1, 3, { quality_grade: 'reject' }), ...buckets(1, 2, { deleted_at: 'x' }),
+        ...buckets(2, 50),
+    ],
+    blockName: 'Block Alpha',
+    totalRows: 5,
+};
+const rowText = (n: number) => screen.getByTestId(`row-${n}`).textContent ?? '';
 
 describe('RowListView', () => {
-    const runners = [
-        makeRunner('r1', 'Runner A', 1, 30),
-        makeRunner('r2', 'Runner B', 3, 50),
-        makeRunner('r3', 'Runner C', 1, 20), // same row as r1
-    ];
+    beforeEach(() => useHarvestStore.setState({
+        // Fila 3 archivada: hay hueco
+        orchardBlocks: [{ id: 'k', name: 'A', startRow: 1, totalRows: 3, status: 'active', rowVarieties: { 1: 'Lapins', 2: 'Lapins', 4: 'Bing' } } as unknown as OrchardBlock],
+        rowTargets: { 1: 40, 2: 50, 4: 60 },
+        rowAssignments: [],
+    }));
 
-    const defaultProps = {
-        runners,
-        setActiveTab: vi.fn(),
-        blockName: 'Block Alpha',
-        totalRows: 5,
-        variety: 'Gala',
-        targetYield: 500,
-    };
-
-    it('renders block name and variety', () => {
-        render(<RowListView {...defaultProps} />);
-        expect(screen.getByText('Block Alpha')).toBeTruthy();
-        expect(screen.getByText('Gala')).toBeTruthy();
+    it('counts the buckets of the row against its own target, without rejects or deleted', () => {
+        render(<RowListView {...props} />);
+        expect(rowText(1)).toContain('12/40');
+        expect(rowText(2)).toContain('50/50'); // cosechada aunque ahora no haya nadie
+        expect(rowText(4)).toContain('0/60'); // hay alguien, con 40 cubetas de otras filas
+        expect(screen.getByText('62 / 150 BUCKETS')).toBeTruthy();
     });
 
-    it('renders the correct number of rows', () => {
-        render(<RowListView {...defaultProps} />);
-        expect(screen.getByText('R01')).toBeTruthy();
-        expect(screen.getByText('R02')).toBeTruthy();
-        expect(screen.getByText('R03')).toBeTruthy();
-        expect(screen.getByText('R04')).toBeTruthy();
-        expect(screen.getByText('R05')).toBeTruthy();
+    it('shows the measured pace of the row, or nothing; no made-up ETA', () => {
+        render(<RowListView {...props} />);
+        expect(rowText(1)).toContain('7'); // 12 cubetas en 110 min
+        expect(rowText(4)).toContain('—');
+        expect(screen.queryByText('ETA')).toBeNull();
     });
 
-    it('shows Row Count in header', () => {
-        render(<RowListView {...defaultProps} />);
-        expect(screen.getByText('5')).toBeTruthy();
+    it('has no LIVE badge nor made-up coordinates or variety', () => {
+        render(<RowListView {...props} />);
+        expect(screen.queryByText(/LIVE|Lat:|Mix/)).toBeNull();
     });
 
-    it('shows active status for rows with runners', () => {
-        render(<RowListView {...defaultProps} />);
-        const activeLabels = screen.getAllByText('Active');
-        expect(activeLabels.length).toBe(2); // Row 1 and Row 3 have runners
+    it('marks the rows with people and counts who is working', () => {
+        render(<RowListView {...props} />);
+        expect(screen.getAllByText('Active')).toHaveLength(2);
+        expect(screen.getAllByText('Idle')).toHaveLength(1);
+        expect(screen.getByTestId('pickers-working').textContent).toBe('3');
     });
 
-    it('shows idle status for rows without runners', () => {
-        render(<RowListView {...defaultProps} />);
-        const idleLabels = screen.getAllByText('Idle');
-        expect(idleLabels.length).toBe(3); // Rows 2, 4, 5
-    });
-
-    it('shows LIVE indicator', () => {
-        render(<RowListView {...defaultProps} />);
-        expect(screen.getByText('LIVE')).toBeTruthy();
-    });
-
-    it('shows total yield against target', () => {
-        render(<RowListView {...defaultProps} />);
-        // Total: row1=30+20=50, row3=50 → total=100
-        expect(screen.getByText(/100 \/ 500 BUCKETS/)).toBeTruthy();
-    });
-
-    it('shows pickers online count', () => {
-        render(<RowListView {...defaultProps} />);
-        expect(screen.getByText('Pickers Online')).toBeTruthy();
-    });
-
-    it('aggregates buckets for runners on the same row', () => {
-        render(<RowListView {...defaultProps} />);
-        // Row 1 has runner r1 (30) + r3 (20) = 50
-        const all50 = screen.getAllByText('50');
-        expect(all50.length).toBeGreaterThanOrEqual(1);
-    });
-
-    it('calls onRowClick when a row is clicked', () => {
+    it('calls onRowClick with the real row number', () => {
         const onRowClick = vi.fn();
-        render(<RowListView {...defaultProps} onRowClick={onRowClick} />);
-        fireEvent.click(screen.getByText('R03'));
-        expect(onRowClick).toHaveBeenCalledWith(3);
+        render(<RowListView {...props} onRowClick={onRowClick} />);
+        fireEvent.click(screen.getByText('R04'));
+        expect(onRowClick).toHaveBeenCalledWith(4);
+        expect(screen.queryByText('R03')).toBeNull();
     });
 
-    it('uses default props when not provided', () => {
-        render(<RowListView runners={[]} setActiveTab={vi.fn()} />);
-        expect(screen.getByText('Unknown Block')).toBeTruthy();
-        expect(screen.getByText('Mix')).toBeTruthy();
-    });
-
-    it('shows ETA --:-- for idle rows', () => {
-        render(<RowListView {...defaultProps} />);
-        const dashes = screen.getAllByText('--:--');
-        expect(dashes.length).toBeGreaterThanOrEqual(3); // idle rows
-    });
-
-    it('handles totalRows=0 safely (defaults to 1)', () => {
-        render(<RowListView {...defaultProps} totalRows={0} />);
-        expect(screen.getByText('R01')).toBeTruthy();
-    });
-
-    it('renders column headers', () => {
-        render(<RowListView {...defaultProps} />);
-        expect(screen.getByText('ID')).toBeTruthy();
-        expect(screen.getByText('Status')).toBeTruthy();
-        expect(screen.getByText('Harvest Progress')).toBeTruthy();
-        expect(screen.getByText('Units')).toBeTruthy();
-        expect(screen.getByText('ETA')).toBeTruthy();
+    it('without blocks lists 1..totalRows with no target to compare against', () => {
+        useHarvestStore.setState({ orchardBlocks: [], rowTargets: {} });
+        render(<RowListView {...props} />);
+        expect(screen.getByText('R05')).toBeTruthy();
+        expect(rowText(1)).toContain('12');
+        expect(rowText(1)).not.toContain('/');
+        expect(screen.getByText('62 BUCKETS')).toBeTruthy();
     });
 });

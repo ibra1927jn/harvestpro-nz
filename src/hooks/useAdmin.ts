@@ -4,19 +4,23 @@
  * Extracts data fetching and user management actions from Admin.tsx
  * following the usePayroll pattern.
  */
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { adminService, OrchardOverview, UserRecord } from '@/services/admin.service';
 import { logger } from '@/utils/logger';
 
 export interface UseAdminResult {
     orchards: OrchardOverview[];
+    /** Cuentas que cumplen la búsqueda y el rol elegidos */
     users: UserRecord[];
     userSearch: string;
     roleFilter: string;
     isLoading: boolean;
-    activeUsers: number;
-    /** 🔧 Sprint B: Real compliance rate calculated from data (replaces hardcoded '98%') */
-    complianceRate: string;
+    /** De todas las cuentas, no de las filtradas; null = nunca se han podido leer */
+    activeUsers: number | null;
+    totalUsers: number | null;
+    orchardCount: number | null;
+    /** La última lectura falló en algo: lo que se ve es lo último que se pudo leer */
+    loadFailed: boolean;
     setUserSearch: (search: string) => void;
     setRoleFilter: (filter: string) => void;
     handleRoleChange: (userId: string, newRole: string) => Promise<void>;
@@ -27,32 +31,44 @@ export interface UseAdminResult {
 }
 
 export function useAdmin(): UseAdminResult {
-    const [orchards, setOrchards] = useState<OrchardOverview[]>([]);
-    const [users, setUsers] = useState<UserRecord[]>([]);
+    const [orchards, setOrchards] = useState<OrchardOverview[] | null>(null);
+    const [allUsers, setAllUsers] = useState<UserRecord[] | null>(null);
+    const [readFailed, setReadFailed] = useState(false);
     const [userSearch, setUserSearch] = useState('');
     const [roleFilter, setRoleFilter] = useState('');
     const [isLoading, setIsLoading] = useState(true);
     const [actionError, setActionError] = useState<string | null>(null);
-    // Esqueleto solo en la primera carga: al buscar se cambiaba toda la página
-    // por el esqueleto y la caja de búsqueda perdía el foco en cada letra
+    // Esqueleto solo en la primera carga: al recargar se cambiaba toda la página
     const loadedOnce = useRef(false);
 
     const reload = useCallback(async () => {
         if (!loadedOnce.current) setIsLoading(true);
-        try {
-            const [orchardData, userData] = await Promise.all([
-                adminService.getAllOrchards(),
-                adminService.getAllUsers({ role: roleFilter || undefined, search: userSearch || undefined }),
-            ]);
-            setOrchards(orchardData);
-            setUsers(userData);
-        } catch (err) {
-            logger.warn('[Admin] Failed to load admin data:', err);
-        } finally {
-            setIsLoading(false);
-            loadedOnce.current = true;
-        }
-    }, [roleFilter, userSearch]);
+        // Por separado: que falle una lista no deja la otra sin pintar
+        const read = async <T>(job: Promise<T>, set: (data: T) => void): Promise<boolean> => {
+            try {
+                set(await job);
+                return true;
+            } catch (err) {
+                logger.warn('[Admin] Failed to load admin data:', err);
+                return false;
+            }
+        };
+        const results = await Promise.all([
+            read(adminService.getAllOrchards(), setOrchards),
+            read(adminService.getAllUsers(), setAllUsers),
+        ]);
+        setReadFailed(results.includes(false));
+        setIsLoading(false);
+        loadedOnce.current = true;
+    }, []);
+
+    // Se busca en lo ya cargado: así los totales no cambian al escribir
+    const users = useMemo(() => {
+        const q = userSearch.trim().toLowerCase();
+        return (allUsers ?? []).filter(u =>
+            (!roleFilter || u.role === roleFilter)
+            && (!q || (u.full_name ?? '').toLowerCase().includes(q) || (u.email ?? '').toLowerCase().includes(q)));
+    }, [allUsers, roleFilter, userSearch]);
 
     useEffect(() => {
         reload();
@@ -73,15 +89,13 @@ export function useAdmin(): UseAdminResult {
         else setActionError(`${user.full_name}: could not ${user.is_active ? 'deactivate' : 'reactivate'} — please try again`);
     }, [reload]);
 
-    const activeUsers = users.filter(u => u.is_active).length;
-
-    // 🔧 Sprint B: Real compliance rate (active users / total users)
-    const complianceRate = users.length > 0
-        ? `${Math.round((activeUsers / users.length) * 100)}%`
-        : '—';
-
     return {
-        orchards, users, userSearch, roleFilter, isLoading, activeUsers, complianceRate,
+        orchards: orchards ?? [], users, userSearch, roleFilter, isLoading,
+        // También si faltan las cifras de hoy de los huertos
+        loadFailed: readFailed || !!orchards?.some(o => o.checked_in_today === null),
+        activeUsers: allUsers?.filter(u => u.is_active).length ?? null,
+        totalUsers: allUsers?.length ?? null,
+        orchardCount: orchards?.length ?? null,
         setUserSearch, setRoleFilter, handleRoleChange, handleToggleActive, reload, actionError,
     };
 }

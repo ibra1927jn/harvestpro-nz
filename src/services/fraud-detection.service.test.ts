@@ -36,25 +36,26 @@ describe('fraudDetectionService.fetchAnomalies', () => {
         expect(anomalies[0].id).toBe('a1');
     });
 
-    it('[] cuando edge function devuelve error', async () => {
+    // Antes devolvía []: la pantalla decía «No anomalies detected» sin haber mirado nada
+    it('falla cuando edge function devuelve error', async () => {
         vi.spyOn(edgeFunctionsRepository, 'invoke').mockResolvedValue({
             data: null,
             error: { message: 'rls' },
         });
-        expect(await fraudDetectionService.fetchAnomalies('o1')).toEqual([]);
+        await expect(fraudDetectionService.fetchAnomalies('o1')).rejects.toThrow('rls');
     });
 
-    it('[] cuando invoke throws (network)', async () => {
+    it('falla cuando invoke throws (network)', async () => {
         vi.spyOn(edgeFunctionsRepository, 'invoke').mockRejectedValue(new Error('net'));
-        expect(await fraudDetectionService.fetchAnomalies('o1')).toEqual([]);
+        await expect(fraudDetectionService.fetchAnomalies('o1')).rejects.toThrow('net');
     });
 
-    it('[] cuando data no pasa schema (fallback safe)', async () => {
+    it('falla cuando data no pasa schema', async () => {
         vi.spyOn(edgeFunctionsRepository, 'invoke').mockResolvedValue({
             data: { garbage: true },
             error: null,
         });
-        expect(await fraudDetectionService.fetchAnomalies('o1')).toEqual([]);
+        await expect(fraudDetectionService.fetchAnomalies('o1')).rejects.toThrow(/Invalid detectAnomalies/);
     });
 
     it('pasa orchard_id a la edge function', async () => {
@@ -75,7 +76,16 @@ describe('fraudDetectionService dismissals (anomaly_dismissals)', () => {
 
     it('the key survives new ids from detect-anomalies', () => {
         expect(anomalyKey(anomaly)).toBe(anomalyKey({ ...anomaly, id: 'anm-9-9' } as typeof anomaly));
-        expect(anomalyKey(anomaly)).toBe('peer_outlier|11111111-1111-4111-8111-111111111111|2026-10-23T01:00:00Z');
+        expect(anomalyKey({ ...anomaly, type: 'off_hours' })).toBe('off_hours|11111111-1111-4111-8111-111111111111|2026-10-23T01:00:00Z');
+    });
+
+    it.each(['peer_outlier', 'impossible_velocity'] as const)('%s: the next bucket of that person does not bring back what was dismissed today', type => {
+        const dismissed = { ...anomaly, type };
+        // La hora es la del último escaneo: cambia con cada cubeta
+        expect(anomalyKey({ ...dismissed, timestamp: '2026-10-23T01:20:00Z' })).toBe(anomalyKey(dismissed));
+        // Pero si empeora, o es otro día (NZ), hay que volver a mirarlo
+        expect(anomalyKey({ ...dismissed, severity: 'high' })).not.toBe(anomalyKey(dismissed));
+        expect(anomalyKey({ ...dismissed, timestamp: '2026-10-23T12:00:00Z' })).not.toBe(anomalyKey(dismissed));
     });
 
     it('dismissing saves the anomaly with its reason', async () => {
@@ -87,8 +97,8 @@ describe('fraudDetectionService dismissals (anomaly_dismissals)', () => {
         }));
     });
 
-    it('listing dismissals offline returns an empty list instead of failing', async () => {
+    it('listing dismissals offline fails: with an empty list what was dismissed came back as open', async () => {
         vi.spyOn(anomalyDismissalsRepository, 'listSince').mockRejectedValue(new Error('offline'));
-        expect(await fraudDetectionService.listDismissals('o1', '2026-10-22T11:00:00Z')).toEqual([]);
+        await expect(fraudDetectionService.listDismissals('o1', '2026-10-22T11:00:00Z')).rejects.toThrow('offline');
     });
 });

@@ -8,7 +8,6 @@ import {
     buildChartSection,
     buildDistribution,
     buildCostAnalysis,
-    buildDailySummary,
     buildDailySummaryTable,
 } from './weeklyReportCharts';
 
@@ -44,7 +43,7 @@ describe('weeklyReportCharts — deep tests', () => {
             const pickers = [
                 { picker_name: 'A', buckets: 24, hours_worked: 8, total_earnings: 156, piece_earnings: 156, top_up_amount: 0, rate_per_hour: 19.5 },
             ] as any[];
-            expect(buildDistribution(pickers)).toContain('Excellent');
+            expect(buildDistribution(pickers)).toContain('3.0 or more');
         });
 
         it('handles empty', () => {
@@ -63,17 +62,9 @@ describe('weeklyReportCharts — deep tests', () => {
         it('handles empty', () => expect(buildCostAnalysis([])).toContain('Most Efficient'));
     });
 
-    describe('buildDailySummary', () => {
-        it('returns daily rows', () => {
-            const bins = [{ label: 'Mon', value: 100 }];
-            const wf = [{ label: 'Mon', value: 10 }];
-            expect(buildDailySummary(bins, wf, 5, 6.50)).toContain('Mon');
-        });
-    });
-
     describe('buildDailySummaryTable', () => {
         it('wraps rows in table', () => {
-            expect(buildDailySummaryTable('<tr><td>Test</td></tr>')).toContain('Cost/Bin');
+            expect(buildDailySummaryTable('<tr><td>Test</td></tr>')).toContain('Cost/Bucket');
         });
     });
 });

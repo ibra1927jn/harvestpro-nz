@@ -5,7 +5,7 @@
  * Los consumidores sólo importan desde aquí.
  */
 
-export type { PickerMetrics } from './perPicker';
+export type { PickerMetrics, ContractRates } from './perPicker';
 export { computePerPicker } from './perPicker';
 
 export type { HarvestKPIs } from './kpis';

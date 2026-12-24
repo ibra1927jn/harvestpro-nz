@@ -36,11 +36,13 @@ interface AdminUsersTabProps {
     /** Quien mira la pantalla: su propio 2FA se cambia en Mi cuenta */
     currentUserId?: string;
     actionError?: string | null;
+    /** No se han podido leer: no se dice «no hay usuarios» (la página avisa) */
+    unread?: boolean;
 }
 
 const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
     users, userSearch, roleFilter,
-    onSearchChange, onRoleFilterChange, onRoleChange, onToggleActive, onReset2fa, currentUserId, actionError,
+    onSearchChange, onRoleFilterChange, onRoleChange, onToggleActive, onReset2fa, currentUserId, actionError, unread = false,
 }) => {
     const { t } = useTranslation();
     const [reset, setReset] = useState<{ result: Reset2faResult; name: string } | null>(null);
@@ -153,7 +155,7 @@ const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                             </div>
                         );
                     })}
-                    {users.length === 0 && (
+                    {users.length === 0 && !unread && (
                         <EmptyState icon="group" title={t('admin.no_users')} compact />
                     )}
                 </div>

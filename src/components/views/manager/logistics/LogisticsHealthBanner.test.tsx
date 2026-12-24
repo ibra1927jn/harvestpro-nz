@@ -35,6 +35,12 @@ describe('LogisticsHealthBanner', () => {
         expect((container.firstChild as HTMLElement).className).toContain('red');
     });
 
+    it('sin datos de hoy lo dice, sin «On Track»', () => {
+        const { container } = renderWithI18n(<LogisticsHealthBanner health="none" />);
+        expect(container.textContent).toBe('No pickup requests today');
+        expect((container.firstChild as HTMLElement).className).not.toMatch(/emerald|amber|red/);
+    });
+
     it('siempre renderiza semáforo dot', () => {
         const { container } = renderWithI18n(<LogisticsHealthBanner health="green" />);
         const dot = container.querySelector('.w-5.h-5.rounded-full');

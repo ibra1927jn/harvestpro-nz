@@ -37,6 +37,7 @@ export function useHarvestMetrics(): HarvestMetrics {
     const crew = useHarvestStore(s => s.crew);
     const bucketRecords = useHarvestStore(s => s.bucketRecords);
     const settings = useHarvestStore(s => s.settings);
+    const contractRates = useHarvestStore(s => s.contractRates);
 
     // Ticker de 60s para proyecciones — no en cada render
     const [now, setNow] = useState<Date>(() => new Date());
@@ -48,8 +49,8 @@ export function useHarvestMetrics(): HarvestMetrics {
     const shiftStart = settings.shift_start_time ?? '07:00';
 
     const perPicker = useMemo(
-        () => computePerPicker(crew, bucketRecords, settings, now),
-        [crew, bucketRecords, settings, now]
+        () => computePerPicker(crew, bucketRecords, settings, now, contractRates),
+        [crew, bucketRecords, settings, now, contractRates]
     );
 
     const kpis = useMemo(() => computeKPIs(perPicker), [perPicker]);

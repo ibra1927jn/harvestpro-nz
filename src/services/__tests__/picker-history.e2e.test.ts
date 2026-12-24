@@ -47,9 +47,17 @@ vi.mock('@/repositories/picker-history.repository', () => ({
     },
 }));
 
+// Sin precio no se calcula el pago (antes salía con uno de reserva)
+vi.mock('@/repositories/piece-rates.repository', () => ({
+    pieceRatesRepository: { loadForPay: async () => ({ rates: [], orchardFallbacks: { o1: 6.5 }, companyMinWage: 23.95 }) },
+}));
+
 import { pickerHistoryService } from '../picker-history.service';
+import { useFixedClock } from '@/test/fixedClock';
 
 describe('pickerHistoryService — E2E deep tests', () => {
+    // El día siguiente a los datos: el historial solo enseña los últimos 14 días
+    useFixedClock('2026-03-11T02:00:00.000Z');
     beforeEach(() => vi.clearAllMocks());
 
     describe('getPickerHistory', () => {

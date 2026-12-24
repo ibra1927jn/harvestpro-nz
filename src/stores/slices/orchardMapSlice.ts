@@ -10,7 +10,7 @@
  */
 import type { OrchardBlock } from '@/types';
 import type { StateCreator } from 'zustand';
-import type { HarvestStoreState } from '../storeTypes';
+import type { HarvestStoreState, ReadStatus } from '../storeTypes';
 import { orchardMapRepository } from '@/repositories/orchard-map.repository';
 import { logger } from '@/utils/logger';
 import { markLoad } from '../loadState';
@@ -23,7 +23,8 @@ export interface OrchardMapSlice {
     selectedBlockId: string | null;
     selectedVariety: string | 'ALL';
     activeSeasonId: string | null;
-    blocksLoading: boolean;
+    /** Última lectura de bloques y filas; 'failed' no es «este huerto no tiene bloques» */
+    blocksStatus: ReadStatus;
     setSelectedBlock: (id: string | null) => void;
     setSelectedVariety: (variety: string | 'ALL') => void;
     fetchBlocks: (orchardId: string) => Promise<void>;
@@ -35,13 +36,13 @@ export const createOrchardMapSlice: StateCreator<
     [],
     [],
     OrchardMapSlice
-> = (set) => ({
+> = (set, get) => ({
     orchardBlocks: [],
     rowTargets: {},
     selectedBlockId: null,
     selectedVariety: 'ALL',
     activeSeasonId: null,
-    blocksLoading: false,
+    blocksStatus: 'loading',
 
     setSelectedBlock: (id) => set({ selectedBlockId: id, selectedVariety: 'ALL' }),
     setSelectedVariety: (variety) => set({ selectedVariety: variety }),
@@ -54,23 +55,25 @@ export const createOrchardMapSlice: StateCreator<
      * 4. Transform into OrchardBlock[] shape the UI expects
      */
     fetchBlocks: async (orchardId: string) => {
-        set({ blocksLoading: true });
+        // Contestado con la copia del móvil tampoco es «leído»: al volver la señal se pide otra vez
+        const done = (ok: boolean, read: Partial<OrchardMapSlice> = {}) => {
+            markLoad(set, ok, 'blocks');
+            set({ ...read, blocksStatus: get().loadState.blocks === 'ok' ? 'ok' : 'failed' });
+        };
         try {
             // Step 1: Get active season
             const { data: seasons, error: seasonErr } = await orchardMapRepository.getActiveSeason(orchardId);
 
             if (seasonErr) {
                 logger.error('[OrchardMap] Error fetching season:', seasonErr);
-                markLoad(set, false, 'blocks');
-                set({ blocksLoading: false });
+                done(false);
                 return;
             }
 
             const activeSeason = seasons?.[0];
             if (!activeSeason) {
                 logger.warn('[OrchardMap] No active season found for orchard:', orchardId);
-                markLoad(set, true, 'blocks');
-                set({ orchardBlocks: [], activeSeasonId: null, blocksLoading: false });
+                done(true, { orchardBlocks: [], rowTargets: {}, activeSeasonId: null });
                 return;
             }
 
@@ -79,15 +82,13 @@ export const createOrchardMapSlice: StateCreator<
 
             if (blockErr) {
                 logger.error('[OrchardMap] Error fetching blocks:', blockErr);
-                markLoad(set, false, 'blocks');
-                set({ blocksLoading: false });
+                done(false);
                 return;
             }
 
             if (!blocks || blocks.length === 0) {
                 logger.info('[OrchardMap] No blocks found — orchard may need setup');
-                markLoad(set, true, 'blocks');
-                set({ orchardBlocks: [], activeSeasonId: activeSeason.id, blocksLoading: false });
+                done(true, { orchardBlocks: [], rowTargets: {}, activeSeasonId: activeSeason.id });
                 return;
             }
 
@@ -97,8 +98,12 @@ export const createOrchardMapSlice: StateCreator<
 
             if (rowErr) {
                 logger.error('[OrchardMap] Error fetching rows:', rowErr);
+                // Sin las filas no se sabe la variedad de cada una: mejor los bloques que ya había
+                if (get().orchardBlocks.length > 0) {
+                    done(false);
+                    return;
+                }
             }
-            markLoad(set, !rowErr, 'blocks');
 
             // Step 4: Build rowVarieties map per block, and global rowTargets map
             const rowsByBlock = new Map<string, Record<number, string>>();
@@ -125,18 +130,12 @@ export const createOrchardMapSlice: StateCreator<
                 rowVarieties: rowsByBlock.get(block.id) || {},
             }));
 
-            set({
-                orchardBlocks,
-                rowTargets,
-                activeSeasonId: activeSeason.id,
-                blocksLoading: false,
-            });
+            done(!rowErr, { orchardBlocks, rowTargets, activeSeasonId: activeSeason.id });
 
             logger.info(`[OrchardMap] Loaded ${orchardBlocks.length} blocks, ${(rows || []).length} rows from season "${activeSeason.name}"`);
         } catch (error) {
             logger.error('[OrchardMap] Unexpected error fetching blocks:', error);
-            markLoad(set, false, 'blocks');
-            set({ blocksLoading: false });
+            done(false);
         }
     },
 });

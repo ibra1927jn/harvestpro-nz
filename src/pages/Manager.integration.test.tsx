@@ -47,6 +47,7 @@ vi.mock('@/hooks/useMediaQuery', () => ({
     useMediaQuery: () => false, // Mobile by default
 }));
 
+vi.mock('@/stores/contractRates', () => ({ useContractRates: vi.fn(), loadContractRates: vi.fn() }));
 vi.mock('@/hooks/useOfflineQueue', () => ({
     useOfflineQueue: vi.fn(),
 }));

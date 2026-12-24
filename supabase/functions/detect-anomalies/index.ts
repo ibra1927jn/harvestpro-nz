@@ -13,8 +13,8 @@ import {
  * detect-anomalies — Server-side Fraud Detection Edge Function
  *
  * Implements 4 anomaly rules that CANNOT be bypassed from the client:
- * 1. Elapsed-velocity: buckets ÷ time since last collection > physical max
- * 2. Peer comparison: picker rate > 3× row average
+ * 1. Elapsed-velocity: buckets ÷ time between first and last scan of the day > physical max
+ * 2. Peer comparison: picker rate >= 3× the average of the OTHERS in the row
  * 3. Off-hours: scans outside shift window
  * 4. Duplicate proximity: same bin scanned by 2 pickers within 2 min
  */
@@ -227,7 +227,7 @@ serve(async (req) => {
         }
 
         // ── Rule 3: Peer Comparison (by row) ─────────
-        const rowGroups = new Map<number, { pickerId: string; rate: number; buckets: number }[]>()
+        const rowGroups = new Map<number, { pickerId: string; rate: number; buckets: number; lastScan: string }[]>()
 
         for (const [pickerId, pEvents] of pickerEvents) {
             const rowCounts = new Map<number, number>()
@@ -253,19 +253,20 @@ serve(async (req) => {
             const rate = pEvents.length / hours
 
             if (!rowGroups.has(dominantRow)) rowGroups.set(dominantRow, [])
-            rowGroups.get(dominantRow)!.push({ pickerId, rate, buckets: pEvents.length })
+            rowGroups.get(dominantRow)!.push({ pickerId, rate, buckets: pEvents.length, lastScan: lastScan.toISOString() })
         }
 
         for (const [rowNum, pickers] of rowGroups) {
             if (pickers.length < 2) continue
 
-            const avgRate = pickers.reduce((sum, p) => sum + p.rate, 0) / pickers.length
-
             for (const picker of pickers) {
+                // Media de los DEMÁS: con la propia persona dentro, en una fila de 2 o 3
+                // nadie podía llegar a 3 veces la media por rápido que fuera
+                const others = pickers.filter(p => p !== picker)
+                const avgRate = others.reduce((sum, p) => sum + p.rate, 0) / others.length
                 const multiplier = picker.rate / avgRate
                 if (multiplier >= CONFIG.peerOutlierThreshold) {
-                    const peers = pickers
-                        .filter(p => p.pickerId !== picker.pickerId)
+                    const peers = others
                         .map(p => `${pickerNames.get(p.pickerId)} (${p.rate.toFixed(1)}/hr)`)
 
                     anomalies.push({
@@ -274,8 +275,9 @@ serve(async (req) => {
                         severity: multiplier >= 4 ? 'high' : 'medium',
                         pickerId: picker.pickerId,
                         pickerName: pickerNames.get(picker.pickerId) || 'Unknown',
-                        detail: `${picker.rate.toFixed(1)} bins/hr while row mates average ${avgRate.toFixed(1)}/hr (${multiplier.toFixed(1)}× faster). Same trees, same conditions.`,
-                        timestamp: now.toISOString(),
+                        detail: `${picker.rate.toFixed(1)} buckets/hr while row mates average ${avgRate.toFixed(1)}/hr (${multiplier.toFixed(1)}× faster). Same trees, same conditions.`,
+                        // Hora fija (su último escaneo): con la de ahora, lo descartado volvía a salir
+                        timestamp: picker.lastScan,
                         evidence: {
                             pickerRate: parseFloat(picker.rate.toFixed(1)),
                             rowAverage: parseFloat(avgRate.toFixed(1)),

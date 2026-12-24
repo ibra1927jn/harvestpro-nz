@@ -5,14 +5,14 @@
  * `detect-anomalies`. This service acts as a bridge, calling the backend.
  *
  * Three core principles implemented server-side:
- * 1. ELAPSED TIME VELOCITY — buckets ÷ elapsed time since last collection
- * 2. PEER COMPARISON — compare picker to peers in same row
+ * 1. ELAPSED TIME VELOCITY — buckets ÷ time between the first and last scan of the day
+ * 2. PEER COMPARISON — compare picker to the others in the same row
  * 3. GRACE PERIOD — first 90 min = warmup, only extreme outliers flagged
  */
 
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
-import { AnomalyResponseSchema, validateResponseSafe } from '@/schemas/api.schemas';
-import { logger } from '@/utils/logger';
+import { dateInNZST } from '@/utils/nzst';
+import { AnomalyResponseSchema, validateResponse } from '@/schemas/api.schemas';
 import { anomalyDismissalsRepository, type AnomalyDismissalRow } from '@/repositories/anomaly-dismissals.repository';
 
 export type { AnomalyDismissalRow };
@@ -54,57 +54,42 @@ const DEFAULT_CONFIG: DetectionConfig = {
     shiftEndHour: 19,
 };
 
+/** Reglas que se recalculan con cada escaneo: su hora es la del último, no la de un suceso */
+const RECALCULATED: ReadonlySet<AnomalyType> = new Set(['impossible_velocity', 'peer_outlier']);
+
 /**
  * Clave estable de una anomalía: detect-anomalies genera ids nuevos en cada
  * llamada, así que el descarte se guarda por tipo + recolector + hora del evento.
+ * Las que se recalculan, por día NZ y gravedad: con la hora, lo descartado volvía a
+ * salir con la siguiente cubeta de esa persona. Si empeora, vuelve a salir.
  */
-export function anomalyKey(a: Pick<Anomaly, 'type' | 'pickerId' | 'timestamp'>): string {
-    return `${a.type}|${a.pickerId}|${a.timestamp}`;
+export function anomalyKey(a: Pick<Anomaly, 'type' | 'pickerId' | 'timestamp' | 'severity'>): string {
+    const when = RECALCULATED.has(a.type) ? `${dateInNZST(a.timestamp)}|${a.severity}` : a.timestamp;
+    return `${a.type}|${a.pickerId}|${when}`;
 }
 
 export const fraudDetectionService = {
     config: { ...DEFAULT_CONFIG },
 
     /**
-     * Fetch anomalies from the backend Edge Function.
-     * Returns empty array if offline or Edge Function unavailable.
+     * Fetch anomalies from the backend Edge Function. Sin conexión o si la función
+     * falla, lanza: una lista vacía se leía como «no hay anomalías».
      */
     fetchAnomalies: async (orchardId: string): Promise<Anomaly[]> => {
-        try {
-            const { data, error } = await edgeFunctionsRepository.invoke('detect-anomalies', {
-                orchard_id: orchardId,
-            }, { timeoutMs: 45_000, maxRetries: 1 });
-
-            if (error) {
-                logger.warn('[FraudDetection] Edge Function error:', error.message);
-                return [];
-            }
-
-            const validated = validateResponseSafe(
-                AnomalyResponseSchema,
-                data,
-                'detectAnomalies',
-                { anomalies: [], stats: { total: 0 } }
-            );
-            return validated.anomalies;
-        } catch (err) {
-            logger.warn('[FraudDetection] Network error:', err);
-            return [];
-        }
+        const { data, error } = await edgeFunctionsRepository.invoke('detect-anomalies', {
+            orchard_id: orchardId,
+        }, { timeoutMs: 45_000, maxRetries: 1 });
+        if (error) throw new Error(error.message);
+        return validateResponse(AnomalyResponseSchema, data, 'detectAnomalies').anomalies;
     },
 
     /**
      * Descartes reales del huerto desde una fecha (antes una lista fija de
-     * ejemplos en el código). Sin conexión o sin permiso: lista vacía.
+     * ejemplos en el código). Lanza si no se pueden leer: sin ellos, lo ya
+     * descartado volvería a salir como pendiente.
      */
-    listDismissals: async (orchardId: string, sinceIso: string): Promise<AnomalyDismissalRow[]> => {
-        try {
-            return await anomalyDismissalsRepository.listSince(orchardId, sinceIso);
-        } catch (err) {
-            logger.warn('[FraudDetection] Could not load dismissals:', err);
-            return [];
-        }
-    },
+    listDismissals: (orchardId: string, sinceIso: string): Promise<AnomalyDismissalRow[]> =>
+        anomalyDismissalsRepository.listSince(orchardId, sinceIso),
 
     /** Descarta una anomalía (falsa alarma) con un motivo opcional. Lanza si no se guarda. */
     dismissAnomaly: (orchardId: string, anomaly: Anomaly, reason: string | null): Promise<AnomalyDismissalRow> =>

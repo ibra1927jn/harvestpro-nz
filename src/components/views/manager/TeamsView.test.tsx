@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@/test-utils';
 import TeamsView from './TeamsView';
 import { Picker, HarvestSettings } from '../../../types';
+import { useHarvestStore } from '@/stores/useHarvestStore';
 
 // Mock child components to isolate TeamsView logic
 vi.mock('./TeamLeaderCard', () => ({
@@ -141,6 +142,14 @@ describe('TeamsView', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    useHarvestStore.setState({ dataStatus: 'ok' });
+  });
+
+  it.each([['failed', 1], ['loading', 0]] as const)('people not read (%s): never "No Team Members Yet"', (dataStatus, notices) => {
+    useHarvestStore.setState({ dataStatus });
+    render(<TeamsView crew={[]} setSelectedUser={setSelectedUser} settings={defaultSettings} />);
+    expect(screen.queryByText('No Team Members Yet')).toBeNull();
+    expect(screen.queryAllByRole('alert')).toHaveLength(notices);
   });
 
   it('renders Harvest Teams heading', () => {

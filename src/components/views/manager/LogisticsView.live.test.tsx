@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { I18nProvider } from '@/i18n';
 
 const channel = vi.hoisted(() => {
@@ -45,6 +45,12 @@ describe('LogisticsView con datos en vivo', () => {
     it('sin cobertura avisa de que lo que se ve no está al día', async () => {
         svc.fetchTransportRequests.mockRejectedValue(new TypeError('Failed to fetch'));
         render(<I18nProvider><LogisticsView /></I18nProvider>);
-        expect(await screen.findByRole('alert')).toHaveTextContent('Could not refresh logistics');
+        expect(await screen.findByText(/Could not refresh logistics/)).toBeInTheDocument();
+        // El resumen saldría de una lista vacía: «va al día», «sin recogidas aún»
+        expect(screen.queryByRole('status')).toBeNull();
+        expect(screen.queryByText('No pickups yet')).toBeNull();
+        svc.fetchTransportRequests.mockResolvedValue([]);
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(await screen.findByText('No pickup requests today')).toBeInTheDocument();
     });
 });

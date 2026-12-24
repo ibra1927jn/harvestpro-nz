@@ -5,6 +5,7 @@
 import React from 'react';
 import { useTranslation } from '@/i18n';
 import type { Picker } from '@/types';
+import ContractRatesNotice from '@/components/common/ContractRatesNotice';
 import type { PickerTodayData } from './usePickerDrawerData';
 import PickerDrawerHours from './PickerDrawerHours';
 import PickerDrawerBins from './PickerDrawerBins';
@@ -42,17 +43,21 @@ const PickerDrawerToday: React.FC<PickerDrawerTodayProps> = ({
 
     // Effective hourly rate
     const hourlyRate = today.hoursWorked > 0 ? today.earned / today.hoursWorked : null;
-    const isAboveMinimum = hourlyRate !== null && hourlyRate >= minWage;
+    // Con el complemento nadie cobra menos del mínimo: lo que se señala es que hizo falta
+    const needsTopUp = today.topUp > 0;
     const minWageLabel = t('panel.picker.min_wage_label').replace('{n}', String(minWage));
 
     return (
         <div className="space-y-4">
+            <ContractRatesNotice />
+
             {/* Bins + earnings breakdown */}
             <PickerDrawerBins
                 bins={today.bins}
                 earned={today.earned}
                 pieceRateEarnings={today.pieceRateEarnings}
                 topUp={today.topUp}
+                holidayPremium={today.holidayPremium}
                 minWage={minWage}
                 pieceRate={pieceRate}
             />
@@ -68,21 +73,19 @@ const PickerDrawerToday: React.FC<PickerDrawerTodayProps> = ({
                 <div className="bg-white rounded-xl border border-slate-100 p-3 shadow-sm">
                     <div className="flex items-center justify-between mb-2">
                         <span className="text-xs text-text-muted">{t('panel.picker.effective_rate')}</span>
-                        <span className={`text-base font-bold ${isAboveMinimum ? 'text-emerald-600' : 'text-red-500'}`}>
+                        <span className={`text-base font-bold ${needsTopUp ? 'text-amber-600' : 'text-emerald-600'}`}>
                             ${hourlyRate.toFixed(2)}{t('common.per_hour')}
                         </span>
                     </div>
                     <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
                         <div
-                            className={`h-full rounded-full transition-all duration-700 ${isAboveMinimum ? 'bg-gradient-to-r from-emerald-400 to-emerald-500' : 'bg-gradient-to-r from-red-300 to-red-400'}`}
+                            className={`h-full rounded-full transition-all duration-700 ${needsTopUp ? 'bg-gradient-to-r from-amber-300 to-amber-400' : 'bg-gradient-to-r from-emerald-400 to-emerald-500'}`}
                             style={{ width: `${Math.min(100, (hourlyRate / (minWage * 1.5)) * 100)}%` }}
                         />
                     </div>
                     <div className="flex justify-between mt-1">
                         <span className="text-[10px] text-slate-400">$0</span>
-                        <span className={`text-[10px] font-medium ${isAboveMinimum ? 'text-slate-400' : 'text-red-500'}`}>
-                            {minWageLabel}{!isAboveMinimum && ` ${t('panel.picker.below_min')}`}
-                        </span>
+                        <span className="text-[10px] font-medium text-slate-400">{minWageLabel}</span>
                     </div>
                 </div>
             ) : today.bins > 0 ? (

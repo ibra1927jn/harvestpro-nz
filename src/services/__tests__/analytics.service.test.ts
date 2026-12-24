@@ -1,6 +1,7 @@
 // =============================================
 // ANALYTICS SERVICE TESTS
 // =============================================
+import { useFixedClock } from '@/test/fixedClock';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as nzstModule from '@/utils/nzst';
 import { analyticsService } from '../analytics.service';
@@ -73,6 +74,8 @@ describe('Analytics Service', () => {
     // ETA CALCULATION
     // =============================================
     describe('calculateETA', () => {
+        useFixedClock(); // 14:00 en Nueva Zelanda
+
         it('should return "Complete!" when target already met', () => {
             const result = analyticsService.calculateETA(10, 10, 50);
             expect(result.eta).toBe('Complete!');
@@ -102,6 +105,12 @@ describe('Analytics Service', () => {
             // 5 tons remaining, 72 buckets/ton = 360 buckets, at 40 buckets/hour = 9 hours
             const result = analyticsService.calculateETA(5, 10, 40, 72);
             expect(result.hoursRemaining).toBe(9);
+        });
+
+        it('a goal that falls on another day has no time (before: a time without saying which day)', () => {
+            // 35 t × 40 = 1.400 cubetas a 50 por hora: 28 h
+            const result = analyticsService.calculateETA(5, 40, 50);
+            expect(result).toMatchObject({ eta: 'Not today at this pace', status: 'not_today', hoursRemaining: 28 });
         });
 
         it('should handle custom bucketsPerTon', () => {

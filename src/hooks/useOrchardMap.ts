@@ -6,6 +6,7 @@ import { Picker, BucketRecord, OrchardBlock, RowAssignment } from '@/types';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { getRowProgress } from '@/utils/orchardMapUtils';
 import { binsPerHourForRow } from '@/services/harvestMetrics/perRow';
+import { bucketsByRow, countsAsBucket } from '@/services/harvestMetrics/buckets';
 import { selectPresentPickers } from '@/services/harvestMetrics/roster';
 import { blockRowNumbers } from '@/utils/blockRows';
 
@@ -42,6 +43,8 @@ export interface OrchardMapData {
     blockVarietySummaries: Record<string, string[]>;
     blockVarieties: string[];
     rowData: RowData[];
+    /** Todas las filas del huerto (las de todos los bloques) */
+    allRows: RowData[];
     pickersByRow: Record<number, Picker[]>;
 
     // Global stats
@@ -71,9 +74,10 @@ export function useOrchardMap(
     // (fichados y sin salida) — misma regla que la cabecera y el panel.
     // Cubetas válidas (sin rechazos de QC ni borradas): las mismas que el panel
     const validBuckets = useMemo(
-        () => bucketRecords.filter(b => b.quality_grade !== 'reject' && !(b as { deleted_at?: string | null }).deleted_at),
+        () => bucketRecords.filter(countsAsBucket),
         [bucketRecords],
     );
+    const rowCounts = useMemo(() => bucketsByRow(validBuckets), [validBuckets]);
 
     const pickersByRow = useMemo(() => {
         const map: Record<number, Picker[]> = {};
@@ -123,7 +127,7 @@ export function useOrchardMap(
             let blockBuckets = 0, blockPickers = 0, blockCompletedRows = 0;
             const rows = blockRowNumbers(block);
             for (const row of rows) {
-                const rowBuckets = validBuckets.filter(br => br.row_number === row).length;
+                const rowBuckets = rowCounts.get(row) ?? 0;
                 blockBuckets += rowBuckets;
                 blockPickers += (pickersByRow[row] || []).length;
                 const rowTarget = rowTargets[row] ?? targetBucketsPerRow;
@@ -137,16 +141,15 @@ export function useOrchardMap(
             };
         });
         return stats;
-    }, [orchardBlocks, validBuckets, targetBucketsPerRow, rowTargets, pickersByRow]);
+    }, [orchardBlocks, rowCounts, targetBucketsPerRow, rowTargets, pickersByRow]);
 
-    // Row data for selected block
-    const rowData = useMemo(() => {
-        if (!selectedBlock) return [];
-        // Filas reales del bloque (puede tener huecos)
-        return blockRowNumbers(selectedBlock).map(rowNum => {
-            const buckets = validBuckets.filter(br => br.row_number === rowNum).length;
+    // Filas de cada bloque (puede tener huecos)
+    const rowsByBlock = useMemo(() => new Map(orchardBlocks.map(block => [
+        block.id,
+        blockRowNumbers(block).map((rowNum): RowData => {
+            const buckets = rowCounts.get(rowNum) ?? 0;
             const pickers = pickersByRow[rowNum] || [];
-            const variety = selectedBlock.rowVarieties[rowNum] || 'Unknown';
+            const variety = block.rowVarieties[rowNum] || 'Unknown';
             const rowTarget = rowTargets[rowNum] ?? targetBucketsPerRow;
             const bph = binsPerHourForRow(rowNum, validBuckets);
             return {
@@ -155,8 +158,13 @@ export function useOrchardMap(
                 binsPerHour: bph,
                 rowTarget,
             };
-        });
-    }, [selectedBlock, validBuckets, targetBucketsPerRow, rowTargets, pickersByRow]);
+        }),
+    ])), [orchardBlocks, validBuckets, rowCounts, targetBucketsPerRow, rowTargets, pickersByRow]);
+    const rowData = selectedBlock ? rowsByBlock.get(selectedBlock.id) ?? [] : [];
+    const allRows = useMemo(() => {
+        const byNumber = new Map([...rowsByBlock.values()].flat().map(r => [r.rowNum, r]));
+        return [...byNumber.values()].sort((a, b) => a.rowNum - b.rowNum);
+    }, [rowsByBlock]);
 
     // Global stats — misma definición que DashboardView (status === 'active')
     const totalActivePickers = selectPresentPickers(crew).length;
@@ -169,7 +177,7 @@ export function useOrchardMap(
         orchardName: orchard?.name || 'Orchard',
         rowAssignments,
         blockStats, blockVarietySummaries, blockVarieties,
-        rowData, pickersByRow,
+        rowData, allRows, pickersByRow,
         totalActivePickers, totalBuckets, totalRows,
     };
 }

@@ -113,6 +113,7 @@ describe('useLogistics', () => {
         expect(result.current.requests).toHaveLength(1);
         expect(result.current.summary.fullBins).toBe(12);
         expect(result.current.loadFailed).toBe(true);
+        expect(result.current.requestsFailed).toBe(true);
 
         await act(async () => { await result.current.reload(); });
         expect(result.current.loadFailed).toBe(false);
@@ -126,6 +127,7 @@ describe('useLogistics', () => {
         expect(result.current.tractors).toEqual([]);
         expect(result.current.requests).toHaveLength(1);
         expect(result.current.loadFailed).toBe(true);
+        expect(result.current.requestsFailed).toBe(false);
     });
 
     it('a request that is completed live also refreshes the trips of the day', async () => {

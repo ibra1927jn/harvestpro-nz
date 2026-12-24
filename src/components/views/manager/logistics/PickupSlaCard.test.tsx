@@ -24,6 +24,11 @@ describe('PickupSlaCard', () => {
         expect(getByText('02:05')).toBeInTheDocument();
     });
 
+    it('no compara con una media de 7 días que nadie calcula', () => {
+        const { container } = renderWithI18n(<PickupSlaCard avgPickupSec={125} />);
+        expect(container.textContent).not.toMatch(/7-day|—/);
+    });
+
     it('padStart a 2 dígitos', () => {
         const { getByText } = renderWithI18n(
             <PickupSlaCard avgPickupSec={5} />,

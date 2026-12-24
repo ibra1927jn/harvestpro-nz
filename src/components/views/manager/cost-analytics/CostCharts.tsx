@@ -6,9 +6,9 @@ import { useTranslation } from '@/i18n';
 
 /* ── Donut Chart ─────────────────────────── */
 
-export const DonutChart: React.FC<{ pieceRate: number; topUp: number; pieceRateLabel?: string }> = ({ pieceRate, topUp, pieceRateLabel = 'Piece Rate' }) => {
+export const DonutChart: React.FC<{ pieceRate: number; topUp: number; /** Plus de festivo: parte del total sin color propio */ other?: number; pieceRateLabel?: string }> = ({ pieceRate, topUp, other = 0, pieceRateLabel = 'Piece Rate' }) => {
     const { t } = useTranslation();
-    const total = pieceRate + topUp;
+    const total = pieceRate + topUp + other;
     if (total === 0) {
         return (
             <div className="relative w-40 h-40 mx-auto">

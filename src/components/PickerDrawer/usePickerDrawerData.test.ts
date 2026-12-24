@@ -55,8 +55,11 @@ const mockMetrics = (overrides: Partial<PickerMetrics> = {}): PickerMetrics => (
     pickerName: 'Test Picker',
     bins: 12,
     hoursWorked: 4,
+    hoursSource: 'timesheet',
     earned: 120,
     pieceRateEarnings: 78,
+    holidayPremium: 0,
+    minWage: 23.95,
     topUp: 42,
     costPerBin: 10,
     ...overrides,
@@ -143,6 +146,51 @@ describe('usePickerDrawerData', () => {
 
         expect(result.current.today.bins).toBe(17);
         expect(result.current.today.empty).toBe(false);
+    });
+
+    it('the minimum is the one this person is paid today (contract), and the holiday premium is there', () => {
+        setupStoreMock([mockPicker()]);
+        setupMetricsMock([mockMetrics({ minWage: 30, holidayPremium: 39 })]);
+        const { result } = renderHook(() => usePickerDrawerData('picker-uuid-1'));
+        expect(result.current.minWage).toBe(30);
+        expect(result.current.today.holidayPremium).toBe(39);
+    });
+
+    it('a history that could not be read says so, and can be read again', async () => {
+        setupStoreMock([mockPicker()]);
+        setupMetricsMock([]);
+        vi.mocked(pickerHistoryService.getPickerHistory).mockRejectedValueOnce(new Error('offline'));
+        const { result } = renderHook(() => usePickerDrawerData('picker-uuid-1'));
+        await waitFor(() => expect(result.current.historyFailed).toBe(true));
+        expect(result.current.isHistoryLoading).toBe(false);
+        act(() => result.current.reloadHistory());
+        await waitFor(() => expect(pickerHistoryService.getPickerHistory).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(result.current.isHistoryLoading).toBe(false));
+        expect(result.current.historyFailed).toBe(false);
+    });
+
+    it('a late history of the previous person does not land on the one open now', async () => {
+        setupStoreMock([mockPicker()]);
+        setupMetricsMock([]);
+        let late: (h: unknown) => void = () => undefined;
+        vi.mocked(pickerHistoryService.getPickerHistory)
+            .mockReturnValueOnce(new Promise(r => { late = r as (h: unknown) => void; }))
+            .mockResolvedValue({ profile: { name: 'Bea' } } as never);
+        const { result, rerender } = renderHook(({ id }) => usePickerDrawerData(id), { initialProps: { id: 'picker-uuid-1' } });
+        rerender({ id: 'picker-uuid-2' });
+        await waitFor(() => expect(result.current.history?.profile.name).toBe('Bea'));
+        await act(async () => { late({ profile: { name: 'Ana' } }); });
+        expect(result.current.history?.profile.name).toBe('Bea');
+    });
+
+    it('hours of a team leader or runner stop when they clock out', () => {
+        const now = new Date('2026-04-15T04:00:00Z'); // 16:00 en Nueva Zelanda
+        const shift = { check_in: '2026-04-14T19:00:00Z', check_out: '2026-04-15T01:00:00Z' }; // 07:00 a 13:00
+        setupStoreMock([mockPicker({ role: 'runner', ...shift })]);
+        setupMetricsMock([]);
+        vi.mocked(useHarvestMetrics).mockReturnValue({ ...vi.mocked(useHarvestMetrics)(), now });
+        const { result } = renderHook(() => usePickerDrawerData('picker-uuid-1'));
+        expect(result.current.today.hoursWorked).toBe(6);
     });
 
     it('returns the correct picker from crew', () => {

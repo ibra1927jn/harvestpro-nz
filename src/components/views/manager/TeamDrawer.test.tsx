@@ -6,7 +6,7 @@ import TeamDrawer from './TeamDrawer';
 
 const mockTeamData = {
     name: 'James Wilson',
-    ranking: { name: 'James Wilson', buckets: 42, hours: 8.5, earnings: 273, count: 3, bpa: 4.9 },
+    ranking: { leaderId: 'tl1', name: 'James Wilson', buckets: 42, hours: 8.5, earnings: 273, count: 3, bpa: 4.9 },
     members: [
         { id: 'p1', name: 'Rawiri Henare', role: 'picker', status: 'active' as const, total_buckets_today: 18 },
         { id: 'p2', name: 'Ana Tuilagi', role: 'picker', status: 'active' as const, total_buckets_today: 12 },
@@ -27,7 +27,15 @@ describe('TeamDrawer', () => {
         expect(screen.getByText('James Wilson')).toBeInTheDocument();
     });
 
-    it('shows Today tab by default with stats', () => {
+    it('the figures of the week are not called "today", nor buckets "bins"', () => {
+        render(<TeamDrawer teamData={mockTeamData} onClose={vi.fn()} />);
+        expect(screen.getByRole('button', { name: 'This week' })).toBeInTheDocument();
+        expect(screen.getByRole('dialog').textContent).not.toMatch(/today|bins/i);
+        fireEvent.click(screen.getByRole('button', { name: /members/i }));
+        expect(screen.getByText('18 buckets today')).toBeInTheDocument();
+    });
+
+    it('shows the week tab by default with stats', () => {
         render(<TeamDrawer teamData={mockTeamData} onClose={vi.fn()} />);
         expect(screen.getByText('42')).toBeInTheDocument(); // buckets
     });

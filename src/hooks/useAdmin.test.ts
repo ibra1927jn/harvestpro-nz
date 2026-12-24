@@ -2,13 +2,13 @@
  * useAdmin Hook Tests
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 
 vi.mock('@/services/admin.service', () => ({
     adminService: {
         getAllOrchards: vi.fn().mockResolvedValue([
-            { id: 'o1', name: 'Orchard A', status: 'active' },
-            { id: 'o2', name: 'Orchard B', status: 'active' },
+            { id: 'o1', name: 'Orchard A', total_rows: 10, checked_in_today: 4, buckets_today: 90 },
+            { id: 'o2', name: 'Orchard B', total_rows: 10, checked_in_today: 0, buckets_today: 0 },
         ]),
         getAllUsers: vi.fn().mockResolvedValue([
             { id: 'u1', email: 'a@b.com', is_active: true, role: 'manager' },
@@ -33,8 +33,8 @@ describe('useAdmin', () => {
         vi.clearAllMocks();
         // Re-set defaults after clearAllMocks
         vi.mocked(adminService.getAllOrchards).mockResolvedValue([
-            { id: 'o1', name: 'Orchard A', status: 'active' } as any,
-            { id: 'o2', name: 'Orchard B', status: 'active' } as any,
+            { id: 'o1', name: 'Orchard A', total_rows: 10, checked_in_today: 4, buckets_today: 90 } as any,
+            { id: 'o2', name: 'Orchard B', total_rows: 10, checked_in_today: 0, buckets_today: 0 } as any,
         ]);
         vi.mocked(adminService.getAllUsers).mockResolvedValue([
             { id: 'u1', email: 'a@b.com', is_active: true, role: 'manager' } as any,
@@ -64,10 +64,38 @@ describe('useAdmin', () => {
         expect(result.current.activeUsers).toBe(2);
     });
 
-    it('calculates real complianceRate (Sprint B)', async () => {
+    // Antes «complianceRate» era cuentas activas / cuentas: 67 % de «cumplimiento» por tener una baja
+    it('gives no compliance percentage', async () => {
         const { result } = renderHook(() => useAdmin());
         await waitFor(() => expect(result.current.isLoading).toBe(false));
-        expect(result.current.complianceRate).toBe('67%');
+        expect(result.current).not.toHaveProperty('complianceRate');
+    });
+
+    it('searching or filtering changes the list, not the totals', async () => {
+        const { result } = renderHook(() => useAdmin());
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        act(() => result.current.setRoleFilter('runner'));
+        await waitFor(() => expect(result.current.users.map(u => u.id)).toEqual(['u2']));
+        expect(result.current.totalUsers).toBe(3);
+        expect(result.current.activeUsers).toBe(2);
+        act(() => { result.current.setRoleFilter(''); result.current.setUserSearch('E@F'); });
+        await waitFor(() => expect(result.current.users.map(u => u.id)).toEqual(['u3']));
+        expect(result.current.totalUsers).toBe(3);
+        // Se filtra lo ya cargado: escribir no vuelve a pedir la lista
+        expect(adminService.getAllUsers).toHaveBeenCalledTimes(1);
+    });
+
+    it('a failed read is said and can be retried; the numbers are unknown, not zero', async () => {
+        vi.mocked(adminService.getAllUsers).mockRejectedValueOnce(new Error('500'));
+        const { result } = renderHook(() => useAdmin());
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        expect(result.current.loadFailed).toBe(true);
+        expect(result.current.totalUsers).toBeNull();
+        expect(result.current.activeUsers).toBeNull();
+        expect(result.current.orchards).toHaveLength(2); // lo que sí se leyó
+        await act(async () => { await result.current.reload(); });
+        expect(result.current.loadFailed).toBe(false);
+        expect(result.current.totalUsers).toBe(3);
     });
 
     it('provides search and filter setters', async () => {

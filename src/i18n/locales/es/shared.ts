@@ -111,7 +111,6 @@ const shared: TranslationDict = {
     'orchards.available': 'Huertos disponibles',
     'orchards.switch_failed': 'El huerto no se ha cambiado. Comprueba la conexión e inténtalo de nuevo.',
     'orchards.rows_n': '{n} hileras',
-    'trust.system_status': 'Estado del sistema',
     'ui.panel': 'Panel',
     'ui.close_panel': 'Cerrar panel',
     'ui.select': 'Seleccionar...',

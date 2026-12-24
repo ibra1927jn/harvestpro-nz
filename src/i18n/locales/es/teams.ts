@@ -3,7 +3,7 @@ import type { TranslationDict } from '../../types';
 const teams: TranslationDict = {
     'teams.header': 'Equipos y Jerarquía',
     'teams.search_placeholder': 'Buscar líderes de equipo, corredores, recolectores...',
-    'teams.active_runners': 'Corredores Activos',
+    'teams.active_runners': 'Corredores',
     'teams.harvest_teams': 'Equipos de Cosecha',
     'teams.team_leader': 'Líder de Equipo',
     'teams.members': 'Miembros',
@@ -18,8 +18,6 @@ const teams: TranslationDict = {
     'teams.bucket_runner': 'Corredor de Cubetas',
     'teams.leaders_one': '{n} líder',
     'teams.leaders_other': '{n} líderes',
-    'teams.active_one': '{n} activo',
-    'teams.active_other': '{n} activos',
     'teams.members_count_one': '{n} miembro',
     'teams.members_count_other': '{n} miembros',
     'teams.team_leader_role': 'LÍDER DE EQUIPO',
@@ -32,9 +30,6 @@ const teams: TranslationDict = {
     'teams.assign_leader': 'Asignar líder',
     'teams.no_runners_assigned': 'Sin Corredores Asignados',
     'teams.no_runners_sub': 'Los corredores ayudan a transportar cubetas de los recolectores a los bins. Asigna corredores desde la selección de líder de equipo.',
-    'teams.status_active': 'Activo',
-    'teams.status_break': 'En Descanso',
-    'teams.status_idle': 'Inactivo',
     'teams.confirm_q': '¿Confirmar?',
 };
 

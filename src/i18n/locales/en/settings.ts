@@ -34,7 +34,7 @@ const settings: TranslationDict = {
     'settings.compliance.title': 'Compliance Settings',
     'settings.compliance.subtitle': 'NZ labour regulations',
     'settings.compliance.audit_trail': 'Audit Trail Logging',
-    'settings.compliance.audit_trail_desc': 'All actions are logged — cannot be disabled',
+    'settings.compliance.audit_trail_desc': 'Changes to people, attendance, prices, settings and day closures are logged',
     'settings.compliance.always_on': 'Always On',
     // Danger Zone
     'settings.danger.title': 'Danger Zone',

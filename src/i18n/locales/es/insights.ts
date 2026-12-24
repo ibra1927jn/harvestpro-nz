@@ -4,7 +4,6 @@ const insights: TranslationDict = {
     'insights.header': 'Análisis e Informes',
     'insights.subtitle': 'Análisis de costos e informes de rendimiento · {orchard}',
     'insights.pickers_badge': '{n} recolectores',
-    'insights.live_data': 'Datos en vivo',
     // Tabs
     'insights.tabs.analytics': 'Análisis',
     'insights.tabs.report': 'Informe Semanal',
@@ -20,10 +19,12 @@ const insights: TranslationDict = {
     'insights.cost_breakdown.empty': 'Esperando datos de escaneo',
     'insights.piece_rate.title': 'Ganancias por Tarifa',
     'insights.piece_rate.subtitle': 'Pago basado en rendimiento',
+    'insights.holiday.title': 'Plus de festivo',
+    'insights.holiday.subtitle': 'La mitad extra de las cubetas',
     'insights.min_wage.title': 'Complemento Salario Mínimo',
     'insights.min_wage.subtitle': 'Costo de cumplimiento legal',
     // Trend
-    'insights.trend.title': 'Costo por Cubeta — Tendencia 7 Días',
+    'insights.trend.title': 'Costo por Cubeta: Tendencia 7 Días',
     'insights.trend.subtitle': 'Puntos rojos = por encima del umbral de equilibrio',
     'insights.trend.breakeven': 'Equilibrio',
     // Team cost
@@ -55,7 +56,7 @@ const insights: TranslationDict = {
     'insights.weekly.cost_per_bin': 'COSTO/CUBETA',
     // Gráficos del informe semanal
     'insights.weekly.velocity_title': 'Velocidad de Cosecha',
-    'insights.weekly.velocity_subtitle': 'Cubetas diarias producidas — tendencia 7 días',
+    'insights.weekly.velocity_subtitle': 'Cubetas por día, tendencia 7 días',
     'insights.weekly.workforce_title': 'Tamaño del Equipo',
     'insights.weekly.workforce_subtitle': 'Recolectores activos por día',
     'insights.weekly.daily_target': 'Meta Diaria',

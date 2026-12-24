@@ -37,8 +37,8 @@ describe('navigation configs — well-formed', () => {
 });
 
 describe('admin summary cards', () => {
-    it('exposes 4 cards with key/label/icon/color', () => {
-        expect(ADMIN_SUMMARY_CARDS).toHaveLength(4);
+    it('exposes 3 cards (no invented compliance rate) with key/label/icon/color', () => {
+        expect(ADMIN_SUMMARY_CARDS.map(c => c.key)).toEqual(['orchards', 'active', 'total']);
         for (const c of ADMIN_SUMMARY_CARDS) {
             expect(c.key).toBeTruthy();
             expect(c.label).toBeTruthy();

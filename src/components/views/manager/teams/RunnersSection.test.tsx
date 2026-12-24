@@ -1,5 +1,5 @@
 /**
- * RunnersSection — Active runners list tests
+ * RunnersSection — Runners list tests
  */
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
@@ -14,26 +14,25 @@ const runners = [
 describe('RunnersSection', () => {
     const onSelectUser = vi.fn();
 
-    it('renders Active Runners heading', () => {
+    it('renders Runners heading', () => {
         render(<RunnersSection runners={runners} onSelectUser={onSelectUser} />);
-        expect(screen.getByText('Active Runners')).toBeTruthy();
+        expect(screen.getByText('Runners')).toBeTruthy();
     });
 
-    it('renders runner count badge', () => {
-        render(<RunnersSection runners={runners} onSelectUser={onSelectUser} />);
-        expect(screen.getByText('2 active')).toBeTruthy();
+    // «2 active» contaba la plantilla; quién está sale de los fichajes de hoy
+    it('counts who is here today, not who is on the roster', () => {
+        const here = { ...runners[0], check_in: new Date().toISOString() };
+        render(<RunnersSection runners={[here, { ...runners[1], status: 'active' }]} onSelectUser={onSelectUser} />);
+        expect(screen.getByText('1/2 in · 0 on break · 0 on leave')).toBeTruthy();
+        expect(screen.queryByText(/active/i)).toBeNull();
+        expect(screen.getByTestId('presence-r1').textContent).toContain('Clocked in');
+        expect(screen.getByTestId('presence-r2').textContent).toContain('Not in today');
     });
 
     it('renders runner names', () => {
         render(<RunnersSection runners={runners} onSelectUser={onSelectUser} />);
         expect(screen.getByText('Juan Runner')).toBeTruthy();
         expect(screen.getByText('Ana Runner')).toBeTruthy();
-    });
-
-    it('renders status labels', () => {
-        render(<RunnersSection runners={runners} onSelectUser={onSelectUser} />);
-        expect(screen.getByText(/Active · Bucket Runner/)).toBeTruthy();
-        expect(screen.getByText(/On Break · Bucket Runner/)).toBeTruthy();
     });
 
     it('calls onSelectUser when runner clicked', () => {

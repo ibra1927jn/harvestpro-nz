@@ -115,12 +115,13 @@ export const pickerHistoryRepository = {
 
     /** Get day setups for an orchard since a given date */
     async getDaySetupsSince(orchardId: string, sinceDate: string) {
-        const { data } = await supabase
+        const { data, error } = await supabase
             .from('day_setups')
             .select('date, variety, piece_rate, min_wage_rate')
             .eq('orchard_id', orchardId)
             .gte('date', sinceDate)
             .order('date', { ascending: false });
+        if (error) throw error;
         return data || [];
     },
 };

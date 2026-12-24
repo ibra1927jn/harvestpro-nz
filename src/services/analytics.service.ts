@@ -6,8 +6,9 @@
 import { Picker, BucketRecord, type HarvestSettings } from '../types';
 import { formatNZTime } from '@/utils/nzFormat';
 import { translate } from '@/i18n';
-import { computePerPicker } from './harvestMetrics/perPicker';
-import { PAY_RULES } from './harvestMetrics/pay';
+import { computePerPicker, type ContractRates } from './harvestMetrics/perPicker';
+import { countsAsBucket, tonsToBuckets } from './harvestMetrics/buckets';
+import { isNZPublicHoliday, nzDateOf, PAY_RULES, round2 } from './harvestMetrics/pay';
 import { escapeCsvCell } from '@/utils/escape';
 import { AnalyticsTrendsService, analyticsTrendsService } from './analytics-trends.service';
 
@@ -18,10 +19,12 @@ interface ReportRow {
     hours_worked: number;
     rate: number;
     earnings: number;
+    /** Plus de festivo */
+    holiday_premium: number;
     min_wage_earnings: number;
     /** Complemento al mínimo del día */
     top_up: number;
-    /** Pago total del día (cubetas + complemento) */
+    /** Pago total del día (cubetas + plus de festivo + complemento) */
     total: number;
     /** De dónde salen las horas: fichaje, turno abierto, estimación */
     hours_source: string;
@@ -75,7 +78,7 @@ class AnalyticsService extends AnalyticsTrendsService {
             const hourStart = currentHourStart - i * HOUR;
             const hourEnd = hourStart + HOUR;
 
-            const count = bucketRecords.filter((r) => {
+            const count = bucketRecords.filter(countsAsBucket).filter((r) => {
                 const recordTime = new Date(r.scanned_at || '').getTime();
                 return recordTime >= hourStart && recordTime < hourEnd;
             }).length;
@@ -90,19 +93,23 @@ class AnalyticsService extends AnalyticsTrendsService {
      * turno (cada equipo y runner acaba cuando acaba, decisión del dueño
      * 2026-10-21): no se compara con ninguna hora límite ni se da un semáforo
      * adelantado/atrasado; solo «a este ritmo, la meta se alcanza a las HH:MM».
+     * Si cae otro día no se da hora (antes salía una hora sin decir de qué día).
      */
     calculateETA(
         currentTons: number,
         targetTons: number,
         velocityPerHour: number,
-        bucketsPerTon: number = 72,
-    ): { eta: string; status: 'complete' | 'no_data' | 'projected'; hoursRemaining: number } {
+        bucketsPerTon: number = tonsToBuckets(1),
+    ): { eta: string; status: 'complete' | 'no_data' | 'projected' | 'not_today'; hoursRemaining: number } {
         const remainingTons = targetTons - currentTons;
         if (remainingTons <= 0) return { eta: translate('analytics.eta_complete'), status: 'complete', hoursRemaining: 0 };
         if (velocityPerHour <= 0) return { eta: translate('analytics.eta_awaiting'), status: 'no_data', hoursRemaining: Infinity };
 
         const hoursNeeded = (remainingTons * bucketsPerTon) / velocityPerHour;
         const etaMs = Date.now() + hoursNeeded * 3_600_000;
+        if (!Number.isFinite(etaMs) || nzDateOf(new Date(etaMs)) !== nzDateOf(new Date())) {
+            return { eta: translate('analytics.eta_not_today'), status: 'not_today', hoursRemaining: hoursNeeded };
+        }
         return { eta: formatNZTime(etaMs), status: 'projected', hoursRemaining: hoursNeeded };
     }
 
@@ -114,14 +121,17 @@ class AnalyticsService extends AnalyticsTrendsService {
         bucketRecords: BucketRecord[],
         settings: Pick<HarvestSettings, 'piece_rate' | 'min_wage_rate' | 'piece_rates'>,
         teamLeaders: Picker[],
-        metadata: ReportMetadata
+        metadata: ReportMetadata,
+        /** Contratos de la plantilla: la tarifa de cada uno es su mínimo, como en nómina */
+        contracts?: ContractRates,
     ): string {
         // Horas y pago del cálculo único (harvestMetrics/pay.ts): fichaje con
         // descanso no pagado y complemento al mínimo del día. Cubetas: los
         // escaneos del día (sin rechazos de QC), no el contador de la ficha.
         const metricsById = new Map(
-            computePerPicker(crew, bucketRecords, settings).map(m => [m.pickerId, m])
+            computePerPicker(crew, bucketRecords, settings, new Date(), contracts).map(m => [m.pickerId, m])
         );
+        const holidayRate = isNZPublicHoliday(nzDateOf(new Date())) ? PAY_RULES.publicHolidayMultiplier : 1;
         const rows: ReportRow[] = crew
             .filter(p => p.role !== 'team_leader' && p.role !== 'runner')
             .map(p => {
@@ -130,13 +140,16 @@ class AnalyticsService extends AnalyticsTrendsService {
                 const hoursWorked = m?.hoursWorked ?? 0;
                 const rate = hoursWorked > 0 ? buckets / hoursWorked : 0;
                 const earnings = m?.pieceRateEarnings ?? 0;
-                const { status, minWageEarnings } = this.calculateWageStatus(buckets, hoursWorked, settings.piece_rate, Math.max(settings.min_wage_rate, PAY_RULES.minWageFloor), earnings);
+                const holidayPremium = m?.holidayPremium ?? 0;
+                const minWage = (m?.minWage ?? Math.max(settings.min_wage_rate, PAY_RULES.minWageFloor)) * holidayRate;
+                const { status, minWageEarnings } = this.calculateWageStatus(buckets, hoursWorked, settings.piece_rate, minWage, earnings + holidayPremium);
                 const teamLeader = teamLeaders.find(l => l.id === p.team_leader_id);
                 return {
                     name: p.name, picker_id: p.picker_id, buckets, hours_worked: hoursWorked,
                     rate: Math.round(rate * 10) / 10,
                     earnings,
-                    min_wage_earnings: Math.round(minWageEarnings * 100) / 100,
+                    holiday_premium: holidayPremium,
+                    min_wage_earnings: round2(minWageEarnings),
                     top_up: m?.topUp ?? 0,
                     total: m?.earned ?? 0,
                     hours_source: m?.hoursSource ?? 'none',
@@ -151,19 +164,19 @@ class AnalyticsService extends AnalyticsTrendsService {
         lines.push(`# Orchard: ${metadata.orchard_name}`);
         lines.push(`# Generated: ${metadata.generated_at}`);
         lines.push(`# Last Sync: ${metadata.last_sync}`);
-        if (metadata.is_offline_data) lines.push(`# ⚠️ OFFLINE DATA - ${metadata.pending_queue_count} scans pending sync from other devices`);
+        if (metadata.is_offline_data) lines.push(`# ⚠️ OFFLINE DATA - ${metadata.pending_queue_count} scans on this device not uploaded yet`);
         lines.push('');
-        lines.push('Name,Picker ID,Buckets,Hours,Hours Source,Rate (bkt/hr),Piece Earnings ($),Min Wage ($),Top-Up ($),Total Pay ($),Status,Team Leader');
+        lines.push('Name,Picker ID,Buckets,Hours,Hours Source,Rate (bkt/hr),Piece Earnings ($),Min Wage ($),Top-Up ($),Total Pay ($),Status,Team Leader,Holiday Premium ($)');
         rows.forEach(r => {
-            lines.push([escapeCsvCell(r.name), escapeCsvCell(r.picker_id ?? ''), r.buckets, r.hours_worked, r.hours_source, r.rate, r.earnings.toFixed(2), r.min_wage_earnings.toFixed(2), r.top_up.toFixed(2), r.total.toFixed(2), r.status.toUpperCase(), escapeCsvCell(r.team_leader)].join(','));
+            lines.push([escapeCsvCell(r.name), escapeCsvCell(r.picker_id ?? ''), r.buckets, r.hours_worked, r.hours_source, r.rate, r.earnings.toFixed(2), r.min_wage_earnings.toFixed(2), r.top_up.toFixed(2), r.total.toFixed(2), r.status.toUpperCase(), escapeCsvCell(r.team_leader), r.holiday_premium.toFixed(2)].join(','));
         });
 
         const totalBuckets = rows.reduce((sum, r) => sum + r.buckets, 0);
         const totalEarnings = rows.reduce((sum, r) => sum + r.total, 0);
-        const belowMinimum = rows.filter(r => r.status === 'below_minimum').length;
+        const toppedUp = rows.filter(r => r.top_up > 0).length;
         lines.push('');
         lines.push(`# SUMMARY: ${rows.length} pickers, ${totalBuckets} buckets, $${totalEarnings.toFixed(2)} total earnings`);
-        lines.push(`# COMPLIANCE: ${belowMinimum} pickers below minimum wage`);
+        lines.push(`# TOP-UP: ${toppedUp} pickers needed a top-up to the minimum wage`);
         return lines.join('\n');
     }
 

@@ -14,6 +14,7 @@ import SummaryCard from '@/components/ui/SummaryCard';
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
 import EmptyState from '@/components/ui/EmptyState';
+import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
 import SetupWizard from '@/components/common/SetupWizard';
 import { useAdmin } from '@/hooks/useAdmin';
 import { useAuth } from '@/context/AuthContext';
@@ -49,14 +50,13 @@ export default function Admin() {
     const { unreadCount } = useMessaging();
     const navItems = withChatBadge(ADMIN_NAV_ITEMS.map(item => ({
         ...item,
-        badge: item.id === 'users' ? admin.activeUsers : undefined,
+        badge: item.id === 'users' ? admin.activeUsers ?? undefined : undefined,
     })), unreadCount);
 
     const summaryValues: Record<string, string | number> = {
-        orchards: admin.orchards.length,
-        active: admin.activeUsers,
-        total: admin.users.length,
-        compliance: admin.complianceRate,
+        orchards: admin.orchardCount ?? '—',
+        active: admin.activeUsers ?? '—',
+        total: admin.totalUsers ?? '—',
     };
 
     if (admin.isLoading) {
@@ -77,6 +77,7 @@ export default function Admin() {
                 return (
                     <AdminOrchardsTab
                         orchards={admin.orchards}
+                        unread={admin.orchardCount === null}
                         onNewOrchard={() => setShowWizard(true)}
                         onOpenStructure={id => { setStructureOrchardId(id); setActiveTab('structure'); }}
                     />
@@ -111,6 +112,7 @@ export default function Admin() {
                         onRoleChange={admin.handleRoleChange} onToggleActive={admin.handleToggleActive}
                         onReset2fa={user => adminService.resetTwoFactor(user.id)} currentUserId={appUser?.id}
                         actionError={admin.actionError}
+                        unread={admin.totalUsers === null}
                     />
                 );
             case 'compliance':
@@ -134,8 +136,9 @@ export default function Admin() {
                 accentColor="red"
                 titleIcon="shield"
             >
+                {admin.loadFailed && activeTab !== CHAT_TAB_ID && <LoadFailedNotice onRetry={() => void admin.reload()} className="mb-4" />}
                 {/* Summary Cards (no en el chat) */}
-                {activeTab !== CHAT_TAB_ID && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+                {activeTab !== CHAT_TAB_ID && <div className="grid grid-cols-3 gap-3 mb-6">
                     {ADMIN_SUMMARY_CARDS.map(card => (
                         <SummaryCard
                             key={card.key}
@@ -143,8 +146,6 @@ export default function Admin() {
                             iconColor={card.color}
                             label={card.label}
                             value={summaryValues[card.key]}
-                            highlight={card.key === 'compliance'}
-                            highlightColor="emerald"
                         />
                     ))}
                 </div>}

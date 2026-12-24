@@ -39,6 +39,8 @@ export interface UseLogisticsResult {
     loadFailed: boolean;
     /** Cómo fue la última lectura de cada parte (requests incluye el historial) */
     status?: PartStatus;
+    /** Entre lo que falló están las solicitudes o los viajes de hoy: sin ellos no hay resumen */
+    requestsFailed: boolean;
     reload: () => Promise<void>;
     /** Vuelve a leer flota y resumen (tras guardar un vehículo) */
     refreshFleet: () => Promise<void>;
@@ -128,5 +130,6 @@ export function useLogistics(): UseLogisticsResult {
         };
     }, [reload, load]);
 
-    return { summary, tractors, bins, requests, history, isLoading, loadFailed, status, reload, refreshFleet, refreshBins };
+    const requestsFailed = !!status.requests && status.requests !== 'ok';
+    return { summary, tractors, bins, requests, history, isLoading, loadFailed, status, requestsFailed, reload, refreshFleet, refreshBins };
 }

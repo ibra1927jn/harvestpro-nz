@@ -119,48 +119,26 @@ describe('buildChartSection', () => {
 // buildDistribution
 // ──────────────────────────────────────────────────────
 describe('buildDistribution', () => {
-    it('returns all 4 bracket labels', () => {
+    const counts = (html: string) => [...html.matchAll(/font-weight:800;color:#1e293b;">(\d+)</g)].map(m => Number(m[1]));
+
+    it('returns the 4 brackets without judging them', () => {
         const result = buildDistribution([]);
-        expect(result).toContain('Excellent');
-        expect(result).toContain('Good');
-        expect(result).toContain('Below Target');
-        expect(result).toContain('Needs Action');
-    });
-
-    it('counts picker correctly in Excellent bracket (bpa >= 3.0)', () => {
-        const pickers = [
-            makePicker({ buckets: 30, hours_worked: 8 }),  // bpa = 3.75 → Excellent
-        ];
-        const result = buildDistribution(pickers);
-        // Excellent bracket should show count 1
-        expect(result).toContain('Excellent');
-    });
-
-    it('counts picker in Needs Action bracket (bpa < 1.0)', () => {
-        const pickers = [
-            makePicker({ buckets: 4, hours_worked: 8 }),  // bpa = 0.5 → Needs Action
-        ];
-        const result = buildDistribution(pickers);
-        expect(result).toContain('Needs Action');
+        for (const label of ['3.0 or more', '2.0 to 3.0', '1.0 to 2.0', 'Under 1.0']) expect(result).toContain(label);
+        expect(result).not.toMatch(/Excellent|Good|Target|Action/);
     });
 
     it('distributes multiple pickers across brackets', () => {
         const pickers = [
-            makePicker({ picker_id: 'P1', buckets: 30, hours_worked: 8 }),   // 3.75 → Excellent
-            makePicker({ picker_id: 'P2', buckets: 18, hours_worked: 8 }),   // 2.25 → Good
-            makePicker({ picker_id: 'P3', buckets: 10, hours_worked: 8 }),   // 1.25 → Below Target
-            makePicker({ picker_id: 'P4', buckets: 4, hours_worked: 8 }),    // 0.5  → Needs Action
+            makePicker({ picker_id: 'P1', buckets: 30, hours_worked: 8 }),   // 3.75
+            makePicker({ picker_id: 'P2', buckets: 18, hours_worked: 8 }),   // 2.25
+            makePicker({ picker_id: 'P3', buckets: 10, hours_worked: 8 }),   // 1.25
+            makePicker({ picker_id: 'P4', buckets: 4, hours_worked: 8 }),    // 0.5
         ];
-        const result = buildDistribution(pickers);
-        // All brackets should have a count of 1
-        expect(result).toBeDefined();
-        expect(result.length).toBeGreaterThan(0);
+        expect(counts(buildDistribution(pickers))).toEqual([1, 1, 1, 1]);
     });
 
-    it('handles picker with 0 hours (bpa = 0, Needs Action)', () => {
-        const pickers = [makePicker({ hours_worked: 0, buckets: 10 })];
-        const result = buildDistribution(pickers);
-        expect(result).toContain('Needs Action');
+    it('a picker without hours has no pace, so is in no bracket', () => {
+        expect(counts(buildDistribution([makePicker({ hours_worked: 0, buckets: 10 })]))).toEqual([0, 0, 0, 0]);
     });
 });
 
@@ -214,12 +192,11 @@ describe('buildCostAnalysis', () => {
         expect(dataRowCount).toBeLessThanOrEqual(12);
     });
 
-    it('colors below-min-wage in red', () => {
-        const pickers = [
-            makePicker({ buckets: 10, total_earnings: 100, hours_worked: 8 }), // $12.5/hr < $23.95
-        ];
-        const result = buildCostAnalysis(pickers);
-        expect(result).toContain('#dc2626');
+    it('marks who needed a top-up; a rounded cent is not below the minimum', () => {
+        // 3.37 h × 23.95 = 80.71, y 80.71 / 3.37 = 23.9496
+        const paidMinimum = makePicker({ buckets: 20, total_earnings: 80.71, hours_worked: 3.37 });
+        expect(buildCostAnalysis([paidMinimum])).not.toContain('#d97706;font-weight:700;">$23.95/hr');
+        expect(buildCostAnalysis([{ ...paidMinimum, top_up_required: 5 }])).toContain('#d97706;font-weight:700;">$23.95/hr');
     });
 });
 
@@ -227,56 +204,31 @@ describe('buildCostAnalysis', () => {
 // buildDailySummary
 // ──────────────────────────────────────────────────────
 describe('buildDailySummary', () => {
-    it('renders rows for each day in binsTrend', () => {
-        const bins: TrendDataPoint[] = [
-            makeTrend('Mon', 100),
-            makeTrend('Tue', 120),
-            makeTrend('Wed', 90),
-        ];
-        const workforce: TrendDataPoint[] = [
-            makeTrend('Mon', 10),
-            makeTrend('Tue', 12),
-            makeTrend('Wed', 8),
-        ];
-        const result = buildDailySummary(bins, workforce, 2.0, 3.5);
-        expect(result).toContain('Mon');
-        expect(result).toContain('Tue');
-        expect(result).toContain('Wed');
+    const day = (date: string, buckets: number, hours: number, total: number) => ({ date, buckets, hours, total, topUp: 0 });
+
+    it('adds up each day of everyone', () => {
+        const html = buildDailySummary([
+            makePicker({ days: [day('2026-10-12', 40, 8, 260), day('2026-10-13', 10, 8, 191.6)] as PickerBreakdown['days'] }),
+            makePicker({ days: [day('2026-10-12', 20, 7.5, 179.63)] as PickerBreakdown['days'] }),
+        ], 2.0);
+        expect(html.match(/<tr/g)).toHaveLength(2);
+        for (const v of ['Monday, 12 October', '15.5h', '3.9', '$439.63', '$7.33', 'Tuesday, 13 October', '8.0h', '$191.60', '$19.16']) expect(html).toContain(v);
     });
 
-    it('calculates estimated hours (pickers * 8)', () => {
-        const bins = [makeTrend('Mon', 100)];
-        const workforce = [makeTrend('Mon', 10)];
-        const result = buildDailySummary(bins, workforce, 2.0, 3.5);
-        expect(result).toContain('80h'); // 10 pickers * 8 = 80
+    it('uses green for above-average pace and red for below', () => {
+        const html = buildDailySummary([makePicker({ days: [day('2026-10-12', 40, 8, 260), day('2026-10-13', 10, 8, 191.6)] as PickerBreakdown['days'] })], 2.0);
+        expect(html).toContain('#059669');
+        expect(html).toContain('#dc2626');
     });
 
-    it('uses green for above-average BPA and red for below', () => {
-        const bins = [makeTrend('Mon', 100), makeTrend('Tue', 10)];
-        const workforce = [makeTrend('Mon', 5), makeTrend('Tue', 5)]; // Mon: 100/40=2.5, Tue: 10/40=0.25
-        const result = buildDailySummary(bins, workforce, 2.0, 3.0);
-        expect(result).toContain('#059669'); // Mon is above avg
-        expect(result).toContain('#dc2626'); // Tue is below avg
+    it('a day without buckets or hours has no pace and no cost per bucket', () => {
+        const html = buildDailySummary([makePicker({ days: [day('2026-10-12', 0, 4, 95.8), day('2026-10-13', 5, 0, 32.5)] as PickerBreakdown['days'] })], 2.0);
+        expect(html).not.toMatch(/NaN|Infinity|\$0\.00/);
     });
 
-    it('handles empty arrays', () => {
-        const result = buildDailySummary([], [], 2.0, 3.0);
-        expect(result).toBe('');
-    });
-
-    it('falls back to day names when labels are missing', () => {
-        const bins = [{ label: '', value: 50 }];
-        const workforce = [makeTrend('', 5)];
-        const result = buildDailySummary(bins, workforce, 2.0, 3.0);
-        // Falls back to dayNames[0] = 'Mon'
-        expect(result).toContain('Mon');
-    });
-
-    it('handles zero pickers (no division by zero)', () => {
-        const bins = [makeTrend('Mon', 0)];
-        const workforce = [makeTrend('Mon', 0)];
-        const result = buildDailySummary(bins, workforce, 2.0, 3.0);
-        expect(result).toContain('0h');
+    it('handles nobody, and people without the detail by day', () => {
+        expect(buildDailySummary([], 2.0)).toBe('');
+        expect(buildDailySummary([makePicker()], 2.0)).toBe('');
     });
 });
 
@@ -296,11 +248,11 @@ describe('buildDailySummaryTable', () => {
         const result = buildDailySummaryTable('');
         expect(result).toContain('Day');
         expect(result).toContain('Pickers');
-        expect(result).toContain('Bins');
+        expect(result).toContain('Buckets');
         expect(result).toContain('Hours');
-        expect(result).toContain('Avg B/Hr');
-        expect(result).toContain('Est. Cost');
-        expect(result).toContain('Cost/Bin');
+        expect(result).toContain('Buckets/Hr');
+        expect(result).toContain('Labour Cost');
+        expect(result).toContain('Cost/Bucket');
     });
 
     it('handles empty rows string', () => {

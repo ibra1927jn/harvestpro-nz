@@ -41,7 +41,7 @@ const LogisticsView: React.FC = () => {
           <CardSkeleton lines={2} />
           <CardSkeleton lines={4} />
         </>
-      ) : (
+      ) : logistics.requestsFailed ? null : ( // sin las solicitudes diría «va al día» sin saberlo; el aviso sale debajo
         <>
           <LogisticsHealthBanner health={health} />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

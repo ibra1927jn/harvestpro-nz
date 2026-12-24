@@ -12,6 +12,7 @@ const LOGISTICS_KEYS = [
     'logistics.health.headline.green',
     'logistics.health.headline.amber',
     'logistics.health.headline.red',
+    'logistics.health.headline.none',
     'logistics.health.status.green',
     'logistics.health.status.amber',
     'logistics.health.status.red',
@@ -22,13 +23,11 @@ const LOGISTICS_KEYS = [
     'logistics.backlog.empty',
     // SLA card
     'logistics.sla.title',
-    'logistics.sla.vs_week',
     'logistics.sla.no_data',
-    'logistics.sla.cycle',
     // Runner leaderboard
     'logistics.leaderboard.title',
     'logistics.leaderboard.col.runner',
-    'logistics.leaderboard.col.cycles',
+    'logistics.leaderboard.col.bins',
     'logistics.leaderboard.col.avg_cycle',
     'logistics.leaderboard.empty',
     // Events feed

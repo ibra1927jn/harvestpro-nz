@@ -12,8 +12,14 @@
  *   si no, el general de hoy (piece_rate).
  */
 import type { Picker, BucketRecord, HarvestSettings } from '@/types';
-import { shiftHours, correctionCovers, payForRange, pieceRateOn, nzDateOf, type HoursSource, type AttendanceRow, type BucketRow } from './pay';
-import { PAY_RULES } from '@/services/harvestMetrics/pay';
+import {
+    contractRateOn, correctionCovers, minWageFloorOn, nzDateOf, payForRange, pieceRateOn, shiftHours,
+    type AttendanceRow, type BucketRow, type ContractRate, type HoursSource,
+} from './pay';
+import { countsAsBucket } from './buckets';
+
+/** Contratos de la plantilla por persona (contracts.employee_id = pickers.id) */
+export type ContractRates = ReadonlyMap<string, ContractRate[]>;
 
 export interface PickerMetrics {
     pickerId: string;
@@ -25,6 +31,10 @@ export interface PickerMetrics {
     hoursSource: HoursSource;
     earned: number;
     pieceRateEarnings: number;
+    /** Plus de festivo: la media parte extra de lo ganado por cubetas (0 un día normal) */
+    holidayPremium: number;
+    /** Mínimo por hora que se le garantiza hoy: empresa, legal o su contrato, el mayor (sin el festivo) */
+    minWage: number;
     /** Complemento al mínimo del día = max(0, mínimo × horas − cubetas × tarifa) */
     topUp: number;
     /** Coste real por cubeta (NZD), incluido el complemento */
@@ -32,24 +42,25 @@ export interface PickerMetrics {
     teamLeaderId?: string;
 }
 
-function isPayableBucket(r: BucketRecord): boolean {
-    return !!r.picker_id && !r.deleted_at && r.quality_grade !== 'reject';
-}
-
 /**
  * Computa métricas del día por picker desde el store.
  * Incluye a los pickers (rol 'picker') con al menos una cubeta o con fichaje:
  * quien fichó y aún no ha escaneado cobra igualmente el mínimo por sus horas.
+ * Mínimo por hora: el de la empresa o, si es mayor, la tarifa de su contrato hoy
+ * (como nómina). Sin `contracts` (team leader, o no se pudieron leer), el de la empresa.
  */
 export function computePerPicker(
     crew: Picker[],
     bucketRecords: BucketRecord[],
     settings: Pick<HarvestSettings, 'piece_rate' | 'min_wage_rate' | 'shift_start_time' | 'piece_rates'>,
-    now: Date = new Date()
+    now: Date = new Date(),
+    contracts?: ContractRates,
 ): PickerMetrics[] {
     const pieceRate = settings.piece_rate || 6.5;
-    const minWage = settings.min_wage_rate || PAY_RULES.minWageFloor;
     const today = nzDateOf(now);
+    const companyMinWage = Math.max(settings.min_wage_rate || 0, minWageFloorOn(today));
+    const minWageOf = (pickerId: string, date: string) =>
+        Math.max(companyMinWage, contractRateOn(contracts?.get(pickerId) ?? [], date));
     const rates = settings.piece_rates ?? [];
     // Cubeta aún sin huerto (escaneada sin conexión): la del huerto de los precios cargados
     const defaultOrchard = rates[0]?.orchardId ?? null;
@@ -57,8 +68,8 @@ export function computePerPicker(
     // Cubetas por picker (clave = picker_id del registro: UUID o código corto)
     const scansByPicker = new Map<string, BucketRecord[]>();
     for (const r of bucketRecords) {
-        if (!isPayableBucket(r)) continue;
-        const key = r.picker_id as string;
+        if (!r.picker_id || !countsAsBucket(r)) continue;
+        const key = r.picker_id;
         const list = scansByPicker.get(key) ?? [];
         list.push(r);
         scansByPicker.set(key, list);
@@ -97,7 +108,7 @@ export function computePerPicker(
                     pieceRate: pieceRateOn(rates, r.orchard_id ?? defaultOrchard, r.variety, nzDateOf(scannedAt), pieceRate),
                 };
             });
-            const [range] = payForRange({ attendance, buckets, pieceRate, minWage, now });
+            const [range] = payForRange({ attendance, buckets, pieceRate, minWage: minWageOf, now });
             const day = range?.dayDetails.find(d => d.date === today) ?? range?.dayDetails[0];
 
             // De dónde salen las horas (mismo significado que shiftHours)
@@ -115,6 +126,8 @@ export function computePerPicker(
                 hoursSource,
                 earned: total,
                 pieceRateEarnings: day?.pieceEarnings ?? 0,
+                holidayPremium: day?.holidayPremium ?? 0,
+                minWage: minWageOf(p.id, today),
                 topUp: day?.topUp ?? 0,
                 costPerBin: bins > 0 ? total / bins : 0,
                 teamLeaderId: p.team_leader_id,

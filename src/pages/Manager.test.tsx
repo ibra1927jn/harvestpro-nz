@@ -8,8 +8,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 // ── Mocks ────────────────────────────────────────────
+const { blocks } = vi.hoisted(() => ({ blocks: { blocksStatus: 'ok' } }));
 vi.mock('@/stores/useHarvestStore', () => {
   const state = {
+    get blocksStatus() { return blocks.blocksStatus; },
     fetchGlobalData: vi.fn(),
     orchard: {
       id: 'orch-1',
@@ -71,6 +73,7 @@ vi.mock('@/hooks/useMediaQuery', () => ({
   useMediaQuery: () => false, // render mobile layout
 }));
 
+vi.mock('@/stores/contractRates', () => ({ useContractRates: vi.fn(), loadContractRates: vi.fn() }));
 vi.mock('@/hooks/useOfflineQueue', () => ({
   useOfflineQueue: vi.fn(),
 }));
@@ -170,9 +173,20 @@ describe('Manager Page', () => {
     expect(screen.getAllByText('Harvest Manager').length).toBeGreaterThan(0);
   });
 
+  it('the header names the orchard, without saying «Live» (it said so with no signal too)', () => {
+    render(<Manager />);
+    expect(screen.queryByText(/\bLive\b/)).toBeNull();
+  });
+
   it('renders the dashboard view by default', () => {
     render(<Manager />);
     expect(screen.getByTestId('dashboard-view')).toBeTruthy();
+  });
+
+  it.each([['ok', 1], ['loading', 0], ['failed', 0]])('"no blocks or rows" banner only when they were read (%s)', (blocksStatus, banners) => {
+    blocks.blocksStatus = blocksStatus;
+    render(<Manager />);
+    expect(screen.queryAllByTestId('no-rows-banner')).toHaveLength(banners);
   });
 
   it('opens My account from the header avatar (not the day settings modal)', async () => {

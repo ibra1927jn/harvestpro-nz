@@ -5,6 +5,7 @@ const logistics: TranslationDict = {
   'logistics.health.headline.green': 'Logistics keeping up with harvest',
   'logistics.health.headline.amber': 'Logistics slightly behind — monitor closely',
   'logistics.health.headline.red': 'Logistics falling behind — escalate now',
+    'logistics.health.headline.none': 'No pickup requests today',
   'logistics.health.status.green': 'On Track',
   'logistics.health.status.amber': 'Behind',
   'logistics.health.status.red': 'Critical',
@@ -15,13 +16,11 @@ const logistics: TranslationDict = {
   'logistics.backlog.empty': 'No backlog data yet',
   // SLA card
   'logistics.sla.title': 'Avg Pickup Time',
-  'logistics.sla.vs_week': 'vs 7-day avg',
   'logistics.sla.no_data': 'No pickups yet',
-  'logistics.sla.cycle': 'Avg Cycle',
   // Leaderboard
   'logistics.leaderboard.title': 'Runner Leaderboard',
   'logistics.leaderboard.col.runner': 'Runner',
-  'logistics.leaderboard.col.cycles': 'Cycles',
+    'logistics.leaderboard.col.bins': 'Bins',
   'logistics.leaderboard.col.avg_cycle': 'Avg Cycle',
   'logistics.leaderboard.empty': 'No runner data yet',
   // Events feed

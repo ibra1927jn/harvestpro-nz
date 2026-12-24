@@ -16,6 +16,7 @@ vi.mock('@/services/analytics-trends.service', () => {
     return { AnalyticsTrendsService, analyticsTrendsService: {} };
 });
 
+import { useFixedClock } from '@/test/fixedClock';
 import { analyticsService } from '../analytics.service';
 
 describe('AnalyticsService.calculateWageStatus', () => {
@@ -45,6 +46,8 @@ describe('AnalyticsService.calculateWageStatus', () => {
 });
 
 describe('AnalyticsService.calculateETA', () => {
+    useFixedClock(); // 14:00 en Nueva Zelanda: de noche la meta ya sería de otro día
+
     it('returns Complete when target already reached', () => {
         const result = analyticsService.calculateETA(5, 3, 10);
         expect(result.status).toBe('complete');
@@ -59,8 +62,8 @@ describe('AnalyticsService.calculateETA', () => {
     });
 
     it('returns a valid ETA with positive velocity', () => {
-        const result = analyticsService.calculateETA(0, 1, 72);
-        // 1 ton * 72 buckets/ton / 72 velocity = 1 hr
+        // 1 t = 40 cubetas de 25 kg (72 es lo que cabe en un bin); a 40 por hora, 1 h
+        const result = analyticsService.calculateETA(0, 1, 40);
         expect(result.hoursRemaining).toBeCloseTo(1, 1);
         expect(result.status).toBe('projected');
     });

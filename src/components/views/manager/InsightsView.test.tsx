@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { I18nProvider } from '@/i18n';
 
+const { over } = vi.hoisted(() => ({ over: {} as Record<string, unknown> }));
 vi.mock('@/stores/useHarvestStore', () => ({
     useHarvestStore: (selector: any) => {
         const state = {
@@ -13,6 +14,8 @@ vi.mock('@/stores/useHarvestStore', () => ({
             crew: [
                 { role: 'picker' }, { role: 'picker' }, { role: 'runner' },
             ],
+            dataStatus: 'ok',
+            ...over,
         };
         return selector(state);
     },
@@ -23,8 +26,9 @@ vi.mock('@/components/ui/ComponentErrorBoundary', () => ({
 }));
 
 vi.mock('@/components/ui/PageHeader', () => ({
-    default: ({ title, subtitle, children }: any) => (
+    default: ({ title, subtitle, badges, children }: any) => (
         <div>
+            {(badges ?? []).map((b: { label: string }) => <span key={b.label}>{b.label}</span>)}
             <h1>{title}</h1>
             <p>{subtitle}</p>
             {children}
@@ -42,6 +46,19 @@ describe('InsightsView', () => {
     it('renders Insights & Analytics heading', () => {
         render(<InsightsView />, { wrapper: Wrapper });
         expect(screen.getByText('Insights & Analytics')).toBeTruthy();
+    });
+
+    it('has no «Live data» badge: nothing checks it, and offline it was false', () => {
+        render(<InsightsView />, { wrapper: Wrapper });
+        expect(screen.getByText('2 pickers', { exact: false })).toBeTruthy();
+        expect(screen.queryByText('Live data')).toBeNull();
+    });
+
+    it('people not read: no «0 pickers» badge', () => {
+        Object.assign(over, { crew: [], dataStatus: 'failed' });
+        render(<InsightsView />, { wrapper: Wrapper });
+        expect(screen.queryByText('0 pickers')).toBeNull();
+        for (const k of Object.keys(over)) delete over[k];
     });
 
     it('renders Analytics tab button', () => {

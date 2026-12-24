@@ -25,6 +25,8 @@ export interface OrchardStructureState {
     loading: boolean;
     busy: boolean;
     error: StructureErrorView | null;
+    /** No se ha podido leer: una lista vacía no es «este huerto no tiene temporadas» */
+    loadFailed: boolean;
     selectSeason: (id: string) => void;
     clearError: () => void;
     /** Ejecuta un cambio; devuelve false si falló (el error queda en `error`) */
@@ -40,6 +42,7 @@ export function useOrchardStructure(orchardId: string | null | undefined): Orcha
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<StructureErrorView | null>(null);
+    const [loadFailed, setLoadFailed] = useState(false);
     const seasonRef = useRef<string | null>(null);
     seasonRef.current = seasonId;
 
@@ -55,9 +58,10 @@ export function useOrchardStructure(orchardId: string | null | undefined): Orcha
             const b = sid ? await repo.listBlocks(sid) : [];
             const r = b.length > 0 ? await repo.listRows(b.map(x => x.id)) : [];
             setSeasons(list); setSeasonId(sid); setBlocks(b); setRows(r);
+            setLoadFailed(false);
         } catch (err) {
             logger.error('[OrchardStructure] load failed:', err);
-            setError(structureErrorView(err));
+            setLoadFailed(true);
         } finally {
             setLoading(false);
         }
@@ -100,7 +104,7 @@ export function useOrchardStructure(orchardId: string | null | undefined): Orcha
     }, [load]);
 
     return {
-        seasons, seasonId, blocks, rows, loading, busy, error,
+        seasons, seasonId, blocks, rows, loading, busy, error, loadFailed,
         selectSeason,
         clearError: () => setError(null),
         run,

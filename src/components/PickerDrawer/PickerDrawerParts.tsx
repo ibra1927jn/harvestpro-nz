@@ -97,8 +97,8 @@ interface PickerTabsProps {
     crew: Picker[];
     history: PickerHistory | null;
     isHistoryLoading: boolean;
-    historyFailed?: boolean;
-    reloadHistory?: () => void;
+    historyFailed: boolean;
+    reloadHistory: () => void;
     minWage: number;
     pieceRate: number;
     /** La pestaña vive en el contenedor: se mantiene al abrir otra persona */

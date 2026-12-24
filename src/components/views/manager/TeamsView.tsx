@@ -10,6 +10,9 @@ import ImportCSVModal from '../../modals/ImportCSVModal';
 import TeamsToolbar from './teams/TeamsToolbar';
 import RunnersSection from './teams/RunnersSection';
 import EmptyState from '@/components/ui/EmptyState';
+import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
+import OrchardReadNotice from '@/components/common/OrchardReadNotice';
+import { useHarvestStore } from '@/stores/useHarvestStore';
 import { selectStaff, selectTeamLeaders, selectRunners, selectTeamOf, selectUnassigned } from '@/services/harvestMetrics/roster';
 import { useTranslation } from '@/i18n';
 import { useLeaveOnDay } from '@/hooks/useLeave';
@@ -75,13 +78,15 @@ const TeamsView: React.FC<TeamsViewProps> = ({
 
     // Estado vacio global: sin equipo completo
     const isCrewEmpty = crew.length === 0;
+    // Sin haber podido leer a la gente no se dice que no hay
+    const dataStatus = useHarvestStore(s => s.dataStatus);
 
     return (
         <div className="flex flex-col h-full">
             {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
             <TeamsToolbar
                 orchardId={orchardId}
-                usersCount={selectStaff(crew).length}
+                usersCount={isCrewEmpty && (dataStatus === 'failed' || dataStatus === 'loading') ? null : selectStaff(crew).length}
                 setIsAddTeamLeaderModalOpen={setIsAddTeamLeaderModalOpen}
                 setShowImportCSV={setShowImportCSV}
                 search={search}
@@ -89,8 +94,10 @@ const TeamsView: React.FC<TeamsViewProps> = ({
             />
 
             <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-8">
+                <OrchardReadNotice />
+                {isCrewEmpty && dataStatus === 'loading' && <LoadingSkeleton type="card" count={3} />}
                 {/* Estado vacio: sin miembros del equipo */}
-                {isCrewEmpty ? (
+                {isCrewEmpty ? dataStatus === 'ok' && (
                     <EmptyState
                         icon="group_add"
                         title={t('teams.no_team_members')}

@@ -21,6 +21,7 @@ class EdgeQuery implements PromiseLike<Result> {
     limit(): this { return this; }
     eq(col: string, v: unknown): this { this.filters.push(r => r[col] === v); return this; }
     is(col: string, v: unknown): this { this.filters.push(r => (r[col] ?? null) === v); return this; }
+    lt(col: string, v: string): this { this.filters.push(r => String(r[col]) < v); return this; }
     in(col: string, v: readonly unknown[]): this { this.filters.push(r => v.includes(r[col])); return this; }
     gt(col: string, v: string): this { this.filters.push(r => String(r[col] ?? '') > v); return this; }
     gte(col: string, v: string): this { this.filters.push(r => String(r[col] ?? '') >= v); return this; }

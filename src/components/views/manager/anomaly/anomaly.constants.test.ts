@@ -49,12 +49,10 @@ describe('SEVERITY_STYLES', () => {
 });
 
 describe('FILTER_LABELS', () => {
-    it('incluye "all" + las 5 types', () => {
+    it('incluye "all" + las 4 types que el servidor produce (sin «Post-pickup», siempre a 0)', () => {
         const keys = Object.keys(FILTER_LABELS);
         expect(keys).toContain('all');
-        for (const t of Object.keys(ANOMALY_CONFIG)) {
-            expect(keys).toContain(t);
-        }
+        expect(keys.slice(1).sort()).toEqual(Object.keys(ANOMALY_CONFIG).filter(t => t !== 'post_collection_spike').sort());
     });
 
     it('labels no vacíos', () => {

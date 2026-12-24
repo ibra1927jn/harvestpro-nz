@@ -14,13 +14,14 @@ import {
 } from './weeklyReportSections';
 
 const mockCrew = [
-  { id: 'tl1', picker_id: 'TL01', name: 'Carlos Leader', team_leader_id: undefined },
+  { id: 'tl1', picker_id: 'TL01', name: 'Carlos Leader', role: 'team_leader', team_leader_id: undefined },
   { id: 'p1', picker_id: 'P01', name: 'Alice', team_leader_id: 'tl1' },
   { id: 'p2', picker_id: 'P02', name: 'Bob', team_leader_id: 'tl1' },
 ];
 
+// picker_id del desglose = id de la persona; su código (P01) está en la plantilla
 const mockPicker: Record<string, unknown> = {
-  picker_id: 'P01',
+  picker_id: 'p1',
   picker_name: 'Alice',
   buckets: 120,
   hours_worked: 40,
@@ -31,6 +32,7 @@ const mockPicker: Record<string, unknown> = {
 };
 
 const mockTeam: Record<string, unknown> = {
+  leaderId: 'tl1',
   name: 'Carlos Leader',
   buckets: 300,
   bpa: 7.5,
@@ -48,9 +50,9 @@ describe('getTeamName', () => {
     expect(getTeamName(orphan, mockCrew)).toBe('Unassigned');
   });
 
-  it('resolves via name fallback', () => {
+  it('someone else with the same name is not that person', () => {
     const byName: Record<string, unknown> = { picker_id: 'XX', picker_name: 'Bob' };
-    expect(getTeamName(byName, mockCrew)).toBe('Carlos Leader');
+    expect(getTeamName(byName, mockCrew)).toBe('Unassigned');
   });
 });
 
@@ -65,7 +67,7 @@ describe('buildKpiStrip', () => {
     expect(html).toContain('5.0');
     expect(html).toContain('20');
     expect(html).toContain('$200');
-    expect(html).toContain('Total Bins');
+    expect(html).toContain('Total Buckets');
   });
 
   it('styles top-up cell red when > 0', () => {
@@ -134,9 +136,11 @@ describe('buildPickerRows', () => {
   });
 
   it('handles zero hours gracefully', () => {
-    const zeroHours = { ...mockPicker, hours_worked: 0 };
+    const zeroHours = { ...mockPicker, hours_worked: 0, days: [] };
     const html = buildPickerRows([zeroHours], mockCrew, 5);
     expect(html).toContain('0d');
+    // Sin el detalle por días no se inventa cuántos fueron
+    expect(buildPickerRows([mockPicker], mockCrew, 5)).not.toMatch(/\dd</);
   });
 });
 
@@ -158,7 +162,7 @@ describe('buildPickerSection', () => {
     );
     expect(html).toContain('Picker Performance Detail');
     expect(html).toContain('10 pickers');
-    expect(html).toContain('Below Min: 2');
+    expect(html).toContain('Needed top-up: 2');
     expect(html).toContain('$100.00');
   });
 

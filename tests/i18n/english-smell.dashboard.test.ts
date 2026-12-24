@@ -8,7 +8,7 @@ import es from '@/i18n/locales/es';
 
 const DASHBOARD_CANONICAL_STRINGS = [
     'dashboard.title',
-    'dashboard.live_monitoring',
+    'dashboard.updated_at',
     'dashboard.velocity',
     'dashboard.production',
     'dashboard.est_cost',
@@ -23,7 +23,7 @@ const DASHBOARD_CANONICAL_STRINGS = [
     'dashboard.kpi.nzd',
     'dashboard.wage_bleeding',
     'dashboard.wage.subtitle',
-    'dashboard.wage.compliant',
+    'dashboard.wage.reach_minimum',
     'dashboard.wage.lost_today',
     'dashboard.wage.trend_title',
     'dashboard.wage.critical',
@@ -31,10 +31,7 @@ const DASHBOARD_CANONICAL_STRINGS = [
     'dashboard.perf.top_today',
     'dashboard.perf.below_avg',
     'dashboard.perf.view_teams',
-    'dashboard.trust.rls',
     'dashboard.trust.records',
-    'dashboard.trust.alerts',
-    'dashboard.trust.compliant',
     'dashboard.predictions.title',
     'dashboard.predictions.stable',
     'dashboard.predictions.improving',

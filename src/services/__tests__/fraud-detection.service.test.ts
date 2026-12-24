@@ -36,10 +36,8 @@ describe('Fraud Detection Service', () => {
             vi.restoreAllMocks();
         });
 
-        it('should return empty array when Edge Function fails', async () => {
-            // The edgeFunctionsRepository mock will reject — service returns []
-            const result = await fraudDetectionService.fetchAnomalies('test-orchard');
-            expect(Array.isArray(result)).toBe(true);
+        it('should fail when Edge Function fails (an empty list means «no anomalies»)', async () => {
+            await expect(fraudDetectionService.fetchAnomalies('test-orchard')).rejects.toThrow();
         });
     });
 });

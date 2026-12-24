@@ -74,7 +74,6 @@ function seedStore(crewOverrides: Record<string, unknown>[] = [], settingsOverri
         clockSkew: 0,
         buckets: [],
         bucketRecords: shiftData.bucketRecords,
-        alerts: [],
         payroll: { totalPiece: 0, totalMinimum: 0, finalTotal: 0 },
     } as any);
 }
@@ -173,22 +172,9 @@ describe('Intelligence Engine — Integration', () => {
         expect(state.payroll.totalPiece).toBeCloseTo(35, 0);
     });
 
-    // ── Compliance Alerts ───────────────────
+    // ── Minimum wage ─────────────────────────────────────────
 
-    it('compliance violations generate alerts', async () => {
-        // Picker with many consecutive minutes → should trigger break violations
-        seedStore([
-            { id: 'p1', name: 'Overworker', status: 'active', checked_in_today: true, total_buckets_today: 0, hours: 8, current_row: 1, role: 'picker', avatar: 'O' },
-        ]);
-        await addBuckets('p1', 1);
-
-        const state = useHarvestStore.getState();
-        // Intelligence should have generated alerts (may or may not have violations
-        // depending on mock data, but alerts array should exist)
-        expect(Array.isArray(state.alerts)).toBe(true);
-    });
-
-    it('wage compliance: low piece earner triggers wage_below_minimum alert', async () => {
+    it('low piece earner: the day is paid at the minimum wage', async () => {
         seedStore([
             { id: 'p1', name: 'LowEarner', status: 'active', checked_in_today: true, total_buckets_today: 0, hours: 8, current_row: 1, role: 'picker', avatar: 'L' },
         ]);
@@ -237,8 +223,7 @@ describe('Intelligence Engine — Integration', () => {
             bucketRecords: [],
             settings: { piece_rate: 3.50, min_wage_rate: 23.95, bins_per_row: 20 } as any,
             payroll: { totalPiece: 0, totalMinimum: 0, finalTotal: 0 },
-            alerts: [],
-        } as any);
+            } as any);
 
         useHarvestStore.getState().recalculateIntelligence();
 

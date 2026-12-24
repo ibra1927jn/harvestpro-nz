@@ -1,8 +1,8 @@
 /**
  * AnomalyDetectionView — Intelligent Fraud Shield (Phase 7 v3)
  *
- * Now fetches anomalies from the backend Edge Function (detect-anomalies).
- * Falls back to mock data when offline or Edge Function unavailable.
+ * Fetches anomalies from the backend Edge Function (detect-anomalies). Sin leer
+ * no se dice «no hay anomalías»: aviso con reintentar y las cuentas en «—».
  *
  * Smart rules implemented server-side:
  * 1. Elapsed-time velocity (not burst — accumulated buckets are normal)
@@ -11,13 +11,15 @@
  *
  * Sub-components extracted to anomaly/ directory.
  */
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { logger } from '@/utils/logger';
 import { fraudDetectionService, anomalyKey, type Anomaly, type AnomalyDismissalRow } from '../../../services/fraud-detection.service';
 import { nzMidnight, todayNZST } from '@/utils/nzst';
 import { useTranslation } from '@/i18n';
 import { useHarvestStore } from '../../../stores/useHarvestStore';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
+import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
+import { formatNZTime } from '@/utils/nzFormat';
 import { FILTER_LABELS, type FilterType } from './anomaly/anomaly.constants';
 import AnomalyCard from './anomaly/AnomalyCard';
 import SmartDismissals from './anomaly/SmartDismissals';
@@ -29,32 +31,37 @@ const AnomalyDetectionView: React.FC = () => {
     const [dismissed, setDismissed] = useState<AnomalyDismissalRow[]>([]);
     const [dismissError, setDismissError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
-    const [isLive, setIsLive] = useState(false);
+    const [failed, setFailed] = useState(false);
+    /** Cuándo se comprobó (null = aún no se ha podido) */
+    const [checkedAt, setCheckedAt] = useState<Date | null>(null);
+    const latest = useRef(0);
     const [filter, setFilter] = useState<FilterType>('all');
     const openPickerProfile = useHarvestStore(state => state.openPickerProfile);
     const orchard = useHarvestStore(state => state.orchard);
 
     const loadAnomalies = useCallback(async () => {
+        if (!orchard?.id) return;
+        const mine = ++latest.current; // Lo que llegue tarde de otro huerto se ignora
         setLoading(true);
+        setFailed(false);
         try {
-            if (orchard?.id) {
-                const [result, gone] = await Promise.all([
-                    fraudDetectionService.fetchAnomalies(orchard.id),
-                    fraudDetectionService.listDismissals(orchard.id, nzMidnight(todayNZST())),
-                ]);
-                setAnomalies(result);
-                setDismissed(gone);
-                setIsLive(result.length > 0);
-            } else {
-                setAnomalies([]);
-                setIsLive(false);
-            }
+            const [result, gone] = await Promise.all([
+                fraudDetectionService.fetchAnomalies(orchard.id),
+                fraudDetectionService.listDismissals(orchard.id, nzMidnight(todayNZST())),
+            ]);
+            if (mine !== latest.current) return;
+            setAnomalies(result);
+            setDismissed(gone);
+            setCheckedAt(new Date());
         } catch (err) {
             logger.error('[AnomalyDetection] Failed to load anomalies:', err);
+            if (mine !== latest.current) return;
             setAnomalies([]);
-            setIsLive(false);
+            setDismissed([]);
+            setCheckedAt(null);
+            setFailed(true);
         } finally {
-            setLoading(false);
+            if (mine === latest.current) setLoading(false);
         }
     }, [orchard?.id]);
 
@@ -110,22 +117,10 @@ const AnomalyDetectionView: React.FC = () => {
                                     <span aria-hidden="true" className="material-symbols-outlined text-xl text-rose-400">shield</span>
                                 </div>
                                 {t('fraud.title')}
-                                {isLive && (
-                                    <span className="ml-2 px-2 py-0.5 bg-emerald-500/20 border border-emerald-500/30 rounded-full text-xs font-semibold text-emerald-400 flex items-center gap-1">
-                                        <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
-                                        {t('fraud.live')}
-                                    </span>
-                                )}
-                                {!isLive && !loading && (
-                                    <span className="ml-2 px-2 py-0.5 bg-amber-500/20 border border-amber-500/30 rounded-full text-xs font-semibold text-amber-400">
-                                        {t('fraud.demo')}
-                                    </span>
-                                )}
                             </h2>
                             <p className="text-slate-400 text-sm">
-                                {isLive
-                                    ? t('fraud.subtitle_live')
-                                    : t('fraud.subtitle_demo')}
+                                {t('fraud.subtitle')}
+                                {checkedAt && ` · ${t('dashboard.updated_at', { time: formatNZTime(checkedAt) })}`}
                             </p>
                         </div>
 
@@ -138,7 +133,7 @@ const AnomalyDetectionView: React.FC = () => {
                             ].map(({ label, count, color }) => (
                                 <div key={label} className="text-center bg-slate-800/50 px-4 py-2 rounded-xl border border-slate-700">
                                     <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{label}</p>
-                                    <p className={`text-2xl font-black ${color} tabular-nums`}>{count}</p>
+                                    <p className={`text-2xl font-black ${color} tabular-nums`}>{checkedAt ? count : '—'}</p>
                                 </div>
                             ))}
                         </div>
@@ -184,8 +179,10 @@ const AnomalyDetectionView: React.FC = () => {
                     </div>
                 )}
 
+                {failed && <LoadFailedNotice onRetry={loadAnomalies} />}
+
                 {/* ─── Filter Chips ─── */}
-                {!loading && (
+                {!loading && checkedAt && (
                     <div className="flex gap-2 overflow-x-auto pb-2 items-center">
                         <span aria-hidden="true" className="material-symbols-outlined text-slate-400 text-xl shrink-0 mr-1">filter_list</span>
                         {(Object.keys(FILTER_LABELS) as FilterType[]).map(f => (
@@ -209,7 +206,7 @@ const AnomalyDetectionView: React.FC = () => {
                 )}
 
                 {/* ─── Anomaly Cards ─── */}
-                {!loading && (
+                {!loading && checkedAt && (
                     <>
                         {filtered.length === 0 ? (
                             <div className="text-center py-16 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
@@ -238,7 +235,7 @@ const AnomalyDetectionView: React.FC = () => {
                 )}
 
                 {/* ─── Descartadas (reales) ─── */}
-                <SmartDismissals dismissed={dismissed} onUndo={handleUndo} />
+                {checkedAt && <SmartDismissals dismissed={dismissed} onUndo={handleUndo} />}
             </div>
         </ComponentErrorBoundary>
     );

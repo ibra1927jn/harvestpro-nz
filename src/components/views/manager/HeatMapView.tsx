@@ -12,7 +12,8 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { analyticsService } from '@/services/analytics.service';
-import { todayNZST, toNZST } from '@/utils/nzst';
+import { todayNZST, addDaysYMD } from '@/utils/nzst';
+import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
 import { logger } from '@/utils/logger';
 import { useTranslation } from '@/i18n';
 import { blockRowNumbers } from '@/utils/blockRows';
@@ -79,11 +80,14 @@ export const HeatMapView: React.FC = () => {
     const orchard = useHarvestStore(s => s.orchard);
     const orchardBlocks = useHarvestStore(s => s.orchardBlocks);
     const selectedBlockId = useHarvestStore(s => s.selectedBlockId);
+    const rowTargets = useHarvestStore(s => s.rowTargets);
 
     /* ── Local State ─────────────────────────────────── */
     const [dateRange, setDateRange] = useState<DateRange>('today');
     const [rowDensities, setRowDensities] = useState<RowDensity[]>([]);
     const [loading, setLoading] = useState(true);
+    const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
     const [activeTooltip, setActiveTooltip] = useState<number | null>(null);
     const [stats, setStats] = useState({
         totalBuckets: 0,
@@ -109,9 +113,9 @@ export const HeatMapView: React.FC = () => {
             case 'today':
                 return today;
             case 'last7days':
-                return toNZST(new Date(Date.now() - 7 * 86400000)).split('T')[0];
+                return addDaysYMD(today, -6);
             case 'last30days':
-                return toNZST(new Date(Date.now() - 30 * 86400000)).split('T')[0];
+                return addDaysYMD(today, -29);
         }
     }, []);
 
@@ -127,7 +131,7 @@ export const HeatMapView: React.FC = () => {
                     orchard?.id || '',
                     start,
                     today,
-                    100
+                    rowTargets
                 );
 
                 // Filter by selected block if one is chosen
@@ -138,6 +142,7 @@ export const HeatMapView: React.FC = () => {
                     densities = densities.filter(d => blockRows.has(d.row_number));
                 }
 
+                setFailed(false);
                 setRowDensities(densities);
                 setStats({
                     totalBuckets: densities.reduce((s, d) => s + d.total_buckets, 0),
@@ -147,12 +152,13 @@ export const HeatMapView: React.FC = () => {
                 });
             } catch (err) {
                 logger.error('[HeatMap] Error loading data:', err);
+                setFailed(true);
             } finally {
                 setLoading(false);
             }
         };
         loadData();
-    }, [dateRange, orchard?.id, selectedBlock, getStartDate]);
+    }, [dateRange, orchard?.id, selectedBlock, getStartDate, rowTargets, attempt]);
 
     /* ── Close tooltip on outside click ────────────── */
     useEffect(() => {
@@ -224,8 +230,10 @@ export const HeatMapView: React.FC = () => {
                 ))}
             </div>
 
+            {failed && !loading && <LoadFailedNotice onRetry={() => setAttempt(n => n + 1)} />}
+
             {/* ── Summary Strip ──────────────────────── */}
-            <div className="grid grid-cols-4 gap-2 mb-4">
+            {!failed && !loading && <div className="grid grid-cols-4 gap-2 mb-4">
                 {[
                     { label: t('tl.home.buckets'), value: stats.totalBuckets, color: 'text-slate-800', bg: 'bg-slate-50', border: 'border-slate-200' },
                     { label: t('heatmap.active'), value: stats.rowsHarvested, color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200' },
@@ -237,7 +245,7 @@ export const HeatMapView: React.FC = () => {
                         <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{stat.label}</p>
                     </div>
                 ))}
-            </div>
+            </div>}
 
             {/* ── Legend ──────────────────────────────── */}
             <div className="flex items-center gap-3 mb-4 px-1">
@@ -263,7 +271,7 @@ export const HeatMapView: React.FC = () => {
             )}
 
             {/* ── Grid ────────────────────────────────── */}
-            {!loading && gridData.length > 0 && (
+            {!loading && !failed && gridData.length > 0 && (
                 <div className="grid grid-cols-5 sm:grid-cols-5 gap-2">
                     {gridData.map((density, idx) => {
                         const isActive = activeTooltip === density.row_number;
@@ -337,7 +345,7 @@ export const HeatMapView: React.FC = () => {
             )}
 
             {/* ── Empty State ─────────────────────────── */}
-            {!loading && gridData.length === 0 && (
+            {!loading && !failed && gridData.length === 0 && (
                 <div className="flex flex-col items-center justify-center py-16 text-center">
                     <span aria-hidden="true" className="material-symbols-outlined text-5xl text-slate-300 mb-3">grid_off</span>
                     <p className="text-sm font-bold text-slate-500">{t('heatmap.empty')}</p>

@@ -48,7 +48,18 @@ describe('computePerTeam', () => {
         const metrics = [makeMetrics({ pickerId: 'p1', teamLeaderId: undefined, bins: 5, earned: 35 })];
         const teams = computePerTeam(metrics, []);
         expect(teams[0].teamLeaderId).toBe('unassigned');
-        expect(teams[0].teamLeaderName).toBe('Unassigned');
+        // El texto lo pone la pantalla en su idioma (antes 'Unassigned' fijo en inglés)
+        expect(teams[0].teamLeaderName).toBeNull();
+    });
+
+    it('la gente de varios team leaders que ya no están va en un solo grupo sin equipo', () => {
+        const metrics = [
+            makeMetrics({ pickerId: 'p1', teamLeaderId: 'gone-1' }),
+            makeMetrics({ pickerId: 'p2', teamLeaderId: 'gone-2' }),
+            makeMetrics({ pickerId: 'p3', teamLeaderId: undefined }),
+        ];
+        const teams = computePerTeam(metrics, []);
+        expect(teams.map(t => [t.teamLeaderId, t.teamLeaderName, t.pickerCount])).toEqual([['unassigned', null, 3]]);
     });
 
     it('ordena equipos por costPerBin ascendente', () => {

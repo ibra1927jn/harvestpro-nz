@@ -23,6 +23,7 @@ import { useSettings } from '@/hooks/useSettings';
 import { useTranslation, SUPPORTED_LOCALES, type Locale } from '@/i18n';
 import { DayClosureButton } from './DayClosureButton';
 import PageHeader from '@/components/ui/PageHeader';
+import OrchardReadNotice from '@/components/common/OrchardReadNotice';
 import { SettingsSection, FormField, ReadonlyField, ToggleRow } from './settings/SettingsFormComponents';
 import { DailyPieceRatesEditor } from './settings/DailyPieceRatesEditor';
 import { LockedField, ComplianceTargetField } from './settings/SettingsFields';
@@ -37,6 +38,8 @@ const SettingsView: React.FC = () => {
     return (
         <div className="p-4 md:p-6 max-w-[1200px] mx-auto pb-24 animate-fade-in">
             <PageHeader icon="settings" title={t('settings.header')} subtitle={t('settings.subtitle').replace('{orchard}', s.orchard?.name || 'Orchard')} />
+
+            <OrchardReadNotice className="mb-5" />
 
             {/* ── Profile Card — full width on all breakpoints ── */}
             <section className="glass-card overflow-hidden section-enter stagger-1 mb-5">
@@ -56,8 +59,8 @@ const SettingsView: React.FC = () => {
                         <div className="hidden sm:flex items-center gap-4">
                             {[
                                 { value: s.orchard?.total_rows || '—', label: t('settings.banner.rows') },
-                                { value: `$${s.formData.piece_rate}`, label: t('settings.banner.rate') },
-                                { value: `${s.formData.target_tons}t`, label: t('settings.banner.target') },
+                                { value: s.settingsNeverRead ? '—' : `$${s.formData.piece_rate}`, label: t('settings.banner.rate') },
+                                { value: s.settingsNeverRead ? '—' : `${s.formData.target_tons}t`, label: t('settings.banner.target') },
                             ].map(stat => (
                                 <div key={stat.label} className="text-center">
                                     <p className="text-base font-black text-white tabular-nums leading-tight">{stat.value}</p>
@@ -70,8 +73,8 @@ const SettingsView: React.FC = () => {
                     <div className="sm:hidden grid grid-cols-3 gap-3 px-5 py-3">
                         {[
                             { value: s.orchard?.total_rows || '—', label: t('settings.banner.rows') },
-                            { value: `$${s.formData.piece_rate}`, label: t('settings.banner.rate') },
-                            { value: `${s.formData.target_tons}t`, label: t('settings.banner.target') },
+                            { value: s.settingsNeverRead ? '—' : `$${s.formData.piece_rate}`, label: t('settings.banner.rate') },
+                            { value: s.settingsNeverRead ? '—' : `${s.formData.target_tons}t`, label: t('settings.banner.target') },
                         ].map(stat => (
                             <div key={stat.label} className="text-center p-2 rounded-xl bg-slate-50">
                                 <p className="text-lg font-bold text-text-main tabular-nums">{stat.value}</p>
@@ -85,10 +88,10 @@ const SettingsView: React.FC = () => {
             {/* ── Settings — mosaico: 1 col móvil / 2 tablet / 3 escritorio, cada tarjeta con su altura ── */}
             <div className="columns-1 md:columns-2 lg:columns-3 gap-5 [&>section]:mb-5 [&>section]:break-inside-avoid">
 
-            {/* ── Harvest Configuration ────────────────── */}
-            <SettingsSection icon="tune" iconBg="bg-indigo-50" iconColor="text-indigo-600" title={t('settings.harvest.title')} subtitle={t('settings.harvest.subtitle')} accentColor="border-l-indigo-500" stagger={2}>
+            {/* ── Harvest Configuration (sin leer serían los valores por defecto, no los del huerto) ── */}
+            {!s.settingsNeverRead && <SettingsSection icon="tune" iconBg="bg-indigo-50" iconColor="text-indigo-600" title={t('settings.harvest.title')} subtitle={t('settings.harvest.subtitle')} accentColor="border-l-indigo-500" stagger={2}>
                 {/* Precio por cubeta de HOY por huerto y variedad (piece_rates): no reescribe días pasados */}
-                <DailyPieceRatesEditor orchardId={s.orchard?.id} onGeneralRateChange={s.setGeneralRate} />
+                <DailyPieceRatesEditor key={s.orchard?.id} orchardId={s.orchard?.id} onGeneralRateChange={s.setGeneralRate} />
                 {s.canEditMinWage
                     ? <FormField label={t('settings.harvest.min_wage')} value={s.formData.min_wage_rate} onChange={(v) => s.handleChange('min_wage_rate', v)} prefix="$" suffix="NZD" type="number" step="0.05" />
                     : <LockedField label={t('settings.harvest.min_wage')} value={`$${s.formData.min_wage_rate} NZD`} tooltip={t('settings.locked_by_hr')} />
@@ -120,7 +123,7 @@ const SettingsView: React.FC = () => {
                     </div>
                     <p className="text-[11px] text-text-muted mt-1">{t('settings.harvest.shift_end_by_person')}</p>
                 </div>
-            </SettingsSection>
+            </SettingsSection>}
 
             {/* ── Orchard Details ──────────────────────── */}
             <SettingsSection icon="park" iconBg="bg-emerald-50" iconColor="text-emerald-600" title={t('settings.orchard.title')} subtitle={t('settings.orchard.subtitle')} accentColor="border-l-emerald-500" stagger={3}>
@@ -205,8 +208,8 @@ const SettingsView: React.FC = () => {
             <div className="space-y-3 section-enter stagger-7 mt-5">
                 <button
                     onClick={s.handleSave}
-                    disabled={s.isSaving || !s.hasChanges}
-                    className={`w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl font-bold text-sm transition-all active:scale-[0.97] ${s.hasChanges ? 'gradient-primary glow-primary text-white hover:scale-[1.01]' : 'bg-slate-100 text-text-muted cursor-not-allowed'}`}
+                    disabled={s.isSaving || !s.hasChanges || s.settingsUnread}
+                    className={`w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl font-bold text-sm transition-all active:scale-[0.97] ${s.hasChanges && !s.settingsUnread ? 'gradient-primary glow-primary text-white hover:scale-[1.01]' : 'bg-slate-100 text-text-muted cursor-not-allowed'}`}
                 >
                     <span aria-hidden="true" className={`material-symbols-outlined text-base ${s.isSaving ? 'animate-spin' : ''}`}>
                         {s.isSaving ? 'refresh' : 'save'}

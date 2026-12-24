@@ -9,6 +9,7 @@ import { I18nProvider } from '@/i18n';
 const mockSetSelectedDayMeta = vi.fn();
 const mockOpenProfile = vi.fn();
 
+const { over } = vi.hoisted(() => ({ over: {} as Record<string, unknown> }));
 vi.mock('@/hooks/useCostAnalytics', () => ({
     useCostAnalytics: () => ({
         isLoading: false,
@@ -38,6 +39,7 @@ vi.mock('@/hooks/useCostAnalytics', () => ({
         selectedDayMeta: null,
         setSelectedDayMeta: mockSetSelectedDayMeta,
         openProfile: mockOpenProfile,
+        ...over,
     }),
 }));
 
@@ -77,6 +79,7 @@ vi.mock('./cost-analytics', () => ({
 }));
 
 import CostAnalyticsView from './CostAnalyticsView';
+import { useHarvestStore } from '@/stores/useHarvestStore';
 
 const Wrapper = ({ children }: { children: React.ReactNode }) => (
     <I18nProvider>{children}</I18nProvider>
@@ -85,13 +88,16 @@ const Wrapper = ({ children }: { children: React.ReactNode }) => (
 describe('CostAnalyticsView', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        for (const k of Object.keys(over)) delete over[k];
+        // La cosecha de hoy ya leída (el store nace «cargando»)
+        useHarvestStore.setState({ dataStatus: 'ok', bucketRecords: [] });
     });
 
     it('renders KPI cards with correct values', () => {
         render(<CostAnalyticsView />, { wrapper: Wrapper });
-        expect(screen.getByText('COST/BIN: $7.45')).toBeTruthy();
-        expect(screen.getByText('TOTAL BINS: 1800')).toBeTruthy();
-        expect(screen.getByText('TOTAL LABOUR: $13400')).toBeTruthy();
+        expect(screen.getByText('COST/BUCKET: $7.45')).toBeTruthy();
+        expect(screen.getByText('TOTAL BUCKETS: 1800')).toBeTruthy();
+        expect(screen.getByText('TOTAL LABOUR: $13,400')).toBeTruthy();
         expect(screen.getByText('MIN WAGE TOP-UP: $850')).toBeTruthy();
     });
 
@@ -113,7 +119,31 @@ describe('CostAnalyticsView', () => {
 
     it('renders Cost Per Bin trend chart', () => {
         render(<CostAnalyticsView />, { wrapper: Wrapper });
-        expect(screen.getByText(/Cost Per Bin — 7 Day Trend/)).toBeTruthy();
+        expect(screen.getByText(/Cost Per Bucket: 7 Day Trend/)).toBeTruthy();
+    });
+
+    it('a trend that could not be read says so with retry, not an empty chart', () => {
+        const retryTrend = vi.fn();
+        Object.assign(over, { trendFailed: true, retryTrend });
+        render(<CostAnalyticsView />, { wrapper: Wrapper });
+        expect(screen.queryByTestId('trend-line-chart')).toBeNull();
+        fireEvent.click(screen.getByText('Retry'));
+        expect(retryTrend).toHaveBeenCalled();
+    });
+
+    it('no buckets yet: no cost per bucket instead of $0.00', () => {
+        Object.assign(over, { totalBuckets: 0, costPerBin: 0 });
+        render(<CostAnalyticsView />, { wrapper: Wrapper });
+        expect(screen.getByText('COST/BUCKET: —')).toBeTruthy();
+    });
+
+    it('harvest of today not read: says so instead of $0 and 0 buckets', () => {
+        useHarvestStore.setState({ dataStatus: 'failed', bucketRecords: [] });
+        Object.assign(over, { totalBuckets: 0, totalEarnings: 0, totalTopUp: 0 });
+        render(<CostAnalyticsView />, { wrapper: Wrapper });
+        expect(screen.getByRole('alert').textContent).toMatch(/Could not be read/);
+        expect(screen.queryAllByTestId('kpi-card')).toHaveLength(0);
+        expect(screen.queryByText('Cost Per Team')).toBeNull();
     });
 
     it('renders Cost Per Team section', () => {
@@ -146,7 +176,7 @@ describe('CostAnalyticsView', () => {
 
     it('shows cost per bin for efficient pickers', () => {
         render(<CostAnalyticsView />, { wrapper: Wrapper });
-        expect(screen.getByText('$6.00/bin')).toBeTruthy(); // Alice: 1200/200
+        expect(screen.getByText('$6.00/bucket')).toBeTruthy(); // Alice: 1200/200
     });
 
     it('calls openProfile when picker is clicked', () => {

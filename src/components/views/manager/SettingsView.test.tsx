@@ -3,10 +3,12 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@/test-utils';
+import { act, render, screen, fireEvent } from '@/test-utils';
+import { useHarvestStore } from '@/stores/useHarvestStore';
 
 const mockHandleChange = vi.fn();
 const mockHandleSave = vi.fn();
+const { over } = vi.hoisted(() => ({ over: {} as Record<string, unknown> }));
 const mockHandleNotifToggle = vi.fn();
 const mockHandleNotifType = vi.fn();
 const mockHandleSendTest = vi.fn();
@@ -45,6 +47,7 @@ vi.mock('@/hooks/useSettings', () => ({
         isSaving: false,
         saveStatus: null,
         handleSave: mockHandleSave,
+        ...over,
     }),
 }));
 
@@ -62,7 +65,11 @@ vi.mock('@/i18n', async (importOriginal) => {
 });
 
 vi.mock('./settings/DailyPieceRatesEditor', () => ({
-    DailyPieceRatesEditor: ({ orchardId }: { orchardId?: string }) => <div data-testid="daily-piece-rates-editor">{orchardId}</div>,
+    // Como el de verdad, guarda estado al abrirse (precio de reserva, historial, variedades)
+    DailyPieceRatesEditor: ({ orchardId }: { orchardId?: string }) => {
+        const [openedFor] = React.useState(orchardId);
+        return <div data-testid="daily-piece-rates-editor" data-opened-for={openedFor}>{orchardId}</div>;
+    },
 }));
 
 vi.mock('./DayClosureButton', () => ({
@@ -131,6 +138,17 @@ describe('SettingsView', () => {
         render(<SettingsView />);
         expect(screen.getByTestId('daily-piece-rates-editor').textContent).toBe('o1');
         expect(screen.queryByTestId('field-Piece Rate (per bucket)')).toBeNull();
+    });
+
+    it('si pasan a la persona a otro huerto, el editor de precios empieza de cero (no guarda allí con la lista del anterior)', () => {
+        const { rerender } = render(<SettingsView />);
+        over.orchard = { id: 'o2', name: 'Other Orchard', total_rows: 10 };
+        try {
+            rerender(<SettingsView />);
+            expect(screen.getByTestId('daily-piece-rates-editor').dataset.openedFor).toBe('o2');
+        } finally {
+            delete over.orchard;
+        }
     });
 
     it('renders user profile card with initials', () => {
@@ -213,6 +231,29 @@ describe('SettingsView', () => {
         expect(screen.queryByRole('combobox', { name: /orchard/i })).toBeNull();
         // El registro de auditoría sigue a la vista como «siempre activo»
         expect(screen.getByText('Audit Trail Logging')).toBeTruthy();
+    });
+
+    it('says what is logged (the tables with an audit trigger), not «all actions»', () => {
+        render(<SettingsView />);
+        expect(screen.queryByText(/All actions/)).toBeNull();
+        expect(screen.getByText('Changes to people, attendance, prices, settings and day closures are logged')).toBeTruthy();
+    });
+
+    it('settings that could not be read say so', () => {
+        act(() => useHarvestStore.setState({ dataStatus: 'failed' }));
+        render(<SettingsView />);
+        expect(screen.getByRole('alert')).toHaveTextContent('Could not be read');
+        act(() => useHarvestStore.setState({ dataStatus: 'ok' }));
+    });
+
+    it('settings never read: no default price, wage or target as if they were the orchard ones', () => {
+        over.settingsNeverRead = true;
+        render(<SettingsView />);
+        expect(screen.queryByText('$6.5')).toBeNull();
+        expect(screen.queryByText('12t')).toBeNull();
+        expect(screen.queryByText(/23\.95/)).toBeNull();
+        expect(screen.queryByTestId('section-Harvest Configuration')).toBeNull();
+        delete over.settingsNeverRead;
     });
 
     it('renders language selector', () => {

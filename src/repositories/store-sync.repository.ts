@@ -4,6 +4,7 @@
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import { todayNZST } from '@/utils/nzst';
+import { logger } from '@/utils/logger';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { pieceRateOn, type DailyPieceRate } from '@/services/harvestMetrics/pay';
 import type { AttendanceRecord, PresenceRow } from '@/stores/storeSyncLogic';
@@ -17,25 +18,30 @@ export const storeSyncRepository = {
         return data?.[0] || null;
     },
 
-    /** Get harvest settings for an orchard — maybeSingle evita 406 si la fila no existe aún */
+    /**
+     * Ajustes del huerto; null si la fila no existe aún (maybeSingle evita el 406).
+     * Si no se han podido leer, error: los precios por defecto no son los del huerto.
+     */
     async getSettings(orchardId: string) {
-        const { data } = await supabase
+        const { data, error } = await supabase
             .from('harvest_settings').select('*').eq('orchard_id', orchardId).maybeSingle();
+        if (error) throw error;
         if (!data) return data;
         // Precios por cubeta que valen HOY (piece_rates): el general y el de cada
         // variedad. piece_rate pasa a ser el general de hoy (lo que enseñan el TL,
-        // el runner y el perfil del picker). Si no se pueden leer, el guardado.
+        // el runner y el perfil del picker). Si no se pueden leer, el guardado y
+        // piece_rates null: una lista vacía sería «ninguna variedad tiene precio propio».
         const today = todayNZST();
-        let rates: DailyPieceRate[] = [];
+        let rates: DailyPieceRate[] | null = null;
         try {
             rates = await pieceRatesRepository.loadRange(today, today, orchardId);
-        } catch {
-            rates = [];
+        } catch (e) {
+            logger.warn('[Sync] Piece rates of today could not be read:', e);
         }
         const stored = Number(data.piece_rate ?? 0);
         return {
             ...data,
-            piece_rate: pieceRateOn(rates, orchardId, null, today, stored),
+            piece_rate: pieceRateOn(rates ?? [], orchardId, null, today, stored),
             piece_rates: rates,
         };
     },

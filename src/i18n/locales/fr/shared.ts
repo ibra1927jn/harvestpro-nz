@@ -111,7 +111,6 @@ const shared: TranslationDict = {
     'orchards.available': 'Vergers disponibles',
     'orchards.switch_failed': 'Le verger n’a pas été changé. Vérifiez la connexion et réessayez.',
     'orchards.rows_n': '{n} rangs',
-    'trust.system_status': 'État du système',
     'ui.panel': 'Panneau',
     'ui.close_panel': 'Fermer le panneau',
     'ui.select': 'Sélectionner…',

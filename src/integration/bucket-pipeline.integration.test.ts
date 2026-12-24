@@ -77,7 +77,6 @@ function resetAndSeed(overrides: Record<string, unknown> = {}) {
         currentUser: { id: 'manager1', name: 'Manager', role: 'manager' },
         orchard: { id: 'o1', name: 'Test Orchard' },
         clockSkew: 0,
-        alerts: [],
         payroll: { totalPiece: 0, totalMinimum: 0, finalTotal: 0 },
         ...overrides,
     } as any);

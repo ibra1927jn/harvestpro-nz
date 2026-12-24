@@ -34,7 +34,7 @@ const settings: TranslationDict = {
     'settings.compliance.title': 'Ajustes de Cumplimiento',
     'settings.compliance.subtitle': 'Regulaciones laborales de NZ',
     'settings.compliance.audit_trail': 'Registro de Auditoría',
-    'settings.compliance.audit_trail_desc': 'Todas las acciones son registradas — no se puede deshabilitar',
+    'settings.compliance.audit_trail_desc': 'Se registran los cambios de personas, asistencia, precios, ajustes y cierres de día',
     'settings.compliance.always_on': 'Siempre Activo',
     // Danger Zone
     'settings.danger.title': 'Zona de Peligro',

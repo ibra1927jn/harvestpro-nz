@@ -8,6 +8,8 @@ import React, { useMemo } from 'react';
 import { useTranslation } from '@/i18n';
 import { Picker, BucketRecord } from '../../../types';
 import { Tab } from '../../../types';
+import { selectPickers } from '@/services/harvestMetrics/roster';
+import { countsAsBucket } from '@/services/harvestMetrics/buckets';
 
 interface PerformanceFocusProps {
     crew: Picker[];
@@ -22,39 +24,19 @@ const PerformanceFocus: React.FC<PerformanceFocusProps> = ({
     setActiveTab,
     onUserSelect,
 }) => {
-    // Índice de nombres por id Y por picker_id (código corto) para lookup O(1) y como fallback
-    const crewNameById = useMemo(() => {
-        const map = new Map<string, string>();
-        crew.forEach(p => {
-            if (p.id) map.set(p.id, p.name);
-            if (p.picker_id) map.set(p.picker_id, p.name);
-        });
-        return map;
-    }, [crew]);
-
-    // Calculate per-picker bucket counts
+    // Cubetas de cada picker que trabaja o ha trabajado hoy aquí. `crew` es la plantilla
+    // de toda la empresa: quien no ha venido no va «por debajo de la media» ni la baja.
     const rankedPickers = useMemo(() => {
-        const counts: Record<string, { id: string; name: string; count: number }> = {};
-
-        bucketRecords.forEach((r: BucketRecord) => {
-            const id = r.picker_id || 'unknown';
-            if (!counts[id]) {
-                // Resolver nombre desde crewNameById — soporta UUID (p.id) y código corto (p.picker_id)
-                const name = crewNameById.get(id) || 'Unknown';
-                counts[id] = { id, name, count: 0 };
-            }
-            counts[id].count++;
-        });
-
-        // Merge with crew to catch pickers with 0 buckets
-        crew.forEach(p => {
-            if (p.role === 'picker' && !counts[p.id]) {
-                counts[p.id] = { id: p.id, name: p.name, count: 0 };
-            }
-        });
-
-        return Object.values(counts).sort((a, b) => b.count - a.count);
-    }, [crew, bucketRecords, crewNameById]);
+        const counts = new Map<string, number>();
+        for (const r of bucketRecords) {
+            if (r.picker_id && countsAsBucket(r)) counts.set(r.picker_id, (counts.get(r.picker_id) ?? 0) + 1);
+        }
+        return selectPickers(crew)
+            // La cubeta lleva el id de la persona o, si se escaneó sin conexión, su código corto
+            .map(p => ({ id: p.id, name: p.name, count: counts.get(p.id) ?? counts.get(p.picker_id) ?? 0, came: !!(p.checked_in_today || p.check_in) }))
+            .filter(p => p.count > 0 || p.came)
+            .sort((a, b) => b.count - a.count);
+    }, [crew, bucketRecords]);
 
     const avgBuckets = rankedPickers.length > 0
         ? Math.round(rankedPickers.reduce((s, p) => s + p.count, 0) / rankedPickers.length)
@@ -62,7 +44,7 @@ const PerformanceFocus: React.FC<PerformanceFocusProps> = ({
 
     const topPerformers = rankedPickers.slice(0, 3);
     const needsAttention = rankedPickers
-        .filter(p => p.count < avgBuckets && p.count >= 0)
+        .filter(p => p.count < avgBuckets)
         .slice(-3)
         .reverse();
 

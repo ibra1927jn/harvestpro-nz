@@ -80,10 +80,44 @@ describe('picker history with prices of the own orchard only', () => {
         expect(h!.dailyRecords.find(r => r.date === D2)?.earnings).toBe(220); // 10 × 10 + 10 × 12
     });
 
-    it('if the prices cannot be loaded nothing is hidden (previous fallback)', async () => {
+    // Antes: con un precio de reserva de 6,50 $ se enseñaba un importe inventado como si fuera el pago
+    it('if the prices cannot be loaded the pay is not worked out with a made-up one', async () => {
+        const unread = [{ hours: 4, buckets: 10, earnings: null, payUnread: true }, { hours: 7.5, buckets: 20, earnings: null, payUnread: true }];
         rates.loadForPay.mockRejectedValue(new Error('offline'));
+        expect((await pickerHistoryService.getPickerHistory('p1', 'A', 14))!.dailyRecords.map(r => ({ ...r }))).toMatchObject([unread[0], { earnings: null, payUnread: true }]);
+        // Los ajustes (mínimo de la empresa) sin leer: igual
+        rates.loadForPay.mockResolvedValue({ rates: [{ orchardId: 'A', variety: null, effectiveDate: '2026-10-01', pieceRate: 10 }], orchardFallbacks: {}, companyMinWage: 0, settingsUnread: true });
+        expect((await pickerHistoryService.getPickerHistory('p1', 'A', 14))!.dailyRecords[0]).toMatchObject(unread[0]);
+    });
+
+    it('a night shift is one day, the one it started, as in payroll', async () => {
+        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 6.5 }, companyMinWage: 0 });
+        repo.getAttendanceSince.mockResolvedValue([{ date: D1, orchard_id: 'A', check_in: t(D1, '18:00'), check_out: t(D2, '02:00') }]);
+        repo.getBucketRecordsSince.mockResolvedValue([
+            ...Array.from({ length: 10 }, () => ({ scanned_at: t(D1, '19:00'), orchard_id: 'A', variety: 'Lapins', quality_grade: 'A' })),
+            ...Array.from({ length: 30 }, () => ({ scanned_at: t(D2, '01:00'), orchard_id: 'A', variety: 'Lapins', quality_grade: 'A' })),
+        ]);
         const h = await pickerHistoryService.getPickerHistory('p1', 'A', 14);
-        expect(typeof h!.dailyRecords.find(r => r.date === D2)?.earnings).toBe('number');
+        // 40 × 6.50 = 260 > 8 × 23.95. Antes: 10 cubetas con complemento el 12 y 30 sin horas el 13
+        expect(h!.dailyRecords).toMatchObject([{ date: D1, buckets: 40, hours: 8, earnings: 260, topUp: 0, variety: 'Lapins' }]);
+    });
+
+    it('two shifts on the same day do not restart the count of days without rest', async () => {
+        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 6.5 }, companyMinWage: 0 });
+        const dates = Array.from({ length: 11 }, (_, i) => `2026-10-${String(i + 3).padStart(2, '0')}`);
+        repo.getAttendanceSince.mockResolvedValue(dates.flatMap(d => [
+            { date: d, orchard_id: 'A', status: 'present', check_in: t(d, '07:00'), check_out: t(d, '10:00') },
+            { date: d, orchard_id: 'A', status: 'present', check_in: t(d, '12:00'), check_out: t(d, '15:00') },
+        ]));
+        const h = await pickerHistoryService.getPickerHistory('p1', 'A', 14);
+        expect(h!.riskBadges.find(b => b.type === 'fatigue')?.detail).toContain('11 consecutive days');
+    });
+
+    it('a history that could not be read is a failure, not «no history»', async () => {
+        for (const read of [repo.getPickerById, repo.getAttendanceSince, repo.getBucketRecordsSince, repo.getInspectionsSince]) {
+            read.mockRejectedValueOnce(new Error('offline'));
+            await expect(pickerHistoryService.getPickerHistory('p1', 'A', 14)).rejects.toThrow('offline');
+        }
     });
 });
 
@@ -183,8 +217,8 @@ describe('picker history uses the same minimum as payroll', () => {
         repo.getContracts.mockRejectedValue(new Error('offline'));
         const h = (await pickerHistoryService.getPickerHistory('p1', 'A', 14))!;
         expect(h.dailyRecords).toMatchObject([
-            { hours: 8, earnings: null, contractUnread: true },
-            { hours: 8, earnings: null, contractUnread: true },
+            { hours: 8, earnings: null, payUnread: true },
+            { hours: 8, earnings: null, payUnread: true },
         ]);
         expect(h.dailyRecords.every(r => r.topUp === undefined)).toBe(true);
     });

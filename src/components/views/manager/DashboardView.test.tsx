@@ -3,11 +3,14 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@/test-utils';
+import { render, screen, fireEvent, waitFor } from '@/test-utils';
 import DashboardView from './DashboardView';
 import { BucketRecord, Picker, Role } from '../../../types';
 
-const { pieceRates, shieldSettings, reportSettings } = vi.hoisted(() => ({
+const { pieceRates, shieldSettings, reportSettings, reportMetadata, loadContracts, live } = vi.hoisted(() => ({
+  live: { dataStatus: 'ok', fetchGlobalData: vi.fn() } as Record<string, unknown>,
+  reportMetadata: vi.fn(),
+  loadContracts: vi.fn(),
   pieceRates: [{ orchardId: 'o1', variety: 'Lapins', effectiveDate: '2026-03-05', pieceRate: 9 }],
   shieldSettings: vi.fn(),
   reportSettings: vi.fn(),
@@ -24,11 +27,12 @@ vi.mock('@/stores/useHarvestStore', () => ({
         min_buckets_per_hour: 3.6,
         piece_rates: pieceRates,
       },
-      orchard: { name: 'Test Orchard' },
+      orchard: { id: 'o1', name: 'Test Orchard' },
       payroll: { finalTotal: 1500 },
       alerts: [],
       crew: [],
       bucketRecords: [],
+      ...live,
     };
     if (selector) return selector(state);
     return state;
@@ -44,7 +48,7 @@ vi.mock('@/hooks/useHarvestMetrics', () => ({
     efficiency: [],
     projectedEndOfDay: 300,
     hoursElapsed: 3,
-    now: new Date(),
+    get now() { return new Date(); },
   }),
 }));
 
@@ -55,7 +59,7 @@ vi.mock('@/hooks/useAnimatedCounter', () => ({
 vi.mock('@/services/analytics.service', () => ({
   analyticsService: {
     calculateETA: () => ({ eta: '3:30 PM', status: 'on_track' }),
-    generateDailyReport: (_crew: unknown, _records: unknown, settings: unknown) => { reportSettings(settings); return 'csv-content'; },
+    generateDailyReport: (_crew: unknown, _records: unknown, settings: unknown, _leaders: unknown, metadata: unknown) => { reportSettings(settings); reportMetadata(metadata); return 'csv-content'; },
     downloadCSV: vi.fn(),
   },
 }));
@@ -70,6 +74,8 @@ vi.mock('@/utils/nzst', async importOriginal => ({
 vi.mock('@/utils/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
+
+vi.mock('@/stores/contractRates', () => ({ loadContractRates: loadContracts }));
 
 // ── Mock heavy child components ──
 vi.mock('./VelocityChart', () => ({
@@ -169,6 +175,43 @@ const defaultProps = {
 describe('DashboardView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    live.dataStatus = 'ok';
+    delete live.lastSyncAt;
+    delete live.buckets;
+    delete live.contractsStatus;
+  });
+
+  // ── Sin leer no hay cifras ──
+  describe('When the data could not be read', () => {
+    it('says so with retry, not "No Harvest Data Yet"', async () => {
+      live.dataStatus = 'failed';
+      render(<DashboardView {...defaultProps} crew={[]} bucketRecords={[]} />);
+      expect(screen.queryByText('No Harvest Data Yet')).toBeNull();
+      fireEvent.click(screen.getByText('Retry'));
+      await waitFor(() => expect(live.fetchGlobalData).toHaveBeenCalledWith('o1'));
+    });
+
+    it('people kept on the device but no buckets: no zeros as if they were today', () => {
+      live.dataStatus = 'failed';
+      render(<DashboardView {...defaultProps} bucketRecords={[]} />);
+      expect(screen.getByRole('alert')).toBeTruthy();
+      expect(screen.queryByText('Production')).toBeNull();
+      expect(screen.queryByTestId('wage-shield')).toBeNull();
+    });
+
+    it('with buckets already on screen keeps them, with the notice', () => {
+      live.dataStatus = 'failed';
+      render(<DashboardView {...defaultProps} />);
+      expect(screen.getByRole('alert')).toBeTruthy();
+      expect(screen.getByText('Production')).toBeTruthy();
+    });
+
+    it('still loading: neither zeros nor "No Harvest Data Yet"', () => {
+      live.dataStatus = 'loading';
+      render(<DashboardView {...defaultProps} crew={[]} bucketRecords={[]} />);
+      expect(screen.queryByText('No Harvest Data Yet')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
   });
 
   // ── Empty state ──
@@ -220,6 +263,37 @@ describe('DashboardView', () => {
       expect(screen.getByText('Production')).toBeTruthy();
       expect(screen.getByText('Est. Cost')).toBeTruthy();
       expect(screen.getByText('Active Crew')).toBeTruthy();
+    });
+
+    it('pace: by scan time, without rejects, over the time worked when the day has just started', () => {
+      const at = (minutesAgo: number, over = {}) => ({ ...makeBucket(minutesAgo), ...over });
+      const now = new Date().toISOString();
+      render(<DashboardView {...defaultProps} bucketRecords={[
+        at(60), at(30), at(5),
+        at(20, { quality_grade: 'reject' }),
+        // Recogida hace 5 h sin cobertura y llegada ahora: no es del ritmo de ahora
+        at(300, { created_at: now }),
+        ...Array.from({ length: 5 }, () => at(90)),
+      ]} />);
+      // 8 cubetas en las últimas 2 h
+      expect(screen.getByText('Velocity').closest('div[class*="card-hover"]')!.querySelector('h3')!.textContent).toBe('4');
+    });
+
+    it('the exported report says when the data was last read and what is still on this device', () => {
+      live.lastSyncAt = Date.parse('2026-03-04T21:15:00Z');
+      live.buckets = [{ synced: false }, { synced: true }, { synced: false }];
+      render(<DashboardView {...defaultProps} />);
+      expect(screen.getByText(/Updated/).textContent).toContain('Updated 10:15');
+      fireEvent.click(screen.getByText('Export'));
+      expect(reportMetadata).toHaveBeenCalledWith(expect.objectContaining({ last_sync: '05/03/2026, 10:15', pending_queue_count: 2 }));
+    });
+
+    it('says when the contract rates could not be read, with retry', async () => {
+      live.contractsStatus = 'failed';
+      render(<DashboardView {...defaultProps} />);
+      expect(screen.getByText(/Contract rates could not be read/)).toBeTruthy();
+      fireEvent.click(screen.getByText('Retry'));
+      await waitFor(() => expect(loadContracts).toHaveBeenCalled());
     });
 
     it('renders stat card units', () => {
@@ -295,10 +369,11 @@ describe('DashboardView', () => {
     });
 
     it('shows active crew count from selectActiveCrew(crew)', () => {
-      // defaultProps.crew = [picker('p-1'), picker('p-2')] → 2 active members
-      render(<DashboardView {...defaultProps} presentCount={12} />);
-      // "2" may appear multiple times (crew count + other stats); verify at least one exists
-      expect(screen.getAllByText('2').length).toBeGreaterThan(0);
+      // Dos fichados y uno que no ha venido. Antes nadie estaba fichado y el «2» que se
+      // encontraba era la velocidad (3 cubetas entre 2 h fijas)
+      const present = defaultProps.crew.map(p => ({ ...p, checked_in_today: true }));
+      render(<DashboardView {...defaultProps} crew={[...present, makePicker('p-3', 'Picker 3')]} presentCount={12} />);
+      expect(screen.getByText('Active Crew').closest('div[class*="card-hover"]')!.querySelector('h3')!.textContent).toBe('2');
     });
   });
 });

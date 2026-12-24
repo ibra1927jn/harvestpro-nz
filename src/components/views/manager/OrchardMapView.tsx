@@ -15,13 +15,16 @@ import React from 'react';
 import { Picker, BucketRecord } from '@/types';
 import { useOrchardMap } from '@/hooks/useOrchardMap';
 import { getVarietyStyle } from '@/utils/orchardMapUtils';
+import { DEFAULT_ROW_TARGET } from '@/services/harvestMetrics/buckets';
 import { rowTeamHighlight } from '@/services/harvestMetrics/rowTeams';
 import { ProgressRing, BlockCard, RowCard } from './orchard-map';
 import { useTranslation } from '@/i18n';
+import { useHarvestStore } from '@/stores/useHarvestStore';
 
 interface OrchardMapViewProps {
     crew: Picker[];
     bucketRecords: BucketRecord[];
+    /** Solo para filas sin objetivo propio (block_rows.target_buckets) */
     targetBucketsPerRow?: number;
     onRowClick?: (rowNum: number) => void;
     /**
@@ -35,12 +38,16 @@ interface OrchardMapViewProps {
 export default function OrchardMapView({
     crew,
     bucketRecords,
-    targetBucketsPerRow = 50,
+    targetBucketsPerRow = DEFAULT_ROW_TARGET,
     onRowClick,
     highlightTeamLeaderId,
 }: OrchardMapViewProps) {
     const map = useOrchardMap(crew, bucketRecords, targetBucketsPerRow);
     const { t } = useTranslation();
+    // Vacío porque no se ha leído no es «0»
+    const dataUnread = useHarvestStore(s => s.dataStatus === 'failed' || s.dataStatus === 'loading');
+    const blocksUnread = useHarvestStore(s => s.blocksStatus === 'failed' || s.blocksStatus === 'loading');
+    const shown = (n: number, unread: boolean) => (n === 0 && unread ? '—' : n);
 
     return (
         <div className="flex flex-col gap-4 px-4 pb-4 pt-14 animate-fade-in">
@@ -52,21 +59,17 @@ export default function OrchardMapView({
                         <h2 className="text-sm font-black text-text-main tracking-tight">
                             {map.orchardName} — {t('orchardMap.command_center')}
                         </h2>
-                        <div className="flex items-center gap-3 text-xs text-text-muted mt-0.5">
+                        <div className="flex items-center gap-3 text-xs text-text-muted mt-0.5" data-testid="map-counts">
                             <span className="flex items-center gap-1">
                                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-breathe" />
-                                {map.totalActivePickers} {t('orchardMap.active')}
+                                {shown(map.totalActivePickers, dataUnread)} {t('orchardMap.active')}
                             </span>
                             <span>·</span>
-                            <span>🍒 {map.totalBuckets} {t('orchardMap.buckets')}</span>
+                            <span>🍒 {shown(map.totalBuckets, dataUnread)} {t('orchardMap.buckets')}</span>
                             <span>·</span>
-                            <span>{map.orchardBlocks.length} {t('orchardMap.blocks')} · {map.totalRows} {t('orchardMap.rows')}</span>
+                            <span>{shown(map.orchardBlocks.length, blocksUnread)} {t('orchardMap.blocks')} · {shown(map.totalRows, blocksUnread)} {t('orchardMap.rows')}</span>
                         </div>
                     </div>
-                </div>
-                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-50 border border-red-200 text-xs font-bold text-red-700">
-                    <span className="w-2 h-2 rounded-full bg-red-500 animate-breathe" />
-                    {t('orchardMap.live')}
                 </div>
             </div>
 

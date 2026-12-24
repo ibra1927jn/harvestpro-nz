@@ -13,6 +13,7 @@ import { pickerHistoryService, type PickerHistory } from '@/services/picker-hist
 import { logger } from '@/utils/logger';
 import type { Picker } from '@/types';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
+import { computePerPicker, type PickerMetrics } from '@/services/harvestMetrics';
 import { useTodayPieceRate } from '@/hooks/useTodayPieceRate';
 
 export interface PickerTodayData {
@@ -20,6 +21,8 @@ export interface PickerTodayData {
     hoursWorked: number;
     earned: number;
     pieceRateEarnings: number;
+    /** Plus de festivo; cubetas + plus + complemento = ganado */
+    holidayPremium: number;
     topUp: number;
     costPerBin: number;
     /** true cuando el picker no tiene scans hoy (muestra empty state en lugar de ceros) */
@@ -31,10 +34,13 @@ export interface PickerDrawerData {
     today: PickerTodayData;
     history: PickerHistory | null;
     isHistoryLoading: boolean;
-    /** No se ha podido leer: history null no es «sin historial» */
-    historyFailed?: boolean;
-    reloadHistory?: () => void;
+    /** No se pudo leer el historial: no es «sin historial» */
+    historyFailed: boolean;
+    reloadHistory: () => void;
+    /** Pago y cubetas de hoy de toda la plantilla (el panel de un team leader usa los de su equipo) */
+    perPicker: PickerMetrics[];
     role: 'picker' | 'team_leader' | 'runner';
+    /** Mínimo por hora de ESTA persona hoy: empresa, legal o su contrato */
     minWage: number;
     pieceRate: number;
 }
@@ -87,14 +93,22 @@ export function usePickerDrawerData(pickerId: string | null): PickerDrawerData {
         () => metrics.perPicker.find(p => p.pickerId === pickerId),
         [metrics.perPicker, pickerId]
     );
+    // Team leader y runner no están en perPicker: sus horas, con las mismas reglas (salida, descanso, dos turnos)
+    const staffHours = useMemo(
+        () => picker?.role && picker.role !== 'picker'
+            ? computePerPicker([{ ...picker, role: 'picker' }], [], settings, metrics.now)[0]?.hoursWorked ?? 0
+            : 0,
+        [picker, settings, metrics.now]
+    );
 
     const today: PickerTodayData = useMemo(() => {
         if (!pickerMetrics) {
             return {
                 bins: 0,
-                hoursWorked: 0,
+                hoursWorked: staffHours,
                 earned: 0,
                 pieceRateEarnings: 0,
+                holidayPremium: 0,
                 topUp: 0,
                 costPerBin: 0,
                 empty: true,
@@ -105,17 +119,18 @@ export function usePickerDrawerData(pickerId: string | null): PickerDrawerData {
             hoursWorked: pickerMetrics.hoursWorked,
             earned: pickerMetrics.earned,
             pieceRateEarnings: pickerMetrics.pieceRateEarnings,
+            holidayPremium: pickerMetrics.holidayPremium,
             topUp: pickerMetrics.topUp,
             costPerBin: pickerMetrics.costPerBin,
             empty: false,
         };
-    }, [pickerMetrics]);
+    }, [pickerMetrics, staffHours]);
 
     const rawRole = picker?.role ?? 'picker';
     const role: 'picker' | 'team_leader' | 'runner' =
         rawRole === 'team_leader' || rawRole === 'runner' ? rawRole : 'picker';
 
-    const minWage = settings?.min_wage_rate ?? PAY_RULES.minWageFloor;
+    const minWage = pickerMetrics?.minWage ?? Math.max(settings?.min_wage_rate ?? 0, PAY_RULES.minWageFloor);
 
     return {
         picker,
@@ -124,6 +139,7 @@ export function usePickerDrawerData(pickerId: string | null): PickerDrawerData {
         isHistoryLoading,
         historyFailed,
         reloadHistory,
+        perPicker: metrics.perPicker,
         role,
         minWage,
         pieceRate,

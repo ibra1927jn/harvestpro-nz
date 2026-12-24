@@ -6,7 +6,6 @@ const orchardMap: TranslationDict = {
     'orchardMap.buckets': 'seaux',
     'orchardMap.blocks': 'blocs',
     'orchardMap.rows': 'rangs',
-    'orchardMap.live': 'EN DIRECT',
     'orchardMap.variety_filter': 'Variété',
     'orchardMap.all': 'Toutes',
     'orchardMap.status.empty': 'Vide',
@@ -34,7 +33,6 @@ const orchardMap: TranslationDict = {
     'orchardMap.one_variety': '{n} variété',
     'orchardMap.n_varieties': '{n} variétés',
     // Row List View (Vista Lista terminal)
-    'orchardMap.list.live_control': 'Suivi en direct',
     'orchardMap.list.pickers_online': 'Cueilleurs en ligne',
     'orchardMap.list.row_count': 'Nombre de rangs',
     'orchardMap.list.total_yield': 'Rendement total',
@@ -43,7 +41,6 @@ const orchardMap: TranslationDict = {
     'orchardMap.list.col.status': 'État',
     'orchardMap.list.col.harvest_progress': 'Avancement de la récolte',
     'orchardMap.list.col.units': 'Unités',
-    'orchardMap.list.col.eta': 'Fin estimée',
     'orchardMap.list.status.active': 'Actif',
     'orchardMap.list.status.idle': 'Inactif',
     // Block card title with letter and variety

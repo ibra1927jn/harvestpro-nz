@@ -60,6 +60,8 @@ async function loadRows(from: string, to: string, orchardId?: string): Promise<P
 export interface PieceRatesForRange {
     /** Precios por día (para pieceRateOn) */
     rates: DailyPieceRate[];
+    /** No se pudieron leer los ajustes: faltan el precio general y el mínimo de la empresa */
+    settingsUnread?: true;
     /** harvest_settings.piece_rate de cada huerto: el fallback si un huerto no tiene ninguno */
     orchardFallbacks: Record<string, number>;
     /**
@@ -90,7 +92,7 @@ export const pieceRatesRepository = {
             if (s.piece_rate != null) orchardFallbacks[s.orchard_id] = Number(s.piece_rate);
             companyMinWage = Math.max(companyMinWage, Number(s.min_wage_rate ?? 0));
         }
-        return { rates, orchardFallbacks, companyMinWage };
+        return { rates, orchardFallbacks, companyMinWage, ...(error ? { settingsUnread: true as const } : {}) };
     },
 
     /** Filas del huerto de los últimos `days` días (y la vigente antes), para el historial */

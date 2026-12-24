@@ -8,6 +8,7 @@ vi.mock('@/repositories/admin.repository', () => ({
   adminRepository: {
     getAllOrchards: vi.fn(),
     getAllUsers: vi.fn(),
+    getOrchardsToday: vi.fn().mockResolvedValue(new Map()),
   },
 }));
 
@@ -38,17 +39,15 @@ describe('adminService', () => {
         id: 'o1',
         name: 'Alpha Orchard',
         total_rows: 50,
-        active_pickers: 0,
-        today_buckets: 0,
-        compliance_score: 100,
+        checked_in_today: null,
+        buckets_today: null,
       },
       {
         id: 'o2',
         name: 'Beta Orchard',
         total_rows: 0,
-        active_pickers: 0,
-        today_buckets: 0,
-        compliance_score: 100,
+        checked_in_today: null,
+        buckets_today: null,
       },
     ];
     mockGetAllOrchards.mockResolvedValue(dbRows);
@@ -59,11 +58,10 @@ describe('adminService', () => {
     expect(result[0].id).toBe('o1');
   });
 
-  it('getAllOrchards returns empty array on error', async () => {
+  // Antes []: la pantalla decía «no hay huertos» cuando no se podían leer
+  it('getAllOrchards passes the error on', async () => {
     mockGetAllOrchards.mockRejectedValue(new Error('DB error'));
-
-    const result = await adminService.getAllOrchards();
-    expect(result).toEqual([]);
+    await expect(adminService.getAllOrchards()).rejects.toThrow('DB error');
   });
 
   // ═══════════════════════════════════════
@@ -94,11 +92,9 @@ describe('adminService', () => {
     expect(mockGetAllUsers).toHaveBeenCalledWith({ role: 'manager' });
   });
 
-  it('getAllUsers returns empty array on error', async () => {
+  it('getAllUsers passes the error on', async () => {
     mockGetAllUsers.mockRejectedValue(new Error('Crash'));
-
-    const result = await adminService.getAllUsers();
-    expect(result).toEqual([]);
+    await expect(adminService.getAllUsers()).rejects.toThrow('Crash');
   });
 
   // ═══════════════════════════════════════

@@ -1,19 +1,23 @@
 /**
- * TeamLeaderPanel — Métricas de equipo, roster y compliance para Team Leaders
+ * TeamLeaderPanel — Equipo de un team leader hoy: presentes, cubetas y quién necesita complemento.
+ * Pago y cubetas salen de perPicker, la misma cuenta que el Dashboard.
  * Extraído de PickerProfileDrawer.tsx
  */
 import React, { useMemo } from 'react';
 import { useTranslation } from '@/i18n';
 import { Picker } from '@/types';
+import type { PickerMetrics } from '@/services/harvestMetrics';
+import { isPresentToday, selectPresentPickers } from '@/services/harvestMetrics/roster';
 
 interface TeamLeaderPanelProps {
     leader: Picker;
     crew: Picker[];
-    pieceRate: number;
-    minWage: number;
+    perPicker: PickerMetrics[];
+    /** Horas de hoy del team leader */
+    hours: number;
 }
 
-const TeamLeaderPanel: React.FC<TeamLeaderPanelProps> = ({ leader, crew, pieceRate, minWage }) => {
+const TeamLeaderPanel: React.FC<TeamLeaderPanelProps> = ({ leader, crew, perPicker, hours }) => {
     const { t } = useTranslation();
 
     const myPickers = useMemo(() =>
@@ -21,30 +25,20 @@ const TeamLeaderPanel: React.FC<TeamLeaderPanelProps> = ({ leader, crew, pieceRa
         [crew, leader.id]
     );
 
-    const activePickers = myPickers.filter(p => p.status === 'active');
-    const totalBuckets = myPickers.reduce((s, p) => s + (p.total_buckets_today ?? 0), 0);
-    const avgBuckets = myPickers.length > 0 ? Math.round(totalBuckets / myPickers.length) : 0;
+    const team = useMemo(() => {
+        const ids = new Set(myPickers.map(p => p.id));
+        return perPicker.filter(m => ids.has(m.pickerId));
+    }, [perPicker, myPickers]);
+    const binsOf = new Map(team.map(m => [m.pickerId, m.bins]));
+    const totalBuckets = team.reduce((s, m) => s + m.bins, 0);
+    // Media entre quienes han trabajado hoy
+    const avgBuckets = team.length > 0 ? Math.round(totalBuckets / team.length) : 0;
+    const needTopUp = team.filter(m => m.topUp > 0);
 
-    const belowMin = myPickers.filter(p => {
-        const rate = p.hours && p.hours > 0 ? ((p.total_buckets_today ?? 0) * pieceRate) / p.hours : 0;
-        return rate < minWage && rate > 0;
-    });
-
-    // Horas efectivas del TL — usa check_in si no hay hours registradas
-    const tlHours = leader.hours && leader.hours > 0
-        ? leader.hours
-        : leader.check_in
-            ? Math.max(0, (Date.now() - new Date(leader.check_in).getTime()) / 3600000)
-            : 0;
-
-    const belowMinLabel = belowMin.length === 1
-        ? t('panel.tl.below_min_one').replace('{n}', String(belowMin.length))
-        : t('panel.tl.below_min_many').replace('{n}', String(belowMin.length));
-
-    const getStatusLabel = (status: string | undefined): string => {
-        if (status === 'active') return t('panel.status.active');
-        if (status === 'on_break') return t('panel.status.break');
-        return t('panel.status.away');
+    // «Activo» es haber fichado hoy, no estar de alta en la plantilla
+    const getStatusLabel = (p: Picker): string => {
+        if (!isPresentToday(p)) return t('panel.status.away');
+        return t(p.status === 'on_break' ? 'panel.status.break' : 'panel.status.active');
     };
 
     return (
@@ -52,7 +46,7 @@ const TeamLeaderPanel: React.FC<TeamLeaderPanelProps> = ({ leader, crew, pieceRa
             {/* Stats del TL */}
             <div className="grid grid-cols-2 gap-3">
                 <div className="bg-sky-50 rounded-xl p-3 text-center">
-                    <p className="text-2xl font-black text-sky-700">{tlHours.toFixed(1)}h</p>
+                    <p className="text-2xl font-black text-sky-700">{hours.toFixed(1)}h</p>
                     <p className="text-[10px] text-sky-600 font-bold">{t('panel.tl.hours_today')}</p>
                 </div>
                 <div className="bg-indigo-50 rounded-xl p-3 text-center">
@@ -68,7 +62,7 @@ const TeamLeaderPanel: React.FC<TeamLeaderPanelProps> = ({ leader, crew, pieceRa
                 </p>
                 <div className="grid grid-cols-3 gap-2">
                     <div className="bg-emerald-50 rounded-lg p-2 text-center">
-                        <p className="text-xl font-black text-emerald-700">{activePickers.length}</p>
+                        <p className="text-xl font-black text-emerald-700">{selectPresentPickers(myPickers).length}</p>
                         <p className="text-[9px] text-emerald-600 font-bold">{t('panel.tl.active')}</p>
                     </div>
                     <div className="bg-slate-50 rounded-lg p-2 text-center">
@@ -82,14 +76,14 @@ const TeamLeaderPanel: React.FC<TeamLeaderPanelProps> = ({ leader, crew, pieceRa
                 </div>
             </div>
 
-            {/* Alertas de compliance */}
-            {belowMin.length > 0 && (
-                <div className="bg-red-50 border border-red-100 rounded-xl p-3">
+            {/* Quién necesita complemento al mínimo */}
+            {needTopUp.length > 0 && (
+                <div className="bg-amber-50 border border-amber-100 rounded-xl p-3">
                     <div className="flex items-center gap-2 mb-1">
-                        <span aria-hidden="true" className="material-symbols-outlined text-sm text-red-500">warning</span>
-                        <p className="text-xs font-bold text-red-700">{belowMinLabel}</p>
+                        <span aria-hidden="true" className="material-symbols-outlined text-sm text-amber-500">warning</span>
+                        <p className="text-xs font-bold text-amber-700">{t(needTopUp.length === 1 ? 'panel.tl.below_min_one' : 'panel.tl.below_min_many', { n: needTopUp.length })}</p>
                     </div>
-                    <p className="text-[10px] text-red-600">{belowMin.map(p => p.name).join(', ')}</p>
+                    <p className="text-[10px] text-amber-700">{needTopUp.map(m => m.pickerName).join(', ')}</p>
                 </div>
             )}
 
@@ -106,11 +100,11 @@ const TeamLeaderPanel: React.FC<TeamLeaderPanelProps> = ({ leader, crew, pieceRa
                                     {p.name?.charAt(0)}
                                 </div>
                                 <span className="text-xs font-medium text-text-main flex-1 truncate">{p.name}</span>
-                                <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${p.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
-                                    {getStatusLabel(p.status)}
+                                <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${isPresentToday(p) && p.status !== 'on_break' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                                    {getStatusLabel(p)}
                                 </span>
                                 <span className="text-[10px] text-slate-500 font-bold w-10 text-right">
-                                    {p.total_buckets_today ?? 0} {t('panel.history.bins')}
+                                    {binsOf.get(p.id) ?? 0} {t('panel.history.bins')}
                                 </span>
                             </div>
                         ))}

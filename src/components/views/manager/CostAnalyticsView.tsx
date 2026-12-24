@@ -17,12 +17,22 @@ import { TrendLineChart } from '@/components/charts/TrendLineChart';
 import { DayDetailPanel } from './weekly-report';
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import { DonutChart, HBar, KPICard } from './cost-analytics';
+import { formatNZD } from '@/utils/nzFormat';
+import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
+import ContractRatesNotice from '@/components/common/ContractRatesNotice';
+import OrchardReadNotice from '@/components/common/OrchardReadNotice';
+import { useHarvestStore } from '@/stores/useHarvestStore';
 
 const CostAnalyticsView: React.FC = () => {
     const ca = useCostAnalytics();
     const { t } = useTranslation();
+    // Sin leer la cosecha de hoy no hay costes: «$0» y «0 cubetas» serían falsos
+    const noHarvest = useHarvestStore(s => s.bucketRecords.length === 0);
+    const dataStatus = useHarvestStore(s => s.dataStatus);
 
-    if (ca.isLoading) {
+    if (noHarvest && dataStatus === 'failed') return <OrchardReadNotice />;
+
+    if (ca.isLoading || (noHarvest && dataStatus === 'loading')) {
         return (
             <div className="space-y-5 max-w-6xl mx-auto">
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3"><LoadingSkeleton type="metric" count={4} /></div>
@@ -33,12 +43,14 @@ const CostAnalyticsView: React.FC = () => {
 
     return (
         <div className="space-y-5 max-w-6xl mx-auto">
+            <OrchardReadNotice />
+            <ContractRatesNotice />
             {/* KPI Summary */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <KPICard icon="payments" label={t('insights.kpi.cost_per_bin')} value={`$${ca.costPerBin.toFixed(2)}`} gradient="bg-gradient-to-br from-emerald-50 to-teal-50" iconColor="text-emerald-600" delay={0} />
+                <KPICard icon="payments" label={t('insights.kpi.cost_per_bin')} value={ca.totalBuckets > 0 ? formatNZD(ca.costPerBin) : '—'} gradient="bg-gradient-to-br from-emerald-50 to-teal-50" iconColor="text-emerald-600" delay={0} />
                 <KPICard icon="inventory_2" label={t('insights.kpi.total_bins')} value={ca.totalBuckets.toString()} gradient="bg-gradient-to-br from-sky-50 to-blue-50" iconColor="text-sky-600" delay={50} />
-                <KPICard icon="account_balance_wallet" label={t('insights.kpi.total_labour')} value={`$${ca.totalEarnings.toFixed(0)}`} gradient="bg-gradient-to-br from-amber-50 to-orange-50" iconColor="text-amber-600" delay={100} />
-                <KPICard icon="trending_up" label={t('insights.kpi.min_wage_topup')} value={`$${ca.totalTopUp.toFixed(0)}`} gradient="bg-gradient-to-br from-rose-50 to-pink-50" iconColor="text-rose-600" delay={150} />
+                <KPICard icon="account_balance_wallet" label={t('insights.kpi.total_labour')} value={formatNZD(ca.totalEarnings, 0)} gradient="bg-gradient-to-br from-amber-50 to-orange-50" iconColor="text-amber-600" delay={100} />
+                <KPICard icon="trending_up" label={t('insights.kpi.min_wage_topup')} value={formatNZD(ca.totalTopUp, 0)} gradient="bg-gradient-to-br from-rose-50 to-pink-50" iconColor="text-rose-600" delay={150} />
             </div>
 
             {/* Cost Breakdown with Donut */}
@@ -48,10 +60,12 @@ const CostAnalyticsView: React.FC = () => {
                 </h3>
                 <p className="text-xs text-text-muted mb-4">{t('insights.cost_breakdown.subtitle')}</p>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
-                    <div className="md:col-span-1"><DonutChart pieceRate={ca.totalPieceRate} topUp={ca.totalTopUp} pieceRateLabel={t('insights.piece_rate.title')} /></div>
+                    <div className="md:col-span-1"><DonutChart pieceRate={ca.totalPieceRate} topUp={ca.totalTopUp} other={ca.totalHolidayPremium} pieceRateLabel={t('insights.piece_rate.title')} /></div>
                     <div className="md:col-span-2 space-y-4">
                         {[
                             { label: t('insights.piece_rate.title'), desc: t('insights.piece_rate.subtitle'), value: ca.totalPieceRate, color: 'emerald' },
+                            // En festivo lo ganado por cubetas va a tiempo y medio: sin esta línea no sumaba el total
+                            ...(ca.totalHolidayPremium > 0 ? [{ label: t('insights.holiday.title'), desc: t('insights.holiday.subtitle'), value: ca.totalHolidayPremium, color: 'indigo' }] : []),
                             { label: t('insights.min_wage.title'), desc: t('insights.min_wage.subtitle'), value: ca.totalTopUp, color: 'amber' },
                         ].map(item => (
                             <div key={item.label} className={`flex items-center gap-3 p-3 rounded-xl bg-${item.color}-50/50`}>
@@ -60,7 +74,7 @@ const CostAnalyticsView: React.FC = () => {
                                     <p className="text-sm font-bold text-text-main">{item.label}</p>
                                     <p className="text-xs text-text-muted">{item.desc}</p>
                                 </div>
-                                <span className={`text-lg font-black text-${item.color}-600`}>${item.value.toFixed(0)}</span>
+                                <span className={`text-lg font-black text-${item.color}-600`}>{formatNZD(item.value, 0)}</span>
                             </div>
                         ))}
                     </div>
@@ -80,7 +94,7 @@ const CostAnalyticsView: React.FC = () => {
                         {t('insights.trend.title')}
                     </h3>
                     <p className="text-xs text-text-muted mb-3 ml-10">{t('insights.trend.subtitle')}</p>
-                    <TrendLineChart
+                    {ca.trendFailed ? <LoadFailedNotice onRetry={ca.retryTrend} /> : <TrendLineChart
                         data={ca.costTrend}
                         targetLine={ca.breakEven}
                         targetLabel={t('insights.trend.breakeven')}
@@ -93,7 +107,7 @@ const CostAnalyticsView: React.FC = () => {
                                 ca.setSelectedDayMeta(prev => prev?.date === point.meta?.date ? null : point.meta!);
                             }
                         }}
-                    />
+                    />}
                 </div>
                 {ca.selectedDayMeta && (
                     <div className="relative z-10 mt-4">
@@ -117,7 +131,7 @@ const CostAnalyticsView: React.FC = () => {
                         <p className="text-xs text-text-muted mt-1">{t('insights.team_cost.empty_desc')}</p>
                     </div>
                 ) : ca.teamCosts.map(team => (
-                    <HBar key={team.teamLeader} label={team.teamLeader} value={team.costPerBin} max={ca.maxCostPerBin} color="bg-gradient-to-r from-indigo-500 to-purple-500" suffix="/bin" />
+                    <HBar key={team.teamLeaderId} label={team.teamLeader} value={team.costPerBin} max={ca.maxCostPerBin} color="bg-gradient-to-r from-indigo-500 to-purple-500" suffix={t('insights.per_bin')} />
                 ))}
             </div>
 

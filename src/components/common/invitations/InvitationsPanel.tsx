@@ -278,7 +278,7 @@ const InvitationsPanel: React.FC<InvitationsPanelProps> = ({ canInviteAdmin }) =
                         onClick={() => setTab(s)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold ${tab === s ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'}`}
                     >
-                        {t(`invite.status.${s}`)} ({counts[s]})
+                        {t(`invite.status.${s}`)}{rows.length > 0 || (!loading && !loadError) ? ` (${counts[s]})` : ''}
                     </button>
                 ))}
             </div>

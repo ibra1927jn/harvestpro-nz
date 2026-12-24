@@ -3,17 +3,19 @@
  * Historical HeatMap & Trend Analytics (Phase 6+)
  * Queries repositories for day_closures, attendance, bucket_records
  */
-import { analyticsTrendsRepository } from '@/repositories/analytics-trends.repository';
-import { attendanceRowOf, payForRange, pieceRateOn, nzDateOf, type DailyPieceRate } from '@/services/harvestMetrics/pay';
+import { bucketsToTons, countsAsBucket, DEFAULT_ROW_TARGET } from './harvestMetrics/buckets';
+import { analyticsTrendsRepository, type DailyAggregate } from '@/repositories/analytics-trends.repository';
+import { attendanceRowOf, contractRateOn, payForRange, pieceRateOn, nzDateOf, round2, type DailyPieceRate } from '@/services/harvestMetrics/pay';
+import type { ContractRates } from '@/services/harvestMetrics/perPicker';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
-import { logger } from '@/utils/logger';
+import { addDaysYMD } from '@/utils/nzst';
 
 /** Punto de tendencia diaria devuelto por getDailyTrendsV2.
  *  label = fecha cruda 'YYYY-MM-DD'. El consumidor aplica el formato local (weekday, etc.). */
 export interface DailyTrendPoint {
     label: string;
     value: number;
-    meta?: { date: string; totalBuckets?: number; costPerBin?: number; topUpCost?: number };
+    meta?: { date: string; totalPickers?: number; totalBuckets?: number; totalTons?: number; costPerBin?: number; topUpCost?: number };
 }
 
 export interface DailyTrendsV2 {
@@ -34,6 +36,8 @@ export interface PaySettingsInput {
      * cubeta cobra el precio de SU día, así un cambio de hoy no reescribe la tendencia.
      */
     daily_rates?: ReadonlyArray<DailyPieceRate>;
+    /** Contratos de la plantilla: la tarifa de cada uno ese día es su mínimo, como en nómina */
+    contracts?: ContractRates;
 }
 
 /** Pago de un día NZ, sumado para todos los pickers */
@@ -41,6 +45,8 @@ export interface DailyPay {
     date: string;
     buckets: number;
     pieceEarnings: number;
+    /** Plus de festivo; cubetas + plus + complemento = total */
+    holidayPremium: number;
     topUp: number;
     total: number;
 }
@@ -60,8 +66,10 @@ export function nzDateRange(startDateNZ: string, endDateNZ: string): string[] {
 export class AnalyticsTrendsService {
     /**
      * Pago de cada día NZ del rango: fichajes y cubetas del huerto pasados por el
-     * cálculo único (pay.ts), día a día. Es la misma fuente que la nómina y que
-     * el informe semanal, así la tendencia y el sangrado cuadran con lo que se paga.
+     * cálculo único (pay.ts), todo el rango junto y sumado por día de pago: partido
+     * por días, las cubetas de un turno de noche se quedaban sin su turno. Con un día
+     * más por cada lado, como la nómina. Es la misma fuente que el informe semanal.
+     * Si no se pueden leer los precios, falla: con el general de hoy salía otra cifra.
      */
     async getDailyPay(
         orchardId: string,
@@ -69,49 +77,33 @@ export class AnalyticsTrendsService {
         endDateNZ: string,
         settings: PaySettingsInput,
     ): Promise<Map<string, DailyPay>> {
+        const from = addDaysYMD(startDateNZ, -1);
+        const to = addDaysYMD(endDateNZ, 1);
         const [{ attendance, buckets }, dailyRates] = await Promise.all([
-            analyticsTrendsRepository.getPayInputs(orchardId, startDateNZ, endDateNZ),
-            settings.daily_rates
-                ? Promise.resolve(settings.daily_rates)
-                : pieceRatesRepository.loadRange(startDateNZ, endDateNZ, orchardId).catch((e: unknown) => {
-                    logger.warn('[AnalyticsTrends] piece rates not loaded, using the stored rate', e);
-                    return [] as DailyPieceRate[];
-                }),
+            analyticsTrendsRepository.getPayInputs(orchardId, from, to),
+            settings.daily_rates ?? pieceRatesRepository.loadRange(from, to, orchardId),
         ]);
-        // Agrupar por día NZ una sola vez (no recorrer todas las cubetas por día)
-        const attByDay = new Map<string, Parameters<typeof payForRange>[0]['attendance'][number][]>();
-        for (const a of attendance) {
-            const list = attByDay.get(a.date) ?? [];
-            list.push(attendanceRowOf(a));
-            attByDay.set(a.date, list);
-        }
-        const bktByDay = new Map<string, Parameters<typeof payForRange>[0]['buckets'][number][]>();
-        for (const b of buckets) {
-            const day = nzDateOf(b.scanned_at);
-            const list = bktByDay.get(day) ?? [];
-            list.push({
+        const people = payForRange({
+            attendance: attendance.map(attendanceRowOf),
+            buckets: buckets.map(b => ({
                 pickerId: b.picker_id, scannedAt: b.scanned_at, qualityGrade: b.quality_grade,
                 orchardId: b.orchard_id, variety: b.variety,
-                pieceRate: pieceRateOn(dailyRates, b.orchard_id ?? orchardId, b.variety, day, settings.piece_rate),
-            });
-            bktByDay.set(day, list);
-        }
+                pieceRate: pieceRateOn(dailyRates, b.orchard_id ?? orchardId, b.variety, nzDateOf(b.scanned_at), settings.piece_rate),
+            })),
+            pieceRate: settings.piece_rate,
+            minWage: (pickerId, date) => Math.max(settings.min_wage_rate, contractRateOn(settings.contracts?.get(pickerId) ?? [], date)),
+        });
 
-        const out = new Map<string, DailyPay>();
-        for (const date of nzDateRange(startDateNZ, endDateNZ)) {
-            const dayRows = payForRange({
-                attendance: attByDay.get(date) ?? [],
-                buckets: bktByDay.get(date) ?? [],
-                pieceRate: settings.piece_rate,
-                minWage: settings.min_wage_rate,
-            });
-            const sum = dayRows.reduce((acc, r) => ({
-                buckets: acc.buckets + r.buckets,
-                pieceEarnings: acc.pieceEarnings + r.pieceEarnings,
-                topUp: acc.topUp + r.topUp,
-                total: acc.total + r.total,
-            }), { buckets: 0, pieceEarnings: 0, topUp: 0, total: 0 });
-            out.set(date, { date, ...sum });
+        const out = new Map<string, DailyPay>(nzDateRange(startDateNZ, endDateNZ)
+            .map(date => [date, { date, buckets: 0, pieceEarnings: 0, holidayPremium: 0, topUp: 0, total: 0 }]));
+        for (const d of people.flatMap(p => p.dayDetails)) {
+            const sum = out.get(d.date);
+            if (!sum) continue;
+            sum.buckets += d.buckets;
+            sum.pieceEarnings = round2(sum.pieceEarnings + d.pieceEarnings);
+            sum.holidayPremium = round2(sum.holidayPremium + d.holidayPremium);
+            sum.topUp = round2(sum.topUp + d.topUp);
+            sum.total = round2(sum.total + d.total);
         }
         return out;
     }
@@ -123,7 +115,8 @@ export class AnalyticsTrendsService {
         orchardId: string,
         startDate: string,
         endDate: string,
-        targetBucketsPerRow: number = 100
+        /** Objetivo de cada fila (block_rows.target_buckets); la que no tiene, el de la base de datos */
+        rowTargets: Record<number, number> = {}
     ): Promise<{
         orchard_id: string;
         date_range: { start: string; end: string };
@@ -140,9 +133,11 @@ export class AnalyticsTrendsService {
         top_rows: number[];
         pending_rows: number[];
     }> {
-        const events = await analyticsTrendsRepository.getBucketsByRowInRange(orchardId, startDate, endDate);
+        // Sin rechazos (los mismos que cuentan en el resto del panel) ni cubetas sin fila
+        const events = (await analyticsTrendsRepository.getBucketsByRowInRange(orchardId, startDate, endDate))
+            .flatMap(e => (e.row_number !== null && countsAsBucket(e) ? [{ row_number: e.row_number, picker_id: e.picker_id }] : []));
 
-        if (!events || events.length === 0) {
+        if (events.length === 0) {
             return {
                 orchard_id: orchardId,
                 date_range: { start: startDate, end: endDate },
@@ -172,7 +167,7 @@ export class AnalyticsTrendsService {
 
         for (const [row_number, stats] of rowStatsMap) {
             const avg = stats.pickers.size > 0 ? stats.buckets / stats.pickers.size : 0;
-            const target_completion = (stats.buckets / targetBucketsPerRow) * 100;
+            const target_completion = (stats.buckets / (rowTargets[row_number] || DEFAULT_ROW_TARGET)) * 100;
             density_by_row.push({
                 row_number, total_buckets: stats.buckets, unique_pickers: stats.pickers.size,
                 avg_buckets_per_picker: parseFloat(avg.toFixed(2)),
@@ -214,16 +209,19 @@ export class AnalyticsTrendsService {
             settings ? this.getDailyPay(orchardId, startDate, endDate, settings) : Promise.resolve(null),
         ]);
 
+        const metaOf = (d: DailyAggregate) => ({
+            date: d.date, totalPickers: d.workforce_count, totalBuckets: d.total_buckets, totalTons: bucketsToTons(d.total_buckets),
+        });
         const totalBins: DailyTrendPoint[] = aggregates.map(d => ({
             label: d.date,
             value: d.total_buckets,
-            meta: { date: d.date, totalBuckets: d.total_buckets },
+            meta: metaOf(d),
         }));
 
         const workforceSize: DailyTrendPoint[] = aggregates.map(d => ({
             label: d.date,
             value: d.workforce_count,
-            meta: { date: d.date },
+            meta: metaOf(d),
         }));
 
         const costPerBin: DailyTrendPoint[] = dailyPay
@@ -231,8 +229,8 @@ export class AnalyticsTrendsService {
                 .filter(d => d.buckets > 0)
                 .map(d => ({
                     label: d.date,
-                    value: Math.round((d.total / d.buckets) * 100) / 100,
-                    meta: { date: d.date, totalBuckets: d.buckets, costPerBin: Math.round((d.total / d.buckets) * 100) / 100, topUpCost: Math.round(d.topUp * 100) / 100 },
+                    value: round2(d.total / d.buckets),
+                    meta: { date: d.date, totalBuckets: d.buckets, costPerBin: round2(d.total / d.buckets), topUpCost: d.topUp },
                 }))
             : [];
 
@@ -240,14 +238,8 @@ export class AnalyticsTrendsService {
     }
 
     /**
-     * Sangrado salarial diario: diferencia entre costo a salario mínimo y ganancias a tarifa por pieza.
-     *
-     * Si se proveen orchardId + settings, consulta bucket_records vía getDailyAggregates
-     * y estima el sangrado usando workforce_count × SHIFT_HOURS × min_wage - total_buckets × piece_rate.
-     * Sin datos (sin orchardId o sin settings), devuelve ceros (no hay datos para mostrar).
-     *
-     * SHIFT_HOURS = 8h por día (turno estándar NZ cosecha). Sin check_in/check_out real, es la mejor
-     * estimación disponible hasta conectar daily_attendance.check_in/check_out.
+     * Complemento al mínimo de cada uno de los últimos días (dólares enteros), con el
+     * cálculo de nómina. Sin huerto o sin ajustes no hay nada que calcular: ceros.
      */
     async getDailyBleed(
         orchardId: string | undefined,

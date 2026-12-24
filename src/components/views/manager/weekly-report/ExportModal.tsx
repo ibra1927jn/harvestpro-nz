@@ -13,7 +13,7 @@ interface ExportModalProps {
 }
 
 const SECTION_DEFS = [
-    { key: 'summary' as const, icon: 'dashboard', label: 'Summary KPIs', desc: 'Total bins, hours, cost, earnings' },
+    { key: 'summary' as const, icon: 'dashboard', label: 'Summary KPIs', desc: 'Total buckets, hours, cost, earnings' },
     { key: 'charts' as const, icon: 'trending_up', label: 'Trend Charts', desc: 'Harvest velocity & workforce 7-day sparklines' },
     { key: 'teams' as const, icon: 'groups', label: 'Team Rankings', desc: 'Team bars with efficiency and earnings' },
     { key: 'pickerDetail' as const, icon: 'table_chart', label: 'Detailed Picker Spreadsheet', desc: 'All pickers: sticker #, buckets, hours, earnings, top-up' },

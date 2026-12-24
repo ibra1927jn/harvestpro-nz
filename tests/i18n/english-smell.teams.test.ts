@@ -14,8 +14,6 @@ const TEAMS_KEYS = [
     'teams.view_profile',
     'teams.leaders_one',
     'teams.leaders_other',
-    'teams.active_one',
-    'teams.active_other',
     'teams.team_leader_role',
     'teams.no_team_members',
     'teams.no_harvest_teams',

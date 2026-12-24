@@ -17,7 +17,7 @@ describe('GoalProgress', () => {
         eta: '14:30',
         etaStatus: 'projected' as const,
         velocity: 75,
-        totalBuckets: 302,
+        totalBuckets: 168,
         hoursElapsed: 4,
     };
 
@@ -52,8 +52,8 @@ describe('GoalProgress', () => {
     it('shows pace and buckets remaining to the goal when hours > 0.5', () => {
         render(<GoalProgress {...defaultProps} />);
         expect(screen.getByText('Pace: 75 buckets/h')).toBeTruthy();
-        // 6.5 t × 72 = 468 cubetas de meta − 302 = 166
-        expect(screen.getByText('166 buckets to goal')).toBeTruthy();
+        // 6.5 t × 40 cubetas de 25 kg = 260 cubetas de meta − 168 (las 4.2 t que lleva) = 92
+        expect(screen.getByText('92 buckets to goal')).toBeTruthy();
         expect(screen.queryByText(/Projected end-of-day/)).toBeNull();
     });
 

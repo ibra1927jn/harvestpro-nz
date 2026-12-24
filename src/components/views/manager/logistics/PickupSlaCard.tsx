@@ -31,9 +31,6 @@ const PickupSlaCard: React.FC<PickupSlaCardProps> = ({ avgPickupSec }) => {
           <div>
             <p className="text-3xl font-black text-indigo-600">{formatMMSS(avgPickupSec)}</p>
             <p className="text-xs text-slate-400 mt-0.5">{t('logistics.sla.title')}</p>
-            <p className="text-[10px] text-slate-300 mt-0.5">
-              {t('logistics.sla.vs_week')}: <span className="font-semibold">—</span>
-            </p>
           </div>
         </div>
       )}

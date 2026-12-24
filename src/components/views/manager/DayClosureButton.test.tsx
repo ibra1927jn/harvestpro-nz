@@ -123,7 +123,19 @@ describe('DayClosureButton', () => {
         expect(screen.getByText('320')).toBeInTheDocument();
         expect(screen.getByText('48.5h')).toBeInTheDocument();
         expect(screen.getByText('$1,850.00 NZD')).toBeInTheDocument();
-        expect(screen.getByText('75% compliance rate')).toBeInTheDocument();
+        // «75% compliance rate» en verde: necesitar complemento no es incumplir, ni cobrarlo es cumplir la ley
+        expect(document.body.textContent).not.toMatch(/compliance rate|immutable/i);
+        expect(document.body.textContent).toMatch(/only an admin can reopen/i);
+        expect(screen.getByText('3 required top-up')).toBeInTheDocument();
+    });
+
+    it('on a public holiday the lines add up to the total', async () => {
+        mockCalculatePayroll.mockResolvedValue({ ...mockPayrollResult, summary: { ...mockPayrollResult.summary, total_earnings: 2650 } });
+        render(<DayClosureButton />);
+        await user.click(screen.getByRole('button'));
+        await waitFor(() => expect(screen.getByText('Public holiday premium')).toBeInTheDocument());
+        // 1.600 de cubetas + 800 de festivo + 250 de complemento = 2.650
+        expect(screen.getByText('$800.00')).toBeInTheDocument();
     });
 
     it('cancel closes the confirmation modal', async () => {

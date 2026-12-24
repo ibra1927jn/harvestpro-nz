@@ -3,12 +3,12 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@/test-utils';
+import { fireEvent, render, screen } from '@/test-utils';
 import WageShieldPanel from './WageShieldPanel';
 import { Picker, Role } from '../../../types';
 import { ORDINARY_WORKDAY, useFixedClock } from '@/test/fixedClock';
 
-const { storeState } = vi.hoisted(() => ({ storeState: { bucketRecords: [] as unknown[] } }));
+const { storeState } = vi.hoisted(() => ({ storeState: { bucketRecords: [] as unknown[], contractRates: undefined as unknown, contractsStatus: undefined as unknown } }));
 vi.mock('../../../stores/useHarvestStore', () => ({
     useHarvestStore: (selector?: (s: Record<string, unknown>) => unknown) => {
         const state = storeState;
@@ -16,6 +16,9 @@ vi.mock('../../../stores/useHarvestStore', () => ({
         return state;
     },
 }));
+
+const { getDailyBleed } = vi.hoisted(() => ({ getDailyBleed: vi.fn() }));
+vi.mock('../../../services/analytics.service', () => ({ analyticsService: { getDailyBleed } }));
 
 vi.mock('../../charts/TrendLineChart', () => ({
     TrendLineChart: () => <div data-testid="trend-chart">TrendChart</div>,
@@ -33,6 +36,48 @@ describe('WageShieldPanel', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         storeState.bucketRecords = [];
+        storeState.contractRates = undefined;
+        storeState.contractsStatus = undefined;
+        getDailyBleed.mockResolvedValue([]);
+    });
+
+    it('nobody working: neither "100%" nor "all safe"', () => {
+        const { container } = render(<WageShieldPanel crew={[]} teamLeaders={[]} settings={defaultSettings} />);
+        expect(container.textContent).not.toMatch(/%|All Safe|above minimum|ompliance/);
+        expect(screen.getByText('No data yet')).toBeTruthy();
+    });
+
+    it('a trend that could not be read says so with retry', async () => {
+        getDailyBleed.mockRejectedValueOnce(new Error('offline'));
+        render(<WageShieldPanel crew={[]} teamLeaders={[]} settings={defaultSettings} />);
+        fireEvent.click(await screen.findByText('Retry'));
+        expect(await screen.findByTestId('trend-chart')).toBeTruthy();
+        expect(getDailyBleed).toHaveBeenCalledTimes(2);
+    });
+
+    it('waits for the contracts before asking for the week: it is a big download, once is enough', async () => {
+        storeState.contractsStatus = 'loading';
+        const panel = () => <WageShieldPanel crew={[]} teamLeaders={[]} settings={defaultSettings} />;
+        const { rerender } = render(panel());
+        expect(getDailyBleed).not.toHaveBeenCalled();
+        const contracts = new Map();
+        Object.assign(storeState, { contractsStatus: 'ok', contractRates: contracts });
+        rerender(panel());
+        await screen.findByTestId('trend-chart');
+        expect(getDailyBleed).toHaveBeenCalledTimes(1);
+        expect(getDailyBleed.mock.calls[0][3]).toMatchObject({ contracts });
+    });
+
+    describe('contract rate above the minimum wage', () => {
+        useFixedClock();
+        it('the top-up reaches the rate of the contract, as payroll does', () => {
+            const nowMs = Date.parse(ORDINARY_WORKDAY);
+            const ana = { ...makePicker('p1', 'Ana'), check_in: new Date(nowMs - 8 * 3_600_000).toISOString(), check_out: new Date(nowMs).toISOString() } as Picker;
+            storeState.contractRates = new Map([['p1', [{ hourly_rate: 30, start_date: '2026-01-01', end_date: null, status: 'active' }]]]);
+            render(<WageShieldPanel crew={[ana]} teamLeaders={[]} settings={defaultSettings} />);
+            expect(screen.getByText('$240.00')).toBeTruthy(); // 8 h × 30; con el mínimo salían 191.60
+            expect(screen.getByText('0% reach the minimum')).toBeTruthy();
+        });
     });
 
     it('renders Wage Shield heading', () => {

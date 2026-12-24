@@ -11,7 +11,7 @@ import type { Picker } from '@/types';
 
 const h = vi.hoisted(() => ({
     data: null as unknown as PickerDrawerData,
-    store: { pickerProfileId: 'p1' as string | null, closePickerProfile: vi.fn(), crew: [] as unknown[], loadState: { team: 'ok' } as Record<string, string>, fetchGlobalData: vi.fn() },
+    store: { pickerProfileId: 'p1' as string | null, closePickerProfile: vi.fn(), crew: [] as unknown[], contractsStatus: 'ok', loadState: { team: 'ok' } as Record<string, string>, fetchGlobalData: vi.fn() },
 }));
 
 vi.mock('./usePickerDrawerData', () => ({ usePickerDrawerData: () => h.data }));
@@ -35,7 +35,7 @@ vi.mock('../common/picker-profile', () => ({
 
 import PickerDrawer from './PickerDrawer';
 
-const TODAY_EMPTY = { bins: 0, hoursWorked: 0, earned: 0, pieceRateEarnings: 0, topUp: 0, costPerBin: 0, empty: true };
+const TODAY_EMPTY = { bins: 0, hoursWorked: 0, earned: 0, pieceRateEarnings: 0, holidayPremium: 0, topUp: 0, costPerBin: 0, empty: true };
 const picker = { id: 'p1', picker_id: 'LOC-7', name: 'Ana', status: 'on_break' } as unknown as Picker;
 const history = {
     profile: { name: 'Ana H', picker_id: 'LOC-7H', status: 'active' },
@@ -46,7 +46,7 @@ const history = {
 function setData(over: Partial<PickerDrawerData>): void {
     h.data = {
         picker: undefined, today: TODAY_EMPTY, history: null, isHistoryLoading: false,
-        role: 'picker', minWage: 23.95, pieceRate: 6.5, ...over,
+        role: 'picker', minWage: 23.95, pieceRate: 6.5, perPicker: [], historyFailed: false, reloadHistory: vi.fn(), ...over,
     };
 }
 
@@ -137,6 +137,24 @@ describe('PickerDrawer', () => {
         expect(screen.queryByText(/^RING/)).toBeNull();
         fireEvent.click(screen.getByText('panel.tabs.quality'));
         expect(screen.getByText('panel.no_data')).toBeInTheDocument();
+    });
+
+    it('a history that could not be read is not «no history» or «not found»', () => {
+        const reloadHistory = vi.fn();
+        setData({ picker, historyFailed: true, reloadHistory });
+        const { rerender } = render(<PickerDrawer />);
+        fireEvent.click(screen.getByText('panel.tabs.history'));
+        expect(screen.getByText('HISTORY_FAILED')).toBeInTheDocument();
+        fireEvent.click(screen.getByText('panel.tabs.quality'));
+        expect(screen.getByRole('alert')).toHaveTextContent('common.load_failed');
+        expect(screen.queryByText('panel.no_data')).toBeNull();
+        fireEvent.click(screen.getByText('common.retry'));
+        expect(reloadHistory).toHaveBeenCalled();
+        // Tampoco si esa persona no está en la plantilla cargada
+        setData({ historyFailed: true, reloadHistory });
+        rerender(<PickerDrawer />);
+        expect(screen.queryByText('panel.not_found')).toBeNull();
+        expect(screen.getByRole('alert')).toBeInTheDocument();
     });
 
     it('the chosen tab stays when another person is opened', () => {

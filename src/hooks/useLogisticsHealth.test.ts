@@ -29,9 +29,9 @@ describe('useLogisticsHealth', () => {
   beforeEach(() => { vi.useFakeTimers({ now: new Date(at('09:30')) }); });
   afterEach(() => { vi.useRealTimers(); });
 
-  it('sin solicitudes: verde, sin tiempos ni ranking', () => {
+  it('sin solicitudes ni viajes hoy no hay semáforo: no se puede decir que va al día', () => {
     const { result } = use([], []);
-    expect(result.current).toMatchObject({ health: 'green', avgPickup: 0, runnerLeaderboard: [], recentEvents: [], isLoading: false });
+    expect(result.current).toMatchObject({ health: 'none', avgPickup: 0, runnerLeaderboard: [], recentEvents: [], isLoading: false });
   });
 
   it('el tiempo medio va de pedir la recogida a completarla', () => {
