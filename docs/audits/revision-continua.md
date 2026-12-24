@@ -20,7 +20,11 @@ de antes. El repositorio es público: aquí lo que sigue abierto se describe sin
 | Privacidad y protección de la página | 2 | Arreglado; cifrar la cola del móvil necesita decisión |
 | Invitaciones y altas | 2 | Arreglado |
 | Logística, bins, chat y conexión en vivo | 2 | Arreglado |
-| Uso real por rol en móvil y escritorio | 2 | Pendiente |
+| Paga comparada con un cálculo aparte; cierre de la semana | 3 | Comprobado, sin fallos |
+| Día de cosecha simulado con cortes de red | 3 | Comprobado, sin pérdidas |
+| Copias de seguridad y vuelta tras un desastre | 3 | Arreglado; falta cifrarlas |
+| Actualizar una base y unos móviles con la versión de `main` | 3 | Arreglado |
+| Arranque de la app y versiones nuevas | 3 | Arreglado |
 
 ## Vuelta 1 (24 dic 2026)
 
@@ -85,6 +89,38 @@ están cerrados.
 - **Festivos en fin de semana.** La semana de pago avisa y dice a quién hay que revisar a mano. La paga no
   cambia hasta que Ibra decida (punto 1 de abajo).
 
+## Vuelta 3 (24 dic 2026)
+
+Comprobado sin encontrar fallos:
+
+- **La paga.** Un cálculo escrito aparte, sin mirar el de la app, da lo mismo en ocho semanas de 70 personas
+  (festivos, subida del mínimo del 1 de abril y los dos cambios de hora incluidos): 560 pagas iguales al
+  céntimo.
+- **La semana cerrada.** Cinco cierres a la vez dan uno solo, y nadie puede cambiarla después: 12 formas de
+  intentarlo con 6 roles.
+- **Un día de cosecha entero.** 20 móviles, 39 cortes de red y 147 envíos repetidos a propósito: 4.385 cubetas
+  escaneadas, 4.385 guardadas, ninguna repetida.
+- **Un desastre.** Copia, servidor vacío y vuelta: todas las tablas, permisos y documentos iguales.
+- **Una empresa nueva desde cero** llega de la primera cuenta a la primera cubeta pagada.
+- **Actualizar con trabajo sin enviar.** Un móvil con la app de `main`, sin señal, con cubetas, un bin, una
+  entrada y una salida apuntadas: la app nueva las envía todas, una vez y con su hora.
+
+Arreglado:
+
+- **El día de la actualización**, quien ya estaba de baja con la cuenta abierta quedaba archivado, y sus
+  cubetas atrasadas se habrían rechazado.
+- **Fichajes parados con buena señal.** Si el sistema cerraba un momento la base del móvil (pasa al volver de
+  segundo plano), la cola no volvía a intentarlo sola.
+- **Supabase local abierto a la red.** `npm run supabase:local-only` lo deja solo para el propio ordenador, y el
+  servidor de desarrollo ya no escucha fuera.
+- **Restaurar una copia sobre una base con datos** abría funciones a quien no ha entrado. `backup.sh` ya no
+  restaura: se hace con `restore-local.sh`. Además, las copias las podía leer cualquier usuario del ordenador.
+- **La app se quedaba cargando para siempre** con un navegador antiguo o una descarga cortada. A los 15 segundos
+  explica qué hacer. «Borrar caché y recargar» también funciona.
+- **Una app que nunca se cierra** no llegaba a la versión nueva. Ahora lo mira cada hora y cambia cuando la persona
+  vuelve tras 5 minutos fuera, nunca con algo a medias.
+- **Horas de otro país.** Todas las pruebas pasan también con el móvil en hora de Honolulu (`npm run test:tz`).
+
 ## Decisiones tomadas por prudencia (Ibra puede cambiarlas)
 
 | Tema | Lo que hace ahora | La otra opción |
@@ -128,6 +164,8 @@ están cerrados.
 6. **«Confirm email» en Supabase Auth.** Conviene activarlo antes de abrir las invitaciones.
 7. **Contraseña olvidada en la app de Android.** El enlace del correo se abre en el navegador, no en la app.
    Hace falta un enlace de app o un código de 6 cifras.
+8. **El aviso de privacidad dice de más.** Cuenta que se recoge la ubicación, y la app no la pide en ningún sitio.
+   Es un texto ya aceptado por la gente: cambiarlo es decisión de la empresa.
 
 ## Pendiente
 
@@ -137,6 +175,8 @@ están cerrados.
 
 ## Antes de desplegar
 
+- **En el ordenador donde corre Supabase, ya:** `supabase stop`, `npm run supabase:local-only` y
+  `supabase start` (los datos se conservan). Supabase se publica por defecto en toda la red local.
 - Aplicar las migraciones **antes** de publicar las funciones, y las funciones antes que la app.
 - La app nueva necesita `20261224061000` (columnas nuevas de los bins) y `20261224045000` (invitaciones).
 - Las invitaciones pendientes necesitan un enlace nuevo; las versiones viejas de la app no pueden dar altas.
