@@ -108,6 +108,9 @@ export async function hydrateFromDexie(set: StoreSetter): Promise<void> {
  */
 let bucketsLoadedKey: string | null = null;
 
+/** Día (NZ) de los datos que hay en memoria; null si aún no se ha podido cargar ninguno */
+export const loadedDay = (): string | null => bucketsLoadedKey?.split('|')[1] ?? null;
+
 /** Cada cuánto, como mucho, se vuelven a pedir los bins al desbloquear el móvil */
 export const BINS_REFRESH_MS = 5 * 60_000;
 let binsLoadedAt = 0;

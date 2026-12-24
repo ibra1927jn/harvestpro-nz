@@ -23,6 +23,7 @@ import {
   hydrateFromRecovery,
   hydrateFromDexie,
   fetchOrchardData,
+  loadedDay,
   setupRealtimeSubscriptions,
   type StoreGetter,
   type StoreSetter,
@@ -44,6 +45,9 @@ import type { HarvestStoreState } from './storeTypes';
 // Module-level ref for visibility cleanup
 let _visibilityHandler: (() => void) | null = null;
 let _onlineHandler: (() => void) | null = null;
+let _dayTimer: ReturnType<typeof setInterval> | null = null;
+/** Cada cuánto se mira si ha cambiado el día (cada pantalla a su segundo: el de abrirla) */
+const DAY_CHECK_MS = 60_000;
 
 /** Carga del huerto del usuario: `done` cuando ya salió bien una vez */
 interface OrchardLoad { orchardId?: string; done: boolean }
@@ -102,6 +106,20 @@ function registerCatchUpHandlers(get: StoreGetter, set: StoreSetter, load: Orcha
     void catchUp(false);
   };
   window.addEventListener('online', _onlineHandler);
+
+  // Medianoche con la pantalla abierta (oficina, turno de noche): sin bloqueo ni
+  // corte de red nada recargaba el día y las cubetas, horas y pago de ayer se
+  // sumaban a los de hoy. Sin cobertura se queda lo de ayer y se vuelve a
+  // intentar cada minuto. Bloqueado no hace nada: al desbloquear se pone al día.
+  if (_dayTimer) clearInterval(_dayTimer);
+  let loadingDay = false;
+  _dayTimer = setInterval(() => {
+    const day = loadedDay();
+    if (loadingDay || document.hidden || !day || day === todayNZST()) return;
+    logger.info('[Store] New day — loading it');
+    loadingDay = true;
+    void catchUp(false).finally(() => { loadingDay = false; });
+  }, DAY_CHECK_MS);
 }
 
 export const useHarvestStore = create<HarvestStoreState>()(
