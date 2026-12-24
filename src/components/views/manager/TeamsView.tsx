@@ -13,12 +13,13 @@ import EmptyState from '@/components/ui/EmptyState';
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import OrchardReadNotice from '@/components/common/OrchardReadNotice';
 import { useHarvestStore } from '@/stores/useHarvestStore';
-import { selectStaff, selectTeamLeaders, selectRunners, selectTeamOf, selectUnassigned } from '@/services/harvestMetrics/roster';
+import { belongsToOrchard, selectStaff, selectTeamLeaders, selectRunners, selectTeamOf, selectUnassigned } from '@/services/harvestMetrics/roster';
 import { useTranslation } from '@/i18n';
 import { useLeaveOnDay } from '@/hooks/useLeave';
 import { useToast } from '@/hooks/useToast';
 import Toast from '@/components/ui/Toast';
 import { logger } from '@/utils/logger';
+import { PersonElsewhereError } from '@/utils/personElsewhereError';
 import { PresenceBadge } from '@/components/common/PresenceBadge';
 import { presenceOf } from '@/services/presence';
 
@@ -55,7 +56,7 @@ const TeamsView: React.FC<TeamsViewProps> = ({
             await onRemoveUser(userId);
         } catch (err) {
             logger.error('[Teams] Unlink failed:', err);
-            showToast(t('staff.unlink_failed'), 'error');
+            showToast(t(err instanceof PersonElsewhereError ? 'staff.works_elsewhere' : 'staff.unlink_failed'), 'error');
         }
     }), [onRemoveUser, showToast, t]);
 
@@ -116,6 +117,7 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                                 runners={filteredRunners}
                                 onSelectUser={setSelectedUser}
                                 onRemoveUser={removeUser}
+                                orchardId={orchardId}
                                 leaveToday={leaveToday}
                             />
                         </div>
@@ -142,7 +144,7 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                                             onSelectUser={setSelectedUser}
                                             settings={settings}
                                             staggerIndex={idx}
-                                            onRemoveUser={removeUser}
+                                            onRemoveUser={belongsToOrchard(leader, orchardId) ? removeUser : undefined}
                                             leaveToday={leaveToday}
                                         />
                                     ))}
@@ -199,8 +201,9 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                     onClose={() => setIsAddTeamLeaderModalOpen(false)}
                     orchardId={orchardId}
                     onRemoveUser={onRemoveUser}
-                    onAdd={async () => {
+                    onAdd={async result => {
                         setIsAddTeamLeaderModalOpen(false);
+                        showToast(result.message, result.type);
                         // Refresh the crew list after assignment
                         await onRefresh?.();
                     }}

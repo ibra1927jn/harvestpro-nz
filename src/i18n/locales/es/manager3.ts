@@ -66,6 +66,7 @@ const manager3: TranslationDict = {
     'staff.link_selected': 'Vincular seleccionados',
     'staff.unlinked': 'Persona desvinculada.',
     'staff.unlink_failed': 'No se pudo desvincular a la persona.',
+    'staff.works_elsewhere': 'Sin cambios: esta persona trabaja ahora en otro huerto.',
     'staff.linked_some': '{n} vinculados. {failed} fallaron.',
     'staff.linked_one': '{n} persona vinculada correctamente.',
     'staff.linked_other': '{n} personas vinculadas correctamente.',

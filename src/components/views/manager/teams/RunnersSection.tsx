@@ -4,6 +4,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { logger } from '@/utils/logger';
 import { useTranslation } from '@/i18n';
 import { PresenceBadge } from '@/components/common/PresenceBadge';
+import { belongsToOrchard } from '@/services/harvestMetrics/roster';
 import { countPresence, presenceOf, type Presence } from '@/services/presence';
 import type { LeaveOnDay } from '@/services/leave.service';
 
@@ -11,6 +12,7 @@ interface RunnersSectionProps {
     runners: Picker[];
     onSelectUser: (user: Picker) => void;
     onRemoveUser?: (userId: string) => Promise<void>;
+    orchardId?: string;
     /** Ausencia aprobada de hoy por persona */
     leaveToday?: ReadonlyMap<string, LeaveOnDay>;
 }
@@ -36,7 +38,7 @@ const getRunnerColor = (name: string) => {
 
 const DOT: Partial<Record<Presence, string>> = { on_shift: 'bg-emerald-400', on_break: 'bg-amber-400' };
 
-const RunnersSection: React.FC<RunnersSectionProps> = ({ runners, onSelectUser, onRemoveUser, leaveToday }) => {
+const RunnersSection: React.FC<RunnersSectionProps> = ({ runners, onSelectUser, onRemoveUser, orchardId, leaveToday }) => {
     const { t } = useTranslation();
     const [unlinking, setUnlinking] = useState<string | null>(null);
     const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -107,7 +109,7 @@ const RunnersSection: React.FC<RunnersSectionProps> = ({ runners, onSelectUser, 
 
                                 <div className="flex items-center gap-1">
                                     {/* Unlink button — two-click confirmation */}
-                                    {onRemoveUser && (
+                                    {onRemoveUser && belongsToOrchard(runner, orchardId) && (
                                         <button
                                             onClick={(e) => handleUnlink(e, runner.id)}
                                             disabled={unlinking === runner.id}

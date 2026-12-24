@@ -13,11 +13,11 @@ describe('processUnlink', () => {
         await expect(processUnlink({ userId: undefined as unknown as string })).rejects.toThrow(/userId/);
     });
 
-    it('llama userService.unassignUserFromOrchard con userId', async () => {
+    it('llama userService.unassignUserFromOrchard con userId y huerto', async () => {
         const spy = vi
             .spyOn(userService, 'unassignUserFromOrchard')
             .mockResolvedValue(undefined as never);
-        await processUnlink({ userId: 'u1' });
-        expect(spy).toHaveBeenCalledWith('u1');
+        await processUnlink({ userId: 'u1', orchardId: 'o1' });
+        expect(spy).toHaveBeenCalledWith('u1', 'o1');
     });
 });

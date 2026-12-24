@@ -67,12 +67,13 @@ export const userServiceRepository = {
         return data;
     },
 
-    /** Clear user orchard assignment */
-    async clearUserOrchard(userId: string) {
-        const { error } = await supabase
+    /** Clear user orchard assignment; con `orchardId`, solo si sigue en ese huerto */
+    async clearUserOrchard(userId: string, orchardId?: string) {
+        const query = supabase
             .from('users')
             .update({ orchard_id: null })
             .eq('id', userId);
+        const { error } = await (orchardId ? query.eq('orchard_id', orchardId) : query);
         if (error) throw error;
     },
 
@@ -86,12 +87,13 @@ export const userServiceRepository = {
         return data;
     },
 
-    /** Update picker record */
-    async updatePicker(userId: string, updates: Record<string, unknown>) {
-        const { error } = await supabase
+    /** Update picker record; con `orchardId`, solo si sigue en ese huerto */
+    async updatePicker(userId: string, updates: Record<string, unknown>, orchardId?: string) {
+        const query = supabase
             .from('pickers')
             .update(updates)
             .eq('id', userId);
+        const { error } = await (orchardId ? query.eq('orchard_id', orchardId) : query);
         return { error };
     },
 

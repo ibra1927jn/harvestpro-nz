@@ -66,6 +66,7 @@ const manager3: TranslationDict = {
     'staff.link_selected': 'Link Selected',
     'staff.unlinked': 'Staff member unlinked.',
     'staff.unlink_failed': 'Failed to unlink staff member.',
+    'staff.works_elsewhere': 'Not changed: this person now works in another orchard.',
     'staff.linked_some': 'Linked {n} staff. {failed} failed.',
     'staff.linked_one': 'Successfully linked {n} staff member.',
     'staff.linked_other': 'Successfully linked {n} staff members.',
