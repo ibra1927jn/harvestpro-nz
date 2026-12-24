@@ -5,7 +5,7 @@ import UserAvatar from '@/components/common/account/UserAvatar';
 import { logger } from '@/utils/logger';
 import { useTranslation } from '@/i18n';
 import { ElsewhereBadge } from '@/components/common/ElsewhereBadge';
-import type { LeaveRequest } from '@/services/leave.service';
+import type { LeaveOnDay } from '@/services/leave.service';
 import { PresenceBadge } from '@/components/common/PresenceBadge';
 import { countPresence, presenceOf } from '@/services/presence';
 
@@ -17,7 +17,7 @@ interface TeamLeaderCardProps {
     staggerIndex?: number;
     onRemoveUser?: (userId: string) => Promise<void>;
     /** Ausencia aprobada de hoy por persona (Equipos: «De permiso») */
-    leaveToday?: ReadonlyMap<string, LeaveRequest>;
+    leaveToday?: ReadonlyMap<string, LeaveOnDay>;
 }
 
 const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, onSelectUser, settings, staggerIndex = 0, onRemoveUser, leaveToday }) => {
@@ -204,7 +204,6 @@ const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, onSelectU
                                             <PresenceBadge
                                                 testId={`presence-${member.id}`}
                                                 presence={presenceOf(member, !!leaveToday?.has(member.id))}
-                                                leaveTypeLabel={leaveToday?.get(member.id) ? t(`leave.type.${leaveToday.get(member.id)!.type}`) : undefined}
                                             />
                                         </div>
                                         <div className="flex justify-between items-center mt-0.5">

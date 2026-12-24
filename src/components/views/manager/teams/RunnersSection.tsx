@@ -5,14 +5,14 @@ import { logger } from '@/utils/logger';
 import { useTranslation } from '@/i18n';
 import { PresenceBadge } from '@/components/common/PresenceBadge';
 import { presenceOf } from '@/services/presence';
-import type { LeaveRequest } from '@/services/leave.service';
+import type { LeaveOnDay } from '@/services/leave.service';
 
 interface RunnersSectionProps {
     runners: Picker[];
     onSelectUser: (user: Picker) => void;
     onRemoveUser?: (userId: string) => Promise<void>;
     /** Ausencia aprobada de hoy por persona */
-    leaveToday?: ReadonlyMap<string, LeaveRequest>;
+    leaveToday?: ReadonlyMap<string, LeaveOnDay>;
 }
 
 const RUNNER_COLORS = [
@@ -108,7 +108,6 @@ const RunnersSection: React.FC<RunnersSectionProps> = ({ runners, onSelectUser, 
                                         <PresenceBadge
                                             testId={`presence-${runner.id}`}
                                             presence={presenceOf(runner, !!leaveToday?.has(runner.id))}
-                                            leaveTypeLabel={leaveToday?.get(runner.id) ? t(`leave.type.${leaveToday.get(runner.id)!.type}`) : undefined}
                                         />
                                     </div>
                                 </div>

@@ -20,9 +20,12 @@ export interface StaffMember {
 }
 
 export const userRepository2 = {
-    /** Get all users (optionally filtered by orchard) */
+    /**
+     * Personas del chat, con su nombre y rol. Sin correo ni teléfono: cada móvil
+     * que abría el chat se bajaba los de todo el huerto sin enseñarlos.
+     */
     async getAll(orchardId?: string) {
-        let query = supabase.from('users').select('*').order('full_name');
+        let query = supabase.from('users').select('id, full_name, role, is_active').order('full_name');
         if (orchardId) query = query.eq('orchard_id', orchardId);
         const { data, error } = await query;
         if (error) throw error;

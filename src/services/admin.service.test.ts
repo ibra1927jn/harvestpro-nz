@@ -113,3 +113,19 @@ describe('adminService.deactivateUser / reactivateUser', () => {
         expect(await adminService.reactivateUser('u1')).toBe(false);
     });
 });
+
+describe('adminService.resetTwoFactor', () => {
+    it.each([[1, 'done'], [2, 'done'], [0, 'none']] as const)('%s factors removed → %s', async (factors_removed, expected) => {
+        const spy = vi.spyOn(edgeFunctionsRepository, 'invoke').mockResolvedValue({ data: { success: true, factors_removed }, error: null });
+        expect(await adminService.resetTwoFactor('u1')).toBe(expected);
+        expect(spy).toHaveBeenCalledWith('manage-admin', { action: 'reset_2fa', user_id: 'u1' });
+    });
+
+    it('failed when the server refuses or there is no signal', async () => {
+        vi.spyOn(logger, 'error').mockImplementation(() => {});
+        const spy = vi.spyOn(edgeFunctionsRepository, 'invoke').mockResolvedValue({ data: null, error: { message: 'x' } });
+        expect(await adminService.resetTwoFactor('u1')).toBe('failed');
+        spy.mockRejectedValue(new Error('net'));
+        expect(await adminService.resetTwoFactor('u1')).toBe('failed');
+    });
+});

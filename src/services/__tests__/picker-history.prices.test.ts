@@ -177,8 +177,15 @@ describe('picker history uses the same minimum as payroll', () => {
         expect(await pay()).toEqual([191.6, 191.6]);
     });
 
-    it('if the contracts cannot be read the history still loads', async () => {
+    // Sin señal los contratos no se leen (el service worker no los guarda) y el resto sí:
+    // con el mínimo legal se enseñaba un pago más bajo que el de nómina sin avisar
+    it('if the contracts cannot be read the history still loads, but with no pay instead of a lower one', async () => {
         repo.getContracts.mockRejectedValue(new Error('offline'));
-        expect(await pay()).toEqual([191.6, 191.6]);
+        const h = (await pickerHistoryService.getPickerHistory('p1', 'A', 14))!;
+        expect(h.dailyRecords).toMatchObject([
+            { hours: 8, earnings: null, contractUnread: true },
+            { hours: 8, earnings: null, contractUnread: true },
+        ]);
+        expect(h.dailyRecords.every(r => r.topUp === undefined)).toBe(true);
     });
 });

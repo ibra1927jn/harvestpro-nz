@@ -1,7 +1,7 @@
 # Privacy Policy — HarvestPro NZ
 **Effective date:** 21 March 2026  
-**Last updated:** 21 March 2026  
-**Version:** 1.0
+**Last updated:** 24 December 2026  
+**Version:** 1.1
 
 > This Privacy Policy is written in compliance with the **New Zealand Privacy Act 2020** and its 13 Information Privacy Principles (IPPs). It also addresses obligations relevant to the **Recognised Seasonal Employer (RSE) Scheme** and **GDPR** where applicable.
 
@@ -38,8 +38,8 @@ HarvestPro NZ ("we", "us", "our") is a New Zealand-based software company provid
 ### 2.3 Technical Data
 - Device type and browser information
 - IP address (logged by Supabase infrastructure)
-- Error logs and performance data (via Sentry — anonymised after session)
-- Usage analytics (via PostHog — anonymised where possible)
+- Error reports and performance data (via Sentry): account ID and role, device details and, when something fails, a screen recording with text and images hidden
+- Usage analytics (via PostHog): account ID, role and orchard. Off unless the app is built with `VITE_ENABLE_ANALYTICS=true`
 
 ---
 
@@ -80,19 +80,37 @@ Your data is stored with Supabase (www.supabase.com) infrastructure.
 
 Data is encrypted:
 - **In transit:** TLS 1.3
-- **At rest:** AES-256 (Supabase managed)
-- **Offline (on device):** AES-256-GCM (device-side encryption for locally cached data)
+- **At rest (server):** AES-256 (Supabase managed)
+
+### 5.1 What stays on the device
+
+The app keeps data on the phone or computer so that it works without signal. Only part of it is encrypted:
+
+| On the device | Encrypted |
+|---|---|
+| Text of chat messages waiting to be sent | Yes (AES-256-GCM) |
+| Files waiting to be sent: chat attachments, quality photos | Yes (AES-256-GCM). If the browser cannot encrypt, the file is kept unencrypted rather than lost |
+| Other work waiting to be sent or that the server refused: attendance, buckets, bins, leave requests with their reason | **No** |
+| The person's own profile, session and settings | **No** |
+| Team, attendance, quality and chat data saved to work without signal, and who is on leave today (never the type or the reason) | **No** |
+
+- The encryption key is kept on the same device, so this encryption does not protect against someone who can use the unlocked device or copy its files. Use a screen lock.
+- Saved copies of server answers belong to the person who asked for them, are not shown to anybody else and are not used after 7 days. HR documents, contracts, leave records, payroll, audit logs, files and lists with email or phone are not saved this way.
+- Signing out deletes everything the app saved on the device.
+- The Android app does not take part in Google backups or device-to-device transfers.
 
 ---
 
 ## 6. How Long We Keep Your Data
 
+These are the periods we aim for. **Nothing is deleted automatically today**: records stay until someone deletes them by hand (see `docs/DATA_RETENTION_POLICY.md`).
+
 | Data Type | Retention Period |
 |---|---|
 | Worker attendance records | 7 years (Employment Relations Act requirement) |
 | Payroll calculations | 7 years |
-| Audit logs | 3 years |
-| User account data | Until account deletion + 90 days |
+| Audit logs | 7 years |
+| User account data | The account is closed when the person leaves; the data is removed by hand on request, except what the law requires us to keep |
 | Session replay data (Sentry) | 30 days |
 | Analytics data (PostHog) | 12 months |
 
@@ -107,7 +125,7 @@ Under the NZ Privacy Act 2020, you have the right to:
 - **Request deletion** of your personal information (subject to legal retention requirements)
 - **Object** to certain types of processing
 
-**To exercise these rights:** Contact privacy@harvestpro.nz with the subject "Privacy Request". We will respond within 20 working days as required by the Privacy Act.
+**To exercise these rights:** Contact privacy@harvestpro.nz with the subject "Privacy Request". We will respond within 20 working days as required by the Privacy Act. Requests are answered by a person: the app has no button to download or delete your data.
 
 ---
 
@@ -131,8 +149,8 @@ We share data only with:
 | Party | Purpose | Data Shared |
 |---|---|---|
 | Supabase Inc | Database and authentication hosting | All data (as processor) |
-| Sentry (Functional Software Inc) | Error monitoring | Anonymised error data (no worker PII) |
-| PostHog Inc | Usage analytics | Anonymised usage events |
+| Sentry (Functional Software Inc) | Error monitoring | Error reports with account ID and role, device details, and a screen recording with text and images hidden when something fails. Names, emails, IRD and bank numbers are removed before sending |
+| PostHog Inc | Usage analytics, only if turned on | Usage events with account ID, role and orchard. Names, emails and worker IDs are removed before sending |
 
 All third parties are bound by Data Processing Agreements and are required to maintain appropriate security standards.
 
@@ -153,4 +171,4 @@ We will notify active users by email at least 14 days before material changes to
 
 ---
 
-*This Privacy Policy was drafted in accordance with the New Zealand Privacy Act 2020 and its 13 Information Privacy Principles. Version 1.0 — seek legal review before first commercial use.*
+*This Privacy Policy was drafted in accordance with the New Zealand Privacy Act 2020 and its 13 Information Privacy Principles. Version 1.1 — seek legal review before first commercial use.*

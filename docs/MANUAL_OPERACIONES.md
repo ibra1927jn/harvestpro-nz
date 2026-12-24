@@ -335,6 +335,9 @@ RESPUESTA (con audit logs):
 ### P: ¿Qué hago si un recolector está bajo el mínimo?
 **R**: Ver **Sección 2: Alertas de Riesgo**. Resumen: Mejor fila o pago garantizado.
 
+### P: ¿Qué hago si alguien perdió el móvil del código de acceso (2FA)?
+**R**: Un admin abre **Admin → Usuarios** y pulsa el escudo junto a la persona. Antes comprueba en persona que es ella: después basta su contraseña para configurar un móvil nuevo. Se cierran sus sesiones, queda en la auditoría y, al entrar, la app le pide configurar el 2FA otra vez. Un admin no puede hacérselo a sí mismo: conviene tener siempre dos admins.
+
 ### P: ¿Cómo entreno a nuevos Team Leaders?
 **R**: Usa **Modo Simulación** (Sección 3) con Scenario 5.
 

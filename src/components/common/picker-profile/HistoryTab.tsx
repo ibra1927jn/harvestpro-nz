@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { useTranslation } from '@/i18n';
-import { PickerHistory } from '@/services/picker-history.service';
+import type { DailyRecord, PickerHistory } from '@/services/picker-history.service';
 import Sparkline from './Sparkline';
 import { formatNZDate } from '@/utils/nzFormat';
 
@@ -12,6 +12,12 @@ interface HistoryTabProps {
     history: PickerHistory;
     dailyBuckets: number[];
 }
+
+/** Por qué no se enseña el pago de ese día */
+const whyNoPay = (r: DailyRecord): string => {
+    if (r.partElsewhere) return 'panel.history.earned_part_elsewhere';
+    return r.contractUnread ? 'panel.history.earned_contract_unread' : 'panel.history.earned_other_orchard';
+};
 
 const HistoryTab: React.FC<HistoryTabProps> = ({ history, dailyBuckets }) => {
     const { t } = useTranslation();
@@ -88,7 +94,7 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ history, dailyBuckets }) => {
                                     </span>
                                     {/* Ganado */}
                                     {r.earnings === null
-                                        ? <span className="text-text-muted ml-auto" data-testid={r.partElsewhere ? `history-part-elsewhere-${r.date}` : undefined} title={t(r.partElsewhere ? 'panel.history.earned_part_elsewhere' : 'panel.history.earned_other_orchard')}>—</span>
+                                        ? <span className="text-text-muted ml-auto" data-testid={r.partElsewhere ? `history-part-elsewhere-${r.date}` : undefined} title={t(whyNoPay(r))}>—</span>
                                         : <span className="font-medium text-text-main ml-auto">${r.earnings.toFixed(0)}</span>}
                                 </div>
                             ))}

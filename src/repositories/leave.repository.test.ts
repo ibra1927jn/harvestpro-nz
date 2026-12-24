@@ -49,6 +49,27 @@ describe('leaveRepository.listInRange', () => {
     });
 });
 
+describe('leaveRepository.listOnDay', () => {
+    it('asks only who is away and when: no type, reason or decision note reach the phone', async () => {
+        const chain = mockChain({ data: [{ id: 'l1' }], error: null });
+        vi.spyOn(supabase, 'from').mockReturnValue(chain as never);
+        expect(await leaveRepository.listOnDay('2026-10-20', 'o1')).toEqual([{ id: 'l1' }]);
+        expect(chain.select).toHaveBeenCalledWith('id, picker_id, start_date, end_date, half_day, status');
+        expect(chain.eq).toHaveBeenCalledWith('orchard_id', 'o1');
+        expect(chain.eq).toHaveBeenCalledWith('status', 'approved');
+        expect(chain.is).toHaveBeenCalledWith('deleted_at', null);
+        expect(chain.lte).toHaveBeenCalledWith('start_date', '2026-10-20');
+        expect(chain.gte).toHaveBeenCalledWith('end_date', '2026-10-20');
+    });
+
+    it('payroll also gets the type, never the reason or the note', async () => {
+        const chain = mockChain({ data: [], error: null });
+        vi.spyOn(supabase, 'from').mockReturnValue(chain as never);
+        await leaveRepository.listOnDay('2026-10-20', 'o1', true);
+        expect(chain.select).toHaveBeenCalledWith('id, picker_id, start_date, end_date, half_day, status, type');
+    });
+});
+
 describe('leaveRepository.listByPerson', () => {
     it('reads the person history, most recent first', async () => {
         const chain = mockChain({ data: [], error: null });

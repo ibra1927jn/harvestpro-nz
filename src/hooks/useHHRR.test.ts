@@ -2,7 +2,7 @@
  * useHHRR Hook Tests
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 
 // vi.mock factories must NOT reference top-level const variables (hoisting)
 vi.mock('@/services/hhrr.service', () => ({
@@ -19,6 +19,7 @@ vi.mock('@/utils/logger', () => ({
 }));
 
 import { useHHRR } from './useHHRR';
+import { loadHRDashboard } from '@/services/hhrr.service';
 
 describe('useHHRR', () => {
     beforeEach(() => {
@@ -41,6 +42,16 @@ describe('useHHRR', () => {
         const { result } = renderHook(() => useHHRR());
         await waitFor(() => expect(result.current.isLoading).toBe(false));
         expect(typeof result.current.reload).toBe('function');
+    });
+
+    it('says that the load failed and clears it when a retry works', async () => {
+        vi.mocked(loadHRDashboard).mockRejectedValueOnce(new Error('Failed to fetch'));
+        const { result } = renderHook(() => useHHRR());
+        await waitFor(() => expect(result.current.loadFailed).toBe(true));
+        expect(result.current.hasData).toBe(false);
+        await act(() => result.current.reload());
+        expect(result.current.loadFailed).toBe(false);
+        expect(result.current.hasData).toBe(true);
     });
 
     it('provides summary with correct shape', async () => {

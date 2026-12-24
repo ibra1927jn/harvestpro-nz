@@ -6,10 +6,14 @@
  * dentro del QueryClientProvider. Caché pequeña por clave, compartida entre
  * componentes, con una consulta cada 5 min como mucho. El servicio se importa
  * en diferido (no va en el bundle inicial).
+ *
+ * El pase de lista y Equipos solo saben que la persona está de permiso: el tipo
+ * lo pide Nómina, y el motivo y la nota de RRHH no se descargan aquí.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { LeaveRequest, QueuedLeaveRequest } from '@/services/leave.service';
+import type { LeaveOnDay, LeaveRequest, QueuedLeaveRequest } from '@/services/leave.service';
 import { leaveByPickerOn } from '@/services/leaveLogic';
+import { useHarvestStore } from '@/stores/useHarvestStore';
 import { addDaysYMD, todayNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
 
@@ -52,25 +56,58 @@ function useInvalidationTick(): number {
     return tick;
 }
 
-const EMPTY_LEAVES: LeaveRequest[] = [];
+const EMPTY_LEAVES: LeaveOnDay[] = [];
 
-/** Ausencia aprobada de cada persona ese día (por defecto hoy) en el huerto */
-export function useLeaveOnDay(orchardId: string | undefined, day?: string): Map<string, LeaveRequest> {
-    const ymd = day ?? todayNZST();
+/**
+ * Última lista leída en este móvil, para el pase de lista sin señal (el service
+ * worker no guarda ausencias). Solo quién y qué días, y solo para quien la leyó.
+ */
+const SAVED_KEY = 'harvestpro_on_leave';
+interface SavedLeaveList { userId: string; orchardId: string; leaves: LeaveOnDay[] }
+const currentUserId = () => useHarvestStore.getState().currentUser?.id;
+
+function saveList(orchardId: string, leaves: LeaveOnDay[]): void {
+    const userId = currentUserId();
+    if (!userId) return;
+    const saved: SavedLeaveList = { userId, orchardId, leaves };
+    try {
+        localStorage.setItem(SAVED_KEY, JSON.stringify(saved));
+    } catch { /* sin sitio: solo se pierde la marca sin señal */ }
+}
+
+function readSavedList(orchardId: string): LeaveOnDay[] {
+    try {
+        const saved = JSON.parse(localStorage.getItem(SAVED_KEY) ?? 'null') as SavedLeaveList | null;
+        return saved && saved.userId === currentUserId() && saved.orchardId === orchardId ? saved.leaves : EMPTY_LEAVES;
+    } catch {
+        return EMPTY_LEAVES;
+    }
+}
+
+/** Ausencia aprobada de hoy de cada persona del huerto. `withType`: también el tipo (Nómina) */
+export function useLeaveOnDay(orchardId: string | undefined, { withType = false } = {}): Map<string, LeaveOnDay> {
+    const ymd = todayNZST();
     const tick = useInvalidationTick();
-    const [leaves, setLeaves] = useState<LeaveRequest[]>(EMPTY_LEAVES);
+    const [leaves, setLeaves] = useState<LeaveOnDay[]>(EMPTY_LEAVES);
 
     useEffect(() => {
         if (!orchardId) return;
         let cancelled = false;
-        cached(`day|${orchardId}|${ymd}`, LEAVE_STALE_MS, async () => {
+        // Lo último leído sale ya: con mala señal la respuesta puede tardar medio minuto
+        if (!withType) setLeaves(readSavedList(orchardId));
+        cached(`day|${orchardId}|${ymd}|${withType}`, LEAVE_STALE_MS, async () => {
             const { leaveService } = await import('@/services/leave.service');
-            return leaveService.listInRange(ymd, ymd, orchardId);
+            const data = await leaveService.listOnDay(ymd, orchardId, withType);
+            if (!withType) saveList(orchardId, data);
+            return data;
         })
             .then(data => { if (!cancelled) setLeaves(data); })
-            .catch(e => logger.warn('[useLeaveOnDay] could not load leave:', e));
+            .catch(e => {
+                logger.warn('[useLeaveOnDay] could not load leave:', e);
+                if (!cancelled) setLeaves(readSavedList(orchardId));
+            });
         return () => { cancelled = true; };
-    }, [orchardId, ymd, tick]);
+    }, [orchardId, ymd, tick, withType]);
 
     return useMemo(() => leaveByPickerOn(leaves, ymd), [leaves, ymd]);
 }

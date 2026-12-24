@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
-    leaveToday: new Map<string, { picker_id: string; type: string }>(),
+    leaveToday: new Map<string, { picker_id: string; type?: string }>(),
     myItems: [] as unknown[],
     refetch: vi.fn(),
     requestOfflineFirst: vi.fn(),
@@ -39,14 +39,16 @@ import AttendanceView from './AttendanceView';
 
 beforeEach(() => {
     vi.clearAllMocks();
-    mocks.leaveToday = new Map([['p3', { picker_id: 'p3', type: 'sick' }]]);
+    mocks.leaveToday = new Map([['p3', { picker_id: 'p3', type: 'family_violence' }]]);
     mocks.myItems = [];
 });
 
 describe('AttendanceView — leave', () => {
     it('marks people on approved leave, does not count them absent nor offer check-in', () => {
         render(<AttendanceView />);
-        expect(screen.getByTestId('on-leave-p3').textContent).toBe('On leave (Sick leave)');
+        // Sin el tipo, aunque llegara: la pantalla se mira en el campo, con gente delante
+        expect(screen.getByTestId('on-leave-p3').textContent).toBe('On leave');
+        expect(document.body.textContent).not.toMatch(/violence/i);
         expect(screen.getByTestId('on-leave-count').textContent).toContain('1');
         const row = screen.getByTestId('roll-p3');
         expect(within(row).queryByRole('button', { name: /Check In/i })).toBeNull();

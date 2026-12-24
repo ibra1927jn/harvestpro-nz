@@ -104,18 +104,23 @@ export async function fetchHRSummary(orchardId?: string, pre: Precomputed = {}):
  * Antes salían solo las cuentas de la app y no aparecía ningún picker.
  * orchardId se ignora: la gente rota entre huertos de la misma empresa.
  */
+async function loadEmployees(): Promise<Employee[]> {
+  const staff = await userRepository2.getStaff();
+  const today = todayNZST();
+  const [contracts, documents, onLeaveToday] = await Promise.all([
+    contractRepository2.getByEmployeeIds(staff.map(s => s.id)),
+    loadPersonDocuments(),
+    loadOnLeaveToday(today),
+  ]);
+  const visas = documents.filter(d => d.document_type === 'work_visa');
+  const nowISO = new Date().toISOString();
+  return staff.map(person => buildEmployee(person, contracts, visas, today, nowISO, { documents, onLeaveToday }));
+}
+
+/** Lo mismo, pero sin plantilla en vez de un error */
 export async function fetchEmployees(_orchardId?: string): Promise<Employee[]> {
   try {
-    const staff = await userRepository2.getStaff();
-    const today = todayNZST();
-    const [contracts, documents, onLeaveToday] = await Promise.all([
-      contractRepository2.getByEmployeeIds(staff.map(s => s.id)),
-      loadPersonDocuments(),
-      loadOnLeaveToday(today),
-    ]);
-    const visas = documents.filter(d => d.document_type === 'work_visa');
-    const nowISO = new Date().toISOString();
-    return staff.map(person => buildEmployee(person, contracts, visas, today, nowISO, { documents, onLeaveToday }));
+    return await loadEmployees();
   } catch (error) {
     logger.error('[HHRR] Error fetching employees:', error);
     return [];
@@ -354,7 +359,9 @@ export async function loadHRDashboard(): Promise<{
 }> {
   const week = payWeekOf(todayNZST());
   const [employees, alerts, payrollResult] = await Promise.all([
-    fetchEmployees(),
+    // Si no se puede leer la plantilla, falla: «0 personas, ningún visado por
+    // caducar» sin red es falso, y la pantalla lo dice y ofrece reintentar
+    loadEmployees(),
     fetchComplianceAlerts(),
     payrollService.calculatePayroll(undefined, week.start, week.end).catch(() => null),
   ]);

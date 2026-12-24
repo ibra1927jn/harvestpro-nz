@@ -16,6 +16,8 @@ import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
 import EmptyState from '@/components/ui/EmptyState';
 import SetupWizard from '@/components/common/SetupWizard';
 import { useAdmin } from '@/hooks/useAdmin';
+import { useAuth } from '@/context/AuthContext';
+import { adminService } from '@/services/admin.service';
 import { ADMIN_NAV_ITEMS, ADMIN_SUMMARY_CARDS, type AdminTab } from '@/config/navigation/admin.nav';
 import { useTranslation } from '@/i18n';
 import { useMessaging } from '@/context/MessagingContext';
@@ -42,6 +44,7 @@ export default function Admin() {
     // Huerto cuya estructura se edita (por defecto el primero)
     const [structureOrchardId, setStructureOrchardId] = useState<string | null>(null);
     const admin = useAdmin();
+    const { appUser } = useAuth();
 
     const { unreadCount } = useMessaging();
     const navItems = withChatBadge(ADMIN_NAV_ITEMS.map(item => ({
@@ -106,6 +109,7 @@ export default function Admin() {
                         users={admin.users} userSearch={admin.userSearch} roleFilter={admin.roleFilter}
                         onSearchChange={admin.setUserSearch} onRoleFilterChange={admin.setRoleFilter}
                         onRoleChange={admin.handleRoleChange} onToggleActive={admin.handleToggleActive}
+                        onReset2fa={user => adminService.resetTwoFactor(user.id)} currentUserId={appUser?.id}
                         actionError={admin.actionError}
                     />
                 );

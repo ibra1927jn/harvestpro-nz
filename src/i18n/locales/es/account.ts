@@ -14,7 +14,7 @@ const account: TranslationDict = {
     'account.details.display_name': 'Nombre a mostrar',
     'account.details.display_name_hint': '{min}–{max} caracteres',
     'account.details.phone': 'Teléfono',
-    'account.details.phone_hint': 'Opcional, hasta {max} caracteres',
+    'account.details.phone_hint': 'Opcional, hasta {max} caracteres. La gente de tu huerto puede verlo.',
     'account.details.hr_note': 'Nombre legal, IRD, banco, visado y contrato: RRHH.',
     'account.details.saved': 'Datos guardados',
     'account.language.hint': 'Se guarda en tu cuenta para todos tus dispositivos.',

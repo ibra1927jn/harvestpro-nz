@@ -17,6 +17,10 @@ export interface UseHHRRResult {
     payroll: PayrollEntry[];
     alerts: ComplianceAlert[];
     isLoading: boolean;
+    /** La última carga falló (sin red, por ejemplo) */
+    loadFailed: boolean;
+    /** Alguna carga salió bien: lo que hay en pantalla es de verdad */
+    hasData: boolean;
     reload: () => Promise<void>;
 }
 
@@ -28,6 +32,8 @@ export function useHHRR(): UseHHRRResult {
     const [payroll, setPayroll] = useState<PayrollEntry[]>([]);
     const [alerts, setAlerts] = useState<ComplianceAlert[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [loadFailed, setLoadFailed] = useState(false);
+    const [hasData, setHasData] = useState(false);
 
     // Solo la primera carga muestra el esqueleto; al recargar tras un cambio
     // la pantalla se queda (si no, se perdía el aviso de "guardado")
@@ -40,7 +46,10 @@ export function useHHRR(): UseHHRRResult {
             setEmployees(emps);
             setPayroll(pay);
             setAlerts(alts);
+            setHasData(true);
+            setLoadFailed(false);
         } catch (err) {
+            setLoadFailed(true);
             logger.warn('[HHRR] Failed to load HR data:', err);
         } finally {
             setIsLoading(false);
@@ -52,5 +61,5 @@ export function useHHRR(): UseHHRRResult {
         reload();
     }, [reload]);
 
-    return { summary, employees, payroll, alerts, isLoading, reload };
+    return { summary, employees, payroll, alerts, isLoading, loadFailed, hasData, reload };
 }

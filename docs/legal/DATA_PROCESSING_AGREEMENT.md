@@ -70,7 +70,7 @@ HarvestPro NZ agrees to:
 
 | Measure | Implementation |
 |---|---|
-| Encryption at rest | AES-256 (Supabase managed) + AES-256-GCM for offline device data |
+| Encryption at rest | Server: AES-256 (Supabase managed). Device: AES-256-GCM only for the text of chat messages and the files waiting to be sent; the rest of the offline data is not encrypted (list in PRIVACY_POLICY.md, section 5.1) |
 | Encryption in transit | TLS 1.3 for all data transmission |
 | Access control | Role-based access control (RBAC) with Row-Level Security |
 | Authentication | JWT-based sessions, optional 2FA for admin accounts |
@@ -88,8 +88,8 @@ The Controller provides general authorisation for the following sub-processors:
 |---|---|---|---|
 | Supabase Inc | USA (AWS) | Database hosting and authentication | All personal data |
 | Amazon Web Services | USA / Australia | Cloud infrastructure | All personal data |
-| Sentry (Functional Software Inc) | USA | Error monitoring | Anonymised error data only (no worker PII — maskAllText enabled) |
-| PostHog Inc | USA / EU | Usage analytics | Anonymised usage events |
+| Sentry (Functional Software Inc) | USA | Error monitoring | Error reports with account ID and role, device details, and a screen recording with text and images hidden when something fails; names, emails, IRD and bank numbers removed before sending |
+| PostHog Inc | USA / EU | Usage analytics (off unless `VITE_ENABLE_ANALYTICS=true`) | Usage events with account ID, role and orchard; names, emails and worker IDs removed before sending |
 
 HarvestPro NZ will notify the Controller of any intended changes to sub-processors with at least 14 days notice.
 
@@ -118,7 +118,8 @@ In the event of a personal data breach:
 
 9.1 This DPA remains in force for the duration of the Terms of Service.  
 9.2 Upon termination, HarvestPro NZ will delete all personal data within 90 days, unless retention is required by NZ law.  
-9.3 A data export in standard format (CSV/JSON) will be provided upon request within 30 days of termination.
+9.3 A data export in standard format (CSV/JSON) will be provided upon request within 30 days of termination.  
+9.4 The deletion in 9.2 and the export in 9.3 are done by hand from the database: the application has no automatic purge and no export of all the data of a customer or a person.
 
 ---
 

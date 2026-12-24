@@ -8,15 +8,18 @@
  */
 import { leaveRepository } from '@/repositories/leave.repository';
 import {
+    LeaveOnDaySchema,
     LeaveRequestSchema,
     NewLeaveRequestSchema,
     safeParse,
     safeParseArray,
     type NewLeaveRequest,
+    type ValidatedLeaveOnDay,
     type ValidatedLeaveRequest,
 } from '@/schemas/zod.schemas';
 
 export type LeaveRequest = ValidatedLeaveRequest;
+export type LeaveOnDay = ValidatedLeaveOnDay;
 export type LeaveType = LeaveRequest['type'];
 export type LeaveStatus = LeaveRequest['status'];
 
@@ -72,6 +75,12 @@ export const leaveService = {
     async listInRange(from: string, to: string, orchardId?: string): Promise<LeaveRequest[]> {
         const rows = await leaveRepository.listInRange(from, to, orchardId);
         return safeParseArray(LeaveRequestSchema, rows);
+    },
+
+    /** Quién está de permiso ese día en el huerto; el tipo solo si se pide (Nómina) */
+    async listOnDay(ymd: string, orchardId: string, withType = false): Promise<LeaveOnDay[]> {
+        const rows = await leaveRepository.listOnDay(ymd, orchardId, withType);
+        return safeParseArray(LeaveOnDaySchema, rows);
     },
 
     /** Historial de una persona */

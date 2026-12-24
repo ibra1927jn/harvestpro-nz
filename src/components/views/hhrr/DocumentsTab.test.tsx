@@ -113,6 +113,30 @@ describe('DocumentsTab', () => {
         vi.spyOn(hrDocumentsRepository, 'listAll').mockRejectedValue(new Error('rls denied'));
         render(<DocumentsTab />);
         await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/rls denied/));
+        // No haber podido leer no es «no hay documentos»
+        expect(screen.queryByTestId('hr-docs-empty')).toBeNull();
+    });
+
+    it('a document that could not be deleted stays in the list, with a message to try again', async () => {
+        vi.spyOn(window, 'confirm').mockReturnValue(true);
+        vi.spyOn(hrDocumentsRepository, 'listAll').mockResolvedValue([
+            {
+                id: 'd1', orchard_id: 'orchard-1', picker_id: 'p1', user_id: null, contract_id: null,
+                document_type: 'passport', title: 'Passport Juan', storage_path: 'orchard-1/passport/x.pdf',
+                file_size_bytes: 100, mime_type: 'application/pdf', expires_at: null, notes: null, uploaded_by: null,
+                uploaded_at: '2026-04-18T00:00:00Z', deleted_at: null,
+            },
+        ]);
+        const softDelete = vi.spyOn(hrDocumentsRepository, 'softDelete').mockRejectedValueOnce(new Error('Failed to fetch'));
+        render(<DocumentsTab />);
+        fireEvent.click(await screen.findByTestId('hr-doc-delete-d1'));
+        expect(await screen.findByRole('alert')).toHaveTextContent('"Passport Juan" was not deleted. It is still in the list: try again.');
+        expect(screen.getByTestId('hr-doc-d1')).toBeInTheDocument();
+
+        softDelete.mockResolvedValueOnce(undefined);
+        fireEvent.click(screen.getByTestId('hr-doc-delete-d1'));
+        await waitFor(() => expect(screen.queryByTestId('hr-doc-d1')).toBeNull());
+        expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('uploads the document for the chosen employee (picker → picker_id)', async () => {

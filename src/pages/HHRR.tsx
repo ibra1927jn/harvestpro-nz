@@ -45,7 +45,7 @@ const HHRR: React.FC = () => {
     // Alta de picker: confirmación al guardar
     const { toast, showToast, hideToast } = useToast();
     const [activeTab, setActiveTab] = useState('employees');
-    const { summary, employees, payroll, alerts, isLoading, reload } = useHHRR();
+    const { summary, employees, payroll, alerts, isLoading, loadFailed, hasData, reload } = useHHRR();
     const addPicker = useHarvestStore(s => s.addPicker);
     const [showAddPicker, setShowAddPicker] = useState(false);
 
@@ -80,6 +80,9 @@ const HHRR: React.FC = () => {
         );
     }
 
+    // Sin datos leídos no se enseña ningún «0»: el chat y los documentos cargan lo suyo
+    const showData = hasData || !loadFailed || activeTab === CHAT_TAB_ID || activeTab === 'documents';
+
     const renderContent = () => {
         switch (activeTab) {
             case 'employees': return <ComponentErrorBoundary componentName="Employees"><EmployeesTab employees={employees} alerts={alerts} onUpdateEmployee={updateEmployee} onAddPicker={() => setShowAddPicker(true)} showInvitations /></ComponentErrorBoundary>;
@@ -104,8 +107,15 @@ const HHRR: React.FC = () => {
             accentColor="purple"
             titleIcon="badge"
         >
-            {/* Summary Cards (no en el chat) */}
-            {activeTab !== CHAT_TAB_ID && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+            {loadFailed && activeTab !== CHAT_TAB_ID && (
+                <div role="alert" className="mb-6 flex items-center justify-between gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-red-800 text-sm">
+                    <span>{t('hr.load_failed')}</span>
+                    <button type="button" onClick={() => void reload()} className="min-h-11 px-3 font-bold underline">{t('common.retry')}</button>
+                </div>
+            )}
+
+            {/* Summary Cards (no en el chat ni sin datos) */}
+            {activeTab !== CHAT_TAB_ID && (hasData || !loadFailed) && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
                 <SummaryCard icon="group" iconColor="text-emerald-500" label={t('hr.active_workers')} value={summary.activeWorkers} />
                 <SummaryCard icon="description" iconColor="text-amber-500" label={t('hr.pending_contracts')} value={summary.pendingContracts} />
                 <SummaryCard icon="payments" iconColor="text-indigo-500" label={t('hr.payroll_week')} value={`${formatNZD(summary.payrollThisWeek / 1000, 1)}k`} />
@@ -123,7 +133,7 @@ const HHRR: React.FC = () => {
             {/* Tab Content */}
             <div key={activeTab} className="animate-fade-in">
                 <Suspense fallback={<TabLoader />}>
-                    {renderContent()}
+                    {showData && renderContent()}
                 </Suspense>
             </div>
         </ResponsiveLayout>

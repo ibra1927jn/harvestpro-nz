@@ -36,4 +36,9 @@ describe('HistoryTab — day partly in another orchard', () => {
         expect(screen.queryByTestId('history-part-elsewhere-2026-10-13')).toBeNull();
         expect(screen.getByTitle(/whose price you cannot see/)).toBeTruthy();
     });
+
+    it('without signal the contract is not read: "—" says so', () => {
+        render(<HistoryTab dailyBuckets={[]} history={history([{ ...rec, date: '2026-10-13', earnings: null, contractUnread: true }])} />);
+        expect(screen.getByTitle(/contract could not be read/).textContent).toBe('—');
+    });
 });

@@ -5,6 +5,8 @@
 import { supabase } from '@/services/supabase';
 import { addDaysYMD, todayNZST } from '@/utils/nzst';
 import { fetchAllRows } from '@/utils/fetchAllRows';
+import { logger } from '@/utils/logger';
+import { safeUUID } from '@/utils/uuid';
 
 export type HRDocumentType =
   | 'employment_agreement'
@@ -46,6 +48,26 @@ const BUCKET = 'hr-documents';
 /** Tamaño máximo de un documento de RRHH (10 MB); la pantalla lo comprueba antes de subir */
 export const HR_DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 const MAX_FILE_SIZE_BYTES = HR_DOCUMENT_MAX_BYTES;
+
+/**
+ * Extensión para el nombre del archivo en el almacén («.pdf»), o nada si es rara.
+ * El nombre original no se usa: el almacén rechaza tildes y macrones, una «#»
+ * corta la ruta, y suele llevar el nombre de la persona. Queda solo en el título.
+ */
+const safeExtension = (fileName: string): string =>
+  /\.[a-z0-9]{1,8}$/.exec(fileName.toLowerCase())?.[0] ?? '';
+
+/**
+ * Nombres con los que puede estar guardado un documento: el de su ficha y, en los
+ * subidos antes con el nombre original, el que llegó al almacén (la ruta viajaba
+ * en la dirección: «#» y «?» la cortaban y «%20» se leía como espacio).
+ */
+function storedNames(storagePath: string): string[] {
+  const cut = storagePath.split(/[#?]/)[0];
+  let received = cut;
+  try { received = decodeURIComponent(cut); } catch { /* «%» suelto: se queda igual */ }
+  return [...new Set([storagePath, received])];
+}
 
 export const hrDocumentsRepository = {
   /** List non-deleted docs for an orchard, newest first. */
@@ -120,7 +142,7 @@ export const hrDocumentsRepository = {
     if (!meta.pickerId && !meta.userId) {
       throw new Error('picker_id o user_id requerido');
     }
-    const storagePath = `${meta.orchardId}/${meta.documentType}/${Date.now()}-${file.name}`;
+    const storagePath = `${meta.orchardId}/${meta.documentType}/${safeUUID()}${safeExtension(file.name)}`;
 
     const { error: uploadErr } = await supabase.storage
       .from(BUCKET)
@@ -148,22 +170,28 @@ export const hrDocumentsRepository = {
 
     if (insertErr) {
       // Rollback: remove uploaded file
-      await supabase.storage.from(BUCKET).remove([storagePath]);
+      const { error: cleanupErr } = await supabase.storage.from(BUCKET).remove([storagePath]);
+      if (cleanupErr) logger.error('[HrDocuments] uploaded file left without a record:', cleanupErr);
       throw insertErr;
     }
     return data as HRDocumentRow;
   },
 
-  /** Soft-delete + remove from storage. */
+  /**
+   * Borra primero el archivo y luego marca la ficha: si el archivo no se pudo
+   * borrar, el documento sigue en la lista y RRHH lo reintenta. Al revés quedaba
+   * un pasaporte en el almacén sin ficha que lo enseñara. Repetirlo no estorba:
+   * borrar un archivo que ya no está no es un error.
+   */
   async softDelete(documentId: string, storagePath: string): Promise<void> {
+    const { error: removeErr } = await supabase.storage.from(BUCKET).remove(storedNames(storagePath));
+    if (removeErr) throw removeErr;
+
     const { error: updateErr } = await supabase
       .from('hr_documents')
       .update({ deleted_at: new Date().toISOString() })
       .eq('id', documentId);
     if (updateErr) throw updateErr;
-
-    // Best-effort storage cleanup (don't fail if storage errors)
-    await supabase.storage.from(BUCKET).remove([storagePath]).catch(() => {});
   },
 
   /** Get a signed URL for downloading (private bucket). */

@@ -35,7 +35,8 @@ const AttendanceView = () => {
     const { toast, showToast, hideToast } = useToast();
     // Tocar el nombre abre el cajón de perfil (el mismo que el manager); el fichaje va en su botón
     const openPickerProfile = useHarvestStore(s => s.openPickerProfile);
-    // Ausencias aprobadas de hoy: «De permiso», no cuenta como ausente ni se le ofrece fichar
+    // Ausencias aprobadas de hoy: «De permiso» (sin el tipo: esta pantalla se mira en el campo),
+    // no cuenta como ausente ni se le ofrece fichar
     const leaveToday = useLeaveOnDay(appUser?.orchard_id ?? undefined);
     const myLeave = useMyLeaveRequests(appUser?.id);
     const [leaveFor, setLeaveFor] = useState<Picker | null>(null);
@@ -156,7 +157,7 @@ const AttendanceView = () => {
                                 </span>
                                 {leave && (
                                     <span className="block text-xs font-bold text-amber-700" data-testid={`on-leave-${item.id}`}>
-                                        {t('comms.on_leave_type', { type: t(`leave.type.${leave.type}`) })}
+                                        {t('comms.on_leave')}
                                     </span>
                                 )}
                                 <span className="block text-xs font-semibold text-slate-400">

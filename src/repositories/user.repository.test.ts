@@ -32,6 +32,13 @@ describe('userRepository2', () => {
             expect(fromSpy).toHaveBeenCalledWith('users');
         });
 
+        it('asks only for name and role: emails and phones do not reach every phone', async () => {
+            const chain = mockChain({ data: [], error: null });
+            fromSpy.mockReturnValue(chain as never);
+            await userRepository2.getAll();
+            expect(chain.select).toHaveBeenCalledWith('id, full_name, role, is_active');
+        });
+
         it('filters by orchardId when provided', async () => {
             const result = await userRepository2.getAll('orch-1');
             expect(result).toEqual([]);

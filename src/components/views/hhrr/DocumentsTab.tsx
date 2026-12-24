@@ -3,9 +3,9 @@
  *
  * Implementado 2026-04-18:
  * - Lista docs del orchard activo desde hr_documents table (RLS hr_admin/admin/manager)
- * - Upload a bucket privado "hr-documents" con path orchard_id/doc_type/ts-name
+ * - Upload a bucket privado "hr-documents" con path orchard_id/doc_type/uuid.ext
  * - Badge de expiration (rojo si < 0 días, amber si < 60d)
- * - Delete con confirmation (soft-delete + storage cleanup)
+ * - Delete con confirmation (primero el archivo; si falla, sigue en la lista)
  * - Download via signed URL (5 min expiry)
  */
 import React, { useEffect, useState, useCallback, useRef } from 'react';
@@ -77,9 +77,10 @@ const DocumentsTab: React.FC = () => {
         try {
             await hrDocumentsRepository.softDelete(doc.id, doc.storage_path);
             setDocs(prev => prev.filter(d => d.id !== doc.id));
+            setErr(null);
         } catch (e) {
             logger.error('[DocumentsTab] delete failed:', e);
-            setErr(e instanceof Error ? e.message : t('hr.docs.delete_failed'));
+            setErr(t('hr.docs.delete_failed', { title: doc.title }));
         }
     };
 
@@ -131,7 +132,7 @@ const DocumentsTab: React.FC = () => {
                 <div data-testid="hr-docs-loading" className="text-center py-8 text-text-secondary">{t('common.loading')}</div>
             )}
 
-            {!loading && docs.length === 0 && (
+            {!loading && !err && docs.length === 0 && (
                 <div data-testid="hr-docs-empty" className="bg-slate-50 rounded-xl p-8 text-center border border-dashed border-slate-200">
                     <span aria-hidden="true" className="material-symbols-outlined text-5xl text-slate-300 mb-2 block">folder_open</span>
                     <p className="text-sm text-text-secondary">{t('hr.docs.empty')}</p>
