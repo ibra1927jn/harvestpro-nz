@@ -240,7 +240,10 @@ export async function fetchOrchardData(
   if (activeOrchard?.id) {
     // Día cerrado: se lee siempre (una fila); así el TL y el runner lo saben al abrir
     await loadDayClosure(setIfCurrent, activeOrchard.id, today);
-    await loadShiftsElsewhere(get, setIfCurrent, activeOrchard.id, today);
+    await Promise.all([
+      loadShiftsElsewhere(get, setIfCurrent, activeOrchard.id, today),
+      dropTakenOut(get, setIfCurrent, activeOrchard.id),
+    ]);
     if (!isCurrent()) return get().orchard;
     if (!light || get().blocksStatus === 'failed') await get().fetchBlocks(activeOrchard.id);
     await loadRowAssignments(get, setIfCurrent, activeOrchard.id);
@@ -558,6 +561,26 @@ export async function refreshPresence(get: StoreGetter, set: StoreSetter, orchar
   }
 }
 
+/**
+ * Cubetas de hoy que el manager quitó de la paga. Runner, calidad, logística y los demás
+ * equipos no pueden leer las borradas (RLS): ni el delta ni el canal en vivo se lo decían y
+ * seguían contando en su pantalla y en su bin. Sin respuesta se queda lo que había.
+ */
+export async function dropTakenOut(get: StoreGetter, set: StoreSetter, orchardId: string): Promise<void> {
+  if (!needsPresence(get().currentUser?.role)) return;
+  try {
+    const gone = new Set(await storeSyncRepository.getBucketsTakenOut(orchardId));
+    // Lo que aún no consta subido se queda: es de la cola
+    const stays = (b: ScannedBucket) => !b.synced || !gone.has(b.id);
+    const { bucketRecords, buckets } = get();
+    if (get().orchard?.id !== orchardId || (buckets.every(stays) && !bucketRecords.some(b => gone.has(b.id)))) return;
+    set(s => ({ bucketRecords: s.bucketRecords.filter(b => !gone.has(b.id)), buckets: s.buckets.filter(stays) }));
+    get().recalculateIntelligence();
+  } catch (e) {
+    logger.warn('[Sync] Could not read which buckets were taken out:', e);
+  }
+}
+
 let presenceTimer: ReturnType<typeof setInterval> | null = null;
 
 /**
@@ -680,6 +703,7 @@ export function setupRealtimeSubscriptions(
     presenceTimer = setInterval(() => {
       if (document.hidden || get().orchard?.id !== orchardId) return;
       void refreshPresence(get, set, orchardId);
+      void dropTakenOut(get, set, orchardId);
     }, PRESENCE_REFRESH_MS);
   }
 
@@ -699,7 +723,7 @@ export function setupRealtimeSubscriptions(
     .on(
       'postgres_changes',
       {
-        event: 'INSERT',
+        event: '*',
         schema: 'public',
         table: 'bucket_records',
         filter: `orchard_id=eq.${orchardId}`,
@@ -709,8 +733,10 @@ export function setupRealtimeSubscriptions(
         logger.info('[Store] Real-time bucket record received');
         const newRecord = payload.new as BucketRecord;
         // Escaneo de ayer que otro móvil sube hoy: no es de hoy (la carga normal tampoco lo trae)
-        if (Date.parse(newRecord.scanned_at ?? '') < nzDayRangeMs(todayNZST()).start) return;
+        if (!newRecord.id || Date.parse(newRecord.scanned_at ?? '') < nzDayRangeMs(todayNZST()).start) return;
         set(state => {
+          // El manager la pasó a otra persona, la quitó de la paga o la devolvió
+          if (payload.eventType === 'UPDATE') return { bucketRecords: mergeBucketDelta(state.bucketRecords, [newRecord]) };
           if (state.bucketRecords.some(b => b.id === newRecord.id)) return state;
           return { bucketRecords: [newRecord, ...state.bucketRecords] };
         });

@@ -105,6 +105,13 @@ export const storeSyncRepository = {
         return (data ?? []) as PresenceRow[];
     },
 
+    /** Cubetas de hoy que el manager quitó de la paga: solo sus ids (el RLS no deja ver las borradas) */
+    async getBucketsTakenOut(orchardId: string): Promise<string[]> {
+        const { data, error } = await supabase.rpc('buckets_taken_out_today', { p_orchard_id: orchardId });
+        if (error) throw error;
+        return (data ?? []) as string[];
+    },
+
     /** Get bucket records since a date — returns query builder for delta chaining */
     getBucketRecordsQuery(orchardId: string, since: string) {
         return supabase
