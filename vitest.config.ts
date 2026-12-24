@@ -5,7 +5,7 @@ import path from 'path';
 // Zona horaria fija para toda la suite (payroll/nzst dependen de ella). Se fija aquí,
 // antes de crear los workers: cambiar process.env.TZ dentro de un worker thread
 // (test-setup.ts) no cambia la zona de Date, y los tests dependían de la del host.
-process.env.TZ = 'Pacific/Auckland';
+process.env.TZ = process.env.VITEST_TZ ?? 'Pacific/Auckland';
 
 // Tests que necesitan un Supabase local real: van en `npm run test:integration`
 // (vitest.config.integration.ts), no en `npm test`.

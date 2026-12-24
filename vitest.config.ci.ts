@@ -4,7 +4,7 @@ import path from 'path';
 import { INTEGRATION_TESTS } from './vitest.config';
 
 // Zona horaria fija antes de crear los workers (ver vitest.config.ts)
-process.env.TZ = 'Pacific/Auckland';
+process.env.TZ = process.env.VITEST_TZ ?? 'Pacific/Auckland';
 
 // CI config for GitHub Actions runners (7GB RAM)
 //
