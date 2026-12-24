@@ -120,27 +120,102 @@ describe('hrDocumentsRepository.upload', () => {
     });
 });
 
+/**
+ * Almacén que se porta como el real: solo admite nombres ASCII, el nombre va en la
+ * dirección (lo que sigue a «#» o «?» se pierde) y borrar exige el nombre exacto.
+ */
+function fakeStorage(files: string[] = []) {
+    const VALID_KEY = /^(\w|\/|!|-|\.|\*|'|\(|\)| |&|\$|@|=|;|:|\+|,|\?)*$/;
+    const store = { files: new Set(files), removeError: null as { message: string } | null };
+    vi.spyOn(supabase.storage, 'from').mockReturnValue({
+        upload: vi.fn(async (path: string) => {
+            const key = decodeURIComponent(path.split(/[#?]/)[0]);
+            if (!VALID_KEY.test(key)) return { error: new Error(`Invalid key: ${key}`) };
+            store.files.add(key);
+            return { error: null };
+        }),
+        remove: vi.fn(async (paths: string[]) => {
+            if (store.removeError) return { data: null, error: store.removeError };
+            return { data: paths.filter(p => store.files.delete(p)).map(name => ({ name })), error: null };
+        }),
+    } as never);
+    return store;
+}
+
+describe('hrDocumentsRepository.upload: path in the store', () => {
+    const uploadNamed = async (name: string) => {
+        const store = fakeStorage();
+        const chain = mockChain({ data: { id: 'd1' }, error: null });
+        vi.spyOn(supabase, 'from').mockReturnValue(chain as never);
+        await hrDocumentsRepository.upload(new File(['x'], name), { orchardId: 'o1', userId: 'u1', documentType: 'work_visa', title: name });
+        const row = (chain.insert as ReturnType<typeof vi.fn>).mock.calls[0][0] as { storage_path: string; title: string };
+        return { row, stored: [...store.files] };
+    };
+
+    it.each([
+        ['Contrato José Pérez.pdf', '.pdf'],
+        ['Māori Te Whānau visa.PDF', '.pdf'],
+        ['Attestation n°3.jpeg', '.jpeg'],
+        ['Visa [RSE] #2.pdf', '.pdf'],
+        ['Visa 100%.pdf', '.pdf'],
+        ['pasaporte', ''],
+        ['Contrato v1. José', ''],
+    ])('%s is stored under a neutral name, the same in the row and in the store', async (name, ext) => {
+        const { row, stored } = await uploadNamed(name);
+        expect(row.storage_path).toMatch(new RegExp(`^o1/work_visa/[0-9a-f-]{36}${ext.replace('.', '\\.')}$`));
+        expect(stored).toEqual([row.storage_path]);
+        // El nombre original solo queda en el título
+        expect(row.title).toBe(name);
+    });
+});
+
 describe('hrDocumentsRepository.softDelete', () => {
-    it('update deleted_at + storage.remove (best-effort)', async () => {
-        const updateChain = mockChain({ data: null, error: null });
-        vi.spyOn(supabase, 'from').mockReturnValue(updateChain as never);
-        const removeMock = vi.fn().mockResolvedValue({ error: null });
-        vi.spyOn(supabase.storage, 'from').mockReturnValue({
-            remove: removeMock,
-        } as never);
-        await hrDocumentsRepository.softDelete('d1', 'path/to/x.pdf');
-        expect(removeMock).toHaveBeenCalledWith(['path/to/x.pdf']);
+    it('removes the file and then marks the row as deleted', async () => {
+        const store = fakeStorage(['o1/passport/a.pdf']);
+        const chain = mockChain({ data: null, error: null });
+        const from = vi.spyOn(supabase, 'from').mockReturnValue(chain as never);
+        await hrDocumentsRepository.softDelete('d1', 'o1/passport/a.pdf');
+        expect(store.files.size).toBe(0);
+        expect(from).toHaveBeenCalledWith('hr_documents');
+        expect(chain.eq).toHaveBeenCalledWith('id', 'd1');
     });
 
-    it('no propaga error de storage remove', async () => {
-        vi.spyOn(supabase, 'from').mockReturnValue(
-            mockChain({ data: null, error: null }) as never,
-        );
-        vi.spyOn(supabase.storage, 'from').mockReturnValue({
-            remove: vi.fn().mockRejectedValue(new Error('storage gone')),
-        } as never);
-        // No throws
-        await expect(hrDocumentsRepository.softDelete('d1', 'p')).resolves.toBeUndefined();
+    // El cliente devuelve { error } en vez de lanzar: antes la ficha desaparecía y el
+    // pasaporte se quedaba en el almacén sin que nadie lo supiera
+    it('if the file cannot be removed it says so and keeps the row, and a retry works', async () => {
+        const store = fakeStorage(['o1/passport/a.pdf']);
+        store.removeError = { message: 'Failed to fetch' };
+        const from = vi.spyOn(supabase, 'from').mockReturnValue(mockChain({ data: null, error: null }) as never);
+        await expect(hrDocumentsRepository.softDelete('d1', 'o1/passport/a.pdf')).rejects.toMatchObject({ message: 'Failed to fetch' });
+        expect(from).not.toHaveBeenCalled();
+        store.removeError = null;
+        await hrDocumentsRepository.softDelete('d1', 'o1/passport/a.pdf');
+        expect(from).toHaveBeenCalled();
+        expect(store.files.size).toBe(0);
+    });
+
+    it('a document whose file is already gone can still be deleted', async () => {
+        fakeStorage([]);
+        const from = vi.spyOn(supabase, 'from').mockReturnValue(mockChain({ data: null, error: null }) as never);
+        await hrDocumentsRepository.softDelete('d1', 'o1/passport/a.pdf');
+        expect(from).toHaveBeenCalled();
+    });
+
+    it('if the row cannot be marked it says so', async () => {
+        fakeStorage(['o1/passport/a.pdf']);
+        vi.spyOn(supabase, 'from').mockReturnValue(mockChain({ data: null, error: { message: 'rls' } }) as never);
+        await expect(hrDocumentsRepository.softDelete('d1', 'o1/passport/a.pdf')).rejects.toBeTruthy();
+    });
+
+    it.each([
+        ['o1/work_visa/170-Visa #2.pdf', 'o1/work_visa/170-Visa '],
+        ['o1/work_visa/171-Visa?.pdf', 'o1/work_visa/171-Visa'],
+        ['o1/work_visa/172-Visa%20B.pdf', 'o1/work_visa/172-Visa B.pdf'],
+    ])('files stored before with a cut name (%s) are removed too', async (inRow, inStore) => {
+        const store = fakeStorage([inStore, 'o1/work_visa/other.pdf']);
+        vi.spyOn(supabase, 'from').mockReturnValue(mockChain({ data: null, error: null }) as never);
+        await hrDocumentsRepository.softDelete('d1', inRow);
+        expect([...store.files]).toEqual(['o1/work_visa/other.pdf']);
     });
 });
 
