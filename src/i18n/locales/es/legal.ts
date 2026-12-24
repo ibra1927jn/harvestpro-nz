@@ -25,7 +25,7 @@ const legal: TranslationDict = {
     'privacy.submitting': 'Registrando consentimiento...',
     'privacy.scrollToRead': 'Desplácese hacia abajo para leer el aviso completo',
     'privacy.footer': 'Su consentimiento será registrado con una marca de tiempo. Puede solicitar una copia de este aviso en cualquier momento.',
-    'privacy.error': 'Error al registrar el consentimiento. Intente de nuevo o contacte a su gerente.',
+    'privacy.error': 'Error al registrar el consentimiento. Intente de nuevo o contacte a su encargado.',
     'privacy.later': 'Seguir y preguntármelo más tarde',
 };
 

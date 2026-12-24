@@ -1,5 +1,6 @@
 export interface HardcodedFinding { file: string; line: number; kind: string; text: string }
 export interface Allowlist { exact: Set<string>; words: string[]; ignoreFiles: string[] }
+export interface RetiredWord { lang: string; key: string; word: string; use: string }
 export interface CheckResult {
     languages: string[];
     keyCount: Record<string, number>;
@@ -8,6 +9,7 @@ export interface CheckResult {
     extra: Record<string, string[]>;
     placeholderMismatch: { lang: string; key: string; expected: string; actual: string }[];
     empty: { lang: string; key: string }[];
+    retired: RetiredWord[];
     unknownKeys: { key: string; missingIn: string[]; where: string[] }[];
     badDynamic: { prefix: string; file: string; line: number }[];
     hardcoded: HardcodedFinding[];
@@ -22,6 +24,8 @@ export function extractDictFromSource(text: string, file?: string): { dict: Reco
 export function loadLocales(dir?: string): { locales: Record<string, Record<string, string>>; spreads: Record<string, number> };
 export function placeholders(value: string): string[];
 export function compareLocales(locales: Record<string, Record<string, string>>, base?: string): Pick<CheckResult, 'missing' | 'extra' | 'placeholderMismatch' | 'empty'>;
+export const RETIRED: Record<string, [RegExp, string][]>;
+export function retiredWords(locales: Record<string, Record<string, string>>): RetiredWord[];
 export function hasText(dict: Record<string, string>, key: string): boolean;
 export function extractUsedKeys(text: string, file?: string): { keys: { key: string; line: number }[]; dynamic: { prefix: string; line: number }[] };
 export function isUserText(raw: string, allow: Allowlist): boolean;

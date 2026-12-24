@@ -71,10 +71,10 @@ const dashboard: TranslationDict = {
     'dashboard.predictions.quality': 'Tendencia de calidad',
     'dashboard.predictions.not_enough': 'Aún no hay días de cosecha suficientes para una previsión.',
     // Barra lateral de líderes de equipo
-    'dashboard.team_leaders.title': 'Líderes de Equipo',
+    'dashboard.team_leaders.title': 'Jefes de equipo',
     'dashboard.team_leaders.picker_count_one': '{n} recolector',
     'dashboard.team_leaders.picker_count_other': '{n} recolectores',
-    'dashboard.team_leaders.empty': 'Sin Líderes de Equipo asignados.',
+    'dashboard.team_leaders.empty': 'Sin jefes de equipo asignados.',
     'dashboard.team_leaders.manage': 'Gestionar Equipos',
     'dashboard.eta_at_pace': 'A este ritmo: {time}',
     'dashboard.pace_now': 'Ritmo: {n} cubetas/h',

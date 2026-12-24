@@ -36,7 +36,7 @@ const audit: TranslationDict = {
     'audit.table.daily_attendance': 'Présences',
     'audit.table.pickers': 'Personnel',
     'audit.table.piece_rates': 'Tarifs au seau',
-    'audit.table.harvest_settings': 'Réglages',
+    'audit.table.harvest_settings': 'Paramètres',
     'audit.table.day_closures': 'Clôtures de journée',
     'audit.table.users': 'Utilisateurs',
     'audit.table.orchards': 'Vergers',

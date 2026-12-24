@@ -10,7 +10,7 @@ const settings: TranslationDict = {
     'settings.notifications': 'Notificaciones',
     'settings.security': 'Seguridad',
     // Banner
-    'settings.banner.role': 'Gerente',
+    'settings.banner.role': 'Encargado',
     'settings.banner.orchard_line': '{role} · {orchard}',
     'settings.banner.rows': 'FILAS',
     'settings.banner.rate': 'PRECIO',
@@ -44,7 +44,7 @@ const settings: TranslationDict = {
     // Misc
     'settings.saved_banner': 'Todos los Cambios Guardados',
     'settings.locked_by_hr': 'Solo RRHH puede modificar este valor',
-    'settings.harvest.shift_end_by_person': 'No hay hora de fin de turno: cada equipo y cada runner terminan cuando fichan su salida.',
+    'settings.harvest.shift_end_by_person': 'No hay hora de fin de turno: cada equipo y cada corredor terminan cuando fichan su salida.',
 };
 
 export default settings;

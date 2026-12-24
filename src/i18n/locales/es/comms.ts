@@ -32,7 +32,7 @@ const comms: TranslationDict = {
     'comms.audience_label': 'Enviar a',
     'comms.audience.all': 'Todos',
     'comms.audience.team_leaders': 'Jefes de equipo',
-    'comms.audience.runners': 'Runners',
+    'comms.audience.runners': 'Corredores',
     'comms.audience.qc': 'Calidad',
     'comms.audience.office': 'Oficina',
     'comms.audience_some': 'Solo a los roles elegidos',

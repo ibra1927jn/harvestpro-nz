@@ -127,7 +127,7 @@ const orchardSetup: TranslationDict = {
     'owiz.sum.rate': 'Precio:',
     'owiz.sum.rate_value': '{rate} $/cubeta',
     'owiz.sum.start': 'Inicio:',
-    'owiz.teams_note': 'Los equipos van después: invita al manager, los team leaders y los runners desde Usuarios; los team leaders añaden luego a sus pickers.',
+    'owiz.teams_note': 'Los equipos van después: invita al encargado, a los jefes de equipo y a los corredores desde Usuarios; los jefes de equipo añaden luego a sus recolectores.',
     'owiz.err.season': 'Pon nombre y fecha de inicio a la temporada.',
     'owiz.err.dates': 'La fecha de fin de la temporada no puede ser anterior al inicio.',
     'owiz.err.no_blocks': 'Añade al menos un bloque.',

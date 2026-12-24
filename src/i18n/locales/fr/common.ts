@@ -17,7 +17,7 @@ const common: TranslationDict = {
     'common.today': 'Aujourd’hui',
     'common.yesterday': 'Hier',
     'common.sign_out': 'Se déconnecter',
-    'common.broadcast': 'Diffuser',
+    'common.broadcast': 'Diffusion',
     'common.active': 'Actif',
     'common.per_hour': '/h',
     'common.nzd': 'NZD',

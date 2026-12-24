@@ -37,7 +37,7 @@ const account: TranslationDict = {
     'account.work.orchards': 'Huertos',
     'account.work.team_members_one': '{n} miembro',
     'account.work.team_members_other': '{n} miembros',
-    'account.work.picker_id': 'ID de picker',
+    'account.work.picker_id': 'ID de recolector',
     'account.error.offline': 'Sin conexión: los cambios del perfil necesitan red.',
     'account.error.not_signed_in': 'La sesión no tiene email. Vuelve a entrar.',
     'account.error.invalid_name': 'Nombre a mostrar: de 2 a 80 caracteres.',

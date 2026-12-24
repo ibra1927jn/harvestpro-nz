@@ -25,7 +25,7 @@ const fraud: TranslationDict = {
     'fraud.rule1_title': 'Regla 1: tiempo transcurrido',
     'fraud.rule1_desc': 'Cubetas ÷ tiempo entre el primer y el último escaneo del día. Se avisa si pasa de 8 por hora.',
     'fraud.rule2_title': 'Regla 2: comparación con compañeros',
-    'fraud.rule2_desc': 'Compara a cada picker con los de su fila. Si todos van rápido, es un buen árbol. Si solo una persona va disparada, es sospechoso.',
+    'fraud.rule2_desc': 'Compara a cada recolector con los de su fila. Si todos van rápido, es un buen árbol. Si solo una persona va disparada, es sospechoso.',
     'fraud.rule3_title': 'Regla 3: periodo de gracia',
     'fraud.rule3_desc': 'Los primeros 90 min son de calentamiento: escaleras, fruta fría, aún sin tractores. El sistema observa en silencio y solo avisa de velocidades imposibles.',
     'fraud.no_anomalies_hint': 'Todos los escaneos parecen normales con este filtro',

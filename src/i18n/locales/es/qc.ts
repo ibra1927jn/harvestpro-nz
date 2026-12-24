@@ -95,7 +95,7 @@ const qc: TranslationDict = {
     'qc.answer_none': 'Sin respuesta',
     'qc.wellbeing_notes_placeholder': 'Comentario corto (opcional)',
     'qc.wellbeing_notes_label': 'Comentario de bienestar',
-    'qc.wellbeing_private': 'Estas respuestas solo las ven el jefe de equipo, el manager y RRHH',
+    'qc.wellbeing_private': 'Estas respuestas solo las ven el jefe de equipo, el encargado y RRHH',
     'qc.good_rate': 'Tasa de Bien (A)',
     'qc.top_failing': 'Criterio que más falla hoy',
     'qc.failing_none': 'Hoy no ha fallado ningún criterio',

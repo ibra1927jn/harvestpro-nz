@@ -25,7 +25,7 @@ const fraud: TranslationDict = {
     'fraud.rule1_title': 'Règle 1 : temps écoulé',
     'fraud.rule1_desc': 'Seaux ÷ temps entre le premier et le dernier scan du jour. Alerte au-delà de 8 par heure.',
     'fraud.rule2_title': 'Règle 2 : comparaison entre collègues',
-    'fraud.rule2_desc': 'Compare chaque cueilleur à ceux de sa rangée. Si tout le monde va vite, c’est un bon arbre. Si une seule personne s’emballe, c’est suspect.',
+    'fraud.rule2_desc': 'Compare chaque cueilleur à ceux de son rang. Si tout le monde va vite, c’est un bon arbre. Si une seule personne s’emballe, c’est suspect.',
     'fraud.rule3_title': 'Règle 3 : période de grâce',
     'fraud.rule3_desc': 'Les 90 premières minutes servent d’échauffement : échelles, fruits froids, pas encore de tracteurs. Le système observe en silence et ne signale que les vitesses impossibles.',
     'fraud.no_anomalies_hint': 'Tous les scans semblent normaux pour ce filtre',

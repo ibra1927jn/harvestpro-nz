@@ -63,7 +63,7 @@ const sync: TranslationDict = {
     'sync.reason.pay_week_closed': 'la semaine de paie était déjà clôturée lors de l’envoi. Demandez à la paie de la rouvrir',
     'sync.reason.badge_taken': 'ce numéro d’ID appartient déjà à une autre personne. Ajoutez-la à nouveau avec un autre numéro, ajoutez son poste dans la feuille d’heures et donnez au responsable le jour et le nombre de seaux, pour la paie',
     'sync.reason.unknown_badge': 'personne n’a cet ID. Dites au responsable à qui était le seau',
-    'sync.reason.shift_not_found': 'ce pointage n’existe plus. Demandez au manager de vérifier la feuille d’heures',
+    'sync.reason.shift_not_found': 'ce poste n’existe plus. Demandez au responsable de vérifier la feuille d’heures',
     'sync.reason.shift_closed': 'le départ est déjà pointé',
     'sync.reason.other_orchard_now': 'déjà pointé dans un autre verger à cette heure-là',
     'sync.reason.person_left': 'ne travaille plus ici. Demandez d’abord aux RH de réintégrer la personne',

@@ -10,6 +10,7 @@
  *  (d) textos visibles escritos a mano en JSX / toasts / aria-label / announce()
  *      que no pasan por t(). Heurística + allowlist (marcas, unidades) +
  *      baseline por archivo (trinquete: el número por archivo solo puede bajar).
+ *  (e) una palabra por cosa: las retiradas (RETIRED) y los plurales «cubeta(s)» no vuelven
  *
  * Uso:
  *   node scripts/i18n/check-i18n.mjs                 → falla (exit 1) si algo no cuadra
@@ -125,6 +126,61 @@ export function compareLocales(locales, base = 'en') {
         }
     }
     return { missing, extra, placeholderMismatch, empty };
+}
+
+// ─── Palabras retiradas ──────────────────────────────────────────────
+
+const word = (list) => new RegExp(`(?<!\\p{L})(?:${list})(?!\\p{L})`, 'iu');
+// «{n} cubeta(s)»: van en dos claves, x_one y x_other
+const BRACKET_PLURAL = [/\p{L}\((?:s|es|x|e|a|n)\)/u, 'x_one + x_other'];
+
+/** [palabra que ya no se usa, la que se usa]. La misma cosa se llama igual en todas las pantallas */
+export const RETIRED = {
+    en: [
+        BRACKET_PLURAL,
+        [word('wage shield|wage bleeding|bleed'), 'top-up'],
+        [word('bucket rate'), 'price per bucket'],
+    ],
+    es: [
+        BRACKET_PLURAL,
+        [word('hileras?'), 'fila'],
+        [word('l[ií]der(?:es)?|team leaders?|TL'), 'jefe de equipo'],
+        [word('managers?|gerentes?'), 'encargado'],
+        [word('runners?'), 'corredor'],
+        [word('pickers?'), 'recolector'],
+        [word('planillas?'), 'hoja de horas'],
+        [word('tramos?'), 'turno'],
+        [word('ficheros?'), 'archivo'],
+        [word('costes?'), 'costo'],
+        [word('sangrado'), 'complemento'],
+        [word('(?:autenticación|verificación) de dos factores'), 'verificación en dos pasos'],
+        [word('(?:solicitar|solicitud(?:es)? de) (?:transporte|recogida)'), 'pedido'],
+    ],
+    fr: [
+        BRACKET_PLURAL,
+        [word('rangées?'), 'rang'],
+        [word('managers?'), 'responsable'],
+        // Los del teléfono y el navegador sí son «réglages»
+        [/(?<!\p{L})réglages(?! du (?:téléphone|navigateur))/iu, 'Paramètres'],
+        [word('bacs?'), 'bin'],
+        [word('ton|ta|tes'), 'votre'],
+    ],
+};
+
+/** (e) textos con una palabra retirada; los legales (privacy.*) los redacta un abogado */
+export function retiredWords(locales) {
+    const out = [];
+    for (const [lang, dict] of Object.entries(locales)) {
+        for (const [key, value] of Object.entries(dict)) {
+            if (key.startsWith('privacy.section')) continue;
+            const text = value.replace(/\{\w+\}/g, '');
+            for (const [re, use] of RETIRED[lang] ?? []) {
+                const hit = re.exec(text);
+                if (hit) out.push({ lang, key, word: hit[0], use });
+            }
+        }
+    }
+    return out;
 }
 
 // ─── Código ──────────────────────────────────────────────────────────
@@ -338,7 +394,7 @@ export function runChecks({ root = ROOT, allow = loadAllowlist(), baseline } = {
     return {
         languages: langs,
         keyCount: Object.fromEntries(langs.map((l) => [l, Object.keys(locales[l]).length])),
-        spreads, ...cmp, unknownKeys, badDynamic, dynamic, hardcoded, perFile, regressions,
+        spreads, ...cmp, retired: retiredWords(locales), unknownKeys, badDynamic, dynamic, hardcoded, perFile, regressions,
         unusedEnKeys: enKeys.filter((k) => !used.has(k) && !used.has(k.replace(/_(one|other)$/, '')) && !dynamic.some((d) => d.prefix && k.startsWith(d.prefix))),
     };
 }
@@ -350,6 +406,7 @@ export function failures(r) {
     for (const [l, ks] of Object.entries(r.extra)) for (const k of ks) f.push(`locale ${l}: clave que no existe en en: ${k}`);
     for (const p of r.placeholderMismatch) f.push(`locale ${p.lang}: placeholders de ${p.key} = [${p.actual}] (en: [${p.expected}])`);
     for (const e of r.empty) f.push(`locale ${e.lang}: valor vacío en ${e.key}`);
+    for (const w of r.retired) f.push(`locale ${w.lang}: ${w.key} dice «${w.word}»; aquí se usa «${w.use}»`);
     for (const d of r.badDynamic) f.push(`t(\`${d.prefix}\${…}\`) sin ninguna clave con ese prefijo (${d.file}:${d.line})`);
     for (const g of r.regressions) f.push(`${g.file}: ${g.count} textos sin t() (máximo permitido ${g.allowed}); usa t() o i18n-ignore`);
     return f;

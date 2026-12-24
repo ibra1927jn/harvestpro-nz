@@ -13,7 +13,7 @@ const settings2: TranslationDict = {
     'settings.notif.test_sent': 'Prueba enviada',
     'settings.notif.send_test': 'Enviar notificación de prueba',
     'settings.notif.test_body': 'Los avisos funcionan en este dispositivo.',
-    'settings.notif.transport_n': 'Solicitudes en espera: {n}',
+    'settings.notif.transport_n': 'Pedidos en espera: {n}',
     'settings.save_changes': 'Guardar cambios',
     'settings.saved_ok': 'Ajustes guardados',
     'settings.save_failed': 'No se pudo guardar. Inténtalo de nuevo.',

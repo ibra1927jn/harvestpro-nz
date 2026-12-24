@@ -163,6 +163,17 @@ describe('push messages', () => {
     expect(renderPush('qc_reject', { picker_name: 'Ana', grade: 'reject' }, 'fr').title).toBe('QC\u00a0: Ana');
   });
 
+  it('uses the words of the app: bins, pedido, diffusion, and no "bin(s)"', () => {
+    const load = (bins: number, locale: 'en' | 'es' | 'fr') => renderPush('transport_new', { requester_name: 'Ana', zone: 'Z', bins }, locale);
+    expect([1, 3].map(n => load(n, 'en').body)).toEqual(['Ana · Z · 1 bin', 'Ana · Z · 3 bins']);
+    expect([1, 3].map(n => load(n, 'es').body)).toEqual(['Ana · Z · 1 bin', 'Ana · Z · 3 bins']);
+    expect([1, 3].map(n => load(n, 'fr').body)).toEqual(['Ana · Z · 1 bin', 'Ana · Z · 3 bins']);
+    expect(load(1, 'es').title).toBe('Nuevo pedido de transporte');
+    expect(renderPush('transport_assigned', { zone: 'Z' }, 'es').body).toBe('Tu pedido para Z ya tiene vehículo.');
+    expect(renderPush('transport_completed', { zone: 'Z' }, 'es').body).toBe('Tu pedido para Z está hecho.');
+    expect(renderPush('broadcast', {}, 'fr').title).toBe('Nouvelle diffusion');
+  });
+
   it('falls back to English and to the root for unknown locales and roles', () => {
     expect(pushLocale('mi')).toBe('en');
     expect(pushLocale('es-NZ')).toBe('es');

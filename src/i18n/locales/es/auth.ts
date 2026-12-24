@@ -9,7 +9,7 @@ const auth: TranslationDict = {
     'auth.password': 'Contraseña',
     'auth.forgot_password': '¿Olvidaste tu contraseña?',
     // 2FA / MFA
-    'auth.twoFactor.title': 'Autenticación de Dos Factores',
+    'auth.twoFactor.title': 'Verificación en dos pasos (2FA)',
     'auth.twoFactor.subtitle': 'Ingresa el código de 6 dígitos de tu app autenticadora',
     'auth.twoFactor.verify': 'Verificar',
     'auth.twoFactor.verifying': 'Verificando...',

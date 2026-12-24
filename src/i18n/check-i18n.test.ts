@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
     extractDictFromSource, compareLocales, extractUsedKeys, findHardcoded, isUserText,
-    loadAllowlist, runChecks, failures, hasText, BASELINE_FILE,
+    loadAllowlist, runChecks, failures, hasText, retiredWords, BASELINE_FILE,
 } from '../../scripts/i18n/check-i18n.mjs';
 
 const allow = { exact: new Set<string>(['N/A']), words: ['HarvestPro', 'NZD', 'kg'], ignoreFiles: [] };
@@ -27,6 +27,22 @@ describe('locale comparison', () => {
         expect(r.missing.es).toEqual(['a.three']);
         expect(r.extra.es).toEqual(['a.extra']);
         expect(r.placeholderMismatch).toEqual([{ lang: 'es', key: 'a.two', expected: '{row}', actual: '{fila}' }]);
+    });
+});
+
+describe('one word for each thing', () => {
+    it('reports a retired word or a plural in brackets, with the one to use', () => {
+        const say = (lang: string, texts: Record<string, string>) => retiredWords({ [lang]: texts }).map(w => `${w.key}: ${w.word} -> ${w.use}`);
+        expect(say('es', { 'a.a': 'Hileras de tu equipo', 'a.b': 'Mensaje al TL', 'a.c': 'Filas: {runners}', 'a.d': 'El título' }))
+            .toEqual(['a.a: Hileras -> fila', 'a.b: TL -> jefe de equipo']);
+        expect(say('fr', { 'a.a': 'Modifiable dans Réglages', 'a.b': 'dans les réglages du téléphone', 'a.c': 'de ton équipe', 'a.d': 'bâton' }))
+            .toEqual(['a.a: Réglages -> Paramètres', 'a.c: ton -> votre']);
+        expect(say('en', { 'a.a': '{n} bucket(s)', 'a.b': 'Wage Shield' }))
+            .toEqual(['a.a: t(s) -> x_one + x_other', 'a.b: Wage Shield -> top-up']);
+    });
+
+    it('leaves the privacy notice to the lawyer', () => {
+        expect(retiredWords({ es: { 'privacy.section4.body': 'Su gerente de huerto' } })).toEqual([]);
     });
 });
 

@@ -5,7 +5,7 @@ const manager2: TranslationDict = {
     'close.warning': 'Una vez cerrado, los registros de esta fecha <b>no se pueden editar ni añadir</b>. <b>Solo un administrador puede reabrir</b> el día.',
     'close.day_summary': 'Resumen del día',
     'close.wage_top_up': 'Complemento hasta el mínimo',
-    'close.total_cost': 'Coste total',
+    'close.total_cost': 'Costo total',
     'close.workers_one': '{n} trabajador',
     'close.workers_other': '{n} trabajadores',
     'close.required_top_up': '{n} necesitaron complemento',
@@ -39,9 +39,9 @@ const manager2: TranslationDict = {
     'apikeys.last_used': 'Último uso {date}',
     'apikeys.expires_on': 'Caduca el {date}',
     'close.already_closed': 'Día cerrado',
-    'close.closed_status': 'Hoy está cerrado y bloqueado: no se aceptan más cubetas ni cambios de fichajes de hoy.',
+    'close.closed_status': 'Hoy está cerrado y bloqueado: no se aceptan más cubetas ni cambios en las hojas de horas de hoy.',
     'close.banner_title': 'El día está cerrado',
-    'close.banner_body': 'El manager cerró el día de hoy. No se aceptan cubetas nuevas ni cambios de fichajes de hoy.',
+    'close.banner_body': 'El encargado cerró el día de hoy. No se aceptan cubetas nuevas ni cambios en las hojas de horas de hoy.',
     'close.scan_blocked': 'El día está cerrado: esta cubeta no se ha registrado',
 };
 

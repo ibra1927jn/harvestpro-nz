@@ -27,4 +27,25 @@ describe('what a text says is true', () => {
     it('the price of a bucket and the pace of a person do not share a name', () => {
         for (const dict of Object.values(allTranslations)) expect(dict['dayset.bucket_rate']).not.toContain(dict['panel.picker.bucket_rate']);
     });
+
+    // Mandaban a «Link Staff», «Planillas» o «Solicitar transporte»: ningún botón se llamaba así
+    it.each([
+        ['tl.attendance.break_missing_hint', 'nav.timesheet'],
+        ['tl.attendance.break_missing_hint', 'tl.attendance.break_start'],
+        ['srverr.clock', 'nav.timesheet'],
+        ['sync.reason.badge_taken', 'nav.timesheet'],
+        ['sync.reason.shift_not_found', 'nav.timesheet'],
+        ['runner.warehouse.no_requests', 'runner.warehouse.request_transport'],
+        ['msetup.teams_note', 'nav.teams'],
+        ['msetup.teams_note', 'teams.link_staff'],
+        ['msetup.rate_hint', 'nav.settings'],
+        ['msetup.later', 'nav.settings'],
+        ['owiz.rates_intro', 'nav.settings'],
+        ['owiz.teams_note', 'nav.users'],
+        ['pay.exp.draft_body', 'nav.dashboard'],
+    ])('%s sends to %s by the name it has on screen', (key, target) => {
+        for (const [lang, dict] of Object.entries(allTranslations)) {
+            expect(`${lang}: ${dict[key]}`.toLowerCase()).toContain(dict[target].toLowerCase());
+        }
+    });
 });
