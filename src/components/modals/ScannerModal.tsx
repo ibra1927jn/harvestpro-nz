@@ -210,6 +210,9 @@ const ScannerModal: React.FC<ScannerModalProps> = ({ onClose, onScan, scanType, 
     return () => {
       closed = true;
       scanner?.stop();
+      // El marco amarillo se mueve sin fin: quitarlo de la página no lo para y el
+      // navegador seguía recalculando 60 veces por segundo hasta cerrar la app
+      scanner?.$overlay?.getAnimations?.({ subtree: true }).forEach(a => a.cancel());
       scanner?.destroy();
     };
   }, [showManual, isNative]);
