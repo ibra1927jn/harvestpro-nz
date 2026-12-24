@@ -6,8 +6,9 @@
  * this modal lets the user re-authenticate WITHOUT calling signOut()
  * (which would trigger V27 guard and wipe Dexie).
  * 
- * The modal is ineludible — it overlays the entire app until the user
- * successfully re-authenticates with their password.
+ * It overlays the entire app until the user re-authenticates with their password.
+ * On a shared phone another person can carry on instead: the unsent records stay
+ * on the phone, labelled with their owner.
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -22,9 +23,11 @@ interface ReAuthModalProps {
     email: string;
     /** Called after successful re-authentication */
     onReAuthenticated: () => void;
+    /** Móvil compartido: sigue otra persona; lo que no se subió se queda guardado */
+    onUseOtherAccount?: () => void;
 }
 
-const ReAuthModal: React.FC<ReAuthModalProps> = ({ email, onReAuthenticated }) => {
+const ReAuthModal: React.FC<ReAuthModalProps> = ({ email, onReAuthenticated, onUseOtherAccount }) => {
     const { t } = useTranslation();
     // Sesión caducada: no se puede cerrar con Escape, pero el foco queda dentro
     const dialogRef = useRef<HTMLDivElement>(null);
@@ -158,6 +161,31 @@ const ReAuthModal: React.FC<ReAuthModalProps> = ({ email, onReAuthenticated }) =
                         {isLoading ? `⏳ ${t('reauth.reconnecting')}` : `🔓 ${t('reauth.reconnect')}`}
                     </button>
                 </form>
+
+                {onUseOtherAccount && (
+                    <div style={{ marginTop: '16px', textAlign: 'center' }}>
+                        <button
+                            type="button"
+                            onClick={onUseOtherAccount}
+                            disabled={isLoading}
+                            style={{
+                                minHeight: '44px',
+                                padding: '8px 12px',
+                                border: 'none',
+                                background: 'none',
+                                color: 'var(--color-text, #fff)',
+                                fontSize: '14px',
+                                textDecoration: 'underline',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            {t('reauth.other_account')}
+                        </button>
+                        <p style={{ color: 'var(--color-text-muted, #aaa)', fontSize: '12px', margin: 0 }}>
+                            {t('reauth.other_account_hint')}
+                        </p>
+                    </div>
+                )}
 
                 <p style={{ color: '#666', fontSize: '11px', marginTop: '16px', textAlign: 'center' }}>
                     ⚠️ {t('reauth.keep_open')}

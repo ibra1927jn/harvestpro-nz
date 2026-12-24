@@ -60,6 +60,8 @@ const login: TranslationDict = {
     'reauth.reconnecting': 'Reconnecting...',
     'reauth.reconnect': 'Reconnect and Sync',
     'reauth.keep_open': 'Do not close this window. Your data is safe on this device.',
+    'reauth.other_account': 'Sign in with another account',
+    'reauth.other_account_hint': 'Nothing is deleted: the records stay on this phone and are sent later.',
 };
 
 export default login;

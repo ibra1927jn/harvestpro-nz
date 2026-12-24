@@ -10,6 +10,7 @@ import { supabase } from '@/services/supabase';
 import { countUnsentWork } from '@/services/pendingWork.service';
 import { syncService } from '@/services/sync.service';
 import { messageOutbox } from '@/services/message-outbox.service';
+import { releaseDevice } from '@/services/deviceOwner';
 import { isTokenExpired, readStoredSession, tokenClaims } from '@/services/storedSession';
 import type { AuthState } from '../auth.types';
 import { decideAuthChange } from './authLogic';
@@ -71,6 +72,7 @@ async function openStoredSession(deps: AuthLifecycleDeps): Promise<void> {
   const kept = readStoredSession();
   if (!kept) {
     deps.updateAuthState({ isLoading: false });
+    await releaseDevice();
     return;
   }
   logger.warn('[Auth] No signal to renew the session — opening with what is on this device');
@@ -128,6 +130,9 @@ export function useAuthLifecycle(deps: AuthLifecycleDeps): void {
         // Una sola vez: signOut() vuelve a emitir SIGNED_OUT
         lostHandled = true;
         setTimeout(() => void handleSessionLost(deps), 0);
+      } else if (event === 'SIGNED_OUT' && !deps.isAuthenticatedRef.current && !deps.isSigningOutRef.current) {
+        // El servidor rechazó la sesión guardada estando en la pantalla de entrar
+        setTimeout(() => void releaseDevice(), 0);
       }
     });
 

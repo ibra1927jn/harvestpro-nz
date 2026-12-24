@@ -125,6 +125,18 @@ describe('session lost (real supabase-js)', () => {
     expect(await db.dead_letter_queue.count()).toBe(0);
   });
 
+  it('shared phone: another person can carry on, and the unsent work stays with its owner', async () => {
+    const { supabase, db, wipe } = await openApp(runner, 'aal1');
+    await queueCheckIn(db, runner);
+    backend.refreshStatus = 400;
+    await act(async () => { void supabase.auth.refreshSession(); await sleep(1000); });
+    fireEvent.click(screen.getByRole('button', { name: /another account/i }));
+    await waitFor(() => expect(reload()).toHaveBeenCalledTimes(1));
+    expect(wipe).not.toHaveBeenCalled();
+    expect(await db.auth_cache.count()).toBe(0);
+    expect(await db.sync_queue.get('q1')).toMatchObject({ owner_id: runner.id });
+  });
+
   it('unlocking the phone with the same session does not hide the app', async () => {
     await openApp(manager, 'aal2', true);
     const before = screen.getByTestId('app');

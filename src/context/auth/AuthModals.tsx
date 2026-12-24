@@ -13,6 +13,7 @@ import type { AuthState } from '../auth.types';
 interface AuthModalsProps {
   state: AuthState;
   onReAuthenticated: () => void;
+  onUseOtherAccount: () => void;
   onConsentGiven: (consentAt: string) => void;
   onConsentLater: () => void;
 }
@@ -20,16 +21,19 @@ interface AuthModalsProps {
 export const AuthModals: React.FC<AuthModalsProps> = ({
   state,
   onReAuthenticated,
+  onUseOtherAccount,
   onConsentGiven,
   onConsentLater,
 }) => {
   const { isOnline } = useNetworkStatus();
+  const email = state.userEmail || state.user?.email;
   return (
     <>
       {/* R8-Fix2: JWT caducado con datos pendientes */}
-      {state.needsReAuth && state.userEmail && (
+      {state.needsReAuth && email && (
         <ReAuthModal
-          email={state.userEmail}
+          email={email}
+          onUseOtherAccount={onUseOtherAccount}
           onReAuthenticated={() => {
             onReAuthenticated();
             // Reanudar la sincronización tras re-autenticar

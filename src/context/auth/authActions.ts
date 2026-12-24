@@ -13,6 +13,7 @@ import { notificationService } from '@/services/notification.service';
 import { clearSentryUser } from '@/config/sentry';
 import { analytics } from '@/config/analytics';
 import { authContextRepository } from '@/repositories/auth-context.repository';
+import { releaseDevice } from '@/services/deviceOwner';
 import { clearDeviceTrust } from '@/services/deviceTrust.service';
 import { edgeFunctionWarmupService } from '@/services/edgeFunctionWarmup.service';
 import {
@@ -76,6 +77,19 @@ export async function confirmSignOutWithPendingData(): Promise<boolean> {
   if (!window.confirm(pendingSignOutMessage(pendingCount))) return false;
   logger.warn(`[Auth] User forced sign-out with ${pendingCount} pending items — DATA WILL BE LOST`);
   return true;
+}
+
+/**
+ * Sesión perdida en un móvil compartido y sigue otra persona. No es un cierre de
+ * sesión: lo que no se subió se queda, y espera a que su dueño vuelva a entrar.
+ */
+export async function handOverDevice(userId: string | undefined): Promise<void> {
+  logger.warn('[Auth] Handing the device over to another account — unsent work is kept');
+  notificationService.stopChecking();
+  clearSentryUser();
+  if (userId) await clearDeviceTrust(userId);
+  await releaseDevice();
+  window.location.reload();
 }
 
 /** Para servicios en segundo plano y cierra la sesión de Supabase */

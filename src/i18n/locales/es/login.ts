@@ -60,6 +60,8 @@ const login: TranslationDict = {
     'reauth.reconnecting': 'Reconectando...',
     'reauth.reconnect': 'Reconectar y Sincronizar',
     'reauth.keep_open': 'No cierres esta ventana. Tus datos están seguros en el dispositivo.',
+    'reauth.other_account': 'Entrar con otra cuenta',
+    'reauth.other_account_hint': 'No se borra nada: los registros se quedan en este móvil y se envían más tarde.',
 };
 
 export default login;

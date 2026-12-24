@@ -28,6 +28,7 @@ import { supabase } from '../services/supabase';
 import { analytics } from '../config/analytics';
 import { authContextRepository } from '@/repositories/auth-context.repository';
 import { loadUserProfile, type LoadUserResult } from '@/hooks/useAuthSession';
+import { claimDevice } from '../services/deviceOwner';
 import { edgeFunctionWarmupService } from '../services/edgeFunctionWarmup.service';
 import { notificationService } from '../services/notification.service';
 import type { AuthState, AuthContextType } from './auth.types';
@@ -39,6 +40,7 @@ import {
 } from './auth/authLogic';
 import {
   confirmSignOutWithPendingData,
+  handOverDevice,
   registerWithWhitelist,
   sendPasswordReset,
   teardownSession,
@@ -107,6 +109,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     isCurrent: () => boolean
   ): Promise<LoadUserResult> => {
     try {
+      // Antes de cargar nada: si las copias del dispositivo son de otra persona, fuera
+      await claimDevice(userId);
       logger.info('[CONN-TRACE] loadUserData start — getUserProfile + getAllOrchards en paralelo');
       // Huertos en paralelo con el perfil: en serie costaban un viaje más (~2 s en 3G)
       const orchardsPromise = fromDevice
@@ -249,6 +253,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       <AuthModals
         state={state}
         onReAuthenticated={() => updateAuthState({ needsReAuth: false })}
+        onUseOtherAccount={() => void handOverDevice(userIdRef.current)}
         onConsentGiven={consentAt => {
           setState(prev => ({
             ...prev,
