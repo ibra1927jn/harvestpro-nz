@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
     getDeadLetters: vi.fn().mockResolvedValue([]),
     retryDeadLetters: vi.fn(),
     userId: 'u-lead',
+    signedIn: true,
 }));
 
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
@@ -30,6 +31,7 @@ vi.mock('@/services/config.service', () => ({
 vi.mock('../../stores/useHarvestStore', () => ({
     useHarvestStore: (selector: (s: any) => any) => selector({ buckets: mocks.buckets, crew: [{ id: 'ana', name: 'Ana Tui' }], currentUser: { id: mocks.userId } }),
 }));
+vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: mocks.signedIn }) }));
 vi.mock('../../services/offline.service', () => ({
     offlineService: { getPendingCount: mocks.getPendingCount },
 }));
@@ -59,6 +61,7 @@ describe('SyncStatusMonitor', () => {
         vi.clearAllMocks();
         mocks.isOnline = true;
         mocks.wasOffline = false;
+        mocks.signedIn = true;
         mocks.buckets = [];
         mocks.getPendingCount.mockResolvedValue(0);
         mocks.getDeadLetters.mockResolvedValue([]);
@@ -129,6 +132,15 @@ describe('SyncStatusMonitor', () => {
             await open([failed('a1', { heldFor: 'Lena Lead' })]);
             expect(mocks.getDeadLetters).toHaveBeenCalledWith(50, 'u-lead');
             expect(screen.getByRole('listitem')).toHaveTextContent('Lena Lead');
+            expect(screen.queryByRole('button', { name: /again/ })).toBeNull();
+        });
+
+        it('on the sign-in screen (session lost) nobody\'s name is shown and nothing can be sent', async () => {
+            // El store aún recuerda a quien entró, y el aviso está por encima de todas las pantallas
+            mocks.signedIn = false;
+            await open([failed('a1'), failed('a2', { heldFor: 'Lena Lead' })]);
+            expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Check-in/out — the day was already closed');
+            expect(screen.getByRole('list')).not.toHaveTextContent(/Ana Tui|Lena Lead/);
             expect(screen.queryByRole('button', { name: /again/ })).toBeNull();
         });
     });

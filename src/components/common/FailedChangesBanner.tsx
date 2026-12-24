@@ -2,9 +2,11 @@
  * Aviso rojo: cambios que el servidor no aceptó y siguen solo en este móvil. Dice de
  * quién y de cuándo son y por qué, y los vuelve a enviar quien los hizo (p. ej. el
  * manager ya reabrió el día). No se pueden borrar desde aquí: puede ser un fichaje.
+ * Sin sesión (pantalla de entrada) no enseña nombres ni envía: solo qué cambio y por qué.
  */
 import React, { useState } from 'react';
 import { useHarvestStore } from '../../stores/useHarvestStore';
+import { useAuth } from '@/context/AuthContext';
 import type { syncService } from '../../services/sync.service';
 import { useTranslation } from '@/i18n';
 import { formatNZDateTime } from '@/utils/nzFormat';
@@ -27,8 +29,10 @@ const FailedChangesBanner: React.FC<Props> = ({ items, retrying, refusedAgain, o
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
     const crew = useHarvestStore(s => s.crew);
-    const personOf = (d: FailedChange) => d.personName ?? crew.find(p => p.id === d.personId)?.name;
-    const own = items.filter(d => !d.heldFor).length;
+    const { isAuthenticated } = useAuth();
+    const personOf = (d: FailedChange) => (isAuthenticated ? d.personName ?? crew.find(p => p.id === d.personId)?.name : undefined);
+    const canSend = (d: FailedChange) => isAuthenticated && !d.heldFor;
+    const own = items.filter(canSend).length;
 
     return (
         <div className="bg-red-50 border-b border-red-200 px-4 py-2 shrink-0 z-50" role="alert" data-testid="dead-letter-banner">
@@ -51,7 +55,7 @@ const FailedChangesBanner: React.FC<Props> = ({ items, retrying, refusedAgain, o
             {open && (
                 <div className="mt-2 max-h-[50vh] overflow-y-auto text-xs text-red-800">
                     <div className="flex items-center justify-between gap-3">
-                        <p className={refusedAgain ? 'font-bold' : ''}>{t(refusedAgain ? 'sync.dead_still' : 'sync.dead_hint')}</p>
+                        {isAuthenticated && <p className={refusedAgain ? 'font-bold' : ''}>{t(refusedAgain ? 'sync.dead_still' : 'sync.dead_hint')}</p>}
                         {own > 1 && (
                             <button type="button" disabled={retrying} onClick={() => onRetry()} className={retryButton}>
                                 {t('sync.dead_retry_all', { n: own })}
@@ -64,9 +68,9 @@ const FailedChangesBanner: React.FC<Props> = ({ items, retrying, refusedAgain, o
                                 <span>
                                     {[syncTypeLabel(t, d.type), personOf(d), syncFailureReason(t, d.failureReason)].filter(Boolean).join(' — ')}
                                     {d.madeAt ? ` (${formatNZDateTime(d.madeAt)})` : ''}
-                                    {d.heldFor && <span className="block font-bold">{t('sync.dead_held', { name: d.heldFor })}</span>}
+                                    {isAuthenticated && d.heldFor && <span className="block font-bold">{t('sync.dead_held', { name: d.heldFor })}</span>}
                                 </span>
-                                {!d.heldFor && (
+                                {canSend(d) && (
                                     <button type="button" disabled={retrying} onClick={() => onRetry([d.id])} className={retryButton}>
                                         {retrying ? t('sync.retrying') : t('sync.dead_retry')}
                                     </button>
