@@ -18,6 +18,7 @@ vi.mock('@/services/hhrr.service', () => ({
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ appUser: { id: 'hr-1', role: 'hr_admin' } }) }));
 
 import ContractsTab from './ContractsTab';
+import { todayNZST } from '@/utils/nzst';
 
 const employee = {
     id: 'e1', full_name: 'Alice', orchard_id: 'o1', contract_id: 'c-e1', role: 'picker', contract_type: 'seasonal',
@@ -33,10 +34,27 @@ function typeRate(value: string) {
     fireEvent.keyDown(input, { key: 'Enter' });
 }
 
+type PastRates = { rate: number; until: string }[] | null;
+/** Lo que contesta la base al guardar: la tarifa nueva y las que recuerda del contrato */
+const saved = (hourly_rate: number, hourly_rate_history: PastRates = null) =>
+    ({ updated_at: 'v2', status: 'active', start_date: '2026-01-01', end_date: null, hourly_rate, hourly_rate_history });
+
+async function typeOver28(typed: string) {
+    render(<ContractsTab employees={[{ ...employee, hourly_rate: 28 } as Employee]} summary={summary} />);
+    fireEvent.click(screen.getByText('28').closest('button')!);
+    fireEvent.change(screen.getByDisplayValue('28'), { target: { value: typed } });
+    fireEvent.keyDown(screen.getByDisplayValue(typed), { key: 'Enter' });
+    return (await screen.findByText(/Hourly rate saved/)).textContent;
+}
+function changeRateFrom28(typed: string, history: PastRates) {
+    mockChangeContract.mockResolvedValue(saved(Number(typed), history));
+    return typeOver28(typed);
+}
+
 describe('ContractsTab — hourly rate typed by hand', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        mockChangeContract.mockResolvedValue(undefined);
+        mockChangeContract.mockResolvedValue(saved(25.5));
         mockSaveNewContract.mockResolvedValue({ id: 'c-new' });
     });
 
@@ -48,11 +66,19 @@ describe('ContractsTab — hourly rate typed by hand', () => {
     });
 
     it('a lower rate says that the days already worked keep theirs', async () => {
-        render(<ContractsTab employees={[{ ...employee, hourly_rate: 28 } as Employee]} summary={summary} />);
-        fireEvent.click(screen.getByText('28').closest('button')!);
-        fireEvent.change(screen.getByDisplayValue('28'), { target: { value: '26' } });
-        fireEvent.keyDown(screen.getByDisplayValue('26'), { key: 'Enter' });
-        expect(await screen.findByText(/days already worked keep/)).toBeInTheDocument();
+        expect(await changeRateFrom28('26', [{ rate: 28, until: todayNZST() }])).toMatch(/days already worked keep/);
+    });
+
+    it('and so does a contract whose last day has passed', async () => {
+        mockChangeContract.mockResolvedValue({ ...saved(26, [{ rate: 28, until: todayNZST() }]), end_date: '2026-02-28' });
+        expect(await typeOver28('26')).toMatch(/days already worked keep/);
+    });
+
+    it.each([
+        ['of a contract made today', '26', null],
+        ['raised by mistake today, back to what it was', '25', [{ rate: 25, until: todayNZST() }]],
+    ])('lowering the rate %s keeps nothing, and does not say so', async (_what, typed, history) => {
+        expect(await changeRateFrom28(typed, history)).toBe('Hourly rate saved');
     });
 
     it('correcting an impossible rate from before the cap does not say that the days worked keep it', async () => {

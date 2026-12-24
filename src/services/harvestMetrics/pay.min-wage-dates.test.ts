@@ -93,6 +93,15 @@ describe('rates that changed', () => {
             .toEqual([26.95, 36.95, 36.95, 26.95]);
     });
 
+    // Es lo que dice RRHH › Contratos al finalizar uno hecho por error
+    it('a contract made by mistake pays its days until the right one, with the same start, replaces it', () => {
+        const mistake = { hourly_rate: 40, start_date: '2026-12-21', end_date: '2026-12-24', status: 'terminated', updated_at: '2026-12-24T01:00:00Z' };
+        const right = { hourly_rate: 25, start_date: '2026-12-21', end_date: null, status: 'active' };
+        const paid = (...contracts: Parameters<typeof contractRateOn>[0]) => ['2026-12-20', '2026-12-21', '2026-12-24', '2026-12-25'].map(d => contractRateOn(contracts, d));
+        expect(paid(mistake)).toEqual([0, 40, 40, 0]);
+        expect(paid(mistake, right)).toEqual([0, 25, 25, 25]);
+    });
+
     it('the company minimum is the highest of the orchards on that day, and changes with the wage year', () => {
         const orchards = [
             { min_wage_rate: 24.5, min_wage_history: [{ rate: 23.95, until: '2027-04-06' }] },

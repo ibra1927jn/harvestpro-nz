@@ -15,7 +15,7 @@ import { todayNZST, nzMidnight, addDaysYMD } from '@/utils/nzst';
 import { userRepository2 } from '@/repositories/user.repository';
 import { contractRepository2 } from '@/repositories/contract.repository';
 import { attendanceRepository } from '@/repositories/attendance.repository';
-import { payForRange, payWeekOf, nzDateOf, pieceRateOn, companyMinWageOn, contractRateOn, minWageFloorOn, PAY_RULES, correctionCovers, type MinWageSetting, type PickerRangePay } from '@/services/harvestMetrics/pay';
+import { payForRange, payWeekOf, nzDateOf, pieceRateOn, companyMinWageOn, contractRateOn, minWageFloorOn, PAY_RULES, correctionCovers, type ContractRate, type MinWageSetting, type PickerRangePay } from '@/services/harvestMetrics/pay';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { hrDocumentsRepository, HR_DOCUMENT_TYPE_LABELS } from '@/repositories/hr-documents.repository';
 import { leaveService, onLeaveOn } from '@/services/leave.service';
@@ -190,13 +190,13 @@ export async function signedDocumentUrl(storagePath: string): Promise<string> {
 /**
  * Cambiar un contrato existente (renovar, terminar, tarifa, fecha fin) por su id.
  * `seenVersion` = contract_updated_at de la ficha: si otra persona lo cambió mientras,
- * lanza ChangedMeanwhileError. Devuelve la versión nueva.
+ * lanza ChangedMeanwhileError. Devuelve cómo ha quedado.
  */
 export async function changeContract(
   contractId: string,
   updates: { status?: 'active' | 'terminated'; end_date?: string | null; hourly_rate?: number; notes?: string },
   seenVersion?: string
-): Promise<string | null> {
+): Promise<ContractRate> {
   if (updates.hourly_rate !== undefined && updates.hourly_rate < PAY_RULES.minWageFloor) {
     throw new Error(`Hourly rate cannot be below the NZ minimum wage ($${PAY_RULES.minWageFloor}/h)`);
   }

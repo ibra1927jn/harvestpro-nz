@@ -158,7 +158,7 @@ describe('ContractsTab', () => {
     });
 
     it('two changes in a row here are not taken for a change of somebody else', async () => {
-        mockChangeContract.mockResolvedValueOnce('v2').mockResolvedValueOnce('v3');
+        mockChangeContract.mockResolvedValueOnce({ updated_at: 'v2' }).mockResolvedValueOnce({ updated_at: 'v3' });
         render(<ContractsTab {...defaultProps} employees={[{ ...employees[0], contract_updated_at: 'v1' }]} />);
         const renew = async (times: number) => {
             fireEvent.click(screen.getByText('Renew'));
@@ -201,6 +201,8 @@ describe('ContractsTab', () => {
         expect(cancel).toHaveClass('flex-1');
         // La pregunta dice de quién es el contrato
         expect(screen.getByText(/Alice.*ends today/)).toBeInTheDocument();
+        // «Finalizar» parecía deshacer un contrato hecho por error, y sus días se siguen pagando a esa tarifa
+        expect(screen.getByRole('alert')).toHaveTextContent('The days already worked keep this rate. If it was a mistake, end it and then create the right one with the same start (1 Jan 2025): it replaces this one.');
         expect(mockChangeContract).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
         expect(mockChangeContract).toHaveBeenCalledWith('c-e1', { status: 'terminated' }, undefined);
