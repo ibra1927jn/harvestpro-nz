@@ -122,15 +122,11 @@ export const userService = {
         // 3. Verify the update actually took effect (RLS can silently block updates)
         const verifyPicker = await userServiceRepository.verifyPickerState(userId);
 
+        // Nunca se borra a la persona: se llevaría sus fichajes sin pagar. Si sigue en
+        // el huerto, que quien lo pidió lo sepa (sin conexión, la cola lo reintenta)
         if (verifyPicker && verifyPicker.orchard_id !== null) {
-            logger.info("[UserService] Update was silently blocked by RLS. Falling back to delete...");
-            const { error: deleteError } = await userServiceRepository.deletePicker(userId);
-
-            if (deleteError) {
-                logger.error("[UserService] Picker delete also failed:", deleteError);
-            } else {
-                logger.info(`[UserService] Picker record deleted for ${userId}`);
-            }
+            logger.error(`[UserService] Unlink had no effect on picker ${userId}`);
+            throw new Error('Could not unlink this person from the orchard');
         } else if (verifyPicker) {
             logger.info(`[UserService] Picker record verified inactive for ${userId}`);
         } else {

@@ -122,7 +122,7 @@ describe('userServiceRepository.findPickerById / verifyPickerState / findTodayAt
     });
 });
 
-describe('userServiceRepository picker CRUD wrappers (updatePicker/insertPicker/deletePicker)', () => {
+describe('userServiceRepository picker CRUD wrappers (updatePicker/insertPicker)', () => {
     it('updatePicker devuelve {error}', async () => {
         vi.spyOn(supabase, 'from').mockReturnValue(mockChain({ data: null, error: null }) as never);
         expect(await userServiceRepository.updatePicker('p1', { name: 'Y' })).toEqual({ error: null });
@@ -132,11 +132,6 @@ describe('userServiceRepository picker CRUD wrappers (updatePicker/insertPicker/
         vi.spyOn(supabase, 'from').mockReturnValue(mockChain({ data: null, error: { message: 'dup' } }) as never);
         const res = await userServiceRepository.insertPicker({ id: 'p1' });
         expect(res.error).toMatchObject({ message: 'dup' });
-    });
-
-    it('deletePicker devuelve {error:null} en éxito', async () => {
-        vi.spyOn(supabase, 'from').mockReturnValue(mockChain({ data: null, error: null }) as never);
-        expect(await userServiceRepository.deletePicker('p1')).toEqual({ error: null });
     });
 
     it('insertAttendance devuelve {error}', async () => {

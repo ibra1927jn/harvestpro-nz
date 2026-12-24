@@ -76,7 +76,30 @@ SELECT sec_test.allow(w, 'moves a picker to another team', $$UPDATE pickers SET 
 FROM unnest(ARRAY['A.hr_admin', 'A.admin']) AS w;
 SELECT sec_test.allow('A.hr_admin', 'releases a picker from a team', $$UPDATE pickers SET team_leader_id = NULL WHERE id = {A.picker}$$);
 SELECT sec_test.allow('A.hr_admin', 'archives a picker', $$UPDATE pickers SET status = 'archived', archived_at = now() WHERE id = {A.picker}$$);
-SELECT sec_test.allow('A.hr_admin', 'deletes a picker', $$DELETE FROM pickers WHERE id = {A.picker_free}$$);
+-- Borrar la ficha es solo para quien no tiene historia; con fichajes, permisos o
+-- documentos se archiva (20261224016000: antes se borraban con ella, sin pagar)
+SELECT sec_test.allow('A.hr_admin', 'deletes a picker without history', $$DELETE FROM pickers WHERE id = {A.picker_free}$$);
+DO $$
+DECLARE v_id uuid; k text;
+BEGIN
+    FOREACH k IN ARRAY ARRAY['shift', 'leave', 'doc'] LOOP
+        INSERT INTO public.pickers (picker_id, name, orchard_id, role, status)
+        VALUES ('SECTEST-H-' || k, 'SecTest with ' || k, sec_test.id_of('A'), 'picker', 'active') RETURNING id INTO v_id;
+        INSERT INTO sec_test.ids VALUES ('A.has_' || k, v_id);
+    END LOOP;
+    INSERT INTO public.daily_attendance (picker_id, orchard_id, date, check_in, check_out, status, verified_by, verified_at)
+    VALUES (sec_test.id_of('A.has_shift'), sec_test.id_of('A'), (now() AT TIME ZONE 'Pacific/Auckland')::date - 1,
+            now() - interval '30 hours', now() - interval '22 hours', 'present', sec_test.id_of('A.payroll_admin'), now());
+    INSERT INTO public.leave_requests (orchard_id, picker_id, type, start_date, end_date, status, requested_by)
+    VALUES (sec_test.id_of('A'), sec_test.id_of('A.has_leave'), 'annual', CURRENT_DATE + 60, CURRENT_DATE + 61, 'requested', sec_test.id_of('A.hr_admin'));
+    INSERT INTO public.hr_documents (orchard_id, picker_id, document_type, title, storage_path, uploaded_by)
+    VALUES (sec_test.id_of('A'), sec_test.id_of('A.has_doc'), 'employment_agreement', 'SecTest doc', 'A/sectest-h.pdf', sec_test.id_of('A.hr_admin'));
+END $$;
+SELECT sec_test.deny(w, 'cannot delete a person with ' || k || ' (archive instead)',
+    'DELETE FROM pickers WHERE id = {A.has_' || k || '}', ARRAY['23503', '23001'])
+FROM unnest(ARRAY['A.hr_admin', 'A.admin']) AS w, unnest(ARRAY['shift', 'leave', 'doc']) AS k;
+SELECT sec_test.allow('A.hr_admin', 'archives a person with history',
+    $$UPDATE pickers SET status = 'archived' WHERE id = {A.has_shift}$$);
 
 -- ── Manager: no borra filas de la plantilla ─────────────────────────────────
 SELECT sec_test.deny('A.manager', 'cannot delete a runner row', $$DELETE FROM pickers WHERE id = {A.runner}$$);

@@ -102,15 +102,6 @@ export const userServiceRepository = {
         return { error };
     },
 
-    /** Delete picker record */
-    async deletePicker(userId: string) {
-        const { error } = await supabase
-            .from('pickers')
-            .delete()
-            .eq('id', userId);
-        return { error };
-    },
-
     /** Verify picker state (for RLS bypass detection) */
     async verifyPickerState(userId: string) {
         const { data } = await supabase

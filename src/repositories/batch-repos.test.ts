@@ -494,12 +494,6 @@ describe('userServiceRepository', () => {
         expect(error).toBeNull();
     });
 
-    it('deletePicker returns error status', async () => {
-        fromSpy.mockReturnValue(mockChain({ error: null }) as never);
-        const { error } = await repo.deletePicker('p1');
-        expect(error).toBeNull();
-    });
-
     it('verifyPickerState returns data', async () => {
         fromSpy.mockReturnValue(mockChain({ data: { id: 'p1', status: 'active' }, error: null }) as never);
         const result = await repo.verifyPickerState('p1');

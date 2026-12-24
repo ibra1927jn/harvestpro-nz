@@ -27,7 +27,6 @@ vi.mock('@/repositories/user-service.repository', () => ({
         insertAttendance: vi.fn().mockResolvedValue({ error: null }),
         clearUserOrchard: vi.fn().mockResolvedValue(undefined),
         verifyPickerState: vi.fn().mockResolvedValue(null),
-        deletePicker: vi.fn().mockResolvedValue({ error: null }),
     },
 }));
 
@@ -71,6 +70,23 @@ describe('userService — E2E tests', () => {
     describe('unassignUserFromOrchard validation', () => {
         it('throws if no userId', async () => {
             await expect(userService.unassignUserFromOrchard('')).rejects.toThrow('User ID is required');
+        });
+    });
+
+    // Antes, si el UPDATE no tenía efecto, se borraba a la persona (y con ella
+    // sus fichajes sin pagar). Se archiva o se avisa: nunca se borra
+    describe('unassignUserFromOrchard keeps the person', () => {
+        it('archives the person and finishes', async () => {
+            vi.mocked(userServiceRepository.verifyPickerState).mockResolvedValueOnce({ id: 'u1', orchard_id: null, status: 'archived' });
+            await expect(userService.unassignUserFromOrchard('u1')).resolves.toBeUndefined();
+            expect(userServiceRepository.clearUserOrchard).toHaveBeenCalledWith('u1');
+            expect(userServiceRepository.updatePicker).toHaveBeenCalledWith('u1', { orchard_id: null, team_leader_id: null, status: 'archived' });
+        });
+
+        it('fails visibly instead of deleting when the change had no effect', async () => {
+            vi.mocked(userServiceRepository.verifyPickerState).mockResolvedValueOnce({ id: 'u1', orchard_id: 'o1', status: 'active' });
+            await expect(userService.unassignUserFromOrchard('u1')).rejects.toThrow('Could not unlink this person');
+            expect(userServiceRepository).not.toHaveProperty('deletePicker');
         });
     });
 });
