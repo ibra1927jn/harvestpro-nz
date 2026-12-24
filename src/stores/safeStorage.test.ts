@@ -37,18 +37,33 @@ describe('safeStorage', () => {
             expect(localStorage.getItem('key')).toBe('value');
         });
 
-        it('handles QuotaExceededError by clearing old data', () => {
-            let callCount = 0;
-            vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-                callCount++;
-                if (callCount === 1) {
-                    const err = new DOMException('quota exceeded', 'QuotaExceededError');
-                    throw err;
-                }
-                // Second call succeeds after cleanup
+        // Antes se borraba todo menos la copia de la app: la sesion, el idioma y la suscripcion
+        // de avisos. Sin senal, esa persona ya no podia volver a entrar.
+        it('storage full: frees only what can be rebuilt; the session and the settings stay', () => {
+            localStorage.setItem('sb-local-auth-token', 'session');
+            localStorage.setItem('harvest-pro-lang', 'es');
+            localStorage.setItem('harvest-pro-storage', 'previous copy');
+            localStorage.setItem('ph_test_posthog', 'analytics');
+            const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+                throw new DOMException('quota exceeded', 'QuotaExceededError');
             });
-            // Should not throw — handles quota gracefully
-            expect(() => safeStorage.setItem('key', 'value')).not.toThrow();
+            safeStorage.setItem('harvest-pro-storage', 'new copy');
+            expect(spy).toHaveBeenCalledTimes(2);
+            expect(localStorage.getItem('sb-local-auth-token')).toBe('session');
+            expect(localStorage.getItem('harvest-pro-lang')).toBe('es');
+            expect(localStorage.getItem('ph_test_posthog')).toBeNull();
+            expect(localStorage.getItem('harvest-pro-storage')).toBe('new copy');
+        });
+
+        it('still full after the clean-up: does not throw and keeps the previous copy', () => {
+            localStorage.setItem('sb-local-auth-token', 'session');
+            localStorage.setItem('harvest-pro-storage', 'previous copy');
+            vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new DOMException('quota exceeded', 'QuotaExceededError');
+            });
+            expect(() => safeStorage.setItem('harvest-pro-storage', 'new copy')).not.toThrow();
+            expect(localStorage.getItem('harvest-pro-storage')).toBe('previous copy');
+            expect(localStorage.getItem('sb-local-auth-token')).toBe('session');
         });
     });
 

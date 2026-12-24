@@ -127,7 +127,7 @@ for (const locale of LOCALES) {
     await expect((await nav(page)).locator(`button[aria-label^="${t['nav.warehouse']}"]`)).toBeVisible();
 
     await openTab(page, t['nav.runners_now']);
-    await checkScreen(page, test.info(), locale, 'runner-crew', ['runner.crew.title']);
+    await checkScreen(page, test.info(), locale, 'runner-crew', ['runner.now.title']);
 
     await openTab(page, t['nav.warehouse']);
     await checkScreen(page, test.info(), locale, 'runner-warehouse', ['runner.warehouse.subtitle']);

@@ -161,7 +161,7 @@ const RunnersView: React.FC<RunnersViewProps> = ({ onBack }) => {
                                         <div className="size-11 rounded-xl bg-slate-100 flex items-center justify-center text-sm font-black text-slate-500 uppercase shrink-0">{r.avatar || r.name.slice(0, 2)}</div>
                                         <div className="flex-1 min-w-0">
                                             <p className="font-bold text-slate-800 truncate">{r.name}{!r.checkedIn && <span className="ml-2 text-[10px] font-bold text-amber-700">{t('runner.now.not_checked_in')}</span>}</p>
-                                            <p className="text-xs text-slate-500 truncate">
+                                            <p className="text-xs text-slate-500">
                                                 {r.vehicle
                                                     ? t('runner.now.detail_vehicle', { name: r.vehicle.name, loaded: r.vehicle.binsLoaded, max: r.vehicle.maxCapacity, zone: r.vehicle.zone })
                                                     : r.row !== null

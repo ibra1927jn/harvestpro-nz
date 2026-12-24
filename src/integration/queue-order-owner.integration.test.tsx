@@ -134,7 +134,10 @@ describe('a person added without signal', () => {
 
   it('is told at once when somebody in the crew already uses the badge', async () => {
     useHarvestStore.setState({ crew: [{ id: 'existing', picker_id: 'TEST-001', name: 'TEST Ana' }] as never });
-    await expect(useHarvestStore.getState().addPicker({ picker_id: ' TEST-001 ', name: 'TEST Bruno' } as never)).rejects.toThrow(/TEST-001.*TEST Ana/);
+    // El nombre va aparte, para la pantalla: el mensaje del error puede acabar en Sentry
+    const error = await useHarvestStore.getState().addPicker({ picker_id: ' TEST-001 ', name: 'TEST Bruno' } as never).catch((e: unknown) => e);
+    expect(error).toMatchObject({ name: 'BadgeTakenError', badge: 'TEST-001', holder: 'TEST Ana' });
+    expect((error as Error).message).not.toMatch(/TEST/);
     expect(await types()).toEqual([]);
     expect(useHarvestStore.getState().crew).toHaveLength(1);
   });

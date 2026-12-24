@@ -1,8 +1,19 @@
 /**
- * safeStorage — localStorage wrapper with QuotaExceededError handling
- * Falls back to Dexie/IndexedDB when localStorage is full.
+ * safeStorage — localStorage con el almacenamiento lleno controlado.
+ * El trabajo sin enviar no vive aquí (está en IndexedDB): esto solo guarda una copia de
+ * lo que ya tiene el servidor, así que si no cabe se conserva la copia anterior.
  */
 import { logger } from '@/utils/logger';
+
+// Lo único que se puede tirar para hacer sitio. Nunca «todo lo demás»: ahí están la sesión,
+// el idioma y la suscripción de avisos, y sin señal no se puede volver a entrar.
+const DISPOSABLE_PREFIXES = ['ph_', 'harvestpro_qc_alerts_seen_'];
+
+function freeDisposableKeys(): void {
+    Object.keys(localStorage)
+        .filter(key => DISPOSABLE_PREFIXES.some(prefix => key.startsWith(prefix)))
+        .forEach(key => localStorage.removeItem(key));
+}
 
 export const safeStorage = {
     getItem: (name: string) => localStorage.getItem(name),
@@ -10,38 +21,13 @@ export const safeStorage = {
         try {
             localStorage.setItem(name, value);
         } catch (e) {
-            if (e instanceof DOMException && e.name === 'QuotaExceededError') {
-                logger.error('[Storage] QuotaExceededError - clearing old data');
-                const keysToKeep = ['harvest-pro-storage', 'harvest-pro-recovery'];
-                const keysToRemove: string[] = [];
-                for (let i = 0; i < localStorage.length; i++) {
-                    const key = localStorage.key(i);
-                    if (key && !keysToKeep.includes(key)) {
-                        keysToRemove.push(key);
-                    }
-                }
-                keysToRemove.forEach(k => localStorage.removeItem(k));
-                try {
-                    localStorage.setItem(name, value);
-                    logger.info('[Storage] Retry succeeded after cleanup');
-                } catch (e) {
-                    logger.error('[Storage] Still over quota after cleanup', e);
-                    try {
-                        const parsed = JSON.parse(value);
-                        const criticalData = {
-                            state: {
-                                buckets: parsed?.state?.buckets?.filter((b: { synced: boolean }) => !b.synced) || [],
-                                currentUser: parsed?.state?.currentUser,
-                            }
-                        };
-                        import('@/services/db').then(({ db }) => {
-                            db.table('recovery').put({ id: 'quota-crash', data: criticalData, timestamp: Date.now() })
-                                .catch((dbErr: unknown) => logger.error('[Storage] Dexie recovery also failed:', dbErr));
-                        });
-                    } catch (e) {
-                        logger.error('[Storage] Recovery key also failed — data may be lost', e);
-                    }
-                }
+            if (!(e instanceof DOMException && e.name === 'QuotaExceededError')) return;
+            logger.warn('[Storage] Storage is full: freeing disposable keys');
+            freeDisposableKeys();
+            try {
+                localStorage.setItem(name, value);
+            } catch (retryError) {
+                logger.error('[Storage] Still full: the previous copy is kept', retryError);
             }
         }
     },
