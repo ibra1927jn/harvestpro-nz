@@ -32,16 +32,20 @@
     /** Columnas de contacto: con ellas (o con todas, «*») la respuesta no se guarda */
     const CONTACT_COLUMN = /(^|[,:])(\*|email|phone)(?=$|,)/;
 
-    /** Id de la persona que pregunta, de su token de sesión; '' sin sesión */
-    function personOf(request) {
+    /** Datos del token de sesión con el que se pregunta; vacío sin sesión */
+    function claimsOf(request) {
         try {
             const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-            const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-            const sub = JSON.parse(atob(payload)).sub;
-            return typeof sub === 'string' ? sub : '';
+            return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) || {};
         } catch {
-            return '';
+            return {};
         }
+    }
+
+    /** Id de la persona que pregunta; '' sin sesión */
+    function personOf(request) {
+        const { sub } = claimsOf(request);
+        return typeof sub === 'string' ? sub : '';
     }
 
     /** ¿Trae correos o teléfonos? (tabla users, sola o dentro de otra) */
@@ -69,31 +73,58 @@
 
     /** Copia que se guarda, con la hora (la cabecera Date no se puede leer entre orígenes) */
     async function stamp({ response }) {
+        return stampedAt(response, Date.now());
+    }
+
+    function stampedAt(response, time) {
         if (response.status !== 200) return null;
         const headers = new Headers(response.headers);
-        headers.set(STORED_AT, String(Date.now()));
+        headers.set(STORED_AT, String(time));
         return new Response(response.body, { status: 200, statusText: response.statusText, headers });
+    }
+
+    /** ¿Se puede servir todavía? Sin fecha, no */
+    function isFresh(time) {
+        return time > 0 && Date.now() - time <= MAX_AGE_SECONDS * 1000;
     }
 
     /** Lo caducado no se sirve ni una vez más y se borra */
     async function freshOnly({ cacheName, request, cachedResponse }) {
         if (!cachedResponse) return null;
-        const storedAt = Number(cachedResponse.headers.get(STORED_AT));
-        if (storedAt && Date.now() - storedAt <= MAX_AGE_SECONDS * 1000) return cachedResponse;
+        if (isFresh(Number(cachedResponse.headers.get(STORED_AT)))) return cachedResponse;
         await (await caches.open(cacheName)).delete(request);
         return null;
     }
 
-    /** Las versiones anteriores guardaban todo, sin dueño ni caducidad: fuera */
-    async function dropUnowned() {
+    /**
+     * Las versiones anteriores guardaban todo, sin caducidad y sin decir de quién era,
+     * pero con la petición entera: el token dice quién preguntó y cuándo (dura 1 h). Lo
+     * de campo pasa a esa persona con su fecha; si se borrara, quien se actualiza y sale
+     * al huerto sin señal se quedaba ese día sin pase de lista. Lo demás, fuera.
+     */
+    async function takeOverOldCopies() {
         if (!(await caches.has(CACHE_NAME))) return;
         const cache = await caches.open(CACHE_NAME);
         for (const request of await cache.keys()) {
-            if (!new URL(request.url).searchParams.get(PERSON_PARAM)) await cache.delete(request);
+            const url = new URL(request.url);
+            const response = await cache.match(request);
+            if (url.searchParams.get(PERSON_PARAM)) {
+                if (!isFresh(Number(response?.headers.get(STORED_AT)))) await cache.delete(request);
+                continue;
+            }
+            const askedAt = Number(claimsOf(request).iat) * 1000;
+            try {
+                if (response && isFresh(askedAt) && isStorable(url, request)) {
+                    const key = await keyFor({ request });
+                    const owned = stampedAt(response, askedAt);
+                    if (owned && !(await cache.match(key))) await cache.put(key, owned);
+                }
+            } catch { /* sin sitio en el móvil: se pierde esta copia, pero se borra igual */ }
+            await cache.delete(request);
         }
     }
     self.addEventListener('activate', event => {
-        event.waitUntil(dropUnowned().catch(() => undefined));
+        event.waitUntil(takeOverOldCopies().catch(() => undefined));
     });
 
     self.hpApiCache = { CACHE_NAME, MAX_AGE_SECONDS, isStorable, keyFor, stamp, freshOnly };

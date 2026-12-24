@@ -24,11 +24,14 @@ interface ApiCache {
   freshOnly(args: StoredArgs): Promise<Response | null>;
 }
 
-/** Cache Storage en memoria: lo justo para borrar y listar */
+/** Cache Storage en memoria: guarda también la petición, con sus cabeceras, como el navegador */
 class FakeCache {
   entries = new Map<string, Response>();
-  async keys() { return [...this.entries.keys()].map(u => new Request(u)); }
-  async delete(r: Request) { return this.entries.delete(r.url); }
+  requests = new Map<string, Request>();
+  async keys() { return [...this.entries.keys()].map(u => this.requests.get(u) ?? new Request(u)); }
+  async match(r: Request) { return this.entries.get(r.url)?.clone(); }
+  async put(r: Request, answer: Response) { this.entries.set(r.url, answer); this.requests.set(r.url, r); }
+  async delete(r: Request) { this.requests.delete(r.url); return this.entries.delete(r.url); }
 }
 
 let cache: FakeCache;
@@ -46,9 +49,9 @@ function loadWorker(): ApiCache {
   return self.hpApiCache as ApiCache;
 }
 
-const tokenOf = (sub?: string) => {
+const tokenOf = (sub?: string, askedAt = Date.now()) => {
   const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  return `${b64({ alg: 'HS256' })}.${b64(sub ? { sub, role: 'authenticated', name: 'Māia' } : { role: 'anon' })}.x`;
+  return `${b64({ alg: 'HS256' })}.${b64(sub ? { sub, role: 'authenticated', name: 'Māia', iat: Math.floor(askedAt / 1000) } : { role: 'anon' })}.x`;
 };
 const ask = (path: string, sub: string | undefined = 'person-a') => {
   const request = new Request(`${API}${path}`, { headers: { authorization: `Bearer ${tokenOf(sub)}` } });
@@ -168,15 +171,69 @@ describe('service worker: stored answers have a maximum age', () => {
 });
 
 describe('service worker: answers stored by earlier versions', () => {
-  it('are deleted when the new version takes over (they do not say whose they are)', async () => {
-    const mine = await api.keyFor(ask('/rest/v1/pickers?select=*'));
-    cache.entries.set(mine.url, new Response('[]'));
-    cache.entries.set(`${API}/rest/v1/hr_documents?select=*`, new Response('[]'));
-    cache.entries.set(`${API}/rest/v1/contracts?select=*`, new Response('[]'));
+  /** Como las guardaba la versión anterior: la petición entera, con el token de quien preguntó */
+  const oldCopy = (path: string, sub?: string, askedAt?: number, body = '[{"id":1}]') => {
+    const headers: HeadersInit = sub ? { authorization: `Bearer ${tokenOf(sub, askedAt)}` } : {};
+    return cache.put(new Request(`${API}${path}`, { headers }), new Response(body, { headers: { 'content-range': '0-0/1' } }));
+  };
+  const takeOver = async () => {
     let done: Promise<unknown> = Promise.resolve();
     listeners.get('activate')?.({ waitUntil: p => { done = p; } });
     await done;
+  };
+
+  it('HR and contact data, and copies that do not say whose they are, are deleted', async () => {
+    const mine = await api.keyFor(ask('/rest/v1/pickers?select=*'));
+    await cache.put(mine, (await api.stamp({ response: new Response('[]') })) as Response);
+    await oldCopy('/rest/v1/hr_documents?select=*', 'hr-1');
+    await oldCopy('/rest/v1/contracts?select=*', 'hr-1');
+    await oldCopy('/rest/v1/leave_requests?select=*', 'tl-1');
+    await oldCopy('/rest/v1/users?select=*&id=eq.1', 'tl-1');
+    await oldCopy('/rest/v1/bins?select=*');
+    await takeOver();
     expect([...cache.entries.keys()]).toEqual([mine.url]);
+  });
+
+  // Se actualiza con señal, se cierra la app y se abre en el huerto sin señal: el pase
+  // de lista salía vacío ese día
+  it('what the field screens need passes to whoever asked for it, with its real age and without the token', async () => {
+    const path = '/rest/v1/pickers?select=*&team_leader_id=eq.tl-1';
+    const askedAt = Date.now() - 2 * DAY;
+    await oldCopy(path, 'tl-1', askedAt);
+    await takeOver();
+    const key = await api.keyFor(ask(path, 'tl-1'));
+    expect([...cache.entries.keys()]).toEqual([key.url]);
+    expect(cache.requests.get(key.url)?.headers.get('authorization')).toBeNull();
+    const cachedResponse = await cache.match(key) as Response;
+    expect(Number(cachedResponse.headers.get('x-hp-stored-at'))).toBe(Math.floor(askedAt / 1000) * 1000);
+    expect(cachedResponse.headers.get('content-range')).toBe('0-0/1');
+    const served = await api.freshOnly({ cacheName: api.CACHE_NAME, request: key, cachedResponse });
+    expect(await served?.json()).toEqual([{ id: 1 }]);
+  });
+
+  it('does not replace a newer answer, and drops what is past the maximum age', async () => {
+    const key = await api.keyFor(ask('/rest/v1/pickers?select=*', 'tl-1'));
+    await cache.put(key, (await api.stamp({ response: new Response('["new"]') })) as Response);
+    await oldCopy('/rest/v1/pickers?select=*', 'tl-1');
+    await oldCopy('/rest/v1/orchards?select=*', 'tl-1', Date.now() - 8 * DAY);
+    await takeOver();
+    expect([...cache.entries.keys()]).toEqual([key.url]);
+    expect(await (await cache.match(key))?.json()).toEqual(['new']);
+  });
+
+  it('with no room left on the phone the private copies are deleted all the same', async () => {
+    await oldCopy('/rest/v1/pickers?select=*', 'hr-1');
+    await oldCopy('/rest/v1/hr_documents?select=*', 'hr-1');
+    cache.put = async () => { throw new DOMException('full', 'QuotaExceededError'); };
+    await takeOver();
+    expect(cache.entries.size).toBe(0);
+  });
+
+  it('own copies past the maximum age are also cleared on a later update', async () => {
+    const key = await api.keyFor(ask('/rest/v1/pickers?select=*', 'tl-1'));
+    await cache.put(key, new Response('[]', { headers: { 'x-hp-stored-at': String(Date.now() - 8 * DAY) } }));
+    await takeOver();
+    expect(cache.entries.size).toBe(0);
   });
 });
 
