@@ -118,7 +118,7 @@ describe('AccountSheet', () => {
         expect(screen.getByText('Sunrise Orchard')).toBeTruthy();
         expect(screen.getByText('2 members')).toBeTruthy();
         expect(screen.getByText('TL-001')).toBeTruthy();
-        expect(screen.getByText('$4.25 / bin')).toBeTruthy();
+        expect(screen.getByText('$4.25 / bucket')).toBeTruthy();
         expect(screen.getByText('$23.50 / hr')).toBeTruthy();
         expect(screen.getByText('HarvestPro NZ v9.9.0-test')).toBeTruthy();
         expect(screen.queryByText(/Build 2024/)).toBeNull();

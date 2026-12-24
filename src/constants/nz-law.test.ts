@@ -52,7 +52,7 @@ describe('NZ Law Constants — Minimum Wage Orders', () => {
 });
 
 describe('NZ Law Constants — Piece Rate', () => {
-  it('default piece rate is $6.50 per bin', () => {
+  it('default piece rate is $6.50 per bucket', () => {
     expect(NZ_DEFAULT_PIECE_RATE).toBe(6.5);
   });
 

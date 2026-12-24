@@ -152,7 +152,7 @@ describe('HomeView', () => {
   it('shows today\'s piece rate of the orchard', async () => {
     const { default: HomeView } = await import('./HomeView');
     render(<HomeView />);
-    expect(screen.getByTestId('tl-price-today').textContent).toContain('$7.25');
+    expect(screen.getByTestId('tl-price-today').textContent).toContain('$7.25 / bucket');
   });
 
   // Auditoría 23-10 B8: antes navegaba a la pestaña 'profile', que ya no existe

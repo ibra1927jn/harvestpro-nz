@@ -28,8 +28,8 @@ export const NZ_STARTING_OUT_WAGE_2025 = 18.8; // $/hr
 /** @deprecated Usa NZ_STARTING_OUT_WAGE_2026. Desde el 1 de abril de 2024 (histórico) */
 export const NZ_STARTING_OUT_WAGE_2024 = 18.52;
 
-/** Default piece rate per bin — used only as fallback when DB settings are unavailable offline */
-export const NZ_DEFAULT_PIECE_RATE = 6.5; // $/bin
+/** Default piece rate per bucket — used only as fallback when DB settings are unavailable offline */
+export const NZ_DEFAULT_PIECE_RATE = 6.5; // $/bucket
 
 /** Maximum daily work hours before mandatory rest (NZ H&S Act) */
 export const NZ_MAX_DAILY_HOURS = 12;
