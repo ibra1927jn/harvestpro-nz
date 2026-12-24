@@ -24,9 +24,30 @@ describe('useTheme', () => {
         window.matchMedia = originalMatchMedia;
     });
 
-    it('defaults to system theme when no stored preference', () => {
+    it('starts light when nothing was chosen, also on a phone in dark mode', () => {
+        mockMediaQuery.matches = true; // el móvil está en oscuro
         const { result } = renderHook(() => useTheme());
-        expect(result.current.theme).toBe('system');
+        expect(result.current.isDark).toBe(false);
+        expect(document.documentElement.classList.contains('dark')).toBe(false);
+    });
+
+    it('the first tap on a phone in dark mode does what the button says', () => {
+        mockMediaQuery.matches = true;
+        const { result } = renderHook(() => useTheme());
+        const before = result.current.isDark;
+        act(() => result.current.toggleTheme());
+        expect(result.current.isDark).toBe(!before);
+        expect(document.documentElement.classList.contains('dark')).toBe(!before);
+        act(() => result.current.toggleTheme());
+        expect(result.current.isDark).toBe(before);
+        expect(document.documentElement.classList.contains('dark')).toBe(before);
+    });
+
+    it('a value left by an older version (system) counts as light', () => {
+        mockMediaQuery.matches = true;
+        localStorage.setItem('harvestpro-theme', 'system');
+        const { result } = renderHook(() => useTheme());
+        expect(result.current.isDark).toBe(false);
     });
 
     it('reads stored theme from localStorage', () => {
@@ -79,23 +100,5 @@ describe('useTheme', () => {
         localStorage.setItem('harvestpro-theme', 'light');
         const { result } = renderHook(() => useTheme());
         expect(result.current.isDark).toBe(false);
-    });
-
-    it('isDark follows system when theme is system', () => {
-        mockMediaQuery.matches = true; // system dark
-        window.matchMedia = vi.fn().mockReturnValue(mockMediaQuery) as unknown as typeof window.matchMedia;
-        const { result } = renderHook(() => useTheme());
-        expect(result.current.isDark).toBe(true);
-    });
-
-    it('registers mediaQuery change listener', () => {
-        renderHook(() => useTheme());
-        expect(mockMediaQuery.addEventListener).toHaveBeenCalledWith('change', expect.any(Function));
-    });
-
-    it('cleans up mediaQuery listener on unmount', () => {
-        const { unmount } = renderHook(() => useTheme());
-        unmount();
-        expect(mockMediaQuery.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function));
     });
 });

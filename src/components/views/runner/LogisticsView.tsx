@@ -100,7 +100,7 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
       <header className="flex-none bg-white/70 backdrop-blur-xl z-30 border-b border-white/50 shadow-[0_4px_30px_-5px_rgba(0,0,0,0.05)] pt-6">
         <div className="flex flex-wrap gap-y-2 items-center px-6 py-4 justify-between">
           <div>
-            <h1 className="text-2xl font-black bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent tracking-tight">{t('runner.hub.title')}</h1>
+            <h1 className="text-2xl font-black bg-gradient-to-r from-slate-800 to-slate-600 dark:from-indigo-300 dark:to-indigo-400 bg-clip-text text-transparent tracking-tight">{t('runner.hub.title')}</h1>
             <p className="text-[10px] font-bold text-primary uppercase tracking-widest mt-0.5">{t('runner.hub.subtitle')}</p>
             <p className="text-[11px] font-semibold text-slate-500 mt-0.5" data-testid="runner-price-today">{t('runner.price_today', { price: priceKnown ? formatNZD(pieceRateToday) : '—' })}</p>
           </div>
@@ -199,11 +199,11 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
             <div className="w-52 h-52 relative z-10">
               <svg className="block mx-auto max-w-full h-auto drop-shadow-sm" viewBox="0 0 36 36">
                 <path
-                  className="fill-none stroke-slate-100 stroke-[2.5]"
+                  className="fill-none stroke-slate-100 dark:stroke-slate-700 stroke-[2.5]"
                   d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                 ></path>
                 <path
-                  className="fill-none stroke-primary stroke-[2.5] stroke-linecap-round"
+                  className="fill-none stroke-primary dark:stroke-indigo-400 stroke-[2.5] stroke-linecap-round"
                   strokeDasharray={`${activeBinPercentage}, 100`}
                   d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                   style={{ filter: 'drop-shadow(0px 4px 6px rgba(37, 99, 235, 0.3))' }}

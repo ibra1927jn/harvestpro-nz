@@ -1,3 +1,6 @@
+import forms from '@tailwindcss/forms';
+import { darkVars, surface, text, border } from './tailwind.dark.js';
+
 /** @type {import('tailwindcss').Config} */
 export default {
     content: [
@@ -25,7 +28,7 @@ export default {
                 // Text
                 "text-main": "#0f172a",         // Slate 900
                 "text-sub": "#475569",          // Slate 600
-                "text-muted": "#94a3b8",        // Slate 400
+                "text-muted": "#5b6b82",        // Entre slate 500 y 600: se lee a pleno sol
                 // Borders
                 "border-light": "#e2e8f0",      // Slate 200
                 "border-subtle": "#f1f5f9",     // Slate 100
@@ -43,6 +46,11 @@ export default {
                 "lilac-glow": "#d8b4fe",
                 "lilac-50": "#faf5ff",
             },
+            // Mismos colores de arriba, con su valor de modo oscuro (tailwind.dark.js)
+            backgroundColor: surface,
+            gradientColorStops: surface,
+            textColor: text,
+            borderColor: border,
             fontFamily: {
                 "display": ["Inter", "sans-serif"],
                 "body": ["Inter", "sans-serif"],
@@ -123,6 +131,7 @@ export default {
         },
     },
     plugins: [
-        require('@tailwindcss/forms'),
+        forms,
+        ({ addBase }) => addBase({ '.dark': { 'color-scheme': 'dark', ...darkVars } }),
     ],
 }

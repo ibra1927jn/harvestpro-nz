@@ -63,7 +63,7 @@ export const OrchardDataBootstrap = () => {
     }
     if (!moved || !orchardName) return null;
     return (
-        <div role="status" className="relative z-40 bg-sky-100 text-sky-950 px-4 py-2 flex items-center justify-between text-sm font-medium shadow-md">
+        <div role="status" className="relative z-40 bg-sky-100 text-sky-900 px-4 py-2 flex items-center justify-between text-sm font-medium shadow-md">
             <span>{t('sync.orchard_moved', { orchard: orchardName })}</span>
             <button
                 type="button"

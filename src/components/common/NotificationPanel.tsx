@@ -138,7 +138,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onViewAll, onClos
                     <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-slate-600">notifications</span>
                     <h3 className="text-sm font-bold text-slate-800">{t('settings.notifications')}</h3>
                     {(unreadNotifs > 0 || unreadCount > 0) && (
-                        <span className="min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
+                        <span className="min-w-[18px] h-[18px] bg-red-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
                             {unreadNotifs + unreadCount}
                         </span>
                     )}
