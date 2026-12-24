@@ -43,6 +43,8 @@ const payroll: TranslationDict = {
     'pay.public_holiday': 'Jour férié',
     'pay.weekend_holiday': 'Le jour férié du {actual} est payé ici le {observed} pour tout le monde.',
     'pay.weekend_holiday_hint': 'Selon la loi, les personnes qui travaillent habituellement ce jour du week-end ont leur jour férié ce jour-là : heures payées une fois et demie, plus un jour de remplacement. Pour elles, l\'autre date est un jour normal. L\'application ne connaît pas les jours habituels de chacun : vérifiez à la main avant de clôturer la semaine.',
+    'pay.holidays_missing': 'L\'application n\'a pas encore les jours fériés de {year} : aucun jour de cette année n\'est payé comme férié. Vérifiez-les à la main.',
+    'pay.min_wage_missing': 'L\'application n\'a pas encore le salaire minimum légal de cette semaine et utilise celui de l\'an dernier. Vérifiez le nouveau taux à la main avant de clôturer la semaine.',
     'pay.estimated_review': 'Estimé · à vérifier',
     'pay.no_checkin': 'Pas d’arrivée pointée · heures estimées d’après les scans',
     'pay.open': '(ouvert)',

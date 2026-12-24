@@ -440,7 +440,8 @@ export function nzDateOf(ts: string | Date): string {
 /**
  * Festivos nacionales NZ (Monday-ised). Misma lista que src/constants/nz-law.ts;
  * vive aquí para que la Edge Function la use sin imports (pay-parity.test.ts
- * comprueba que coinciden). Añadir cada año cuando se publiquen.
+ * comprueba que coinciden). Hasta 2032: las fechas de Matariki están ya fijadas
+ * por ley hasta 2052 y las demás salen del calendario.
  */
 export const NZ_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
     '2026-01-01', '2026-01-02', '2026-02-06', '2026-04-03', '2026-04-06',
@@ -449,7 +450,35 @@ export const NZ_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
     '2027-01-01', '2027-01-04', '2027-02-08', '2027-03-26', '2027-03-29',
     '2027-04-26', '2027-06-07', '2027-06-25', '2027-10-25', '2027-12-27',
     '2027-12-28',
+    '2028-01-03', '2028-01-04', '2028-02-07', '2028-04-14', '2028-04-17',
+    '2028-04-25', '2028-06-05', '2028-07-14', '2028-10-23', '2028-12-25',
+    '2028-12-26',
+    '2029-01-01', '2029-01-02', '2029-02-06', '2029-03-30', '2029-04-02',
+    '2029-04-25', '2029-06-04', '2029-07-06', '2029-10-22', '2029-12-25',
+    '2029-12-26',
+    '2030-01-01', '2030-01-02', '2030-02-06', '2030-04-19', '2030-04-22',
+    '2030-04-25', '2030-06-03', '2030-06-21', '2030-10-28', '2030-12-25',
+    '2030-12-26',
+    '2031-01-01', '2031-01-02', '2031-02-06', '2031-04-11', '2031-04-14',
+    '2031-04-25', '2031-06-02', '2031-07-11', '2031-10-27', '2031-12-25',
+    '2031-12-26',
+    '2032-01-01', '2032-01-02', '2032-02-06', '2032-03-26', '2032-03-29',
+    '2032-04-26', '2032-06-07', '2032-07-02', '2032-10-25', '2032-12-27',
+    '2032-12-28',
 ]);
+
+const LAST_HOLIDAY_YEAR = [...NZ_PUBLIC_HOLIDAYS].reduce((last, d) => (d > last ? d : last)).slice(0, 4);
+
+/** ¿Llega la lista de festivos al año de ese día? Después ninguno se paga como festivo: hay que avisar. */
+export function holidaysKnownOn(dateYMD: string): boolean {
+    return dateYMD.slice(0, 4) <= LAST_HOLIDAY_YEAR;
+}
+
+/** ¿Está en la lista el salario mínimo legal de ese día? Cada uno vale un año, desde el 1 de abril. */
+export function minWageKnownOn(dateYMD: string): boolean {
+    const last = NZ_MIN_WAGE_HISTORY[NZ_MIN_WAGE_HISTORY.length - 1].from;
+    return dateYMD.slice(0, 10) < `${Number(last.slice(0, 4)) + 1}${last.slice(4)}`;
+}
 
 /** ¿Es festivo nacional NZ? Recibe la fecha NZ YYYY-MM-DD. */
 export function isNZPublicHoliday(dateYMD: string): boolean {
