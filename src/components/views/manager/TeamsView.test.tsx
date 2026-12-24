@@ -9,10 +9,11 @@ import { Picker, HarvestSettings } from '../../../types';
 
 // Mock child components to isolate TeamsView logic
 vi.mock('./TeamLeaderCard', () => ({
-  default: ({ leader, crew }: { leader: Picker; crew: Picker[] }) => (
+  default: ({ leader, crew, onRemoveUser }: { leader: Picker; crew: Picker[]; onRemoveUser?: (id: string) => Promise<void> }) => (
     <div data-testid={`leader-card-${leader.id}`}>
       <span>{leader.name}</span>
       <span data-testid="picker-count">{crew.length} pickers</span>
+      {onRemoveUser && <button onClick={() => void onRemoveUser(leader.id)}>Unlink {leader.name}</button>}
     </div>
   ),
 }));
@@ -218,5 +219,12 @@ describe('TeamsView', () => {
     const crew = [makeLeader('l1', 'Solo Leader')];
     render(<TeamsView crew={crew} setSelectedUser={setSelectedUser} settings={defaultSettings} />);
     expect(screen.getByText('1 leader')).toBeTruthy();
+  });
+
+  it('si desvincular falla, lo dice (antes solo quedaba en el log)', async () => {
+    const onRemoveUser = vi.fn().mockRejectedValue(new Error('42501'));
+    render(<TeamsView crew={[makeLeader('l1', 'Sarah')]} setSelectedUser={setSelectedUser} settings={defaultSettings} onRemoveUser={onRemoveUser} />);
+    fireEvent.click(screen.getByText('Unlink Sarah'));
+    expect((await screen.findAllByText('Failed to unlink staff member.')).length).toBeGreaterThan(0);
   });
 });

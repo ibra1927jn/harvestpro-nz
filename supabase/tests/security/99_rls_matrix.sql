@@ -273,10 +273,12 @@ BEGIN
     -- huerto y su TL (A2); la persona no corrige lo suyo
     PERFORM sec_test.m_allow('daily_attendance', ARRAY['read_a'], co_a || of_b || ARRAY['A.team_leader']);
     PERFORM sec_test.m_allow('daily_attendance', ARRAY['read_b'], co_b || of_a || ARRAY['B.team_leader']);
-    PERFORM sec_test.m_allow('daily_attendance', ARRAY['insert', 'update_a', 'delete_a'],
+    PERFORM sec_test.m_allow('daily_attendance', ARRAY['insert', 'update_a'],
         ARRAY['A.admin', 'A.manager', 'A.hr_admin', 'A.team_leader', 'B.admin']);
-    PERFORM sec_test.m_allow('daily_attendance', ARRAY['update_b', 'delete_b'],
+    PERFORM sec_test.m_allow('daily_attendance', ARRAY['update_b'],
         ARRAY['A.admin', 'B.admin', 'B.manager', 'B.hr_admin', 'B.team_leader']);
+    -- Borrar horas: solo admin (20261224035000)
+    PERFORM sec_test.m_allow('daily_attendance', ARRAY['delete_a', 'delete_b'], ARRAY['A.admin', 'B.admin']);
 
     -- Cierre del día y preparación del día: los lee su huerto (y admin); los hace el manager
     -- de su huerto y admin. Nadie de otro huerto ni de baja los lee (Fase 2). La preparación

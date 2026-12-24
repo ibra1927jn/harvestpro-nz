@@ -135,7 +135,7 @@ SELECT sec_test.returns('A.admin', 'moving an approved shift to another orchard 
       RETURNING (verified_by IS NULL AND verified_at IS NULL)::text$$, 'true');
 SELECT sec_test.returns('A.manager', 'changing the status of an approved shift clears the approval',
     $$UPDATE daily_attendance SET status = 'absent' WHERE id = {A.att_approved} RETURNING (verified_by IS NULL)::text$$, 'true');
-SELECT sec_test.returns('A.manager', 'deleting an approved shift clears the approval (a restored one is reviewed again)',
+SELECT sec_test.returns('A.admin', 'deleting an approved shift clears the approval (a restored one is reviewed again)',
     $$UPDATE daily_attendance SET deleted_at = now() WHERE id = {A.att_approved} RETURNING (verified_by IS NULL)::text$$, 'true');
 SELECT sec_test.returns('A.manager', 'hours changed and re-signed in the same UPDATE: pending',
     $$UPDATE daily_attendance SET check_out = check_out + interval '3 hours', verified_by = {A.payroll_admin}, verified_at = now()

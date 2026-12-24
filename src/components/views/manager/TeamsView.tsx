@@ -13,6 +13,9 @@ import EmptyState from '@/components/ui/EmptyState';
 import { selectStaff, selectTeamLeaders, selectRunners, selectTeamOf, selectUnassigned } from '@/services/harvestMetrics/roster';
 import { useTranslation } from '@/i18n';
 import { useLeaveOnDay } from '@/hooks/useLeave';
+import { useToast } from '@/hooks/useToast';
+import Toast from '@/components/ui/Toast';
+import { logger } from '@/utils/logger';
 import { PresenceBadge } from '@/components/common/PresenceBadge';
 import { presenceOf } from '@/services/presence';
 
@@ -41,6 +44,18 @@ const TeamsView: React.FC<TeamsViewProps> = ({
     // Ausencias aprobadas de hoy: «De permiso (tipo)» en cada persona
     const leaveToday = useLeaveOnDay(orchardId);
 
+    const { toast, showToast, hideToast } = useToast();
+
+    // Si desvincular falla la persona vuelve a la lista: hay que decirlo
+    const removeUser = useMemo(() => onRemoveUser && (async (userId: string) => {
+        try {
+            await onRemoveUser(userId);
+        } catch (err) {
+            logger.error('[Teams] Unlink failed:', err);
+            showToast(t('staff.unlink_failed'), 'error');
+        }
+    }), [onRemoveUser, showToast, t]);
+
     const handleImportComplete = useCallback((_count: number) => {
         setShowImportCSV(false);
         onRefresh?.();
@@ -63,6 +78,7 @@ const TeamsView: React.FC<TeamsViewProps> = ({
 
     return (
         <div className="flex flex-col h-full">
+            {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
             <TeamsToolbar
                 orchardId={orchardId}
                 usersCount={selectStaff(crew).length}
@@ -92,7 +108,7 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                             <RunnersSection
                                 runners={filteredRunners}
                                 onSelectUser={setSelectedUser}
-                                onRemoveUser={onRemoveUser}
+                                onRemoveUser={removeUser}
                                 leaveToday={leaveToday}
                             />
                         </div>
@@ -119,7 +135,7 @@ const TeamsView: React.FC<TeamsViewProps> = ({
                                             onSelectUser={setSelectedUser}
                                             settings={settings}
                                             staggerIndex={idx}
-                                            onRemoveUser={onRemoveUser}
+                                            onRemoveUser={removeUser}
                                             leaveToday={leaveToday}
                                         />
                                     ))}

@@ -99,7 +99,8 @@ export async function assertCanTouchPicker(
 
 /**
  * Errores de la BD que tienen respuesta propia: día cerrado (B3) y semana de
- * pago cerrada → 409 con el código delante para que la app lo reconozca;
+ * pago cerrada, o persona ya de baja → 409 con el código delante para que la app
+ * lo reconozca;
  * semana cerrándose → 503.
  */
 export function lockedPeriodError(message: string | undefined): AuthError | null {
@@ -109,6 +110,9 @@ export function lockedPeriodError(message: string | undefined): AuthError | null
     }
     if (message.includes('PAY_WEEK_CLOSED')) {
         return new AuthError('PAY_WEEK_CLOSED: the pay week of this timesheet is closed. Reopen it to change timesheets.', 409)
+    }
+    if (message.includes('PERSON_LEFT')) {
+        return new AuthError('PERSON_LEFT: this person had already left on that day. Ask HR to bring them back first.', 409)
     }
     // Nómina la está cerrando AHORA: dura unos segundos, el móvil reintenta (503)
     if (message.includes('PAY_WEEK_CLOSING')) {
