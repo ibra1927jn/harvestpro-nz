@@ -30,6 +30,7 @@ const shared: TranslationDict = {
     'unclosed.summary_other': '{n} postes de jours précédents sans départ pointé ({people}). Les heures sont estimées tant que ce n’est pas corrigé.',
     'unclosed.people_one': '{n} personne',
     'unclosed.people_other': '{n} personnes',
+    'unclosed.failed': 'Impossible de vérifier s’il y a des postes sans départ pointé.',
     'unclosed.hint_default': 'Corrigez l’heure de départ dans les feuilles d’heures.',
     'unclosed.row': '{name} — {date} (arrivée {time}, {orchard})',
     'heatmap.title': 'Carte de chaleur',

@@ -30,6 +30,7 @@ const shared: TranslationDict = {
     'unclosed.summary_other': '{n} shifts from past days with no check-out ({people}). Hours are estimated until fixed.',
     'unclosed.people_one': '{n} person',
     'unclosed.people_other': '{n} people',
+    'unclosed.failed': 'Shifts with no check-out could not be checked.',
     'unclosed.hint_default': 'Fix the check-out time in the timesheets.',
     'unclosed.row': '{name} — {date} (in {time}, {orchard})',
     'heatmap.title': 'Heat Map',
