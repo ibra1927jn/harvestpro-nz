@@ -50,6 +50,16 @@ describe('countUnsentWork', () => {
     expect(await countUnsentWork()).toBe(0);
   });
 
+  it('buckets refused for being of the previous orchard count, and can be listed', async () => {
+    await db.bucket_queue.bulkPut([
+      { ...bucket('b1', -1), failure_reason: 'OTHER_ORCHARD' },
+      { ...bucket('b2', -1), failure_reason: 'Picker not checked in' },
+    ]);
+    expect(await countUnsentWork()).toBe(1);
+    const { offlineService } = await import('@/services/offline.service');
+    expect((await offlineService.getScansOfOtherOrchard()).map(b => b.id)).toEqual(['b1']);
+  });
+
   it('one unreadable table does not hide the rest', async () => {
     await db.bucket_queue.put(bucket('b1', 0));
     vi.spyOn(db.dead_letter_queue, 'count').mockRejectedValueOnce(new Error('corrupt'));

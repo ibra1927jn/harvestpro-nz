@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
     wasOffline: false,
     clearWasOffline: vi.fn(),
     getPendingCount: vi.fn().mockResolvedValue(0),
+    getScansOfOtherOrchard: vi.fn(),
+    role: 'team_leader',
     getMaxRetryCount: vi.fn().mockResolvedValue(0),
     getLastSyncTime: vi.fn().mockResolvedValue(null),
     processQueue: vi.fn(),
@@ -26,10 +28,10 @@ vi.mock('@/services/config.service', () => ({
     getConfig: () => ({ SUPABASE_URL: 'x', SUPABASE_ANON_KEY: 'k' }),
 }));
 vi.mock('../../stores/useHarvestStore', () => ({
-    useHarvestStore: (selector: (s: any) => any) => selector({ buckets: mocks.buckets }),
+    useHarvestStore: (selector: (s: any) => any) => selector({ buckets: mocks.buckets, currentUser: { id: 'u1', role: mocks.role } }),
 }));
 vi.mock('../../services/offline.service', () => ({
-    offlineService: { getPendingCount: mocks.getPendingCount },
+    offlineService: { getPendingCount: mocks.getPendingCount, getScansOfOtherOrchard: mocks.getScansOfOtherOrchard },
 }));
 vi.mock('../../services/sync.service', () => ({
     syncService: {
@@ -60,6 +62,22 @@ describe('SyncStatusMonitor', () => {
         mocks.getPendingCount.mockResolvedValue(0);
         mocks.getDeadLetters.mockResolvedValue([]);
         mocks.getHeldForOthers.mockResolvedValue(null);
+        mocks.getScansOfOtherOrchard.mockResolvedValue([]);
+        mocks.role = 'team_leader';
+    });
+
+    it('moved to another orchard and role: the buckets of the previous orchard are shown, not "all synced"', async () => {
+        mocks.getScansOfOtherOrchard.mockResolvedValue([{ id: 'b1', timestamp: '2026-10-13T14:00:00+13:00' }]);
+        const { unmount } = render(<SyncStatusMonitor />);
+        expect(await screen.findByText(/1 change could not be sent — kept on this device/)).toBeInTheDocument();
+        act(() => { screen.getByRole('button').click(); });
+        expect(screen.getByText(/Bucket scan — it was recorded for your previous orchard/)).toBeInTheDocument();
+        unmount();
+        // El runner ya las ve en su pantalla de Logística
+        mocks.role = 'runner';
+        render(<SyncStatusMonitor />);
+        await act(() => new Promise(resolve => setTimeout(resolve, 50)));
+        expect(screen.queryByTestId('dead-letter-banner')).toBeNull();
     });
 
     it('shows changes that could not be sent (dead letter queue) with type and reason', async () => {

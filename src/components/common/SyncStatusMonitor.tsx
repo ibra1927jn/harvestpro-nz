@@ -9,6 +9,7 @@ import { useTranslation } from '@/i18n';
 import { formatNZDateTime } from '@/utils/nzFormat';
 import { syncTypeLabel, syncFailureReason } from './syncTypeLabel';
 import { onLocalDbChange } from '../../services/dbChanges';
+import { OTHER_ORCHARD } from '../../services/sync-queue/failureReasons';
 
 const SyncStatusMonitor: React.FC = () => {
     const { t } = useTranslation();
@@ -25,6 +26,7 @@ const SyncStatusMonitor: React.FC = () => {
     const [deadLetters, setDeadLetters] = useState<Awaited<ReturnType<typeof syncService.getDeadLetters>>>([]);
     const [showDeadLetters, setShowDeadLetters] = useState(false);
     const userId = useHarvestStore(s => s.currentUser?.id);
+    const role = useHarvestStore(s => s.currentUser?.role);
     const [held, setHeld] = useState<Awaited<ReturnType<typeof syncService.getHeldForOthers>>>(null);
 
     const { isOnline, wasOffline, clearWasOffline } = useNetworkStatus();
@@ -50,7 +52,13 @@ const SyncStatusMonitor: React.FC = () => {
 
                 // Update retry count from sync queue (now async — Dexie)
                 setMaxRetries(await syncService.getMaxRetryCount());
-                const dead = await syncService.getDeadLetters();
+                // El runner ve sus cubetas rechazadas en Logística; a quien además del huerto
+                // le cambiaron el rol, aquí: si no, no las veía en ninguna pantalla
+                const scans = role === 'runner' ? [] : await offlineService.getScansOfOtherOrchard();
+                const dead = [
+                    ...(await syncService.getDeadLetters()),
+                    ...scans.map(b => ({ id: b.id, type: 'SCAN', failureReason: OTHER_ORCHARD, movedAt: Date.parse(b.timestamp) })),
+                ];
                 setDeadLetters(prev =>
                     prev.length === dead.length && prev.every((d, i) => d.id === dead[i].id) ? prev : dead
                 );
@@ -68,7 +76,7 @@ const SyncStatusMonitor: React.FC = () => {
 
         checkStatus();
         return onLocalDbChange(checkStatus);
-    }, [userId]);
+    }, [userId, role]);
 
     // Show success toast when items finish syncing
     const displayCount = Math.max(storePending, vaultPending);
