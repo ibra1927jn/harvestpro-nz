@@ -52,6 +52,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      // Las Edge Functions (Deno) importan zod así; en Vitest, el mismo paquete de npm
+      'npm:zod@^4.3.6': 'zod',
     },
   },
 });

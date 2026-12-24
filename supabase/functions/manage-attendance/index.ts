@@ -9,7 +9,8 @@ import {
     checkRateLimit,
     AttendanceInputSchema,
 } from '../_shared/security.ts'
-import { correctionCovers, shiftHours } from '../_shared/pay-rules.ts'
+import { PAY_RULES, correctionCovers, shiftHours } from '../_shared/pay-rules.ts'
+import { BREAK_MAX_MINUTES, correctedBreak } from '../_shared/meal-break.ts'
 import { writeAudit } from '../_shared/audit.ts'
 import {
     type AttendanceCaller,
@@ -59,6 +60,8 @@ interface CorrectionItem {
     check_in?: string
     check_out?: string
     break_start?: string | null
+    /** Duración del descanso (minutos no pagados) */
+    break_minutes?: number
 }
 
 /**
@@ -74,7 +77,7 @@ async function applyCorrection(
     item: CorrectionItem,
     reason: string,
 ): Promise<void> {
-    const { attendance_id, check_in, check_out, break_start } = item
+    const { attendance_id, check_in, check_out, break_start, break_minutes } = item
     const userId = caller.id
 
     // Build update payload. Quien corrige es quien llama: antes se guardaba
@@ -87,7 +90,6 @@ async function applyCorrection(
 
     if (check_in) updatePayload.check_in = check_in
     if (check_out) updatePayload.check_out = check_out
-    if (break_start !== undefined) updatePayload.break_start = break_start
 
     // Fila actual: para el alcance (huerto / equipo / propio) y para recalcular
     // las horas pagables con el cálculo único (pay-rules.ts). Con la clave de
@@ -105,12 +107,12 @@ async function applyCorrection(
 
     await assertCanTouchPicker(serviceDb, caller, { pickerId: existing.picker_id, orchardId: existing.orchard_id })
 
-    // Descanso corregido a mano: su fin es inicio + minutos anotados (si no,
-    // el pase de lista lo daría por «en descanso»); quitado: sin fin
-    if (break_start === null) updatePayload.break_end = null
-    else if (break_start) {
-        updatePayload.break_end = new Date(Date.parse(break_start) + (existing.break_minutes ?? 30) * 60_000).toISOString()
+    // Descanso corregido a mano: hora y/o duración (antes la duración se ignoraba)
+    const mealBreak = correctedBreak(existing, { break_start, break_minutes })
+    if (!mealBreak) {
+        throw new AuthError('BREAK_NOT_RECORDED: this shift has no meal break. Enter when the break started.', 422)
     }
+    Object.assign(updatePayload, mealBreak.update)
 
     const ci = check_in || existing?.check_in
     const co = check_out || existing?.check_out
@@ -120,8 +122,8 @@ async function applyCorrection(
         updatePayload.hours_worked = shiftHours({
             checkIn: ci,
             checkOut: co,
-            breakStart: break_start !== undefined ? break_start : existing?.break_start,
-            breakMinutes: existing?.break_minutes,
+            breakStart: mealBreak.start,
+            breakMinutes: mealBreak.minutes,
             corrected: correctionCovers(updatePayload.corrected_at as string, co),
         }).hours
     }
@@ -152,7 +154,7 @@ async function applyCorrection(
             break_start: existing.break_start,
             break_minutes: existing.break_minutes,
         },
-        newValues: { check_in, check_out, break_start },
+        newValues: { check_in, check_out, break_start, break_minutes: mealBreak.update.break_minutes },
         reason,
     })
 
@@ -175,8 +177,6 @@ function resolveTime(input: { at?: string; client_now?: number; clock_skew_ms?: 
 function nzDate(iso: string): string {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' }).format(new Date(iso))
 }
-
-const BREAK_MAX_MINUTES = 120
 
 /** Minutos de descanso entre dos instantes (0–120, lo que admite la tabla) */
 function breakMinutesBetween(startIso: string, endIso: string): number {
@@ -391,12 +391,13 @@ serve(async (req) => {
                 throw new AuthError('CHECK_OUT_BEFORE_CHECK_IN: the check-out time is before the check-in.', 422)
             }
 
-            // Descanso empezado y sin terminar: termina al salir
-            const breakUpdate: Record<string, string | number> = {}
+            // Descanso empezado y sin terminar: nadie sabe cuánto duró. Se
+            // descuentan los 30 min normales (antes, todo hasta la salida: 120 min)
+            // y break_end queda NULL: la hoja sale «sin fin de descanso», para revisar.
+            const breakUpdate: Record<string, number> = {}
             let breakMinutes = record.break_minutes
             if (record.break_start && !record.break_end) {
-                breakMinutes = breakMinutesBetween(record.break_start, nowISO)
-                breakUpdate.break_end = nowISO
+                breakMinutes = PAY_RULES.mealBreakMinutes
                 breakUpdate.break_minutes = breakMinutes
             }
 
@@ -477,6 +478,10 @@ serve(async (req) => {
                 if (record.break_end) {
                     return reply({ break_start: record.break_start, break_end: record.break_end, break_minutes: record.break_minutes, already: true })
                 }
+                // Fin marcado después de salir: no es el fin real, sigue para revisar
+                if (record.check_out && Date.parse(nowISO) > Date.parse(record.check_out)) {
+                    return reply({ break_start: record.break_start, break_end: null, break_minutes: record.break_minutes, already: true })
+                }
                 const end = Date.parse(nowISO) < Date.parse(record.break_start) ? record.break_start : nowISO
                 update = { break_end: end, break_minutes: breakMinutesBetween(record.break_start, end) }
                 // Ya había salido (anotado después): las horas pagables cambian
@@ -519,8 +524,8 @@ serve(async (req) => {
 
         // ── CORRECT ──────────────────────────────────
         if (input.action === 'correct') {
-            const { attendance_id, check_in, check_out, break_start, reason } = input
-            await applyCorrection(supabase, admin, caller, { attendance_id, check_in, check_out, break_start }, reason)
+            const { attendance_id, check_in, check_out, break_start, break_minutes, reason } = input
+            await applyCorrection(supabase, admin, caller, { attendance_id, check_in, check_out, break_start, break_minutes }, reason)
             return jsonResponse({ success: true, attendance_id }, origin)
         }
 
