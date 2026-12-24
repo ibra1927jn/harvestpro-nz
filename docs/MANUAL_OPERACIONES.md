@@ -10,7 +10,6 @@
 Este manual explica cómo usar las nuevas funciones de HarvestPro NZ para garantizar:
 - ✅ **Protección legal** (auditoría automática)
 - ✅ **Continuidad operativa** (trabajo sin conexión)
-- ✅ **Entrenamiento seguro** (modo simulación)
 
 ---
 
@@ -129,80 +128,13 @@ ACCIÓN:
 
 ---
 
-## 3️⃣ Modo Simulación (Entrenamiento)
+## 3️⃣ Entrenamiento
 
-### ¿Qué es?
-El **Simulation Mode** permite **entrenar nuevos Runners** sin afectar los datos reales de producción.
+⚠️ **La app no tiene modo de prácticas.** Todo lo que se toca es de verdad: las filas que se asignan, los fichajes y
+las cubetas cuentan para la paga.
 
-### ¿Cómo activarlo?
-
-#### Opción 1: Desde el simulador web
-
-1. Abre el archivo: `scripts/drill-runner.html`
-2. Elige un **escenario de entrenamiento**:
-   - **Scenario 1**: Equipo alta productividad
-   - **Scenario 2**: Alguien bajo mínimo
-   - **Scenario 3**: Faltas de descanso
-   - **Scenario 5**: Equipo mixto (recomendado)
-3. Click **"Run Scenario"**
-4. Ve al **Dashboard** → Verás banner **"🧪 SIMULATION MODE"**
-
-#### Opción 2: Manualmente (para testing)
-
-1. Abre la **consola del navegador** (F12)
-2. Escribe:
-```javascript
-// Activar simulación
-localStorage.setItem('simulation_mode', 'true');
-
-// Cargar datos de prueba
-localStorage.setItem('simulated_pickers', JSON.stringify([...]));
-
-// Recargar página
-location.reload();
-```
-
-### ¿Qué puedo hacer en Simulation Mode?
-
-✅ **Ver recolectores simulados** en el dashboard  
-✅ **Calcular payroll** con datos de prueba  
-✅ **Entrenar a Team Leaders** en el HeatMap  
-✅ **Probar alertas de compliance**  
-
-❌ **NO se guardan en Supabase**  
-❌ **NO afectan datos reales**  
-❌ **NO generan reportes oficiales**
-
-### ¿Cómo desactivar Simulation Mode?
-
-**Método 1 - Automático**:
-- Cierra el navegador
-- Vuelve a abrir → Modo normal
-
-**Método 2 - Manual**:
-1. Abre consola (F12)
-2. Escribe:
-```javascript
-localStorage.removeItem('simulation_mode');
-localStorage.removeItem('simulated_pickers');
-location.reload();
-```
-
-### Ejemplo de Uso: Entrenar nuevo Team Leader
-
-```
-OBJETIVO: Enseñar a reconocer riesgo de salario mínimo
-
-PASOS:
-1. Abrir drill-runner.html
-2. Seleccionar "Scenario 2: Below Minimum"
-3. Click "Run Scenario"
-4. Mostrar al nuevo TL el dashboard:
-   → "Mira, esta alerta roja significa que Ana está bajo mínimo"
-   → "¿Qué harías en esta situación?"
-5. Dejar que practique asignando filas
-6. Cerrar navegador para volver a datos reales
-```
+Para enseñar a alguien, que practique en la **base de demostración** (la que se crea con los datos de ejemplo del
+README, en otro ordenador o antes de meter a la gente real), nunca con la cuenta ni los datos de la temporada.
 
 ---
 
@@ -323,9 +255,6 @@ RESPUESTA (con audit logs):
 ### P: ¿Cómo sé si un dato se guardó?
 **R**: Si escaneaste el código QR y apareció en pantalla, está guardado.
 
-### P: ¿El modo simulación afecta mis datos reales?
-**R**: ❌ No. Los datos simulados están completamente separados.
-
 ### P: ¿Cada cuánto sincroniza automáticamente?
 **R**: Cada **30 segundos** cuando hay conexión.
 
@@ -339,7 +268,7 @@ RESPUESTA (con audit logs):
 **R**: Un admin abre **Admin → Usuarios** y pulsa el escudo junto a la persona. Antes comprueba en persona que es ella: después basta su contraseña para configurar un móvil nuevo. Se cierran sus sesiones, queda en la auditoría y, al entrar, la app le pide configurar el 2FA otra vez. Un admin no puede hacérselo a sí mismo: conviene tener siempre dos admins.
 
 ### P: ¿Cómo entreno a nuevos Team Leaders?
-**R**: Usa **Modo Simulación** (Sección 3) con Scenario 5.
+**R**: En la base de demostración, no con los datos de la temporada (Sección 3).
 
 ---
 

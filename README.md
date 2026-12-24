@@ -108,7 +108,7 @@ npm run supabase:local-only   # once: keeps it closed to the rest of your networ
 supabase start
 supabase db reset          # applies all migrations
 
-# Demo data, in this order
+# Demo data, in this order (refused if the database has any account that is not a demo one)
 psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/seeds/seed_00_local_bootstrap.sql
 psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/seeds/seed_2weeks_local.sql
 psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/seeds/seed_role_users.sql
@@ -160,6 +160,8 @@ From the [16 October 2026 external audit](docs/audits/2026-10-16-external-audit.
 ## Deployment
 
 There is none on purpose: the only environment is Supabase in Docker on the developer's machine plus `npm run dev` (or `vite preview`). Hosted Supabase Cloud projects, Vercel and the Hetzner server were retired in October 2026, and their guides live in `docs/archive/2026-04/`. CI builds the web app and an unsigned Android APK as artefacts, without deploying.
+
+If it is ever hosted: browsers may call the Edge Functions only from `https://app.harvestpro.nz`, the Android app and the exact addresses in the `ALLOWED_ORIGINS` function secret (`supabase secrets set ALLOWED_ORIGINS=https://your-app.example`). The local gateway hides a missing one, because it answers every address.
 
 ## Documentation
 

@@ -25,6 +25,10 @@ de antes. El repositorio es público: aquí lo que sigue abierto se describe sin
 | Copias de seguridad y vuelta tras un desastre | 3 | Arreglado; falta cifrarlas |
 | Actualizar una base y unos móviles con la versión de `main` | 3 | Arreglado |
 | Arranque de la app y versiones nuevas | 3 | Arreglado |
+| Pantallas que decían «no hay nada» sin haber podido leer | 3 | Arreglado |
+| Cifras y sellos inventados en las pantallas de manager y administrador | 3 | Arreglado |
+| Varias pestañas, reloj del móvil mal puesto, almacenamiento lleno | 3 | Arreglado |
+| Servidor con una temporada de datos y dos personas a la vez | 3 | Arreglado |
 
 ## Vuelta 1 (24 dic 2026)
 
@@ -120,6 +124,47 @@ Arreglado:
 - **Una app que nunca se cierra** no llegaba a la versión nueva. Ahora lo mira cada hora y cambia cuando la persona
   vuelve tras 5 minutos fuera, nunca con algo a medias.
 - **Horas de otro país.** Todas las pruebas pasan también con el móvil en hora de Honolulu (`npm run test:tz`).
+- **«No hay nada» cuando no se había podido leer.** Pase de lista, equipo, filas, calidad, almacén, logística, chat,
+  mis horas, RR. HH. y nómina decían «sin gente», «sin fichajes» o ponían ceros si fallaba la red. Ahora se
+  distinguen cuatro cosas: cargando, no se ha podido leer (con «Reintentar»), copia guardada del móvil (con su hora)
+  y vacío de verdad. Una semana que no se pudo calcular ya no enseña 0 $ ni deja cerrarla o exportarla.
+- **Cifras inventadas.** «98 % de cumplimiento legal», «95 de 97 trabajadores verificados», «100 % auditado», avisos
+  de descanso sin datos de descansos, una previsión sin datos, coordenadas de filas, tendencias siempre a cero. Se
+  han quitado o se calculan con datos reales: personas subidas al mínimo, documentos caducados, turnos sin salida.
+- **La paga de hoy** del panel y de las fichas usaba solo el mínimo general: ahora cuenta la tarifa del contrato y
+  el recargo de festivo, igual que la nómina.
+- **Informe semanal.** Horas y coste salían de suponer 8 horas por persona, la meta estaba dividida entre 30, los
+  domingos ponía la semana siguiente y la columna de la pegatina traía un código interno.
+- **Alertas de fraude.** Cada persona se comparaba con una media que la incluía: en filas de dos o tres personas la
+  alerta no podía saltar nunca. Un fallo de lectura ya no dice «sin anomalías».
+- **Cerrar sesión en una pestaña** cierra las demás de esa persona en ese aparato, también sin señal, y ya no borra
+  la app instalada. Dos pestañas nunca enseñan a personas distintas.
+- **Cambiar de huerto sin señal** vaciaba el móvil y volvía al huerto anterior. Ahora no borra nada si el cambio no
+  se ha guardado.
+- **Navegador que no deja guardar datos:** la app se quedaba en el logotipo. Ahora funciona mientras siga abierta.
+- **Contraseña nueva** guardada sin que llegara la respuesta: al reintentar decía «tiene que ser distinta». Y un
+  enlace caducado ahora lo explica.
+- **Dos personas a la vez.** Aprobar o corregir una hoja que otra persona acaba de cambiar avisa en vez de escribir
+  encima; dos altas de la primera empresa a la vez dan una sola.
+- **Más de mil personas o cubetas:** las listas se cortaban en mil filas, o repetían filas si entraba algo mientras
+  se leían.
+- **Reloj del móvil mal puesto:** la primera carga podía saltarse cambios recientes o no volver a leer el perfil.
+
+## Vuelta 4 (en curso)
+
+71 fallos confirmados por un segundo revisor (repetidos incluidos) en seis áreas: móvil real, oficina con dos personas
+a la vez, ficheros y avisos, calendario, límites de entrada y puesta en marcha. Arreglado hasta ahora:
+
+- **La app de Android no podía llamar al servidor** en cuanto estuviera alojado fuera del propio ordenador. En local
+  no se ve, porque el Supabase local deja pasar a todos. Las direcciones permitidas son una lista exacta.
+- **Guiones viejos** que vaciaban la base o reabrían permisos cerrados: borrados (siguen en el historial de git). Los
+  datos de ejemplo se niegan a entrar en una base con cuentas de verdad, y `loadsim/reset.sh` no la borra.
+- **El manual hablaba de un «modo simulación» que no existe:** quien practicara así estaba tocando datos reales.
+- **Exportar desde la app de Android** decía «descargado» sin guardar nada, y lo apuntaba en el historial de nómina.
+  Ahora dice que se haga desde un navegador.
+- **Notas de voz en Android:** faltaba declarar el permiso del micrófono. Falta probarlo en un móvil de verdad.
+- **Claves subidas por error.** La comprobación de GitHub salía siempre en verde aunque encontrara una. Se han
+  mirado todas las ramas: no hay ninguna clave real, solo de demostración y de relleno.
 
 ## Decisiones tomadas por prudencia (Ibra puede cambiarlas)
 
@@ -145,6 +190,11 @@ Arreglado:
 | Perder el móvil del 2FA | Un administrador lo restablece desde la app, y queda registrado | — |
 | Pegatina de un bin retirado | Escanearla lo devuelve al servicio, vacío | Pedir confirmación |
 | Semana de pago cerrándose | Unos segundos en los que los móviles esperan y reintentan | — |
+| Precio sin leer | Sale un guion, no 6,50 $ | Enseñar el último conocido con una nota |
+| Exportar una semana que no se pudo refrescar | Bloqueado hasta leerla | Dejarlo con un aviso |
+| Móvil sin nadie dentro | No recibe avisos hasta que alguien entre | — |
+| Previsión de cosecha | Necesita tres días completos | Otro mínimo |
+| Peso de una cubeta | 25 kg en todas las pantallas (había tres pesos distintos) | El peso real: **lo tiene que confirmar Ibra** |
 
 ## Necesita una decisión de Ibra
 
@@ -166,11 +216,15 @@ Arreglado:
    Hace falta un enlace de app o un código de 6 cifras.
 8. **El aviso de privacidad dice de más.** Cuenta que se recoge la ubicación, y la app no la pide en ningún sitio.
    Es un texto ya aceptado por la gente: cambiarlo es decisión de la empresa.
+9. **Condiciones y privacidad sin publicar.** Al dar de alta la empresa hay que aceptar dos documentos y los enlaces
+   no los abren. Los textos de `docs/legal/` dicen que están pendientes de abogado, así que no se han publicado.
+10. **Horario de trabajo.** La alerta de «cubetas a deshora» usa de 6 a 19 h para todos: con turnos de noche saltaría
+    siempre.
+11. **Qué queda en la auditoría.** Personas, fichajes, precios, ajustes y cierres del día sí; contratos y cierres de
+    nómina no.
 
 ## Pendiente
 
-- Pantallas que dicen «no hay nada» cuando en realidad no se ha podido leer (horas, chat y otras).
-- Dos pestañas de la misma persona: cerrar sesión o cambiar la contraseña en una no refresca la otra.
 - Hojas antiguas que ya tenían la corrección o el descanso mal puestos: no se reescriben solas.
 
 ## Antes de desplegar
@@ -181,6 +235,9 @@ Arreglado:
 - La app nueva necesita `20261224061000` (columnas nuevas de los bins) y `20261224045000` (invitaciones).
 - Las invitaciones pendientes necesitan un enlace nuevo; las versiones viejas de la app no pueden dar altas.
 - `20261224011000` cierra las cuentas de quien ya estaba de baja (`inactive`): contar cuántas son antes.
+- Si se aloja fuera del propio ordenador: poner la dirección de la web en el secreto `ALLOWED_ORIGINS` de las
+  funciones. En local no se nota si falta.
+- Desplegar también `detect-anomalies` y `20261224070000` antes que la app.
 - Quien quiera estadísticas de uso tiene que poner `VITE_ENABLE_ANALYTICS=true`: hasta ahora daba igual.
 - `PUSH_TEST_HOST` es solo para pruebas; en producción no se pone.
 

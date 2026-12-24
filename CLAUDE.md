@@ -46,7 +46,7 @@ Version: 9.9.0
 - `supabase/functions/` — 12 Edge Functions: approve-timesheet, calculate-payroll, check-compliance, close-pay-week, detect-anomalies, manage-admin, manage-attendance, provision-orchard, record-bucket, send-push, submit-audit-log, api-v1 (api-v1 sin tabla api_keys todavía)
 - Push: triggers → `notification_outbox` → `send-push` (flush) → `public/sw-push.js`; ver `docs/push-notifications.md`
 - `supabase/functions/_shared/` — pay-rules.ts (idéntico a src/services/harvestMetrics/pay.ts, lo vigila pay-parity.test.ts), payroll-calc.ts, security.ts, scan-time.ts, cors.ts
-- `supabase/seeds/` — seeds locales (orden: seed_00_local_bootstrap → seed_2weeks_local → seed_role_users)
+- `supabase/seeds/` — seeds locales (orden: seed_00_local_bootstrap → seed_2weeks_local → seed_role_users); se niegan si la base tiene cuentas que no son de ejemplo
 - 35 tablas, RLS en todas, 2FA (aal2) exigido por política para roles privilegiados
 - Fichajes (`daily_attendance`) y cubetas (`bucket_records`): el manager SOLO los de su huerto, también de quien
   rota (parte del día aquí y parte en otro); admin, RRHH y nómina, toda la empresa; el TL los fichajes de su equipo
@@ -201,7 +201,6 @@ Version: 9.9.0
   (`harvestpro_restore_check`), compara recuentos y avisa de huérfanas; `-FreshStack` / `--fresh-stack` carga la
   copia en un Supabase nuevo y vacío (si la copia es de un esquema anterior: `db reset --version`, datos y
   `migration up`).
-- `seed_season_simulation.sql` desactiva `trg_push_qc_inspection` mientras mete sus inspecciones (sin push).
 - Programarlo cada día con el Programador de tareas: `docs/backups-local.md`.
 
 ## Estado actual (2026-10-30)

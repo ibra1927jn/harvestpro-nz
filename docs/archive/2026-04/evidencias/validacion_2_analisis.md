@@ -1,5 +1,8 @@
 # ✅ VALIDACIÓN 2: Simulation Mode - Resultados
 
+> **No vale como prueba (nota de diciembre de 2026).** La página que dio estos números (`drill-runner.html`, ya borrada)
+> sacaba cada resultado y cada pago al azar y no tocaba la app: la misma prueba unas veces pasaba y otras no.
+
 **Fecha**: 2026-02-10 19:58:38  
 **Herramienta**: drill-runner.html
 
