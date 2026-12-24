@@ -26,7 +26,6 @@ const chat: TranslationDict = {
     'chat.record_voice': 'Grabar mensaje de voz',
     'chat.open_failed': 'No se ha podido abrir el chat. Inténtalo de nuevo con señal.',
     'chat.group_not_created': 'Grupo no creado: {error}',
-    'chat.try_again': 'inténtalo de nuevo',
     'chat.broadcast_failed': 'Aviso no enviado — revisa la conexión e inténtalo de nuevo',
     'chat.conversation': 'Conversación',
     'chat.field_comms_title': 'Comunicaciones de campo',

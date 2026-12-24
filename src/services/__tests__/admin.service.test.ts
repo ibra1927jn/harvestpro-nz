@@ -101,10 +101,10 @@ describe('adminService', () => {
   // updateUserRole — via Edge Function
   // ═══════════════════════════════════════
 
-  it('updateUserRole returns true on success', async () => {
+  it('updateUserRole returns null once saved', async () => {
     mockInvoke.mockResolvedValue({ data: { success: true }, error: null });
 
-    expect(await adminService.updateUserRole('u1', 'manager')).toBe(true);
+    expect(await adminService.updateUserRole('u1', 'manager')).toBeNull();
     expect(mockInvoke).toHaveBeenCalledWith('manage-admin', {
       action: 'update_role',
       user_id: 'u1',
@@ -112,53 +112,53 @@ describe('adminService', () => {
     });
   });
 
-  it('updateUserRole returns false on error', async () => {
+  it('updateUserRole returns the reason on error', async () => {
     mockInvoke.mockResolvedValue({ data: null, error: { message: 'Denied' } });
 
-    expect(await adminService.updateUserRole('u1', 'admin')).toBe(false);
+    expect(await adminService.updateUserRole('u1', 'admin')).toBe('Denied');
   });
 
   // ═══════════════════════════════════════
   // deactivateUser — via Edge Function
   // ═══════════════════════════════════════
 
-  it('deactivateUser returns true on success', async () => {
+  it('deactivateUser returns null once saved', async () => {
     mockInvoke.mockResolvedValue({ data: { success: true }, error: null });
 
     const result = await adminService.deactivateUser('u1');
 
-    expect(result).toBe(true);
+    expect(result).toBeNull();
     expect(mockInvoke).toHaveBeenCalledWith('manage-admin', {
       action: 'deactivate',
       user_id: 'u1',
     });
   });
 
-  it('deactivateUser returns false on error', async () => {
+  it('deactivateUser returns the reason on error', async () => {
     mockInvoke.mockResolvedValue({ data: null, error: { message: 'Error' } });
 
-    expect(await adminService.deactivateUser('u1')).toBe(false);
+    expect(await adminService.deactivateUser('u1')).toBe('Error');
   });
 
   // ═══════════════════════════════════════
   // reactivateUser — via Edge Function
   // ═══════════════════════════════════════
 
-  it('reactivateUser returns true on success', async () => {
+  it('reactivateUser returns null once saved', async () => {
     mockInvoke.mockResolvedValue({ data: { success: true }, error: null });
 
     const result = await adminService.reactivateUser('u1');
 
-    expect(result).toBe(true);
+    expect(result).toBeNull();
     expect(mockInvoke).toHaveBeenCalledWith('manage-admin', {
       action: 'reactivate',
       user_id: 'u1',
     });
   });
 
-  it('reactivateUser returns false on error', async () => {
+  it('reactivateUser returns the reason on error', async () => {
     mockInvoke.mockResolvedValue({ data: null, error: { message: 'Error' } });
 
-    expect(await adminService.reactivateUser('u1')).toBe(false);
+    expect(await adminService.reactivateUser('u1')).toBe('Error');
   });
 });

@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import { useMFA } from '../hooks/useMFA';
 import { useTranslation } from '@/i18n';
+import { logger } from '@/utils/logger';
 
 interface MFASetupProps {
   onComplete?: () => void;
@@ -33,8 +34,8 @@ export function MFASetup({ onComplete, onCancel, requireSetup = false, friendlyN
       await setupMFA(friendlyName);
       setStep('scan');
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : t('mfa.qr_failed');
-      setError(errorMessage);
+      logger.warn('[MFASetup] No QR code:', err);
+      setError(t(/fetch|network/i.test(String((err as Error | null)?.message)) ? 'login.err.network' : 'mfa.qr_failed'));
     }
   };
 

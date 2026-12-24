@@ -140,7 +140,7 @@ export const hrDocumentsRepository = {
     },
   ): Promise<HRDocumentRow> {
     if (file.size > MAX_FILE_SIZE_BYTES) {
-      throw new Error(`Archivo demasiado grande (max ${MAX_FILE_SIZE_BYTES / 1024 / 1024} MB)`);
+      throw new Error(`FILE_TOO_BIG: over ${MAX_FILE_SIZE_BYTES / 1024 / 1024} MB`);
     }
     // Un escaneo fallido o un archivo que aún se baja de la nube: quitaba el aviso «sin copia firmada»
     if (file.size === 0) throw new Error('This file is empty');

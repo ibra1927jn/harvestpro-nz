@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
     hrDocumentsRepository,
+    HR_DOCUMENT_MAX_BYTES,
     HR_DOCUMENT_TYPE_LABELS,
     type HRDocumentRow,
     type HRDocumentType,
@@ -30,6 +31,7 @@ import { docTypeLabel } from './docTypeLabel';
 import { personWithRef } from '@/services/hhrr/hrLogic';
 import { bringIntoView } from '@/utils/bringIntoView';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { matchesSearch } from '@/utils/searchText';
 
 const daysUntil = (ymd: string | null): number | null => (ymd ? daysBetweenYMD(todayNZST(), ymd) : null);
@@ -82,7 +84,7 @@ const DocumentsTab: React.FC = () => {
         } catch (e) {
             logger.error('[DocumentsTab] load failed:', e);
             setLoadFailed(true);
-            setErr(e instanceof Error ? e.message : t('hr.docs.load_failed'));
+            setErr(t('hr.docs.load_failed'));
         } finally {
             setLoading(false);
         }
@@ -110,7 +112,7 @@ const DocumentsTab: React.FC = () => {
             if (!opened) setErr(t('hr.docs.tab_blocked'));
         } catch (e) {
             logger.error('[DocumentsTab] download failed:', e);
-            setErr(e instanceof Error ? e.message : t('hr.docs.download_failed'));
+            setErr(t('hr.docs.download_failed'));
         }
     };
 
@@ -277,6 +279,7 @@ const UploadModal: React.FC<UploadModalProps> = ({ orchardId, staff, onClose, on
             return;
         }
         if (file.size === 0) { setErr(t('hr.contracts.pdf_empty')); return; }
+        if (file.size > HR_DOCUMENT_MAX_BYTES) { setErr(t('hr.docs.too_big', { mb: HR_DOCUMENT_MAX_BYTES / 1024 / 1024 })); return; }
         setUploading(true);
         setErr(null);
         try {
@@ -293,7 +296,7 @@ const UploadModal: React.FC<UploadModalProps> = ({ orchardId, staff, onClose, on
             });
             onUploaded();
         } catch (e) {
-            setErr(e instanceof Error ? e.message : t('hr.docs.upload_failed'));
+            setErr(`${t('hr.docs.upload_failed')}. ${serverErrorText(t, e)}`);
         } finally {
             setUploading(false);
         }

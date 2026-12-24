@@ -11,6 +11,7 @@ const ctx = vi.hoisted(() => ({
   state: { loadFailed: { chats: false, alerts: false }, historyFailedId: null } as Partial<MessagingState>,
   loadConversation: vi.fn(),
   getOrCreateConversation: vi.fn(),
+  createChatGroup: vi.fn(),
   getDirectory: vi.fn(),
 }));
 
@@ -19,7 +20,7 @@ vi.mock('@/context/MessagingContext', () => {
   const chat = (id: string) => ({ id, name: id, members: ['me', 'u2'], isGroup: false, muted: false, createdBy: 'me', lastMsg: '' });
   const value = {
     chatGroups: [chat('ana'), chat('bea')], broadcasts: [], unreadCount: 0,
-    loadConversation: ctx.loadConversation, getOrCreateConversation: ctx.getOrCreateConversation,
+    loadConversation: ctx.loadConversation, getOrCreateConversation: ctx.getOrCreateConversation, createChatGroup: ctx.createChatGroup,
     markConversationRead: vi.fn(), refreshMessages: vi.fn(), retryMessage: vi.fn(),
   };
   return { useMessaging: () => Object.assign(value, ctx.state) };
@@ -75,6 +76,19 @@ describe('chat that cannot be read', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Could not load this');
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Retry/ })); });
     expect(screen.getByText('Carla')).toBeTruthy();
+  });
+
+  it('a group that is not created says why, without the text of the server', async () => {
+    ctx.createChatGroup.mockRejectedValue(Object.assign(new Error('new row violates row-level security policy for table "conversations"'), { code: '42501' }));
+    render(<UnifiedMessagingView />);
+    await act(async () => undefined);
+    fireEvent.click(screen.getAllByRole('button', { name: /New Chat/ })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Group' }));
+    fireEvent.change(screen.getByPlaceholderText(/^e\.g\./), { target: { value: 'Pickers' } });
+    fireEvent.click(screen.getByText('Carla'));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Create Group/ })); });
+    expect(screen.getByRole('alert')).toHaveTextContent('Group not created: You do not have permission for this');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('row-level');
   });
 
   it('a chat that could not be opened says so instead of doing nothing', async () => {

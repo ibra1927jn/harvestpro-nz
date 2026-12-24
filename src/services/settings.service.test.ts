@@ -17,6 +17,7 @@ vi.mock('@/utils/logger', () => ({
 import { settingsService } from './settings.service';
 import { settingsRepository } from '@/repositories/settings.repository';
 import { logger } from '@/utils/logger';
+import { loadLocale, setCurrentLocale } from '@/i18n';
 
 describe('settingsService.updateHarvestSettings: the typed minimum wage', () => {
     beforeEach(() => vi.clearAllMocks());
@@ -99,5 +100,16 @@ describe('settingsService.updateHarvestSettings', () => {
         const ok = await settingsService.updateHarvestSettings('o1', { variety: 'Gold' });
         expect(ok).toMatchObject({ ok: false });
         expect(logger.error).toHaveBeenCalled();
+    });
+
+    it('dice el motivo en el idioma de la app', async () => {
+        await loadLocale('fr');
+        setCurrentLocale('fr');
+        const upsert = settingsRepository.upsert as ReturnType<typeof vi.fn>;
+        upsert.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new Error('db down'));
+        const save = () => settingsService.updateHarvestSettings('o1', { target_tons: 12 });
+        expect(await save()).toEqual({ ok: false, reason: 'Pas de connexion. Vérifiez le réseau et réessayez.' });
+        expect(await save()).toEqual({ ok: false, reason: expect.stringMatching(/^Le serveur ne/) });
+        setCurrentLocale('en');
     });
 });

@@ -46,7 +46,7 @@ const login: TranslationDict = {
     'login.profile.offline': 'Your profile could not be loaded: no connection. Check your signal and sign in again.',
     'login.profile.load_failed': 'Your profile could not be loaded. Sign in again in a moment; if it keeps happening, tell HR.',
     'login.profile.no_role': 'Your account has no role this app knows. Tell HR.',
-    'mfa.qr_failed': 'Failed to generate QR code',
+    'mfa.qr_failed': 'The QR code could not be made. Try again.',
     'mfa.setup_title': 'Set Up Two-Factor Authentication',
     'mfa.setup_desc': 'Protect your account with an extra layer of security',
     'mfa.generate_hint': 'Click below to generate your secure QR code',

@@ -3,6 +3,7 @@ import type { TranslationDict } from '../../types';
 const pickerDetails: TranslationDict = {
     'addPicker.failed': 'No se pudo añadir: {error}',
     'addPicker.badge_taken': 'El ID {badge} ya lo lleva {name}. Pon otro a esta persona.',
+    'addPicker.another_person': 'otra persona',
     'addPicker.full_name': 'Nombre completo',
     'addPicker.team': 'Equipo (jefe de equipo)',
     'addPicker.no_team': 'Sin equipo todavía',

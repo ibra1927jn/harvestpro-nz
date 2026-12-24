@@ -15,9 +15,9 @@ vi.mock('@/services/admin.service', () => ({
             { id: 'u2', email: 'c@d.com', is_active: true, role: 'runner' },
             { id: 'u3', email: 'e@f.com', is_active: false, role: 'qc_inspector' },
         ]),
-        updateUserRole: vi.fn().mockResolvedValue(true),
-        deactivateUser: vi.fn().mockResolvedValue(true),
-        reactivateUser: vi.fn().mockResolvedValue(true),
+        updateUserRole: vi.fn().mockResolvedValue(null),
+        deactivateUser: vi.fn().mockResolvedValue(null),
+        reactivateUser: vi.fn().mockResolvedValue(null),
     },
 }));
 
@@ -42,9 +42,9 @@ describe('useAdmin', () => {
             { id: 'u2', email: 'c@d.com', is_active: true, role: 'runner' } as any,
             { id: 'u3', email: 'e@f.com', is_active: false, role: 'qc_inspector' } as any,
         ]);
-        vi.mocked(adminService.updateUserRole).mockResolvedValue(true);
-        vi.mocked(adminService.deactivateUser).mockResolvedValue(true);
-        vi.mocked(adminService.reactivateUser).mockResolvedValue(true);
+        vi.mocked(adminService.updateUserRole).mockResolvedValue(null);
+        vi.mocked(adminService.deactivateUser).mockResolvedValue(null);
+        vi.mocked(adminService.reactivateUser).mockResolvedValue(null);
     });
 
     it('starts with loading state', () => {
@@ -143,17 +143,33 @@ describe('useAdmin', () => {
     it('a change that was not saved is said in the language of the app, with the name', async () => {
         await loadLocale('es');
         setCurrentLocale('es');
-        vi.mocked(adminService.updateUserRole).mockResolvedValue(false);
-        vi.mocked(adminService.deactivateUser).mockResolvedValue(false);
+        vi.mocked(adminService.updateUserRole).mockResolvedValue('Network error: the server could not be reached');
+        vi.mocked(adminService.deactivateUser).mockResolvedValue('boom');
         vi.mocked(adminService.getAllUsers).mockResolvedValue([{ id: 'u1', full_name: 'Ana Singh', email: 'a@x', is_active: true, role: 'runner' } as never]);
         const { result } = renderHook(() => useAdmin());
         await waitFor(() => expect(result.current.isLoading).toBe(false));
         await act(() => result.current.handleRoleChange('u1', 'manager'));
-        expect(result.current.actionError).toMatch(/Ana Singh.*no/);
-        expect(result.current.actionError).not.toMatch(/please|not changed/);
+        expect(result.current.actionError).toMatch(/Ana Singh.*Sin conexión/);
+        expect(result.current.actionError).not.toMatch(/please|not changed|Network/);
         await act(() => result.current.handleToggleActive(result.current.users[0]));
         expect(result.current.actionError).toMatch(/Ana Singh/);
-        expect(result.current.actionError).not.toMatch(/could not/);
+        expect(result.current.actionError).not.toMatch(/could not|boom/);
         setCurrentLocale('en');
+    });
+
+    // sk-8: decía «inténtalo de nuevo», y repetirlo no sirve
+    it.each([
+        ['the only active admin', 'Failed to deactivate user: LAST_ADMIN: there must always be at least one active admin. Make someone else an admin first.', /Make someone else an admin first/],
+        ['their own account', 'Cannot modify your own account via this endpoint', /another admin/],
+    ])('%s: says what to do instead of trying again', async (_who, reason, whatToDo) => {
+        vi.mocked(adminService.deactivateUser).mockResolvedValue(reason);
+        vi.mocked(adminService.updateUserRole).mockResolvedValue(reason);
+        const { result } = renderHook(() => useAdmin());
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        await act(() => result.current.handleToggleActive(result.current.users[0]));
+        expect(result.current.actionError).toMatch(whatToDo);
+        await act(() => result.current.handleRoleChange('u1', 'runner'));
+        expect(result.current.actionError).toMatch(whatToDo);
+        expect(result.current.actionError).not.toMatch(/try again|LAST_ADMIN|endpoint/i);
     });
 });

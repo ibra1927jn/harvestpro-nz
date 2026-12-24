@@ -105,11 +105,7 @@ export const createCrewSlice: StateCreator<
                 // Que la pantalla lo diga (antes el modal se cerraba como si nada)
                 const err = e as { message?: string; code?: string };
                 const msg = err?.message ?? String(e);
-                throw new Error(
-                    err?.code === '23505' || /duplicate|unique/i.test(msg)
-                        ? `ID ${newPicker.picker_id} is already used by another person`
-                        : `Could not add ${newPicker.name}: ${msg}`
-                );
+                throw err?.code === '23505' || /duplicate|unique/i.test(msg) ? new BadgeTakenError(badge) : new Error(msg);
             }
         }
     },

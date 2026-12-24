@@ -26,7 +26,6 @@ const chat: TranslationDict = {
     'chat.record_voice': 'Record voice message',
     'chat.open_failed': 'Could not open the chat. Try again with signal.',
     'chat.group_not_created': 'Group not created: {error}',
-    'chat.try_again': 'try again',
     'chat.broadcast_failed': 'Broadcast not sent — check your connection and try again',
     'chat.conversation': 'Conversation',
     'chat.field_comms_title': 'Field Communications',

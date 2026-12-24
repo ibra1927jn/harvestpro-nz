@@ -46,7 +46,7 @@ const login: TranslationDict = {
     'login.profile.offline': 'No se pudo cargar tu perfil: sin conexión. Revisa la señal y vuelve a iniciar sesión.',
     'login.profile.load_failed': 'No se pudo cargar tu perfil. Vuelve a iniciar sesión en un momento; si sigue igual, avisa a RR.HH.',
     'login.profile.no_role': 'Tu cuenta no tiene un rol que esta app conozca. Avisa a RR.HH.',
-    'mfa.qr_failed': 'No se pudo generar el código QR',
+    'mfa.qr_failed': 'No se pudo generar el código QR. Inténtalo de nuevo.',
     'mfa.setup_title': 'Configurar verificación en dos pasos',
     'mfa.setup_desc': 'Protege tu cuenta con una capa extra de seguridad',
     'mfa.generate_hint': 'Pulsa abajo para generar tu código QR',

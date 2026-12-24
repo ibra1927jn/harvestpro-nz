@@ -46,7 +46,7 @@ const login: TranslationDict = {
     'login.profile.offline': 'Impossible de charger votre profil : pas de connexion. Vérifiez le réseau et reconnectez-vous.',
     'login.profile.load_failed': 'Impossible de charger votre profil. Reconnectez-vous dans un instant ; si cela continue, prévenez les RH.',
     'login.profile.no_role': 'Votre compte n’a pas de rôle connu de l’application. Prévenez les RH.',
-    'mfa.qr_failed': 'Impossible de générer le code QR',
+    'mfa.qr_failed': 'Impossible de générer le code QR. Réessayez.',
     'mfa.setup_title': 'Configurer l’authentification à deux facteurs',
     'mfa.setup_desc': 'Protégez votre compte avec une couche de sécurité supplémentaire',
     'mfa.generate_hint': 'Appuyez ci-dessous pour générer votre code QR sécurisé',

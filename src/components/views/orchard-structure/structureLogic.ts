@@ -58,7 +58,7 @@ export function structureErrorView(err: unknown): StructureErrorView {
     if (code === '42501' || /row-level security|not allowed/i.test(message)) return { key: 'ostruct.err.not_allowed' };
     if (code === '22023' || code === '23514') return { key: 'ostruct.err.invalid' };
     if (/Failed to fetch|NetworkError|network/i.test(message)) return { key: 'ostruct.err.offline' };
-    return { key: 'ostruct.err.generic', params: { error: message } };
+    return { key: 'ostruct.err.generic' };
 }
 
 /** «Royal Gala ×15 · Braeburn ×5 · sin variedad ×2», las más frecuentes primero */

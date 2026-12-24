@@ -18,6 +18,7 @@ import type { OutgoingAttachment } from '../../context/messaging.types';
 import { useConversationLive } from '../../hooks/useConversationLive';
 import type { ChatMessage } from '../../services/simple-messaging.service';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 
 /** Sondeo de la barra lateral: solo red de seguridad, los cambios llegan por realtime */
 const SIDEBAR_POLL_MS = 60_000;
@@ -368,7 +369,7 @@ const UnifiedMessagingView = () => {
                 setSelectedChat(group);
               }
             } catch (e) {
-              setActionError(t('chat.group_not_created', { error: e instanceof Error ? e.message : t('chat.try_again') }));
+              setActionError(t('chat.group_not_created', { error: serverErrorText(t, e) }));
               setShowInfo(false);
             }
           }}
@@ -394,7 +395,7 @@ const UnifiedMessagingView = () => {
               }
             } catch (e) {
               // En la ventana: en el móvil la zona de la conversación está oculta y no se veía
-              setNewChatError(t('chat.group_not_created', { error: e instanceof Error ? e.message : t('chat.try_again') }));
+              setNewChatError(t('chat.group_not_created', { error: serverErrorText(t, e) }));
             }
           }}
         />

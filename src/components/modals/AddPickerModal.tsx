@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/useToast';
 import Toast from '@/components/ui/Toast';
 import ModalOverlay from '@/components/ui/ModalOverlay';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 
 export interface NewPickerData {
     name: string;
@@ -91,12 +92,11 @@ const AddPickerModal: React.FC<AddPickerModalProps> = ({ onClose, onAdd }) => {
             onClose();
         } catch (error: unknown) {
             if (error instanceof BadgeTakenError) {
-                showToast(t('addPicker.badge_taken', { badge: error.badge, name: error.holder }), 'error');
+                showToast(t('addPicker.badge_taken', { badge: error.badge, name: error.holder ?? t('addPicker.another_person') }), 'error');
                 return;
             }
-            const errorMessage = error instanceof Error ? error.message : t('common.unknown_error');
             logger.error('Error adding picker:', error);
-            showToast(t('addPicker.failed', { error: errorMessage }), 'error');
+            showToast(t('addPicker.failed', { error: serverErrorText(t, error) }), 'error');
         } finally {
             setIsSubmitting(false);
         }

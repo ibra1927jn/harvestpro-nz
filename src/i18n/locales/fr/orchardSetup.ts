@@ -87,7 +87,7 @@ const orchardSetup: TranslationDict = {
     'ostruct.err.not_allowed': 'Vous ne pouvez pas modifier la structure de ce verger.',
     'ostruct.err.invalid': 'Certaines valeurs ne sont pas valides. Vérifiez-les et réessayez.',
     'ostruct.err.offline': 'Pas de connexion : la modification n’a pas été enregistrée. Réessayez une fois en ligne.',
-    'ostruct.err.generic': 'Non enregistré : {error}',
+    'ostruct.err.generic': 'Non enregistré. Réessayez.',
     'owiz.title': 'Nouveau verger',
     'owiz.step_of': 'Étape {n} sur {total}',
     'owiz.close': 'Fermer l’assistant',

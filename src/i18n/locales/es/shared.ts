@@ -11,7 +11,6 @@ const shared: TranslationDict = {
     'roles.payroll_admin': 'Nóminas',
     'roles.logistics': 'Logística',
     'roles.picker': 'Recolector',
-    'common.unknown_error': 'Error desconocido',
     'elsewhere.working_at': 'Trabajando ahora en {orchard}',
     'rowHistory.title': 'Historial de hileras',
     'rowHistory.this_week': 'Esta semana',

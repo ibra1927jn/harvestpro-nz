@@ -59,22 +59,22 @@ describe('adminService.updateUserRole', () => {
             user_id: 'u1',
             new_role: 'admin',
         });
-        expect(res).toBe(true);
+        expect(res).toBeNull();
     });
 
-    it('false cuando edge function devuelve error', async () => {
+    it('el motivo cuando edge function devuelve error', async () => {
         vi.spyOn(edgeFunctionsRepository, 'invoke').mockResolvedValue({
             data: null,
             error: { message: 'forbidden' },
         });
         vi.spyOn(logger, 'error').mockImplementation(() => {});
-        expect(await adminService.updateUserRole('u1', 'admin')).toBe(false);
+        expect(await adminService.updateUserRole('u1', 'admin')).toBe('forbidden');
     });
 
-    it('false cuando invoke throws', async () => {
+    it('el motivo cuando invoke throws', async () => {
         vi.spyOn(edgeFunctionsRepository, 'invoke').mockRejectedValue(new Error('net'));
         vi.spyOn(logger, 'error').mockImplementation(() => {});
-        expect(await adminService.updateUserRole('u1', 'admin')).toBe(false);
+        expect(await adminService.updateUserRole('u1', 'admin')).toBe('net');
     });
 });
 
@@ -83,7 +83,7 @@ describe('adminService.deactivateUser / reactivateUser', () => {
         const spy = vi
             .spyOn(edgeFunctionsRepository, 'invoke')
             .mockResolvedValue({ data: null, error: null });
-        expect(await adminService.deactivateUser('u1')).toBe(true);
+        expect(await adminService.deactivateUser('u1')).toBeNull();
         expect(spy).toHaveBeenCalledWith('manage-admin', { action: 'deactivate', user_id: 'u1' });
     });
 
@@ -91,26 +91,26 @@ describe('adminService.deactivateUser / reactivateUser', () => {
         const spy = vi
             .spyOn(edgeFunctionsRepository, 'invoke')
             .mockResolvedValue({ data: null, error: null });
-        expect(await adminService.reactivateUser('u1')).toBe(true);
+        expect(await adminService.reactivateUser('u1')).toBeNull();
         expect(spy).toHaveBeenCalledWith('manage-admin', { action: 'reactivate', user_id: 'u1' });
     });
 
-    it('deactivate false en error', async () => {
+    it('deactivate: el motivo en error', async () => {
         vi.spyOn(edgeFunctionsRepository, 'invoke').mockResolvedValue({
             data: null,
             error: { message: 'x' },
         });
         vi.spyOn(logger, 'error').mockImplementation(() => {});
-        expect(await adminService.deactivateUser('u1')).toBe(false);
+        expect(await adminService.deactivateUser('u1')).toBe('x');
     });
 
-    it('reactivate false en error', async () => {
+    it('reactivate: el motivo en error', async () => {
         vi.spyOn(edgeFunctionsRepository, 'invoke').mockResolvedValue({
             data: null,
             error: { message: 'x' },
         });
         vi.spyOn(logger, 'error').mockImplementation(() => {});
-        expect(await adminService.reactivateUser('u1')).toBe(false);
+        expect(await adminService.reactivateUser('u1')).toBe('x');
     });
 });
 

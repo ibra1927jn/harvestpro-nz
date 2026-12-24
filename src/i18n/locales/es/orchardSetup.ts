@@ -87,7 +87,7 @@ const orchardSetup: TranslationDict = {
     'ostruct.err.not_allowed': 'No puedes cambiar la estructura de este huerto.',
     'ostruct.err.invalid': 'Algún dato no es válido. Revísalo y vuelve a intentarlo.',
     'ostruct.err.offline': 'Sin conexión: el cambio no se ha guardado. Vuelve a intentarlo con red.',
-    'ostruct.err.generic': 'No se ha guardado: {error}',
+    'ostruct.err.generic': 'No se ha guardado. Inténtalo de nuevo.',
     'owiz.title': 'Alta de huerto nuevo',
     'owiz.step_of': 'Paso {n} de {total}',
     'owiz.close': 'Cerrar el asistente',

@@ -87,7 +87,7 @@ const orchardSetup: TranslationDict = {
     'ostruct.err.not_allowed': 'You cannot change the setup of this orchard.',
     'ostruct.err.invalid': 'Some values are not valid. Check them and try again.',
     'ostruct.err.offline': 'No connection: the change was not saved. Try again when you are online.',
-    'ostruct.err.generic': 'Not saved: {error}',
+    'ostruct.err.generic': 'Not saved. Try again.',
     'owiz.title': 'New Orchard Setup',
     'owiz.step_of': 'Step {n} of {total}',
     'owiz.close': 'Close wizard',
