@@ -142,7 +142,7 @@ test.describe('field flows', () => {
     await page.getByRole('button', { name: /Enter code manually/i }).click();
     const input = page.getByRole('textbox', { name: /Enter BUCKET Code/i });
     if ((await input.count()) === 0) failures.push('runner-scanner: manual code input has no label');
-    await page.getByPlaceholder('e.g. BKT-1024').fill(picker.code);
+    await page.getByRole('textbox', { name: 'Enter bucket code' }).fill(picker.code);
     await page.getByRole('button', { name: 'Submit Code' }).click();
     const live = page.locator('[aria-live="polite"], [aria-live="assertive"], [role="status"], [role="alert"]');
     await expect
@@ -161,7 +161,7 @@ test.describe('field flows', () => {
     await page.waitForTimeout(3_500); // bloqueo del mismo código 3 s
     await scan.click();
     await page.getByRole('button', { name: /Enter code manually/i }).click();
-    await page.getByPlaceholder('e.g. BKT-1024').fill(picker.code);
+    await page.getByRole('textbox', { name: 'Enter bucket code' }).fill(picker.code);
     await page.getByRole('button', { name: 'Submit Code' }).click();
     await page.getByRole('button', { name: /Complete Batch \(1\)/ }).click();
     await expect

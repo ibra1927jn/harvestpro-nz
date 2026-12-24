@@ -4,7 +4,7 @@
  * exige aal2 a payroll_admin.
  */
 import { test, expect } from './fixtures';
-import { loginAs, collectErrors, snap, mainNav } from './helpers';
+import { loginAs, collectErrors, notice, snap, mainNav } from './helpers';
 import { sql } from './db';
 
 const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
@@ -63,13 +63,13 @@ test('payroll approves one timesheet and rejects another', async ({ page }) => {
   await card(toReject.name).getByRole('button', { name: /Reject/ }).click();
   await card(toReject.name).getByLabel('Reason for rejection').fill('Check-out time is wrong');
   await card(toReject.name).getByRole('button', { name: 'Reject', exact: true }).click();
-  await expect(page.getByText(`Timesheet rejected for ${toReject.name}`)).toBeVisible();
+  await expect(notice(page, `Timesheet rejected for ${toReject.name}`)).toBeVisible();
   await expect
     .poll(() => sql(`select coalesce(rejected_by::text, '') || '|' || coalesce(verified_by::text, '') from public.daily_attendance where id = ${lit(toReject.attendanceId)}`)[0])
     .toBe(`${payrollId}|`);
 
   await card(toApprove.name).getByRole('button', { name: /Approve/ }).click();
-  await expect(page.getByText(`Timesheet approved for ${toApprove.name}`)).toBeVisible();
+  await expect(notice(page, `Timesheet approved for ${toApprove.name}`)).toBeVisible();
   await expect
     .poll(() => sql(`select coalesce(verified_by::text, '') from public.daily_attendance where id = ${lit(toApprove.attendanceId)}`)[0])
     .toBe(payrollId);

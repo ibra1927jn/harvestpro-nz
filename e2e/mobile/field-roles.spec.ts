@@ -3,7 +3,7 @@
  * consulta su equipo y el historial de filas.
  */
 import { test, expect } from './fixtures';
-import { loginAs, collectErrors, snap, layoutReport, mainNav } from './helpers';
+import { loginAs, collectErrors, notice, snap, layoutReport, mainNav } from './helpers';
 import { createCheckedInPicker, qcInspectionCount, removePicker, type TestPicker } from './db';
 
 let picker: TestPicker | null = null;
@@ -31,7 +31,7 @@ test('QC grades a picker from the phone', async ({ page }) => {
   await snap(page, test.info(), 'qc-grade-selected');
   await gradeA.click();
 
-  await expect(page.getByText(/Logged/).and(page.locator(':not([aria-live])'))).toBeVisible();
+  await expect(notice(page, /Logged/).first()).toBeVisible();
   await expect.poll(() => qcInspectionCount(picker!.id), { timeout: 20_000 }).toBe(1);
 
   const layout = await layoutReport(page);

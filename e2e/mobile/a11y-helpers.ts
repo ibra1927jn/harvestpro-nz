@@ -11,6 +11,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page, TestInfo } from '@playwright/test';
 import { appendFileSync, mkdirSync } from 'fs';
 import { resolve } from 'path';
+import { translations } from '../../src/i18n/locales/all';
 
 /**
  * Reglas fuera del gate mientras el rediseño / modo oscuro estén aplazados.
@@ -67,8 +68,12 @@ export async function axeAudit(page: Page, include?: string): Promise<A11yReport
  * - landmark-main-count: no hay exactamente un <main> visible
  */
 export async function customAudit(page: Page): Promise<A11yIssue[]> {
-  const found = await page.evaluate(() => {
+  const found = await page.evaluate(keys => {
     const out: { id: string; help: string; targets: string[] }[] = [];
+    // Una clave en vez de su texto: los de oficina llegan aparte en el build (src/i18n/office.ts)
+    const isKey = new Set(keys);
+    const rawKeys = [...new Set((document.body.innerText.match(/[\w-]+(\.[\w-]+)+/g) ?? []).filter(word => isKey.has(word)))];
+    if (rawKeys.length) out.push({ id: 'text-missing', help: 'A translation key is shown instead of its text', targets: rawKeys });
     const describe = (el: Element): string => {
       const h = el as HTMLElement;
       const p = h.closest('button, a, [role="button"]') as HTMLElement | null;
@@ -132,7 +137,7 @@ export async function customAudit(page: Page): Promise<A11yIssue[]> {
       });
     }
     return out;
-  });
+  }, Object.keys(translations.en));
   return found.map(f => ({ ...f, impact: 'serious', nodes: f.targets.length, targets: f.targets.slice(0, 8) }));
 }
 

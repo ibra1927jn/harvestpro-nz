@@ -4,7 +4,7 @@
  */
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
-import { loginAs, collectErrors, snap, layoutReport } from './helpers';
+import { loginAs, collectErrors, notice, snap, layoutReport } from './helpers';
 import { createCheckedInPicker, bucketCount, removePicker, type TestPicker } from './db';
 
 let picker: TestPicker;
@@ -22,7 +22,7 @@ async function scanBucketManually(page: Page, code: string, shotName?: string) {
   const info = test.info();
   await page.getByRole('button', { name: /Scan Sticker/i }).click();
   await page.getByRole('button', { name: /Enter code manually/i }).click();
-  const input = page.getByPlaceholder('e.g. BKT-1024');
+  const input = page.getByRole('textbox', { name: 'Enter bucket code' });
   await input.fill(code);
   await page.getByRole('button', { name: 'Submit Code' }).click();
   const done = page.getByRole('button', { name: /Complete Batch \(1\)/ });
@@ -37,7 +37,7 @@ async function scanBucketManually(page: Page, code: string, shotName?: string) {
     expect(layout.covered, JSON.stringify(layout.covered)).toEqual([]);
   }
   await done.click();
-  await expect(page.getByText(/Saved 1 Bucket/i)).toBeVisible();
+  await expect(notice(page, /Saved 1 Bucket/i)).toBeVisible();
 }
 
 async function waitForCount(pickerId: string, expected: number, timeoutMs = 45_000) {

@@ -213,7 +213,7 @@ test('5 — the runner records a bucket for that picker', async ({ browser }) =>
     await withPage(browser, async page => {
         await login(page, people.runner.email, /\/runner/);
         await page.getByRole('button', { name: /Scan Sticker/ }).click();
-        await page.getByPlaceholder(/BKT-1024/).fill(PICKER.code);
+        await page.getByRole('textbox', { name: 'Enter bucket code' }).fill(PICKER.code);
         await page.getByRole('button', { name: 'Submit Code' }).click();
         await page.getByRole('button', { name: /Complete Batch \(1\)/ }).click();
         // La cubeta llega a la base (record-bucket, por la cola de sincronización)

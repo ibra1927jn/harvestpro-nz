@@ -15,7 +15,7 @@
  */
 import { test, expect, pageIsOnline } from './fixtures';
 import type { BrowserContext, Page, Route } from '@playwright/test';
-import { loginAs, collectErrors, snap } from './helpers';
+import { loginAs, collectErrors, notice, snap } from './helpers';
 import { createCheckedInPicker, bucketCount, removePicker, sql, type TestPicker } from './db';
 
 const SEED = Number(process.env.CHAOS_SEED ?? 20261013);
@@ -71,7 +71,7 @@ async function chaosRoute(page: Page, mode: () => Mode, log: Mode[]): Promise<vo
 async function scanBatch(page: Page, codes: string[]): Promise<void> {
   await page.getByRole('button', { name: /Scan Sticker/i }).click();
   await page.getByRole('button', { name: /Enter code manually/i }).click();
-  const input = page.getByPlaceholder('e.g. BKT-1024');
+  const input = page.getByRole('textbox', { name: 'Enter bucket code' });
   for (const c of codes) {
     await input.fill(c);
     await page.getByRole('button', { name: 'Submit Code' }).click();
@@ -79,7 +79,7 @@ async function scanBatch(page: Page, codes: string[]): Promise<void> {
   const done = page.getByRole('button', { name: new RegExp(`Complete Batch \\(${codes.length}\\)`) });
   await expect(done).toBeVisible();
   await done.click();
-  await expect(page.getByText(new RegExp(`Saved ${codes.length} Bucket`, 'i'))).toBeVisible();
+  await expect(notice(page, new RegExp(`Saved ${codes.length} Bucket`, 'i'))).toBeVisible();
 }
 
 /** Corta y devuelve la red: dispara el evento online (el bridge sube al momento) */
@@ -177,7 +177,7 @@ test.describe('offline chaos', () => {
       const open = async (p: Page) => {
         await p.getByRole('button', { name: /Scan Sticker/i }).click();
         await p.getByRole('button', { name: /Enter code manually/i }).click();
-        await p.getByPlaceholder('e.g. BKT-1024').fill(pickers[0].code);
+        await p.getByRole('textbox', { name: 'Enter bucket code' }).fill(pickers[0].code);
         await p.getByRole('button', { name: 'Submit Code' }).click();
       };
       await open(page);

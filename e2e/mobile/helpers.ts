@@ -335,3 +335,8 @@ export function navOrMenu(page: Page) {
     .filter({ visible: true })
     .first();
 }
+
+/** El aviso que se ve (el mismo texto está también en la región que lee el lector de pantalla) */
+export function notice(page: Page, text: string | RegExp) {
+  return page.getByText(text).and(page.locator(':not([role="alert"]):not([role="status"]):not([aria-live])'));
+}

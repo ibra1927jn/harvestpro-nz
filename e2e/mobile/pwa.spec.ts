@@ -64,6 +64,19 @@ test.describe('PWA', () => {
     await context.setOffline(false);
   });
 
+  // Con cualquier Supabase: antes solo si la dirección terminaba en supabase.co (public/sw-api-cache.js)
+  test('the lists of the field screens are kept for working without signal, and nothing of HR', async ({ page }) => {
+    await loginAs(page, 'lead');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    const kept = () => page.evaluate(async () => {
+      const cache = await caches.open('supabase-api-cache');
+      return (await cache.keys()).map(r => new URL(r.url).pathname.replace('/rest/v1/', ''));
+    });
+    await expect.poll(kept, { timeout: 30_000 }).toContain('pickers');
+    expect((await kept()).filter(table => /^(hr_|contracts|leave_|pay|audit_|allowed_)/.test(table))).toEqual([]);
+  });
+
   // Los idiomas son chunks aparte (carga bajo demanda): el SW los precachea todos,
   // así que offline se puede arrancar en un idioma que este móvil nunca había usado
   test('offline: starts in a language never used before on this phone (precached chunk)', async ({ page, context }) => {

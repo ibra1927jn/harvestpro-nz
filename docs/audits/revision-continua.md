@@ -29,6 +29,14 @@ de antes. El repositorio es público: aquí lo que sigue abierto se describe sin
 | Cifras y sellos inventados en las pantallas de manager y administrador | 3 | Arreglado |
 | Varias pestañas, reloj del móvil mal puesto, almacenamiento lleno | 3 | Arreglado |
 | Servidor con una temporada de datos y dos personas a la vez | 3 | Arreglado |
+| Escáner, app de Android y móvil de 360 px | 4 | Arreglado; falta probar cámara, micrófono y avisos en un Android de verdad |
+| Oficina con dos personas a la vez | 4 | Arreglado |
+| Ficheros, avisos y chat | 4 | Arreglado; tocar un aviso de chat aún no abre la conversación |
+| Festivos, cambio de temporada y de mínimo | 4 | Arreglado |
+| Límites de lo que se escribe (cifras, códigos, comas) | 4 | Arreglado |
+| Puesta en marcha, manual y guiones | 4 | Arreglado; un modo de prácticas necesita decisión |
+| Teclado y lector de pantalla | 5 | Arreglado; hay una comprobación que no deja volver atrás |
+| Peso de la app en los móviles de campo | 5 | 14 KB menos al arrancar |
 
 ## Vuelta 1 (24 dic 2026)
 
@@ -216,9 +224,24 @@ mirado un tercero.
 **¿Se darían cuenta las pruebas?** Se metieron fallos a propósito en el código de paga, fichajes y cola. En las
 correcciones de horas pasaban sin que nadie avisara 19 de 25; con las pruebas nuevas, 4 de 60.
 
+El último revisor encontró después que **los avisos largos se borraban a los 3 segundos** (ahora duran según lo que hay
+que leer) y que **en los móviles más pequeños no se llegaba a todos los botones** al vincular personal.
+
 Sabido y sin arreglar todavía: tocar un aviso de chat no abre esa conversación; quedan textos en inglés en la
 importación de CSV, la puesta en marcha y el detalle de algunos errores de contratos y documentos; y gris claro en
 pantallas de oficina.
+
+## Vuelta 5 (en curso)
+
+- **Trabajar sin señal con un Supabase propio.** El móvil solo guardaba las listas para usarlas sin señal si la dirección
+  terminaba en `supabase.co`. Con el Supabase del propio ordenador no guardaba ninguna.
+- **Tarjetas que solo se abrían con el dedo o el ratón.** Con teclado o lector de pantalla no se podía abrir la ficha de
+  quien está por debajo del mínimo, los equipos, el mapa de filas ni las alertas. Una prueba impide que vuelva a pasar.
+- **Los móviles de campo cargaban los textos de la oficina.** Ahora llegan con esas pantallas: el arranque baja de 279 a
+  264 KB en la entrada y de 300 a 286 KB en la del runner. Se han borrado 65 textos que nadie usaba.
+- **Las pruebas de navegador podían mandar contraseñas de prueba a tres direcciones web antiguas.** Ya no hay ninguna
+  escrita: contra un servidor remoto hay que decir cuál.
+- **La prueba del móvil avisa si una pantalla enseña una clave en vez de su texto.**
 
 ## Decisiones tomadas por prudencia (Ibra puede cambiarlas)
 
