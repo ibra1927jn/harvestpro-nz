@@ -83,3 +83,14 @@ export function removeLeftoverPickers(): void {
     }
   }
 }
+
+/**
+ * Las cuentas de prueba, con el aviso de privacidad ya aceptado (los seeds nuevos
+ * lo traen; una BD local antigua, no): si no, tapa la app en cada spec.
+ */
+export function acceptPrivacyNotice(): void {
+  sql(
+    `update public.users set privacy_consent_at = now()
+      where privacy_consent_at is null and email like '%@harvestpro.nz'`
+  );
+}

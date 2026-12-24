@@ -76,6 +76,9 @@ const sync: TranslationDict = {
     'sync.reason.pay_week_closed': 'the pay week was already closed when it was sent. Ask payroll to reopen it or add it by hand',
     'sync.reason.badge_taken': 'this ID number already belongs to another person. Add them again with a different one',
     'sync.held_other_user': '{n} change(s) made by {name} are waiting on this phone. They are sent when {name} signs in here again.',
+    'sync.reason.other_orchard': 'it was recorded for your previous orchard. Ask the manager of that orchard to add it',
+    'sync.orchard_moved': 'You now work in {orchard}. The screens show that orchard.',
+    'sync.orchard_unassigned': 'You are not assigned to an orchard. Ask your manager or HR to add you to one.',
 };
 
 export default sync;

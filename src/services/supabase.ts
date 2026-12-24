@@ -11,6 +11,8 @@ import { getConfig } from './config.service';
 import { AUTH_KEY_PREFIX, resolveAuthTabId } from './authStorageKey';
 import { pushAwareFetch } from './pushKick';
 import { fetchWithTimeout } from './fetchTimeout';
+import { holdWithoutToken, patientGetSession } from './sessionGate';
+import { noteRecoveryLink } from './passwordRecovery';
 
 // Get configuration (will throw in production if env vars missing)
 const config = getConfig();
@@ -23,6 +25,9 @@ const tabId = resolveAuthTabId(
   typeof sessionStorage !== 'undefined' ? sessionStorage : null,
   typeof localStorage !== 'undefined' ? localStorage : null
 );
+
+// Enlace de «he olvidado mi contraseña»: createClient quita sus datos de la dirección
+if (typeof window !== 'undefined') noteRecoveryLink(window.location.hash ?? '');
 
 // Single client — do NOT create additional instances in other files
 // Uses localStorage so sessions survive tab close/reopen (critical for field workers in low-signal zones)
@@ -41,11 +46,17 @@ export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON
   // Tras escribir un evento que avisa a otros, despierta send-push (pushKick.ts)
   global: {
     // y corta lo que se quede colgado (fetchTimeout.ts)
-    fetch: fetchWithTimeout(
-      pushAwareFetch(() => supabase.functions.invoke('send-push', { body: { action: 'flush' } }))
+    fetch: holdWithoutToken(
+      fetchWithTimeout(
+        pushAwareFetch(() => supabase.functions.invoke('send-push', { body: { action: 'flush' } }))
+      ),
+      SUPABASE_ANON_KEY
     ),
   },
 });
+
+// Con el token caducado y sin señal, preguntar por la sesión no espera a la red (sessionGate.ts)
+supabase.auth.getSession = patientGetSession(supabase.auth.getSession.bind(supabase.auth));
 
 // Export URL and KEY in case they're needed elsewhere
 export { SUPABASE_URL, SUPABASE_ANON_KEY };

@@ -53,9 +53,12 @@ export function decideAuthChange(
   hasSession: boolean,
   isAuthenticated: boolean
 ): AuthChangeAction {
-  // Renovación silenciosa: no recargar ni cerrar sesión
-  if (event === 'TOKEN_REFRESHED') return 'ignore';
+  // También al renovar el token: si la app se abrió sin señal y sin poder entrar,
+  // la sesión vuelve aquí
   if (hasSessionUser && !isAuthenticated) return 'load-session-user';
+  // Arranque sin señal: supabase-js avisa «sin sesión» solo porque no pudo renovarla.
+  // Si el servidor la rechaza, lo dice SIGNED_OUT
+  if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return 'ignore';
   if (!hasSession && isAuthenticated) return 'session-lost';
   return 'ignore';
 }
@@ -84,11 +87,14 @@ export function shouldRefreshOnVisible(
   return visible && online && now - lastRefresh > cooldownMs;
 }
 
-/** Ley de Privacidad NZ 2020: falta consentimiento si nunca se registró */
+/**
+ * Ley de Privacidad NZ 2020: falta consentimiento si nunca se registró. A una
+ * cuenta dada de baja no se le pide: el servidor no le deja guardarlo.
+ */
 export function needsPrivacyConsent(
-  profile: { privacy_consent_at?: string | null } | null | undefined
+  profile: { privacy_consent_at?: string | null; is_active?: boolean | null } | null | undefined
 ): boolean {
-  return !!profile && !profile.privacy_consent_at;
+  return !!profile && !profile.privacy_consent_at && profile.is_active !== false;
 }
 
 /** Nombre del huerto actual dentro de la lista disponible ('' si no está) */

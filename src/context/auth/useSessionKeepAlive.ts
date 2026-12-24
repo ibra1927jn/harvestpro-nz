@@ -1,12 +1,14 @@
 /**
  * Mantiene vivo el token de Supabase mientras la app está abierta:
- * refresco proactivo cada 50 min y al volver a primer plano (con enfriamiento).
+ * refresco proactivo cada 50 min, al volver a primer plano (con enfriamiento) y
+ * al volver la señal si caducó mientras no la había.
  * Si no hay red no hace nada: el token en caché sirve para operar offline.
  * @module context/auth/useSessionKeepAlive
  */
 import { useEffect } from 'react';
 import { logger } from '@/utils/logger';
 import { supabase } from '@/services/supabase';
+import { isTokenExpired, readStoredSession } from '@/services/storedSession';
 import { PROACTIVE_REFRESH_MS, shouldRefreshOnVisible, tokenNeedsRefresh } from './authLogic';
 
 export function useSessionKeepAlive(): void {
@@ -43,8 +45,21 @@ export function useSessionKeepAlive(): void {
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
+    // Vuelve la señal: si el token caducó sin ella, uno nuevo ya (nada se envía sin él)
+    const handleOnline = () => {
+      const stored = readStoredSession();
+      if (!stored || !isTokenExpired(stored)) return;
+      logger.info('[Auth] Back online — renewing the token...');
+      // getSession: si ya se está renovando (o se acaba de renovar) no pide otro
+      supabase.auth.getSession().catch(() => {
+        logger.warn('[Auth] Refresh after coming back online failed');
+      });
+    };
+    window.addEventListener('online', handleOnline);
+
     return () => {
       clearInterval(refreshTimer);
+      window.removeEventListener('online', handleOnline);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);

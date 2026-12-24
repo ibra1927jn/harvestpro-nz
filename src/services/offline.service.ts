@@ -2,6 +2,7 @@ import { logger } from '@/utils/logger';
 import { db, QueuedBucket } from './db';
 import { toNZST } from '@/utils/nzst';
 import { encryptRecord, decryptRecord } from './dbCrypto';
+import { OTHER_ORCHARD } from './sync-queue/failureReasons';
 
 const DAYS_TO_KEEP_SYNCED = 7;
 
@@ -189,6 +190,11 @@ export const offlineService = {
    */
   async getErrorItems(): Promise<QueuedBucket[]> {
     return await db.bucket_queue.where('synced').equals(-1).sortBy('timestamp');
+  },
+
+  /** Rechazadas por ser del huerto que la persona tenía antes de que la cambiaran */
+  async getScansOfOtherOrchard(): Promise<QueuedBucket[]> {
+    return (await this.getErrorItems()).filter(b => b.failure_reason === OTHER_ORCHARD);
   },
 
   /**

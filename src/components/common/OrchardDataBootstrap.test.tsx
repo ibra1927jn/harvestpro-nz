@@ -21,7 +21,7 @@ describe('OrchardDataBootstrap', () => {
         render(<OrchardDataBootstrap />);
         expect(fetchGlobalData).toHaveBeenCalledWith('orch-A');
         // El rol decide de dónde sale la presencia (fichajes o presence_today)
-        expect(setState).toHaveBeenCalledWith({ currentUser: { id: 'payroll-1', name: 'Pay', role: 'payroll_admin' } });
+        expect(setState).toHaveBeenCalledWith({ currentUser: { id: 'payroll-1', name: 'Pay', role: 'payroll_admin', orchard_id: 'orch-A' } });
     });
 
     it('no carga sin usuario y no repite la carga al volver a renderizar', () => {
@@ -47,7 +47,7 @@ describe('OrchardDataBootstrap', () => {
         setState.mockClear();
         appUser = { id: 'u7', orchard_id: 'orch-A', full_name: 'Tia Ngata', role: 'manager' };
         rerender(<OrchardDataBootstrap />);
-        expect(setState).toHaveBeenCalledWith({ currentUser: { id: 'u7', name: 'Tia Ngata', role: 'manager' } });
+        expect(setState).toHaveBeenCalledWith({ currentUser: { id: 'u7', name: 'Tia Ngata', role: 'manager', orchard_id: 'orch-A' } });
         expect(fetchGlobalData).toHaveBeenCalledTimes(1);
     });
 });

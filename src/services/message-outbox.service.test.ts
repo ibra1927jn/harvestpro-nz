@@ -16,6 +16,7 @@ vi.mock('./dbCrypto', () => ({
     decryptRecord: async (_t: string, r: unknown) => r,
 }));
 
+import { supabase } from './supabase';
 import { db } from './db';
 import { messageOutbox } from './message-outbox.service';
 
@@ -27,6 +28,8 @@ beforeEach(async () => {
     sendMessage.mockReset();
     messageExists.mockReset();
     messageExists.mockResolvedValue(false);
+    // Ha entrado quien escribió los mensajes (los de otra persona esperan)
+    vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null } as never);
     await db.message_queue.clear();
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
 });

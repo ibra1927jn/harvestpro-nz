@@ -12,9 +12,14 @@ import {
 } from './authLogic';
 
 describe('decideAuthChange', () => {
-  it('TOKEN_REFRESHED nunca recarga ni cierra sesión', () => {
-    expect(decideAuthChange('TOKEN_REFRESHED', true, true, false)).toBe('ignore');
+  it('TOKEN_REFRESHED nunca cierra sesión; si aún no se había podido entrar, carga el perfil', () => {
+    expect(decideAuthChange('TOKEN_REFRESHED', true, true, true)).toBe('ignore');
     expect(decideAuthChange('TOKEN_REFRESHED', false, false, true)).toBe('ignore');
+    expect(decideAuthChange('TOKEN_REFRESHED', true, true, false)).toBe('load-session-user');
+  });
+
+  it('arranque sin señal («sin sesión» porque no se pudo renovar): no se cierra', () => {
+    expect(decideAuthChange('INITIAL_SESSION', false, false, true)).toBe('ignore');
   });
 
   it('sesión con usuario y aún no autenticado: cargar perfil', () => {

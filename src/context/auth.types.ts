@@ -43,8 +43,14 @@ export interface AuthState {
   needsReAuth: boolean;
   /** 🔐 True when user has not yet accepted NZ Privacy Act 2020 consent */
   needsPrivacyConsent: boolean;
+  /** El perfil es la copia guardada en el móvil (abierta sin señal): falta leer el del servidor */
+  profileFromDevice?: boolean;
   /** Cuándo se aceptó el código 2FA en esta sesión (los datos se recargan con aal2) */
   mfaVerifiedAt?: number;
+  /** Sesión del servidor (session_id del token): cambia al volver a poner la contraseña, no al renovar */
+  sessionId?: string;
+  /** Entró con el enlace de «he olvidado mi contraseña» y aún no ha elegido una nueva */
+  needsNewPassword?: boolean;
 }
 
 // =============================================

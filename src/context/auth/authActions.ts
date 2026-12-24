@@ -12,6 +12,7 @@ import { countUnsentWork } from '@/services/pendingWork.service';
 import { notificationService } from '@/services/notification.service';
 import { clearSentryUser } from '@/config/sentry';
 import { analytics } from '@/config/analytics';
+import { releaseDevice } from '@/services/deviceOwner';
 import { clearDeviceTrust } from '@/services/deviceTrust.service';
 import { edgeFunctionWarmupService } from '@/services/edgeFunctionWarmup.service';
 import { pendingSignOutMessage } from './authLogic';
@@ -36,6 +37,19 @@ export async function confirmSignOutWithPendingData(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Sesión perdida en un móvil compartido y sigue otra persona. No es un cierre de
+ * sesión: lo que no se subió se queda, y espera a que su dueño vuelva a entrar.
+ */
+export async function handOverDevice(userId: string | undefined): Promise<void> {
+  logger.warn('[Auth] Handing the device over to another account — unsent work is kept');
+  notificationService.stopChecking();
+  clearSentryUser();
+  if (userId) await clearDeviceTrust(userId);
+  await releaseDevice();
+  window.location.reload();
+}
+
 /** Para servicios en segundo plano y cierra la sesión de Supabase */
 export async function teardownSession(userId: string | undefined): Promise<void> {
   // R9-Fix7: parar el temporizador evita 401 tras el logout
@@ -58,8 +72,12 @@ export async function teardownSession(userId: string | undefined): Promise<void>
   // (authStorageKey.ts) y 'global' cerraría también los otros móviles de la persona,
   // que pueden tener fichajes o cubetas sin subir y quedarse sin poder entrar sin
   // cobertura; MFAGuard además llama a signOut al cancelar el 2FA. Lo que queda en
-  // ESTE dispositivo lo borra wipeLocalData.
-  await supabase.auth.signOut({ scope: 'local' });
+  // ESTE dispositivo lo borra wipeLocalData. Sin señal y con el token caducado,
+  // supabase-js espera a renovarlo antes de cerrar: 5 s y se borra igual.
+  await Promise.race([
+    supabase.auth.signOut({ scope: 'local' }),
+    new Promise(resolve => setTimeout(resolve, 5000)),
+  ]);
 }
 
 /**

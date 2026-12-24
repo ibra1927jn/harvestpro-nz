@@ -20,6 +20,7 @@ import { dayClosureRepository } from '@/repositories/day-closure.repository';
 import { reloadWhenLiveAgain } from '@/utils/liveAgain';
 import { pieceRateOn } from '@/services/harvestMetrics/pay';
 import { flushLiveRecalculation, scheduleLiveRecalculation } from './liveRecalculation';
+import { isWithoutOrchard } from '@/config/orchardAccess';
 import {
   applyAttendanceChanges,
   applyAttendanceRecord,
@@ -124,6 +125,12 @@ export async function fetchOrchardData(
   opts: { catchUp?: boolean } = {}
 ): Promise<{ id: string; name?: string; total_rows?: number } | null> {
   const state = get();
+  if (isWithoutOrchard(state.currentUser)) {
+    // Ni el que tenía ni «el primero» de la lista
+    stopOrchardRealtime();
+    set({ orchard: null, crew: [], bucketRecords: [], rowAssignments: [], inventory: [], lastSyncAt: null });
+    return null;
+  }
   const lastSync = state.lastSyncAt;
   const now = new Date().toISOString();
   const today = todayNZST();
@@ -146,6 +153,9 @@ export async function fetchOrchardData(
   } else {
     activeOrchard = await loadActiveOrchard(orchardId ?? state.orchard?.id, state.orchard);
     const settings = activeOrchard ? await storeSyncRepository.getSettings(activeOrchard.id) : null;
+    // A la persona la cambiaron de huerto mientras tanto y el nuevo ya está cargado: este no lo pisa
+    const current = get().orchard;
+    if (current?.id !== state.orchard?.id && current?.id !== activeOrchard?.id) return current;
     set({
       orchard: activeOrchard,
       settings: settings || state.settings,
@@ -158,36 +168,44 @@ export async function fetchOrchardData(
   // hora no es el de ahora), independiente del timezone del dispositivo
   const startOfDayNZ = nzMidnight(today);
   const orchardKey = activeOrchard?.id ?? '';
+  // Una carga lenta del huerto anterior acababa después de la del nuevo: el runner se
+  // quedaba con la cuadrilla de uno y apuntaba las cubetas en el otro
+  const isCurrent = () => (get().orchard?.id ?? '') === orchardKey;
+  const setIfCurrent: StoreSetter = partial => { if (isCurrent()) set(partial); };
 
   try {
-    await loadCrewAndBuckets({ state, set, orchardKey, today, startOfDayNZ, useDelta, lastSync, now });
-    const previousDay = loadedDay();
-    bucketsLoadedKey = `${orchardKey}|${today}`;
-    // El pase de lista abierto tampoco se relee solo al desbloquear: seguía con los fichajes de ayer
-    if (previousDay && previousDay !== today) void queryClient.invalidateQueries({ queryKey: queryKeys.attendance.all });
+    await loadCrewAndBuckets({ state, set: setIfCurrent, orchardKey, today, startOfDayNZ, useDelta, lastSync, now });
+    if (isCurrent()) {
+      const previousDay = loadedDay();
+      bucketsLoadedKey = `${orchardKey}|${today}`;
+      // El pase de lista abierto tampoco se relee solo al desbloquear: seguía con los fichajes de ayer
+      if (previousDay && previousDay !== today) void queryClient.invalidateQueries({ queryKey: queryKeys.attendance.all });
+    }
   } catch (syncError) {
     logger.warn('[Sync] Delta/full sync failed — falling back to simple fetch:', syncError);
-    await loadSimple(set, orchardKey, today, startOfDayNZ);
+    await loadSimple(setIfCurrent, orchardKey, today, startOfDayNZ);
   }
 
   if (activeOrchard?.id) {
     // Día cerrado: se lee siempre (una fila); así el TL y el runner lo saben al abrir
-    await loadDayClosure(set, activeOrchard.id, today);
-    await loadShiftsElsewhere(get, set, activeOrchard.id, today);
+    await loadDayClosure(setIfCurrent, activeOrchard.id, today);
+    await loadShiftsElsewhere(get, setIfCurrent, activeOrchard.id, today);
+    if (!isCurrent()) return get().orchard;
     if (!light) await get().fetchBlocks(activeOrchard.id);
-    await loadRowAssignments(get, set, activeOrchard.id);
+    await loadRowAssignments(get, setIfCurrent, activeOrchard.id);
     // Bins: al desbloquear solo si hace más de BINS_REFRESH_MS (los bins no
     // llegan por realtime y cambian poco; era la consulta que más datos bajaba
     // de cada team leader en la prueba de carga de temporada)
     if (!light || Date.now() - binsLoadedAt > BINS_REFRESH_MS) {
-      await loadBins(set, activeOrchard.id);
+      await loadBins(setIfCurrent, activeOrchard.id);
       binsLoadedAt = Date.now();
     }
   } else if (get().rowAssignments.length > 0) {
     logger.info(`[Store] Using ${get().rowAssignments.length} persisted row assignments`);
   }
 
-  return activeOrchard;
+  // Quien llama abre el tiempo real del huerto que devolvemos: nunca el anterior
+  return isCurrent() ? activeOrchard : get().orchard;
 }
 
 /**
@@ -498,6 +516,18 @@ export async function refreshTodayPieceRates(orchardId: string, get: StoreGetter
 /** Estados de un canal que ya se ha cortado a propósito */
 const CLOSED_CHANNEL: ReadonlySet<string> = new Set(['leaving', 'closed']);
 
+/**
+ * Elimina solo los canales harvest-live — removeAllChannels() destruía el canal de
+ * MessagingContext ('public:broadcasts'), dejándolo sin suscripción activa silenciosamente.
+ * También el de otro huerto: si a la persona la cambian, sus cubetas seguían entrando.
+ */
+function stopOrchardRealtime(): void {
+  supabase
+    .getChannels()
+    .filter(ch => ch.topic.includes('harvest-live-'))
+    .forEach(ch => supabase.removeChannel(ch));
+}
+
 export function setupRealtimeSubscriptions(
   orchardId: string,
   get: StoreGetter,
@@ -508,12 +538,7 @@ export function setupRealtimeSubscriptions(
   logger.info('[Store] Setting up real-time subscriptions (single channel)...');
   // Lo que llegó por el canal que se va a sustituir, contado antes de cortarlo
   flushLiveRecalculation();
-  // Elimina solo el canal harvest-live anterior — removeAllChannels() destruía el canal de
-  // MessagingContext ('public:broadcasts'), dejándolo sin suscripción activa silenciosamente
-  const existingChannels = supabase.getChannels();
-  existingChannels
-    .filter(ch => ch.topic.includes(`harvest-live-${orchardId}`))
-    .forEach(ch => supabase.removeChannel(ch));
+  stopOrchardRealtime();
   logger.info('[CONN-TRACE] setupRealtimeSubscriptions — WebSocket (no consume connection pool)');
 
   // Sin acceso a todos los fichajes no llegan por tiempo real: presencia cada minuto

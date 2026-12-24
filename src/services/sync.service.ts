@@ -13,7 +13,6 @@ import { logger } from '@/utils/logger';
 import type { PendingItem, SyncPayload } from './sync-processors';
 import { categorizeError as categorize } from './sync-queue/categorizeError';
 import type { SyncErrorCategory } from './sync-queue/categorizeError';
-import { runQueuePass } from './sync-queue/runQueuePass';
 import { scheduleRetry } from './sync-queue/retryScheduler';
 import { isHeldForOwner } from './sync-queue/queueOwner';
 import {
@@ -85,7 +84,12 @@ export const syncService = {
 
   // Interno: una pasada por la cola (con el cerrojo ya cogido)
   async _doProcessQueue() {
-    await runQueuePass(this);
+    // Import diferido: los procesadores (~10 KB) no hacen falta para abrir la app
+    const pass = await import('./sync-queue/runQueuePass').catch(e => {
+      logger.warn('[SyncService] The queue code could not be loaded, will retry:', e);
+      return null;
+    });
+    await pass?.runQueuePass(this);
   },
 
   /**

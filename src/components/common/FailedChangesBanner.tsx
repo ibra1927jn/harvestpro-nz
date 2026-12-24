@@ -12,7 +12,10 @@ import { useTranslation } from '@/i18n';
 import { formatNZDateTime } from '@/utils/nzFormat';
 import { syncTypeLabel, syncFailureReason } from './syncTypeLabel';
 
-export type FailedChange = Awaited<ReturnType<typeof syncService.getDeadLetters>>[number];
+export type FailedChange = Awaited<ReturnType<typeof syncService.getDeadLetters>>[number] & {
+    /** Se ve pero no se vuelve a enviar: cubetas de otro huerto (el manager pudo apuntarlas ya a mano) */
+    noRetry?: boolean;
+};
 
 interface Props {
     items: FailedChange[];
@@ -31,7 +34,7 @@ const FailedChangesBanner: React.FC<Props> = ({ items, retrying, refusedAgain, o
     const crew = useHarvestStore(s => s.crew);
     const { isAuthenticated } = useAuth();
     const personOf = (d: FailedChange) => (isAuthenticated ? d.personName ?? crew.find(p => p.id === d.personId)?.name : undefined);
-    const canSend = (d: FailedChange) => isAuthenticated && !d.heldFor;
+    const canSend = (d: FailedChange) => isAuthenticated && !d.heldFor && !d.noRetry;
     const own = items.filter(canSend).length;
 
     return (

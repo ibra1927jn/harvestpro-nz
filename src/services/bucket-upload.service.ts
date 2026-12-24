@@ -13,6 +13,7 @@
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { offlineService } from './offline.service';
+import { isRefusedForOrchard, isWaitingForToken, OTHER_ORCHARD } from './sync-queue/queueOwner';
 import { logger } from '@/utils/logger';
 
 export const BUCKET_BATCH_SIZE = 50;
@@ -56,6 +57,8 @@ export async function uploadPendingBuckets(): Promise<UploadOutcome> {
 
     if (pending.length === 0) return 'idle';
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
+    // Reabierta sin señal con el token caducado: es como no tener red hasta renovarlo
+    if (await isWaitingForToken()) return 'offline';
 
     // Los más antiguos primero
     const ordered = [...pending].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
@@ -94,7 +97,8 @@ export async function uploadPendingBuckets(): Promise<UploadOutcome> {
                 markAsSynced(b.id);
             } else {
                 logger.warn(`[Upload] Bucket ${b.id} rejected: ${r.reason}`);
-                markAsFailed(b.id, r.reason || 'Rejected');
+                const reason = r.reason || 'Rejected';
+                markAsFailed(b.id, (await isRefusedForOrchard(b.orchard_id, reason)) ? OTHER_ORCHARD : reason);
             }
         }
     }

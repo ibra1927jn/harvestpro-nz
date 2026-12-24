@@ -34,6 +34,7 @@ vi.mock('@/repositories/messaging.repository', () => ({
 }));
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
+import { supabase } from '../../supabase';
 import { db } from '../../db';
 import { messageOutbox } from '../../message-outbox.service';
 import { resetKeyCache } from '../../dbCrypto';
@@ -121,6 +122,8 @@ const RUNS = Number(process.env.CHAOS_RUNS ?? 25);
 const SEED = process.env.CHAOS_SEED ? Number(process.env.CHAOS_SEED) : 20261013;
 
 beforeEach(() => {
+    // Ha entrado quien escribió los mensajes (los de otra persona esperan)
+    vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: { user: { id: 'tl-1' } } }, error: null } as never);
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
     Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => `Mozilla/5.0 (Linux; Android 14) Chrome/${chromeVersion}.0.0.0 Mobile` });
     Object.defineProperty(screen, 'width', { configurable: true, get: () => screenW });

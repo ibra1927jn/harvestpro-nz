@@ -76,6 +76,9 @@ const sync: TranslationDict = {
     'sync.reason.pay_week_closed': 'la semaine de paie était déjà clôturée lors de l’envoi. Demandez à la paie de la rouvrir ou de l’ajouter à la main',
     'sync.reason.badge_taken': 'ce numéro d’ID appartient déjà à une autre personne. Ajoutez-la à nouveau avec un autre numéro',
     'sync.held_other_user': '{n} modification(s) de {name} attendent sur ce téléphone. Elles partiront quand {name} se reconnectera ici.',
+    'sync.reason.other_orchard': 'il a été enregistré pour votre ancien verger. Demandez au responsable de ce verger de l’ajouter',
+    'sync.orchard_moved': 'Vous travaillez maintenant à {orchard}. Les écrans affichent ce verger.',
+    'sync.orchard_unassigned': 'Vous n’êtes affecté à aucun verger. Demandez à votre responsable ou aux RH de vous ajouter.',
 };
 
 export default sync;

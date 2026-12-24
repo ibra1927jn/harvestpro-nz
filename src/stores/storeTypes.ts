@@ -104,7 +104,8 @@ export interface RowSlice {
 
 // Orchestrator-only state (not in any slice)
 export interface OrchestratorSlice {
-    currentUser: { name: string; role: string | null; id?: string } | null;
+    /** orchard_id: el huerto que tiene en el servidor (null = ninguno; undefined = no se sabe) */
+    currentUser: { name: string; role: string | null; id?: string; orchard_id?: string | null } | null;
     inventory: Bin[];
     orchard: { id: string; name?: string; total_rows?: number } | null;
     serverTimestamp: number | null;

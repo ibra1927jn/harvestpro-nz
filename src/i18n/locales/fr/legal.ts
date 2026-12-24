@@ -25,6 +25,7 @@ const legal: TranslationDict = {
     'privacy.scrollToRead': 'Faites défiler pour lire l’avis complet',
     'privacy.footer': 'Votre consentement sera enregistré avec la date et l’heure. Vous pouvez demander une copie de cet avis à tout moment.',
     'privacy.error': 'Impossible d’enregistrer le consentement. Réessayez ou contactez votre responsable.',
+    'privacy.later': 'Continuer et me redemander plus tard',
 };
 
 export default legal;

@@ -27,7 +27,54 @@ export type RegistrationStatus =
   /** Sesión abierta desde un correo: hay que entrar con la contraseña propia (20261224046000) */
   | 'password_needed';
 
+type ProfileRow = Record<string, unknown>;
+
+/** Copia del perfil en el móvil para poder abrir sin señal (best-effort) */
+async function cacheProfile(userId: string, profile: ProfileRow): Promise<void> {
+  try {
+    await db.auth_cache.put({
+      id: userId,
+      profile,
+      orchard_id: (profile.orchard_id as string | null) ?? null,
+      cached_at: Date.now(),
+    });
+  } catch (e) {
+    logger.warn('[AuthRepo] Could not cache the profile:', e);
+  }
+}
+
 export const authContextRepository = {
+  /** Copia del perfil guardada en el móvil, si tiene menos de 7 días. No usa la red. */
+  async getCachedProfile(userId: string): Promise<ProfileRow | null> {
+    try {
+      const cached = await db.auth_cache.get(userId);
+      if (!cached || Date.now() - cached.cached_at >= AUTH_CACHE_TTL_MS) return null;
+      return cached.profile;
+    } catch {
+      return null; // Dexie no disponible (primer uso, storage bloqueado, etc.)
+    }
+  },
+
+  /**
+   * La fila de la persona con la app ya abierta: un solo intento y sin usar la copia.
+   * null = no se pudo leer (mala señal): quien llama sigue como estaba.
+   */
+  async readOwnProfile(userId: string): Promise<ProfileRow | null> {
+    const { data, error } = await supabase.from('users').select('*').eq('id', userId).maybeSingle();
+    if (error || !data) return null;
+    await cacheProfile(userId, data as ProfileRow);
+    return data as ProfileRow;
+  },
+
+  /** Acaba de aceptar el aviso de privacidad: que la copia del móvil también lo sepa */
+  async rememberConsent(userId: string, at: string): Promise<void> {
+    const cached = await db.auth_cache.get(userId).catch(() => undefined);
+    if (!cached) return;
+    await db.auth_cache
+      .put({ ...cached, profile: { ...cached.profile, privacy_consent_at: at } })
+      .catch(e => logger.warn('[AuthRepo] Could not update the profile saved on this device:', e));
+  },
+
   /** Get user profile by ID with retry on 504/502/PGRST003.
    *  Máximo 3 intentos (0,1,2). Si todos fallan con error transitorio,
    *  intenta devolver el perfil desde auth_cache (Dexie) con TTL de 7 días. */
@@ -44,7 +91,7 @@ export const authContextRepository = {
       if (saved) {
         logger.warn('[AuthRepo] The server is slow — opening with the profile saved on this device');
         void answer
-          .then(({ data }) => data && db.auth_cache.put({ id: userId, profile: data, orchard_id: data.orchard_id ?? null, cached_at: Date.now() }))
+          .then(({ data }) => (data ? cacheProfile(userId, data as ProfileRow) : undefined))
           .catch(() => {});
         return { data: saved, error: null, fromCache: true };
       }
@@ -74,30 +121,20 @@ export const authContextRepository = {
 
     // Login exitoso — actualizar cache con perfil fresco
     if (userData) {
-      db.auth_cache.put({
-        id: userId,
-        profile: userData as Record<string, unknown>,
-        orchard_id: (userData as Record<string, unknown>).orchard_id as string | null ?? null,
-        cached_at: Date.now(),
-      }).catch(() => {}); // silencioso — el cache es best-effort
-      return { data: userData, error: userError };
+      void cacheProfile(userId, userData as ProfileRow);
+      return { data: userData, error: userError, fromCache: false };
     }
 
     // Todos los reintentos fallaron con error transitorio — intentar cache Dexie
     if (isTransientFailure) {
-      try {
-        const cached = await db.auth_cache.get(userId);
-        if (cached && (Date.now() - cached.cached_at) < AUTH_CACHE_TTL_MS) {
-          const ageHours = Math.round((Date.now() - cached.cached_at) / 3_600_000);
-          logger.warn(`[AuthRepo] Supabase timeout — usando perfil cacheado (antigüedad: ${ageHours}h). El usuario podrá entrar aunque el pool esté agotado.`);
-          return { data: cached.profile, error: null };
-        }
-      } catch {
-        // Dexie no disponible (primer uso, storage bloqueado, etc.) — continúa con el error original
+      const cached = await this.getCachedProfile(userId);
+      if (cached) {
+        logger.warn('[AuthRepo] Supabase unreachable — using the profile saved on this device');
+        return { data: cached, error: null, fromCache: true };
       }
     }
 
-    return { data: userData, error: userError };
+    return { data: userData, error: userError, fromCache: false };
   },
 
   /** Get first orchard id */

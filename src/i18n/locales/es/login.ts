@@ -74,6 +74,13 @@ const login: TranslationDict = {
     'reauth.reconnecting': 'Reconectando...',
     'reauth.reconnect': 'Reconectar y Sincronizar',
     'reauth.keep_open': 'No cierres esta ventana. Tus datos están seguros en el dispositivo.',
+    'reauth.other_account': 'Entrar con otra cuenta',
+    'reauth.other_account_hint': 'No se borra nada: los registros se quedan en este móvil y se envían más tarde.',
+
+    'recovery.title': 'Elige una contraseña nueva',
+    'recovery.desc': 'Has abierto el enlace del correo. Elige la contraseña que usarás a partir de ahora.',
+    'recovery.save': 'Guardar y continuar',
+    'recovery.other_devices': 'Tus otros dispositivos pedirán la contraseña nueva.',
 };
 
 export default login;

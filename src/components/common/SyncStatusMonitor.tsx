@@ -8,6 +8,7 @@ import { announce } from '../../services/announcer';
 import { useTranslation } from '@/i18n';
 import FailedChangesBanner, { type FailedChange } from './FailedChangesBanner';
 import { onLocalDbChange } from '../../services/dbChanges';
+import { OTHER_ORCHARD } from '../../services/sync-queue/failureReasons';
 
 const SyncStatusMonitor: React.FC = () => {
     const { t } = useTranslation();
@@ -26,6 +27,7 @@ const SyncStatusMonitor: React.FC = () => {
     // Mientras se reintentan siguen en pantalla: salen de la lista y pueden volver enseguida
     const retryingRef = useRef(false);
     const userId = useHarvestStore(s => s.currentUser?.id);
+    const role = useHarvestStore(s => s.currentUser?.role);
     const [held, setHeld] = useState<Awaited<ReturnType<typeof syncService.getHeldForOthers>>>(null);
 
     const { isOnline, wasOffline, clearWasOffline } = useNetworkStatus();
@@ -43,7 +45,16 @@ const SyncStatusMonitor: React.FC = () => {
     }, [wasOffline, isOnline, clearWasOffline]);
 
     const loadDeadLetters = useCallback(async (): Promise<FailedChange[]> => {
-        const dead = await syncService.getDeadLetters(50, userId);
+        // El runner ve sus cubetas rechazadas en Logística; a quien además del huerto
+        // le cambiaron el rol, aquí: si no, no las veía en ninguna pantalla
+        const scans = role === 'runner' ? [] : await offlineService.getScansOfOtherOrchard();
+        const dead: FailedChange[] = [
+            ...(await syncService.getDeadLetters(50, userId)),
+            ...scans.map(b => {
+                const at = Date.parse(b.timestamp);
+                return { id: b.id, type: 'SCAN', failureReason: OTHER_ORCHARD, movedAt: at, madeAt: at, noRetry: true };
+            }),
+        ];
         if (!retryingRef.current) {
             setDeadLetters(prev =>
                 prev.length === dead.length && prev.every((d, i) => d.id === dead[i].id && d.movedAt === dead[i].movedAt && d.heldFor === dead[i].heldFor)
@@ -51,7 +62,7 @@ const SyncStatusMonitor: React.FC = () => {
             );
         }
         return dead;
-    }, [userId]);
+    }, [userId, role]);
 
     // Pendientes reales en Dexie + metadatos: se relee cuando cambia la BD local (no cada 5 s)
     useEffect(() => {

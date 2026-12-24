@@ -11,6 +11,7 @@
  * - registration.ts: alta con enlace de invitación
  * - useAuthLifecycle.ts: sesión inicial + onAuthStateChange
  * - useSessionKeepAlive.ts: refresco proactivo del token
+ * - useProfileRefresh.ts: cambios de rol o huerto con la app abierta
  * - AuthModals.tsx: re-autenticación y consentimiento de privacidad
  *
  * @module context/AuthContext
@@ -28,9 +29,11 @@ import React, {
 import { supabase } from '../services/supabase';
 import { analytics } from '../config/analytics';
 import { authContextRepository } from '@/repositories/auth-context.repository';
-import { loadUserProfile } from '@/hooks/useAuthSession';
+import { loadUserProfile, type LoadUserResult } from '@/hooks/useAuthSession';
+import { claimDevice } from '../services/deviceOwner';
 import { edgeFunctionWarmupService } from '../services/edgeFunctionWarmup.service';
 import { notificationService } from '../services/notification.service';
+import { isRecoverySession } from '../services/passwordRecovery';
 import type { AuthState, AuthContextType } from './auth.types';
 import {
   FAILED_PROFILE_LOAD_STATE,
@@ -40,12 +43,14 @@ import {
 } from './auth/authLogic';
 import {
   confirmSignOutWithPendingData,
+  handOverDevice,
   sendPasswordReset,
   teardownSession,
   wipeLocalData,
 } from './auth/authActions';
 import { registerWithInvitation } from './auth/registration';
 import { useAuthLifecycle } from './auth/useAuthLifecycle';
+import { useProfileRefresh } from './auth/useProfileRefresh';
 import { useSessionKeepAlive } from './auth/useSessionKeepAlive';
 import { usePreferredLocale } from './auth/usePreferredLocale';
 import { AuthModals } from './auth/AuthModals';
@@ -57,6 +62,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const updateAuthState = useCallback((updates: Partial<AuthState>) => {
     setState(prev => ({ ...prev, ...updates }));
+  }, []);
+
+  const noteSession = useCallback((sessionId: string) => {
+    // La misma sesión: ni un render de más (llega en cada desbloqueo del móvil)
+    setState(prev =>
+      prev.sessionId === sessionId ? prev : { ...prev, sessionId, needsNewPassword: isRecoverySession(sessionId) }
+    );
   }, []);
 
   // BUG-1: ref para que el listener de onAuthStateChange no lea un estado obsoleto
@@ -75,39 +87,62 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // Evita re-entrada si signOut ya está en curso (doble llamada desde onAuthStateChange)
   const isSigningOutRef = useRef(false);
 
-  // Evita llamadas paralelas a loadUserData (signIn + SIGNED_IN simultáneos):
-  // sin este guard el pool de 15 conexiones se agota en los primeros 300 ms del login
-  const loadUserDataInFlightRef = useRef(false);
+  // Una sola carga a la vez por persona (signIn + SIGNED_IN simultáneos): sin esto el
+  // pool de 15 conexiones se agota en los primeros 300 ms del login. Quien llega
+  // segundo recibe la misma respuesta: antes recibía «sin perfil» y se perdían el
+  // aviso de privacidad y el rol del evento de entrada.
+  const loadInFlightRef = useRef<{ key: string; promise: Promise<LoadUserResult> } | null>(null);
 
-  const loadUserData = async (userId: string) => {
-    if (loadUserDataInFlightRef.current) {
-      logger.warn('[AuthContext] [CONN-TRACE] loadUserData ya está en vuelo — descartando llamada duplicada (protección pool)');
-      return { userData: null, orchardId: null };
-    }
-    loadUserDataInFlightRef.current = true;
+  const loadUserData = (
+    userId: string,
+    options: { fromDevice?: boolean } = {}
+  ): Promise<LoadUserResult> => {
+    const key = `${userId}|${options.fromDevice ? 'device' : 'server'}`;
+    if (loadInFlightRef.current?.key === key) return loadInFlightRef.current.promise;
+    const load = { key, promise: Promise.resolve<LoadUserResult>({ userData: null, orchardId: null }) };
+    // Si entretanto empezó otra carga (otra persona), esta ya no manda
+    const isCurrent = () => loadInFlightRef.current === load;
+    loadInFlightRef.current = load;
+    load.promise = fetchUserData(userId, options, isCurrent).finally(() => {
+      if (isCurrent()) loadInFlightRef.current = null;
+    });
+    return load.promise;
+  };
+
+  const fetchUserData = async (
+    userId: string,
+    { fromDevice = false }: { fromDevice?: boolean },
+    isCurrent: () => boolean
+  ): Promise<LoadUserResult> => {
     try {
+      // Antes de cargar nada: si las copias del dispositivo son de otra persona, fuera
+      await claimDevice(userId);
       logger.info('[CONN-TRACE] loadUserData start — getUserProfile + getAllOrchards en paralelo');
       // Huertos en paralelo con el perfil: en serie costaban un viaje más (~2 s en 3G)
-      const orchardsPromise = authContextRepository.getAllOrchards().catch(() => []);
-      const { stateUpdate, result } = await loadUserProfile(userId);
+      const orchardsPromise = fromDevice
+        ? Promise.resolve([])
+        : authContextRepository.getAllOrchards().catch(() => []);
+      const { stateUpdate, result, fromCache } = await loadUserProfile(userId, { fromDevice });
       // Si el perfil no tenía huerto se acaba de autoasignar: la lista puede haber cambiado (RLS)
-      const allOrchards = result.userData?.orchard_id
+      const allOrchards = result.userData?.orchard_id || fromCache
         ? await orchardsPromise
         : await authContextRepository.getAllOrchards();
+      if (!isCurrent()) return result;
       updateAuthState({
         ...stateUpdate,
         availableOrchards: allOrchards,
         orchardName: orchardNameFor(allOrchards, stateUpdate.orchardId),
+        // Con la copia del móvil no se sabe si ya aceptó (y sin señal no podría)
+        needsPrivacyConsent: !fromCache && needsPrivacyConsent(result.userData),
+        profileFromDevice: fromCache,
       });
       // Warmup de Edge Functions críticas en cuanto hay usuario
       edgeFunctionWarmupService.start(stateUpdate.currentRole);
       return result;
     } catch (error) {
       logger.error('[AuthContext] Critical Error loading user data:', error);
-      updateAuthState(FAILED_PROFILE_LOAD_STATE);
+      if (isCurrent()) updateAuthState(FAILED_PROFILE_LOAD_STATE);
       return { userData: null, orchardId: null };
-    } finally {
-      loadUserDataInFlightRef.current = false;
     }
   };
 
@@ -124,9 +159,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       // BUG-2: guardar el User completo de la sesión
       updateAuthState({ user: data.user, isAuthenticated: true });
       analytics.trackLogin(userData?.role || 'unknown', userData?.orchard_id);
-      if (needsPrivacyConsent(userData)) {
-        updateAuthState({ needsPrivacyConsent: true });
-      }
       return { user: data.user, profile: userData };
     } catch (error) {
       updateAuthState({ isLoading: false });
@@ -196,7 +228,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     [state.availableOrchards, state.user?.id, updateAuthState]
   );
 
-  useAuthLifecycle({ isAuthenticatedRef, loadUserData, signOut, updateAuthState });
+  const refreshProfile = useProfileRefresh(state, updateAuthState);
+  useAuthLifecycle({
+    isAuthenticatedRef,
+    isSigningOutRef,
+    loadUserData,
+    signOut,
+    updateAuthState,
+    noteSession,
+    refreshProfile,
+  });
   useSessionKeepAlive();
   // Idioma guardado en la cuenta («Mi cuenta»): se aplica una vez al cargar el perfil
   usePreferredLocale(state.appUser?.id, state.appUser?.preferred_locale);
@@ -225,7 +266,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       <AuthModals
         state={state}
         onReAuthenticated={() => updateAuthState({ needsReAuth: false })}
-        onConsentGiven={() => updateAuthState({ needsPrivacyConsent: false })}
+        onUseOtherAccount={() => void handOverDevice(userIdRef.current)}
+        onConsentGiven={consentAt => {
+          setState(prev => ({
+            ...prev,
+            needsPrivacyConsent: false,
+            appUser: prev.appUser && { ...prev.appUser, privacy_consent_at: consentAt },
+          }));
+          if (state.appUser) void authContextRepository.rememberConsent(state.appUser.id, consentAt);
+        }}
+        onConsentLater={() => updateAuthState({ needsPrivacyConsent: false })}
       />
     </AuthContext.Provider>
   );

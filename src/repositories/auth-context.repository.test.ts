@@ -38,7 +38,7 @@ describe('authContextRepository', () => {
             const user = { id: 'u1', full_name: 'John' };
             fromSpy.mockReturnValue(mockChain({ data: user, error: null }) as never);
             const result = await authContextRepository.getUserProfile('u1');
-            expect(result).toEqual({ data: user, error: null });
+            expect(result).toEqual({ data: user, error: null, fromCache: false });
         });
 
         it('retries on retriable errors', async () => {
@@ -98,6 +98,7 @@ describe('authContextRepository', () => {
             const result = await authContextRepository.getUserProfile('u1');
             expect(result.data).toMatchObject({ full_name: 'Cached Jane' });
             expect(result.error).toBeNull();
+            expect(result.fromCache).toBe(true);
         });
 
         it('does NOT use cached profile for non-retriable errors', async () => {
