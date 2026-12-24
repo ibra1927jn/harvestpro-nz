@@ -292,15 +292,15 @@ describe('HHRR Service', () => {
 // money-1: terminar un contrato guarda el día en que acaba
 describe('changeContract', () => {
   it('terminating goes through terminate (sets the end date); the rest updates as before', async () => {
-    const terminate = vi.spyOn(contractRepository2, 'terminate').mockResolvedValue(undefined);
-    const updateOne = vi.spyOn(contractRepository2, 'updateOne').mockResolvedValue(undefined);
-    await changeContract('c-1', { status: 'terminated' });
-    expect(terminate).toHaveBeenCalledWith('c-1', {});
+    const terminate = vi.spyOn(contractRepository2, 'terminate').mockResolvedValue('v2');
+    const updateOne = vi.spyOn(contractRepository2, 'updateOne').mockResolvedValue('v2');
+    await changeContract('c-1', { status: 'terminated' }, 'v1');
+    expect(terminate).toHaveBeenCalledWith('c-1', {}, 'v1');
     expect(updateOne).not.toHaveBeenCalled();
     await changeContract('c-1', { status: 'terminated', end_date: '2026-12-31' });
-    expect(updateOne).toHaveBeenLastCalledWith('c-1', { status: 'terminated', end_date: '2026-12-31' });
-    await changeContract('c-1', { status: 'active', end_date: '2027-04-30' });
-    expect(updateOne).toHaveBeenLastCalledWith('c-1', { status: 'active', end_date: '2027-04-30' });
+    expect(updateOne).toHaveBeenLastCalledWith('c-1', { status: 'terminated', end_date: '2026-12-31' }, undefined);
+    expect(await changeContract('c-1', { status: 'active', end_date: '2027-04-30' }, 'v1')).toBe('v2');
+    expect(updateOne).toHaveBeenLastCalledWith('c-1', { status: 'active', end_date: '2027-04-30' }, 'v1');
     expect(terminate).toHaveBeenCalledTimes(1);
   });
 });

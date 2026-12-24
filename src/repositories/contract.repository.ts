@@ -5,6 +5,7 @@ import { supabase } from '@/services/supabase';
 import { todayNZST } from '@/utils/nzst';
 import { fetchInChunks } from '@/utils/fetchInChunks';
 import { fetchAllRows } from '@/utils/fetchAllRows';
+import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
 
 export interface OpenContractRow {
     id: string;
@@ -103,12 +104,22 @@ export const contractRepository2 = {
         return data;
     },
 
-    /** Cambia un contrato por SU id. Lanza si no existe o no se puede. */
-    async updateOne(contractId: string, updates: Record<string, unknown>) {
-        const { data, error } = await supabase.from('contracts')
-            .update(updates).eq('id', contractId).select('id').maybeSingle();
+    /**
+     * Cambia un contrato por SU id. Lanza si no existe o no se puede, y con
+     * `seenVersion` (su updated_at en pantalla) también si otra persona lo cambió
+     * mientras: renovar desde una lista vieja resucitaba uno terminado. Devuelve la
+     * versión nueva.
+     */
+    async updateOne(contractId: string, updates: Record<string, unknown>, seenVersion?: string): Promise<string | null> {
+        const query = supabase.from('contracts').update(updates).eq('id', contractId);
+        const { data, error } = await (seenVersion ? query.eq('updated_at', seenVersion) : query).select('id, updated_at').maybeSingle();
         if (error) throw error;
-        if (!data) throw new Error('Contract not found or not allowed');
+        if (data) return data.updated_at;
+        if (seenVersion) {
+            const { data: now } = await supabase.from('contracts').select('updated_at').eq('id', contractId).maybeSingle();
+            if (now && now.updated_at !== seenVersion) throw new ChangedMeanwhileError();
+        }
+        throw new Error('Contract not found or not allowed');
     },
 
     /**
@@ -116,13 +127,13 @@ export const contractRepository2 = {
      * pactada es más tarde, y nómina paga su tarifa por los días que cubrió. Si
      * ya había acabado, o aún no había empezado, sus fechas no se tocan.
      */
-    async terminate(contractId: string, updates: Record<string, unknown> = {}) {
+    async terminate(contractId: string, updates: Record<string, unknown> = {}, seenVersion?: string): Promise<string | null> {
         const today = todayNZST();
-        const { data, error } = await supabase.from('contracts')
+        const query = supabase.from('contracts')
             .update({ ...updates, status: 'terminated', end_date: today })
-            .eq('id', contractId).or(`end_date.is.null,end_date.gt.${today}`).lte('start_date', today)
-            .select('id').maybeSingle();
+            .eq('id', contractId).or(`end_date.is.null,end_date.gt.${today}`).lte('start_date', today);
+        const { data, error } = await (seenVersion ? query.eq('updated_at', seenVersion) : query).select('id, updated_at').maybeSingle();
         if (error) throw error;
-        if (!data) await this.updateOne(contractId, { ...updates, status: 'terminated' });
+        return data ? data.updated_at : this.updateOne(contractId, { ...updates, status: 'terminated' }, seenVersion);
     },
 };

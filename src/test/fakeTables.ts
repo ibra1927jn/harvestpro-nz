@@ -28,6 +28,16 @@ class FakeQuery implements PromiseLike<Result> {
   eq(col: string, value: unknown): this { this.filters.push(r => r[col] === value); return this; }
   in(col: string, values: unknown[]): this { this.filters.push(r => values.includes(r[col])); return this; }
   is(col: string, value: unknown): this { this.filters.push(r => (r[col] ?? null) === value); return this; }
+  lte(col: string, value: string): this { this.filters.push(r => String(r[col] ?? '') <= value && r[col] != null); return this; }
+  /** Solo «col.is.null» y «col.gt.valor», separados por comas */
+  or(conditions: string): this {
+    const tests = conditions.split(',').map(c => {
+      const [col, op, ...value] = c.split('.');
+      return (r: Row) => (op === 'is' ? r[col] == null : r[col] != null && String(r[col]) > value.join('.'));
+    });
+    this.filters.push(r => tests.some(t => t(r)));
+    return this;
+  }
   order(): this { return this; }
   limit(): this { return this; }
   single(): this { this.one = 'single'; return this; }
@@ -36,11 +46,15 @@ class FakeQuery implements PromiseLike<Result> {
   private run(): Result {
     let hit: Row[];
     if (this.added) {
+      if (this.added.some(a => a.id !== undefined && this.rows.some(r => r.id === a.id))) {
+        return { data: null, error: { message: 'duplicate key value violates unique constraint', code: '23505' } };
+      }
       this.rows.push(...this.added);
       hit = this.added;
     } else {
       hit = this.rows.filter(r => this.filters.every(f => f(r)));
-      if (this.patch) for (const r of hit) Object.assign(r, this.patch);
+      // updated_at lo pone la base (set_updated_at), como en las tablas de verdad
+      if (this.patch) for (const r of hit) Object.assign(r, this.patch, r.updated_at ? { updated_at: `${r.updated_at}+` } : {});
     }
     if (!this.returning) return { data: null, error: null };
     if (!this.one) return { data: hit.map(r => ({ ...r })), error: null };

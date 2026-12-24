@@ -65,7 +65,6 @@ const mockListPersonDocuments = vi.fn().mockResolvedValue([]);
 vi.mock('@/repositories/hr-documents.repository', () => ({
   hrDocumentsRepository: {
     listPersonDocuments: (...a: unknown[]) => mockListPersonDocuments(...a),
-    listExpiringCompany: vi.fn().mockResolvedValue([]),
   },
   HR_DOCUMENT_TYPE_LABELS: {},
 }));
@@ -104,12 +103,16 @@ const mockGetExpiringSoon = vi
       id: 'c2',
       employee_id: 'u1',
       type: 'seasonal',
-      end_date: new Date(Date.now() + 5 * 86400000).toISOString().split('T')[0],
+      end_date: '2026-03-15',
     },
   ]);
 const mockGetExpiredButActive = vi
   .fn()
-  .mockResolvedValue([{ id: 'c3', employee_id: 'u2', type: 'permanent', end_date: '2025-01-01' }]);
+  .mockResolvedValue([
+    { id: 'c3', employee_id: 'u1', type: 'permanent', end_date: '2025-01-01' },
+    // Bob está de baja: su contrato vencido no es un aviso
+    { id: 'c4', employee_id: 'u2', type: 'permanent', end_date: '2025-01-01' },
+  ]);
 
 vi.mock('@/repositories/contract.repository', () => ({
   contractRepository2: {
@@ -373,7 +376,7 @@ describe('hhrr.service — E2E deep tests', () => {
           id: 'c5',
           employee_id: 'u1',
           type: 'seasonal',
-          end_date: new Date(Date.now() + 20 * 86400000).toISOString().split('T')[0],
+          end_date: '2026-03-30',
         },
       ]);
       mockGetExpiredButActive.mockResolvedValueOnce([]);
@@ -387,7 +390,7 @@ describe('hhrr.service — E2E deep tests', () => {
           id: 'c6',
           employee_id: 'u1',
           type: 'seasonal',
-          end_date: new Date(Date.now() + 10 * 86400000).toISOString().split('T')[0],
+          end_date: '2026-03-20',
         },
       ]);
       mockGetExpiredButActive.mockResolvedValueOnce([]);

@@ -4,6 +4,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { supabase } from '@/services/supabase';
 import { leaveRepository } from './leave.repository';
+import { FakeTables } from '@/test/fakeTables';
+import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
 
 function mockChain(result: { data?: unknown; error?: unknown }) {
     const chain: Record<string, unknown> = {
@@ -96,11 +98,30 @@ describe('leaveRepository.insert / setStatus', () => {
         const chain = mockChain({ data: { id: 'l1', status: 'approved' }, error: null });
         vi.spyOn(supabase, 'from').mockReturnValue(chain as never);
         const updates = { status: 'approved' as const, decided_by: 'u1', decided_at: '2026-10-22T00:00:00Z', decision_note: null };
-        expect(await leaveRepository.setStatus('l1', updates)).toEqual({ id: 'l1', status: 'approved' });
+        expect(await leaveRepository.setStatus('l1', updates, 'requested')).toEqual({ id: 'l1', status: 'approved' });
         expect(chain.update).toHaveBeenCalledWith(updates);
         expect(chain.eq).toHaveBeenCalledWith('id', 'l1');
 
         vi.spyOn(supabase, 'from').mockReturnValue(mockChain({ data: null, error: null }) as never);
-        await expect(leaveRepository.setStatus('l1', updates)).rejects.toThrow(/not found or not allowed/);
+        await expect(leaveRepository.setStatus('l1', updates, 'requested')).rejects.toThrow(/not found or not allowed/);
+    });
+
+    // offices-8: la otra persona de RRHH ya la había rechazado, con su motivo
+    it('setStatus does not write over a decision taken meanwhile', async () => {
+        const db = new FakeTables({ leave_requests: [{ id: 'l1', status: 'rejected', decided_by: 'hr1', decision_note: 'Peak days' }] });
+        vi.spyOn(supabase, 'from').mockImplementation(((t: string) => db.from(t)) as never);
+        const updates = { status: 'approved' as const, decided_by: 'hr2', decided_at: '2026-10-22T00:00:00Z', decision_note: null };
+        await expect(leaveRepository.setStatus('l1', updates, 'requested')).rejects.toBeInstanceOf(ChangedMeanwhileError);
+        expect(db.tables.leave_requests[0]).toMatchObject({ status: 'rejected', decided_by: 'hr1', decision_note: 'Peak days' });
+    });
+
+    // offices-11: la respuesta se perdió y se volvió a guardar el mismo formulario
+    it('insert: the same request sent twice is one row, and the second answers with it', async () => {
+        const db = new FakeTables({ leave_requests: [] });
+        vi.spyOn(supabase, 'from').mockImplementation(((t: string) => db.from(t)) as never);
+        const row = { id: 'l9', orchard_id: 'o1', picker_id: 'p1', type: 'sick' as const, start_date: '2027-01-05', end_date: '2027-01-06', half_day: false, reason: null, requested_by: 'hr1', status: 'approved' as const };
+        await leaveRepository.insert(row);
+        expect(await leaveRepository.insert(row)).toMatchObject({ id: 'l9', picker_id: 'p1' });
+        expect(db.tables.leave_requests).toHaveLength(1);
     });
 });

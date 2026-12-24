@@ -66,11 +66,11 @@ describe('lists with more than 1000 rows', () => {
     expect(docs.map(d => d.uploaded_at)).toEqual([...docs.map(d => d.uploaded_at)].sort().reverse());
   });
 
-  it('documents about to expire: the ones expiring next are not cut off by old ones', async () => {
-    tables.hr_documents = many(1100, i => ({ id: id('d', i), deleted_at: null, expires_at: i < 1050 ? '2024-01-01' : '2025-01-01' }));
-    const docs = await hrDocumentsRepository.listExpiringCompany(30);
-    expect(docs).toHaveLength(1100);
-    expect(docs.at(-1)?.expires_at).toBe('2025-01-01');
+  it('documents of each person: all of them, without the empty files stored before they were refused', async () => {
+    tables.hr_documents = many(1100, i => ({ id: id('d', i), deleted_at: null, expires_at: '2025-01-01', file_size_bytes: i === 7 ? 0 : i === 8 ? null : 5 }));
+    const docs = await hrDocumentsRepository.listPersonDocuments();
+    expect(docs).toHaveLength(1099);
+    expect(ids(docs)).not.toContain(id('d', 7));
   });
 
   it('staff: nobody disappears behind the people of past seasons', async () => {

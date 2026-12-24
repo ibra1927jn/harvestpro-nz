@@ -115,15 +115,15 @@ describe('leaveService', () => {
     it('approve / reject / cancel set the status with who and when, and the optional note', async () => {
         mockSetStatus.mockImplementation(async (_id: string, u: Record<string, unknown>) => row({ ...u } as Partial<LeaveRequest>));
         const approved = await leaveService.approve(UUID, UUID2, '  ok  ');
-        expect(mockSetStatus).toHaveBeenCalledWith(UUID, expect.objectContaining({ status: 'approved', decided_by: UUID2, decision_note: 'ok' }));
+        expect(mockSetStatus).toHaveBeenCalledWith(UUID, expect.objectContaining({ status: 'approved', decided_by: UUID2, decision_note: 'ok' }), 'requested');
         expect(mockSetStatus.mock.calls[0][1].decided_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
         expect(approved.status).toBe('approved');
 
         await leaveService.reject(UUID, UUID2);
-        expect(mockSetStatus).toHaveBeenLastCalledWith(UUID, expect.objectContaining({ status: 'rejected', decision_note: null }));
+        expect(mockSetStatus).toHaveBeenLastCalledWith(UUID, expect.objectContaining({ status: 'rejected', decision_note: null }), 'requested');
 
-        await leaveService.cancel(UUID, null, '');
-        expect(mockSetStatus).toHaveBeenLastCalledWith(UUID, expect.objectContaining({ status: 'cancelled', decided_by: null, decision_note: null }));
+        await leaveService.cancel(UUID, null, '', 'approved');
+        expect(mockSetStatus).toHaveBeenLastCalledWith(UUID, expect.objectContaining({ status: 'cancelled', decided_by: null, decision_note: null }), 'approved');
     });
 
     it('surfaces the repository error when the row is not updated (RLS: own leave)', async () => {

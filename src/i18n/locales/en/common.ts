@@ -8,6 +8,7 @@ const common: TranslationDict = {
     'common.load_failed_desc': 'There may be data. Check the signal and try again.',
     'common.saved_copy': 'Could not refresh. Showing the last data loaded.',
     'common.read_failed': 'Could not be read. Check the signal and try again.',
+    'common.changed_meanwhile': 'Somebody else changed this in the meantime. Nothing was saved: check it and try again.',
     'common.cancel': 'Cancel',
     'common.save': 'Save',
     'common.close': 'Close',

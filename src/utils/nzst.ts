@@ -154,3 +154,8 @@ export function addDaysYMD(ymd: string, days: number): string {
     const [y, m, d] = ymd.split('-').map(Number);
     return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
+
+/** Días de calendario de una fecha a otra ('YYYY-MM-DD'): hoy = 0, pasada = negativo, sea la hora que sea */
+export function daysBetweenYMD(from: string, to: string): number {
+    return Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / 86400000);
+}

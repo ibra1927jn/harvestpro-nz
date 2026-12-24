@@ -9,7 +9,7 @@ import { logger } from '@/utils/logger';
 import { adminRepository } from '@/repositories/admin.repository';
 import { attendanceRepository } from '@/repositories/attendance.repository';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
-import { hrDocumentsRepository } from '@/repositories/hr-documents.repository';
+import { listDocumentsToRenew } from '@/services/hhrr.service';
 import { payrollService } from '@/services/payroll.service';
 import { payWeekOf } from '@/services/harvestMetrics/pay';
 import { addDaysYMD, todayNZST } from '@/utils/nzst';
@@ -95,7 +95,7 @@ export const adminService = {
         };
         const [payroll, documents, openShifts, daysNotClosed] = await Promise.all([
             read('the pay week', payrollService.calculatePayroll(undefined, week.start, week.end)),
-            read('document expiries', hrDocumentsRepository.listExpiringCompany(30)),
+            read('document expiries', listDocumentsToRenew()),
             read('open shifts', attendanceRepository.getUnclosedPastShifts(today)),
             read('day closures', adminRepository.getDaysNotClosed(addDaysYMD(today, -UNCLOSED_DAYS), today)),
         ]);

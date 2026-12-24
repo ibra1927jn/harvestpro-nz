@@ -4,9 +4,8 @@
  */
 import { NZ_MINIMUM_WAGE_2026 } from '@/constants/nz-law';
 import { round2 } from '@/services/harvestMetrics/pay';
+import { daysBetweenYMD } from '@/utils/nzst';
 import type { ComplianceAlert, Employee, PayrollEntry } from './hhrr.types';
-
-const DAY_MS = 86400000;
 
 /* ── Empleados ─────────────────────────────── */
 
@@ -18,8 +17,25 @@ export interface StaffPerson {
   active: boolean;
   created_at?: string;
   orchard_id?: string;
+  code?: string;
+  team_leader_id?: string | null;
   source: 'staff' | 'office';
 }
+
+type PersonRefSource = { code?: string; email?: string; source?: 'staff' | 'office' };
+
+/** Lo que distingue a dos personas con el mismo nombre: el código de la pegatina, o el correo de una cuenta de oficina */
+export const personRef = (p: PersonRefSource): string => p.code || (p.source === 'office' ? p.email : '') || '';
+
+/** «Priya Kumar (P101020)» */
+export const personWithRef = (p: PersonRefSource & { full_name: string }): string =>
+  personRef(p) ? `${p.full_name} (${personRef(p)})` : p.full_name;
+
+/** Buscar a una persona por nombre o por código */
+export const matchesPerson = (p: { full_name: string; code?: string }, query: string): boolean => {
+  const q = query.trim().toLowerCase();
+  return p.full_name.toLowerCase().includes(q) || !!p.code?.toLowerCase().includes(q);
+};
 
 export interface ActiveContractRow {
   id: string;
@@ -35,6 +51,7 @@ export interface VisaDoc {
   picker_id: string | null;
   user_id: string | null;
   expires_at: string | null;
+  uploaded_at?: string;
 }
 
 /** Documento de RRHH de una persona (hr_documents, versión ligera) */
@@ -46,11 +63,21 @@ export interface PersonDoc extends VisaDoc {
   storage_path: string;
 }
 
-/** Visado: el documento "Work Visa" más reciente; sin documento = not_recorded */
+/**
+ * El documento que vale entre varios del mismo tipo: el que caduca más tarde, salvo
+ * que después se subiera otro sin fecha (uno sin fecha anterior no lo tapa).
+ */
+export function documentInForce<T extends Pick<VisaDoc, 'expires_at' | 'uploaded_at'>>(docs: ReadonlyArray<T>): T | undefined {
+  const byUpload = (a: T, b: T) => (b.uploaded_at ?? '').localeCompare(a.uploaded_at ?? '');
+  const dated = docs.filter(d => d.expires_at).sort((a, b) => b.expires_at!.localeCompare(a.expires_at!) || byUpload(a, b))[0];
+  const undated = docs.filter(d => !d.expires_at).sort(byUpload)[0];
+  if (!dated || !undated) return dated ?? undated;
+  return (undated.uploaded_at ?? '') > (dated.uploaded_at ?? '') ? undated : dated;
+}
+
+/** Visado: el "Work Visa" que vale; sin documento = not_recorded */
 export function latestVisaFor(personId: string, visas: VisaDoc[]): VisaDoc | undefined {
-  return visas
-    .filter(d => d.picker_id === personId || d.user_id === personId)
-    .sort((a, b) => (b.expires_at ?? '').localeCompare(a.expires_at ?? ''))[0];
+  return documentInForce(visas.filter(d => d.picker_id === personId || d.user_id === personId));
 }
 
 export function visaStatusOf(visa: VisaDoc | undefined, todayNZ: string): Employee['visa_status'] {
@@ -129,7 +156,8 @@ export function missingOnboardingItems(
   const mine = documents.filter(d => d.picker_id === employee.id || d.user_id === employee.id);
   const valid = (type: string) => mine.some(d => d.document_type === type && (!d.expires_at || d.expires_at >= todayNZ));
   const out: OnboardingItem[] = [];
-  if (!contract) out.push('contract');
+  // Acabado = sin contrato en vigor, aunque siga «activo» en la base (no se cierra solo)
+  if (!contract || (contract.end_date && contract.end_date < todayNZ)) out.push('contract');
   else if (!signedCopyOf(contract, mine)) out.push('signed_copy');
   if (employee.visa_status !== 'work_visa') out.push('visa');
   if (!mine.some(d => d.document_type === 'tax_declaration')) out.push('tax_declaration');
@@ -184,6 +212,8 @@ export function buildEmployee(
     id: person.id,
     full_name: person.full_name,
     email: person.email,
+    code: person.code,
+    team_leader_id: person.team_leader_id,
     role: person.role,
     status: employeeStatusOf(person.active, ctx.onLeaveToday?.has(person.id) ?? false, missing),
     contract_type: (contract?.type || 'seasonal') as Employee['contract_type'],
@@ -237,6 +267,7 @@ export function buildPayrollEntries(
         id: `payroll-${emp.id}`,
         employee_id: emp.id,
         employee_name: emp.full_name,
+        employee_ref: personRef(emp),
         role: emp.role,
         hours_worked: hours,
         buckets_picked: p?.buckets ?? 0,
@@ -262,22 +293,24 @@ export function documentExpirySeverity(days: number): ComplianceAlert['severity'
   return days < 0 ? 'critical' : days < 7 ? 'high' : 'medium';
 }
 
+/** Días de NZ que quedan: el último día aún es suyo, sea la hora que sea */
 export function contractExpiryAlerts(
   contracts: { id: string; employee_id: string; type: string; end_date: string }[],
   names: Record<string, string>,
-  nowMs: number
+  todayNZ: string,
+  nowISO: string
 ): ComplianceAlert[] {
-  const createdAt = new Date(nowMs).toISOString();
   return contracts.map(c => {
-    const days = Math.floor((new Date(c.end_date).getTime() - nowMs) / DAY_MS);
+    const days = daysBetweenYMD(todayNZ, c.end_date);
+    const when = days === 0 ? 'ends today' : days === 1 ? 'ends tomorrow' : `expires in ${days} days`;
     return {
       id: `contract-${c.id}`,
       type: 'contract_expiry' as const,
       severity: contractExpirySeverity(days),
       employee_id: c.employee_id,
       employee_name: names[c.employee_id] || 'Unknown',
-      message: `${c.type} contract expires in ${days} days (${c.end_date})`,
-      created_at: createdAt,
+      message: `${c.type} contract ${when} (${c.end_date})`,
+      created_at: nowISO,
       resolved: false,
     };
   });
@@ -308,6 +341,32 @@ export interface ExpiringDoc {
   expires_at: string | null;
 }
 
+/**
+ * Documentos que hay que renovar hasta esa fecha: solo de quien sigue en la empresa
+ * (`contractOf` tiene a esas personas, con su contrato si lo hay) y solo el que vale
+ * de cada tipo, así el visado renovado calla al viejo. El acuerdo cuenta si es del
+ * contrato en vigor. «Otros» son papeles distintos: cada uno por su cuenta.
+ */
+export function documentsToRenew(
+  docs: ReadonlyArray<PersonDoc>,
+  contractOf: ReadonlyMap<string, string | undefined>,
+  until: string
+): PersonDoc[] {
+  const groups = new Map<string, PersonDoc[]>();
+  for (const d of docs) {
+    const who = d.picker_id || d.user_id;
+    if (!who || !contractOf.has(who)) continue;
+    const contract = contractOf.get(who);
+    if (d.document_type === 'employment_agreement' && contract && d.contract_id && d.contract_id !== contract) continue;
+    const key = d.document_type === 'other' ? d.id : `${who}|${d.document_type}`;
+    groups.set(key, [...(groups.get(key) ?? []), d]);
+  }
+  return [...groups.values()]
+    .map(group => documentInForce(group)!)
+    .filter(d => d.expires_at && d.expires_at <= until)
+    .sort((a, b) => a.expires_at!.localeCompare(b.expires_at!) || a.id.localeCompare(b.id));
+}
+
 /** Documentos (visados, certificados…) caducados o que caducan pronto */
 export function documentExpiryAlerts(
   docs: ExpiringDoc[],
@@ -319,7 +378,7 @@ export function documentExpiryAlerts(
   const out: ComplianceAlert[] = [];
   for (const d of docs) {
     if (!d.expires_at) continue;
-    const days = Math.round((Date.parse(d.expires_at) - Date.parse(todayNZ)) / DAY_MS);
+    const days = daysBetweenYMD(todayNZ, d.expires_at);
     const who = (d.picker_id || d.user_id) as string;
     const label = labels[d.document_type];
     out.push({
