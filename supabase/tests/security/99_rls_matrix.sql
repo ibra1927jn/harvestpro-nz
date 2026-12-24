@@ -240,14 +240,12 @@ BEGIN
     PERFORM sec_test.m_allow('broadcasts', ARRAY['update_b', 'delete_b'], ARRAY['B.admin', 'B.manager']);
 
     -- Cubetas: las ve su huerto y la oficina de la empresa (admin, RRHH, nómina); el manager
-    -- de otro huerto no (20261027070000); escanean runner, TL, manager y admin; corrigen
-    -- manager de su huerto y admin
+    -- de otro huerto no (20261027070000); escanean runner, TL, manager y admin; a mano no las
+    -- cambia ni las borra nadie: manager y admin corrigen con correct_buckets (20261224120000)
     PERFORM sec_test.m_allow('bucket_records', ARRAY['read_a'], ARRAY['A.*'] || of_b);
     PERFORM sec_test.m_allow('bucket_records', ARRAY['read_b'], ARRAY['B.*'] || of_a);
     PERFORM sec_test.m_allow('bucket_records', ARRAY['insert'],
         ARRAY['A.admin', 'A.manager', 'A.team_leader', 'A.team_leader2', 'A.runner', 'B.admin']);
-    PERFORM sec_test.m_allow('bucket_records', ARRAY['update_a', 'delete_a'], ARRAY['A.admin', 'A.manager', 'B.admin']);
-    PERFORM sec_test.m_allow('bucket_records', ARRAY['update_b', 'delete_b'], ARRAY['A.admin', 'B.admin', 'B.manager']);
 
     -- Chat: solo quien participa en la conversación (A.conv = A.manager y A.runner)
     PERFORM sec_test.m_allow('conversations', ARRAY['read_a'], ARRAY['A.manager', 'A.runner']);
