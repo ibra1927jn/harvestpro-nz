@@ -3,6 +3,7 @@
  * Historical HeatMap & Trend Analytics (Phase 6+)
  * Queries repositories for day_closures, attendance, bucket_records
  */
+import { countsAsBucket, DEFAULT_ROW_TARGET } from './harvestMetrics/buckets';
 import { analyticsTrendsRepository } from '@/repositories/analytics-trends.repository';
 import { attendanceRowOf, payForRange, pieceRateOn, nzDateOf, type DailyPieceRate } from '@/services/harvestMetrics/pay';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
@@ -123,7 +124,8 @@ export class AnalyticsTrendsService {
         orchardId: string,
         startDate: string,
         endDate: string,
-        targetBucketsPerRow: number = 100
+        /** Objetivo de cada fila (block_rows.target_buckets); la que no tiene, el de la base de datos */
+        rowTargets: Record<number, number> = {}
     ): Promise<{
         orchard_id: string;
         date_range: { start: string; end: string };
@@ -140,9 +142,11 @@ export class AnalyticsTrendsService {
         top_rows: number[];
         pending_rows: number[];
     }> {
-        const events = await analyticsTrendsRepository.getBucketsByRowInRange(orchardId, startDate, endDate);
+        // Sin rechazos (los mismos que cuentan en el resto del panel) ni cubetas sin fila
+        const events = (await analyticsTrendsRepository.getBucketsByRowInRange(orchardId, startDate, endDate))
+            .flatMap(e => (e.row_number !== null && countsAsBucket(e) ? [{ row_number: e.row_number, picker_id: e.picker_id }] : []));
 
-        if (!events || events.length === 0) {
+        if (events.length === 0) {
             return {
                 orchard_id: orchardId,
                 date_range: { start: startDate, end: endDate },
@@ -172,7 +176,7 @@ export class AnalyticsTrendsService {
 
         for (const [row_number, stats] of rowStatsMap) {
             const avg = stats.pickers.size > 0 ? stats.buckets / stats.pickers.size : 0;
-            const target_completion = (stats.buckets / targetBucketsPerRow) * 100;
+            const target_completion = (stats.buckets / (rowTargets[row_number] || DEFAULT_ROW_TARGET)) * 100;
             density_by_row.push({
                 row_number, total_buckets: stats.buckets, unique_pickers: stats.pickers.size,
                 avg_buckets_per_picker: parseFloat(avg.toFixed(2)),

@@ -6,7 +6,6 @@ const orchardMap: TranslationDict = {
     'orchardMap.buckets': 'cubetas',
     'orchardMap.blocks': 'bloques',
     'orchardMap.rows': 'filas',
-    'orchardMap.live': 'EN VIVO',
     'orchardMap.variety_filter': 'Variedad',
     'orchardMap.all': 'Todas',
     'orchardMap.status.empty': 'Vacía',
@@ -34,7 +33,6 @@ const orchardMap: TranslationDict = {
     'orchardMap.one_variety': '{n} variedad',
     'orchardMap.n_varieties': '{n} variedades',
     // Vista Lista (terminal)
-    'orchardMap.list.live_control': 'Control en Vivo',
     'orchardMap.list.pickers_online': 'Recolectores en Línea',
     'orchardMap.list.row_count': 'Conteo de Filas',
     'orchardMap.list.total_yield': 'Producción Total',
@@ -43,7 +41,6 @@ const orchardMap: TranslationDict = {
     'orchardMap.list.col.status': 'Estado',
     'orchardMap.list.col.harvest_progress': 'Progreso de Cosecha',
     'orchardMap.list.col.units': 'Unidades',
-    'orchardMap.list.col.eta': 'ETA',
     'orchardMap.list.status.active': 'Activo',
     'orchardMap.list.status.idle': 'Inactivo',
     // Título de tarjeta de bloque con letra y variedad

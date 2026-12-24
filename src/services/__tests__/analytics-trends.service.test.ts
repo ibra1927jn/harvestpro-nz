@@ -60,7 +60,7 @@ describe('AnalyticsTrendsService', () => {
       ];
       vi.mocked(analyticsTrendsRepository.getBucketsByRowInRange).mockResolvedValue(events as any);
 
-      const result = await service.getRowDensity('orch-1', '2026-03-01', '2026-03-03', 100);
+      const result = await service.getRowDensity('orch-1', '2026-03-01', '2026-03-03');
       expect(result.total_buckets).toBe(4);
       expect(result.total_rows_harvested).toBe(2);
       expect(result.density_by_row).toHaveLength(2);
@@ -75,6 +75,16 @@ describe('AnalyticsTrendsService', () => {
       expect(result.pending_rows).toContain(2);
     });
 
+    it('each row against its own target; rejects and buckets without a row do not count', async () => {
+      const scans = (row_number: number | null, n: number, quality_grade = 'A') =>
+        Array.from({ length: n }, () => ({ row_number, picker_id: 'p1', scanned_at: '2026-03-01T08:00:00Z', quality_grade }));
+      vi.mocked(analyticsTrendsRepository.getBucketsByRowInRange).mockResolvedValue(
+        [...scans(1, 40), ...scans(1, 60, 'reject'), ...scans(2, 40), ...scans(null, 5)] as any
+      );
+      const { density_by_row } = await service.getRowDensity('orch-1', '2026-03-01', '2026-03-03', { 1: 40, 2: 160 });
+      expect(density_by_row.map(r => [r.row_number, r.total_buckets, r.target_completion])).toEqual([[1, 40, 100], [2, 40, 25]]);
+    });
+
     it('identifies top rows (>=100% completion)', async () => {
       const events = Array.from({ length: 100 }, (_, i) => ({
         row_number: 5,
@@ -83,7 +93,7 @@ describe('AnalyticsTrendsService', () => {
       }));
       vi.mocked(analyticsTrendsRepository.getBucketsByRowInRange).mockResolvedValue(events as any);
 
-      const result = await service.getRowDensity('orch-1', '2026-03-01', '2026-03-03', 100);
+      const result = await service.getRowDensity('orch-1', '2026-03-01', '2026-03-03');
       expect(result.top_rows).toContain(5);
     });
   });

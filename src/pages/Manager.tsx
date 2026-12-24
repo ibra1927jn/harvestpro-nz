@@ -198,9 +198,7 @@ const Manager = () => {
                 totalRows={orchard?.total_rows || 20}
                 crew={crew}
                 bucketRecords={filteredBucketRecords}
-                blockName={orchard?.name || 'Block A'}
-                targetBucketsPerRow={settings?.min_buckets_per_hour ?? 30}
-                setActiveTab={setActiveTab}
+                blockName={orchard?.name || t('runner.orchard')}
                 onRowClick={rowNum => setShowAssignment({ show: true, row: rowNum })}
               />
               {/* Recorrido de filas de cada equipo */}

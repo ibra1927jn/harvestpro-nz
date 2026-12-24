@@ -7,9 +7,8 @@
  *
  * The tactical map's selectedBlockId filters all 3 views.
  */
-import { selectPresentPickers } from '@/services/harvestMetrics/roster';
 import React, { useState } from 'react';
-import { Picker, BucketRecord, Tab } from '@/types';
+import { Picker, BucketRecord } from '@/types';
 import OrchardMapView from './OrchardMapView';
 import { HeatMapView } from './HeatMapView';
 import RowListView from './RowListView';
@@ -17,7 +16,6 @@ import OrchardReadNotice from '@/components/common/OrchardReadNotice';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
 import { useTranslation } from '@/i18n';
 import { useHarvestStore } from '@/stores/useHarvestStore';
-import { blockRowNumbers } from '@/utils/blockRows';
 
 type MapMode = 'tactical' | 'heatmap' | 'list';
 
@@ -26,8 +24,6 @@ interface MapToggleViewProps {
     crew: Picker[];
     bucketRecords: BucketRecord[];
     blockName: string;
-    targetBucketsPerRow?: number;
-    setActiveTab: (tab: Tab) => void;
     onRowClick?: (rowNum: number) => void;
 }
 
@@ -42,23 +38,12 @@ const MapToggleView: React.FC<MapToggleViewProps> = ({
     crew,
     bucketRecords,
     blockName,
-    targetBucketsPerRow = 50,
-    setActiveTab,
     onRowClick,
 }) => {
     const { t } = useTranslation();
     const [mode, setMode] = useState<MapMode>('tactical');
 
-    // La vista de lista cuenta pickers por fila: pickers trabajando ahora (antes recibía los runners)
-    const runners = selectPresentPickers(crew);
-    // Filas reales del huerto (los bloques pueden tener huecos); sin bloques, 1..totalRows
-    const orchardBlocks = useHarvestStore(s => s.orchardBlocks);
     const blocksStatus = useHarvestStore(s => s.blocksStatus);
-    const rowNumbers = React.useMemo(() => {
-        const all = new Set<number>();
-        for (const b of orchardBlocks ?? []) for (const n of blockRowNumbers(b)) all.add(n);
-        return all.size > 0 ? [...all].sort((a, b) => a - b) : undefined;
-    }, [orchardBlocks]);
 
     return (
         <div className="flex flex-col h-full">
@@ -91,7 +76,6 @@ const MapToggleView: React.FC<MapToggleViewProps> = ({
                             <OrchardMapView
                                 crew={crew}
                                 bucketRecords={bucketRecords}
-                                targetBucketsPerRow={targetBucketsPerRow}
                                 onRowClick={onRowClick}
                             />
                         </ComponentErrorBoundary>
@@ -106,12 +90,11 @@ const MapToggleView: React.FC<MapToggleViewProps> = ({
                     {mode === 'list' && (
                         <ComponentErrorBoundary componentName="Row List">
                             <RowListView
-                                runners={runners}
-                                setActiveTab={setActiveTab}
+                                crew={crew}
+                                bucketRecords={bucketRecords}
                                 onRowClick={onRowClick}
                                 blockName={blockName}
                                 totalRows={totalRows}
-                                rowNumbers={rowNumbers}
                             />
                         </ComponentErrorBoundary>
                     )}

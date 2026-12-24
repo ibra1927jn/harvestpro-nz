@@ -15,6 +15,7 @@ import React from 'react';
 import { Picker, BucketRecord } from '@/types';
 import { useOrchardMap } from '@/hooks/useOrchardMap';
 import { getVarietyStyle } from '@/utils/orchardMapUtils';
+import { DEFAULT_ROW_TARGET } from '@/services/harvestMetrics/buckets';
 import { rowTeamHighlight } from '@/services/harvestMetrics/rowTeams';
 import { ProgressRing, BlockCard, RowCard } from './orchard-map';
 import { useTranslation } from '@/i18n';
@@ -22,6 +23,7 @@ import { useTranslation } from '@/i18n';
 interface OrchardMapViewProps {
     crew: Picker[];
     bucketRecords: BucketRecord[];
+    /** Solo para filas sin objetivo propio (block_rows.target_buckets) */
     targetBucketsPerRow?: number;
     onRowClick?: (rowNum: number) => void;
     /**
@@ -35,7 +37,7 @@ interface OrchardMapViewProps {
 export default function OrchardMapView({
     crew,
     bucketRecords,
-    targetBucketsPerRow = 50,
+    targetBucketsPerRow = DEFAULT_ROW_TARGET,
     onRowClick,
     highlightTeamLeaderId,
 }: OrchardMapViewProps) {
@@ -63,10 +65,6 @@ export default function OrchardMapView({
                             <span>{map.orchardBlocks.length} {t('orchardMap.blocks')} · {map.totalRows} {t('orchardMap.rows')}</span>
                         </div>
                     </div>
-                </div>
-                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-50 border border-red-200 text-xs font-bold text-red-700">
-                    <span className="w-2 h-2 rounded-full bg-red-500 animate-breathe" />
-                    {t('orchardMap.live')}
                 </div>
             </div>
 

@@ -6,6 +6,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 const mockGetRowDensity = vi.fn();
+/** Mismo objeto siempre, como en el store de verdad */
+const rowTargets = { 1: 50, 2: 200 };
 
 vi.mock('@/stores/useHarvestStore', () => ({
     useHarvestStore: vi.fn((sel: (s: Record<string, unknown>) => unknown) =>
@@ -15,6 +17,7 @@ vi.mock('@/stores/useHarvestStore', () => ({
                 { id: 'b1', name: 'Block A', startRow: 1, totalRows: 3, variety: 'Gala' },
             ],
             selectedBlockId: null,
+            rowTargets,
         })
     ),
 }));
@@ -25,7 +28,8 @@ vi.mock('@/services/analytics.service', () => ({
     },
 }));
 
-vi.mock('@/utils/nzst', () => ({
+vi.mock('@/utils/nzst', async importOriginal => ({
+    ...(await importOriginal<typeof import('@/utils/nzst')>()),
     todayNZST: () => '2026-03-10',
     toNZST: (d: Date) => d.toISOString(),
 }));
@@ -67,7 +71,8 @@ describe('HeatMapView', () => {
     it('calls analyticsService.getRowDensity on mount', async () => {
         render(<HeatMapView />);
         await waitFor(() => expect(mockGetRowDensity).toHaveBeenCalled());
-        expect(mockGetRowDensity).toHaveBeenCalledWith('o1', '2026-03-10', '2026-03-10', 100);
+        // Cada fila con su objetivo (antes 100 para todas)
+        expect(mockGetRowDensity).toHaveBeenCalledWith('o1', '2026-03-10', '2026-03-10', { 1: 50, 2: 200 });
     });
 
     it('renders date range toggle buttons', async () => {
@@ -127,6 +132,8 @@ describe('HeatMapView', () => {
         await waitFor(() => expect(mockGetRowDensity).toHaveBeenCalledTimes(1));
         fireEvent.click(screen.getByText('7 days'));
         await waitFor(() => expect(mockGetRowDensity).toHaveBeenCalledTimes(2));
+        // 7 días con hoy incluido (antes eran 8)
+        expect(mockGetRowDensity.mock.calls[1].slice(1, 3)).toEqual(['2026-03-04', '2026-03-10']);
     });
 
     it('shows empty state when no data', async () => {
@@ -135,10 +142,14 @@ describe('HeatMapView', () => {
         await waitFor(() => expect(screen.getByText('No harvest data yet')).toBeTruthy());
     });
 
-    it('handles API error gracefully', async () => {
-        mockGetRowDensity.mockRejectedValue(new Error('Network error'));
+    it('could not be read: says so with retry, no zeros nor "No harvest data yet"', async () => {
+        mockGetRowDensity.mockRejectedValueOnce(new Error('Network error'));
         render(<HeatMapView />);
-        // Should not crash; shows empty state
-        await waitFor(() => expect(screen.queryByText('Loading heat map...')).toBeNull());
+        const retry = await screen.findByText('Retry');
+        expect(screen.queryByText('No harvest data yet')).toBeNull();
+        expect(screen.queryByText('Critical')).toBeNull();
+        fireEvent.click(retry);
+        await waitFor(() => expect(screen.getByText('70')).toBeTruthy());
+        expect(screen.queryByText('Retry')).toBeNull();
     });
 });

@@ -52,10 +52,10 @@ export const analyticsTrendsRepository = {
         // PostgREST: el mapa de calor salía con un tercio de las cubetas) y con
         // la medianoche NZ (antes 'T00:00:00' se leía como UTC: 13 h de desfase).
         // Prueba de carga 2026-10-21.
-        return fetchAllRows<{ row_number: number; picker_id: string; scanned_at: string }>((from, to) =>
+        return fetchAllRows<{ row_number: number | null; picker_id: string; scanned_at: string; quality_grade: string | null }>((from, to) =>
             supabase
                 .from('bucket_records')
-                .select('row_number, picker_id, scanned_at')
+                .select('row_number, picker_id, scanned_at, quality_grade')
                 .eq('orchard_id', orchardId)
                 .is('deleted_at', null)
                 .gte('scanned_at', nzMidnight(startDate))
