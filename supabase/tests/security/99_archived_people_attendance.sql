@@ -51,7 +51,7 @@ SELECT sec_test.allow('A.team_leader', 'checks in a person of the crew as always
     $$INSERT INTO daily_attendance (picker_id, orchard_id, date, check_in, check_out, status)
       VALUES ({A.picker}, {A}, (now() AT TIME ZONE 'Pacific/Auckland')::date - 1, now() - interval '26 hours', now() - interval '20 hours', 'present')$$);
 
--- ── Las mismas reglas al cambiar un fichaje (20261224023000) ────────────────
+-- ── Las mismas reglas al cambiar un fichaje (20261224032000) ────────────────
 -- Sin esto bastaba fichar a una persona en activo y pasarle el turno a la que se fue
 DO $$
 DECLARE v_id uuid; v_today date := (now() AT TIME ZONE 'Pacific/Auckland')::date;
