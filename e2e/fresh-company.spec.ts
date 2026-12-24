@@ -179,8 +179,14 @@ test('3 — each one registers with the invitation link', async ({ browser }) =>
             // El alta crea la cuenta y su perfil con el rol y huerto de la invitación
             await expect.poll(() => profileOf(p.email), { timeout: 30_000 }).toBe(`${p.role}|${orchardId}`);
         });
-        await withPage(browser, page =>
-            login(page, p.email, key === 'manager' ? /\/manager/ : key === 'teamLeader' ? /\/team-leader/ : /\/runner/));
+        await withPage(browser, async page => {
+            await login(page, p.email, key === 'manager' ? /\/manager/ : key === 'teamLeader' ? /\/team-leader/ : /\/runner/);
+            // La primera vez se lee y se acepta el aviso de privacidad; queda registrado y no vuelve a salir
+            await page.getByTestId('privacy-consent-content').evaluate(el => { el.scrollTop = el.scrollHeight; });
+            await page.getByTestId('privacy-consent-accept').click();
+            await expect(page.getByTestId('privacy-consent-modal')).toHaveCount(0, { timeout: 15_000 });
+            expect(consentsOf(p.email)).toBe(1);
+        });
     }
 });
 
@@ -235,6 +241,12 @@ test('6 — the manager sees the bucket', async ({ browser }) => {
 function profileOf(email: string): string {
     const [row] = sql(`select role || '|' || coalesce(orchard_id::text, '') from public.users where lower(email) = lower(${lit(email)})`);
     return row ?? '';
+}
+
+function consentsOf(email: string): number {
+    const [n] = sql(`select count(*) from public.privacy_consent_log l join public.users u on u.id = l.user_id
+                     where lower(u.email) = lower(${lit(email)}) and u.privacy_consent_at is not null`);
+    return Number(n);
 }
 
 function checkedInToday(): boolean {
