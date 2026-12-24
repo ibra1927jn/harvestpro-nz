@@ -13,7 +13,7 @@
  */
 import type { Picker, BucketRecord, HarvestSettings } from '@/types';
 import {
-    companyMinWageOn, contractRateOn, correctionCovers, minWageFloorOn, nzDateOf, payForRange, pieceRateOn, shiftHours,
+    companyMinWageOn, contractRateOn, correctionCovers, minWageFloorOn, nzDateOf, paidByTheHour, payForRange, pieceRateOn, shiftHours,
     type AttendanceRow, type BucketRow, type ContractRate, type HoursSource,
 } from './pay';
 import { countsAsBucket } from './buckets';
@@ -75,7 +75,7 @@ export function computePerPicker(
         scansByPicker.set(key, list);
     }
 
-    const pickers = crew.filter(p => !p.role || p.role === 'picker');
+    const pickers = crew.filter(p => !paidByTheHour(p.role));
 
     return pickers
         .map(p => {

@@ -22,6 +22,7 @@ import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
 import { UnclosedShiftsAlert } from '@/components/common/UnclosedShiftsAlert';
 import { formatNZNumber, formatNZD, formatNZDate } from '@/utils/nzFormat';
+import { totalHourlyPay } from '@/services/payroll/hourlyPay';
 import { useTranslation } from '@/i18n';
 import { useMessaging } from '@/context/MessagingContext';
 import { CHAT_NAV_ITEM, CHAT_TAB_ID, withChatBadge } from '@/config/navigation/chat.nav';
@@ -50,6 +51,7 @@ const Payroll: React.FC = () => {
     const unread = isUnread(pay.status);
     const figure = (text: string) => (unread ? '—' : text);
     const notRead = <NotReadYet status={pay.status} onRetry={pay.reload} title={t('pay.err.calc')} />;
+    const hourlyPay = totalHourlyPay(pay.pickers);
 
     const { unreadCount } = useMessaging();
     const navItems = withChatBadge(PAYROLL_NAV.filter(item => pay.canExport || !EXPORT_TABS.has(item.id)).map(item => ({
@@ -120,11 +122,12 @@ const Payroll: React.FC = () => {
             )}
 
             {/* En el móvil los totales van solo en la primera pestaña: en las demás tapaban lo que se abre */}
-            <div className={`${onFirstTab ? 'grid' : 'hidden md:grid'} grid-cols-2 lg:grid-cols-5 gap-3 mb-6`}>
+            <div className={`${onFirstTab ? 'grid' : 'hidden md:grid'} grid-cols-2 ${hourlyPay > 0 ? 'lg:grid-cols-3' : 'lg:grid-cols-5'} gap-3 mb-6`}>
                 <SummaryCard icon="inventory_2" iconColor="text-indigo-500" label={t('pay.total_buckets')} value={figure(formatNZNumber(pay.summary.total_buckets))} />
                 <SummaryCard icon="schedule" iconColor="text-sky-500" label={t('pay.total_hours')} value={figure(`${formatNZNumber(pay.summary.total_hours, 1)}h`)} />
                 <SummaryCard icon="payments" iconColor="text-emerald-500" label={t('pay.piece_rate')} value={figure(formatNZD(pay.summary.total_piece_rate_earnings, 0))} />
-                <SummaryCard icon="shield" iconColor="text-amber-500" label={t('pay.top_up_required')} value={figure(formatNZD(pay.summary.total_top_up, 0))} />
+                <SummaryCard icon="shield" iconColor="text-amber-500" label={t('pay.top_up_required')} value={figure(formatNZD(pay.summary.total_top_up - hourlyPay, 0))} />
+                {hourlyPay > 0 && <SummaryCard icon="badge" iconColor="text-sky-500" label={t('pay.hourly')} value={figure(formatNZD(hourlyPay, 0))} />}
                 <SummaryCard icon="account_balance" iconColor="text-orange-600" label={t('pay.total_payroll')} value={figure(formatNZD(pay.summary.total_earnings, 0))} highlight />
             </div>
 

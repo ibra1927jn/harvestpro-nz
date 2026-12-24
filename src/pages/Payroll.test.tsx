@@ -30,6 +30,7 @@ vi.mock('@/services/offline.service', () => ({
 
 // Rol de quien abre la pantalla: nómina (empresa, exporta) o manager (su huerto)
 const scope = vi.hoisted(() => ({ canExport: true, orchardOnly: false }));
+const people = vi.hoisted(() => ({ list: [] as unknown[] }));
 
 vi.mock('@/hooks/usePayroll', () => ({
     usePayroll: () => ({
@@ -52,7 +53,7 @@ vi.mock('@/hooks/usePayroll', () => ({
             workers_total: 15,
             compliance_rate: 86.7,
         },
-        pickers: [],
+        pickers: people.list,
         settings: { bucket_rate: 3.5, min_wage_rate: 23.95 },
     }),
 }));
@@ -112,6 +113,22 @@ describe('Payroll Page', () => {
         render(<Payroll />);
         expect(screen.getByText(/Wage Shield Active/)).toBeTruthy();
         expect(screen.getByText(/2 of 15 workers/)).toBeTruthy();
+    });
+
+    // flex-9: con 420 $ de «complemento», 300 eran el jornal de la team leader
+    it('the wages of who is paid by the hour have their own card, apart from the top-up', () => {
+        const day = { date: '2026-10-05', hours: 10, pieceEarnings: 0, topUp: 300, isPublicHoliday: false };
+        people.list = [{ picker_id: 'tl', hourly: true, top_up_required: 300, days: [day] }, { picker_id: 'p1', top_up_required: 120, days: [] }];
+        render(<Payroll />);
+        expect(screen.getByTestId('summary-Top-Up Required')).toHaveTextContent('$120');
+        expect(screen.getByTestId('summary-Paid hourly')).toHaveTextContent('$300');
+        people.list = [];
+    });
+
+    it('without anybody paid by the hour there is no such card', () => {
+        render(<Payroll />);
+        expect(screen.getByTestId('summary-Top-Up Required')).toHaveTextContent('$420');
+        expect(screen.queryByTestId('summary-Paid hourly')).toBeNull();
     });
 
     it('renders navigation items', () => {

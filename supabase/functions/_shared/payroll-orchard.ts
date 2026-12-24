@@ -97,7 +97,7 @@ export function payrollForOrchard(result: PayrollResult, orchardId: string): Pay
     }
     picker_breakdown.sort((a, b) => b.buckets - a.buckets)
     const workers_total = picker_breakdown.length
-    const workers_below_minimum = picker_breakdown.filter(p => p.is_below_minimum).length
+    const workers_below_minimum = picker_breakdown.filter(p => p.is_below_minimum && !p.hourly).length
     return {
         ...result,
         orchard_id: orchardId,

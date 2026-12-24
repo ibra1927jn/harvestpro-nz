@@ -24,6 +24,7 @@ import {
   splitOrchardDayBySegment,
   type DayBucket,
   type DayTopUp,
+  type ServerDay,
 } from './payroll/timesheetLogic';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { fetchAllRows } from '@/utils/fetchAllRows';
@@ -79,13 +80,13 @@ async function computeDayOfPeople(pickerIds: string[], date: string, minWage = 0
 }
 
 /** Día `date` de cada persona según calculate-payroll; null si el servidor falla */
-async function serverDaysOf(result: Promise<PayrollResult>, date: string): Promise<Map<string, PayDay> | null> {
+async function serverDaysOf(result: Promise<PayrollResult>, date: string): Promise<Map<string, ServerDay> | null> {
   try {
     const { picker_breakdown } = await result;
-    const out = new Map<string, PayDay>();
+    const out = new Map<string, ServerDay>();
     for (const p of picker_breakdown) {
       const day = p.days?.find(d => d.date === date);
-      if (day) out.set(p.picker_id, day);
+      if (day) out.set(p.picker_id, p.hourly ? { ...day, hourly: true } : day);
     }
     return out;
   } catch (e) {
@@ -110,7 +111,7 @@ async function serverDaysOf(result: Promise<PayrollResult>, date: string): Promi
 async function timesheetsOf(
   orchardId: string,
   targetDate: string,
-  loadServerDays: () => Promise<Map<string, PayDay> | null>,
+  loadServerDays: () => Promise<Map<string, ServerDay> | null>,
 ): Promise<TimesheetEntry[]> {
   const { data: attendance, error } = await payrollRepository.fetchTimesheetAttendance(
     orchardId,
@@ -342,7 +343,7 @@ export const payrollService = {
 
     // 1. Obtener attendance (horas trabajadas). El día entero de cada persona
     //    sale del cálculo de nómina (servidor), una sola vez para horas y complemento
-    let serverDaysPromise: Promise<Map<string, PayDay> | null> | null = null;
+    let serverDaysPromise: Promise<Map<string, ServerDay> | null> | null = null;
     const loadServerDays = () => (serverDaysPromise ??= serverDaysOf(this.calculatePayroll(orchardId, targetDate, targetDate), targetDate));
     const timesheets = await timesheetsOf(orchardId, targetDate, loadServerDays);
 

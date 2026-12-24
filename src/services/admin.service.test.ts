@@ -7,9 +7,29 @@ import { adminRepository } from '@/repositories/admin.repository';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { logger } from '@/utils/logger';
 import { todayNZST } from '@/utils/nzst';
+import { attendanceRepository } from '@/repositories/attendance.repository';
+import * as hhrr from '@/services/hhrr.service';
+import { payrollService, type PayrollResult } from '@/services/payroll.service';
 import { adminService } from './admin.service';
 
 beforeEach(() => vi.restoreAllMocks());
+
+describe('adminService.getComplianceFacts', () => {
+    // flex-9: contaba y sumaba los jornales de quien cobra por horas como complemento al mínimo
+    it('the top-up amount is of the same people it counts, without the wages of who is paid by the hour', async () => {
+        vi.spyOn(payrollService, 'calculatePayroll').mockResolvedValue({
+            summary: { total_top_up: 420 }, compliance: { workers_below_minimum: 1, workers_total: 2, compliance_rate: 50 },
+            picker_breakdown: [
+                { picker_id: 'tl', hourly: true, top_up_required: 300, days: [{ hours: 10, pieceEarnings: 0, topUp: 300, isPublicHoliday: false }] },
+                { picker_id: 'p1', hourly: false, top_up_required: 120, days: [{ hours: 8, pieceEarnings: 71.6, topUp: 120, isPublicHoliday: false }] },
+            ],
+        } as unknown as PayrollResult);
+        vi.spyOn(hhrr, 'listDocumentsToRenew').mockResolvedValue([]);
+        vi.spyOn(attendanceRepository, 'getUnclosedPastShifts').mockResolvedValue([]);
+        vi.spyOn(adminRepository, 'getDaysNotClosed').mockResolvedValue([]);
+        expect((await adminService.getComplianceFacts()).pay).toEqual({ toppedUp: 1, people: 2, topUp: 120 });
+    });
+});
 
 describe('adminService.getAllOrchards', () => {
     const north = { id: 'o1', name: 'Farm A', total_rows: 50, checked_in_today: null, buckets_today: null };

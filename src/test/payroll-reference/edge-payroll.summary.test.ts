@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest';
 import { computePayroll } from '../../../supabase/functions/_shared/payroll-calc.ts';
+import { payrollForOrchard } from '../../../supabase/functions/_shared/payroll-orchard.ts';
 import { fakeSupabase } from './fakeSupabase';
 
 const MONDAY = '2026-10-12';
@@ -17,12 +18,12 @@ const morning = (picker_id: string, orchard_id: string, date: string, buckets: n
     shift: { id: ++n, picker_id, orchard_id, date, check_in: nz(date, '08:00'), check_out: nz(date, '12:00'), break_start: null, break_minutes: null, deleted_at: null },
     buckets: Array.from({ length: buckets }, () => ({ id: ++n, picker_id, orchard_id, variety: null, scanned_at: nz(date, '09:00'), quality_grade: 'A', deleted_at: null })),
 });
-const world = (days: ReturnType<typeof morning>[], minWage = 23.95) => fakeSupabase({
+const world = (days: ReturnType<typeof morning>[], minWage = 23.95, roles: Record<string, string> = {}) => fakeSupabase({
     harvest_settings: [{ orchard_id: 'A', piece_rate: 6.5, min_wage_rate: minWage }, { orchard_id: 'B', piece_rate: 6.5, min_wage_rate: minWage }],
     piece_rates: [], contracts: [],
     daily_attendance: days.map(d => d.shift),
     bucket_records: days.flatMap(d => d.buckets),
-    pickers: ['p1', 'p2', 'p3', 'p4'].map(id => ({ id, name: `TEST ${id}` })),
+    pickers: ['p1', 'p2', 'p3', 'p4'].map(id => ({ id, name: `TEST ${id}`, role: roles[id] ?? 'picker' })),
 });
 const WEEK = [
     morning('p1', 'A', '2026-10-14', 20), // 130.00, por encima de 95.80
@@ -89,6 +90,34 @@ describe('payroll summary', () => {
         const a = await computePayroll(world(days), { ...range, orchard_id: 'A' });
         const all = await computePayroll(world(days), range);
         expect(a.summary.total_earnings + b.summary.total_earnings).toBeCloseTo(all.summary.total_earnings, 2);
+    });
+
+    // flex-9: quien cobra por horas (team leader, runner) salía siempre como «por debajo del mínimo»
+    it('team leaders and runners are paid by the hour: marked so, not counted below the minimum, and paid the same to the cent', async () => {
+        const days = [
+            morning('p1', 'A', '2026-10-14', 0), // team leader
+            morning('p2', 'A', '2026-10-14', 0), morning('p2', 'B', '2026-10-15', 3), // runner, un día con cubetas suyas
+            morning('p3', 'A', '2026-10-14', 0), // recoge y no tiene cubetas: justo lo que hay que mirar
+            morning('p4', 'A', '2026-10-14', 20),
+        ];
+        const roles = { p1: 'team_leader', p2: 'bucket_runner' };
+        const before = await computePayroll(world(days), range);
+        const r = await computePayroll(world(days, 23.95, roles), range);
+        expect(r.picker_breakdown.map(p => [p.picker_id, p.hourly, p.is_below_minimum]).sort()).toEqual([
+            ['p1', true, true], ['p2', true, true], ['p3', false, true], ['p4', false, false],
+        ]);
+        expect(r.compliance).toEqual({ workers_below_minimum: 1, workers_total: 4, compliance_rate: 75 });
+        // El dinero, igual que antes: solo cambia la marca
+        expect(r.summary).toEqual(before.summary);
+        expect(r.picker_breakdown).toEqual(before.picker_breakdown.map(p => ({ ...p, hourly: p.picker_id in roles })));
+
+        const a = await computePayroll(world(days, 23.95, roles), { ...range, orchard_id: 'A' });
+        expect(a.compliance.workers_below_minimum).toBe(1);
+        // La foto de una semana cerrada, vista desde un huerto
+        expect(payrollForOrchard(r, 'A').compliance).toEqual(a.compliance);
+        // Las cerradas antes de este cambio no llevan la marca: se cuentan como entonces
+        const old = { ...r, picker_breakdown: r.picker_breakdown.map(({ hourly: _hourly, ...p }) => p) };
+        expect(payrollForOrchard(old, 'A').compliance.workers_below_minimum).toBe(3);
     });
 
     it('nobody worked: zeros and nobody below the minimum', async () => {

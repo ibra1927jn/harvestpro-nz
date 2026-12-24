@@ -167,7 +167,8 @@ function dbTables(w: GeneratedWeek, contracts: TestContract[]) {
         ],
         daily_attendance: w.shifts.map((s, i) => ({ id: i, picker_id: s.pickerId, orchard_id: s.orchardId, date: s.date, check_in: s.checkIn, check_out: s.checkOut, break_start: s.breakStart ?? null, break_minutes: s.breakMinutes ?? null, deleted_at: null })),
         contracts: contracts.map((c, i) => ({ id: `k-${i}`, deleted_at: null, ...c.row })),
-        pickers: ['picker-1', 'picker-2', 'picker-3'].map(id => ({ id, name: `Name ${id}` })),
+        // Uno recoge y dos cobran por horas: el puesto cambia la marca y el nombre de la línea, nunca el dinero
+        pickers: Object.entries({ 'picker-1': 'picker', 'picker-2': 'runner', 'picker-3': 'team_leader' }).map(([id, role]) => ({ id, name: `Name ${id}`, role })),
     };
 }
 

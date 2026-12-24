@@ -166,6 +166,17 @@ describe('buildPickerSection', () => {
     expect(html).toContain('$100.00');
   });
 
+  it('who is paid by the hour is not somebody who needed a top-up', () => {
+    const hourly = { ...mockPicker, hourly: true, buckets: 0, piece_rate_earnings: 0, top_up_required: 280, days: [{ date: '2026-10-12', hours: 8, pieceEarnings: 0, topUp: 280, isPublicHoliday: false }] };
+    const row = buildPickerRows([hourly] as never, mockCrew as never, 5);
+    expect(row).toContain('Hourly');
+    expect(row).not.toContain('Top-up');
+    // Su jornal no va en la columna del complemento: la columna suma lo que dice el pie
+    expect(row).not.toContain('$280.00</span>');
+    const team = buildTeamBreakdown([mockTeam] as never, [mockPicker, { ...hourly, picker_id: 'p2' }] as never, mockCrew as never, 5);
+    expect(team).toContain('Hourly');
+  });
+
   it('shows no data for empty picker rows', () => {
     const html = buildPickerSection('', 0, 0, 0, 0, 0, '0', 0, 0, '0', 0, 0);
     expect(html).toContain('No picker data');

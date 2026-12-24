@@ -95,12 +95,16 @@ export const PayrollDashboard: React.FC<{ pickers: PickerBreakdown[]; settings: 
                                     ) : null}
                                 </td>
                                 <td className="py-3 px-4 text-right text-slate-600 font-medium">{formatNZD(p.piece_rate_earnings, 0)}</td>
-                                <td className={`py-3 px-4 text-right font-bold ${p.top_up_required > 0 ? 'text-amber-500' : 'text-slate-300'}`}>
+                                <td className={`py-3 px-4 text-right font-bold ${p.top_up_required === 0 ? 'text-slate-300' : p.hourly ? 'text-slate-600' : 'text-amber-500'}`}>
                                     {formatNZD(p.top_up_required, 0)}
                                 </td>
                                 <td className="py-3 px-4 text-right font-black text-slate-800">{formatNZD(p.total_earnings, 0)}</td>
                                 <td className="py-3 px-4 text-center">
-                                    {p.is_below_minimum ? (
+                                    {p.hourly ? (
+                                        <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-50 text-slate-600 border border-slate-200 uppercase tracking-widest">
+                                            {t('pay.hourly')}
+                                        </span>
+                                    ) : p.is_below_minimum ? (
                                         <span className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-50 text-amber-600 border border-amber-100 uppercase tracking-widest">
                                             <span aria-hidden="true" className="material-symbols-outlined text-[14px]">shield</span> {t('pay.shield')}
                                         </span>

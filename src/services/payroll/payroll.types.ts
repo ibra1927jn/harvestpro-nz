@@ -24,6 +24,8 @@ export interface PickerBreakdown {
   /** Días con horas estimadas (turno sin cerrar): revisar antes de pagar */
   estimated_days?: number;
   is_below_minimum: boolean;
+  /** Cobra por horas (team leader, runner): top_up_required es su jornal, no un complemento al mínimo */
+  hourly?: boolean;
   /** Detalle día a día: huerto y horas de cada tramo, cubetas por variedad, pago */
   days?: PayDay[];
 }
@@ -113,5 +115,6 @@ export interface DailyTimesheetRecord extends TimesheetEntry {
   top_up: number;
   total_earnings: number;
   is_below_minimum: boolean;
-  pay_type: 'piece_rate' | 'hourly_topup';
+  /** hourly: cobra por horas (team leader, runner); hourly_topup: sus cubetas no llegaron al mínimo */
+  pay_type: 'piece_rate' | 'hourly_topup' | 'hourly';
 }

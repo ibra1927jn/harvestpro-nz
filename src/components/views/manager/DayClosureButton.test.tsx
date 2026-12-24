@@ -144,6 +144,20 @@ describe('DayClosureButton', () => {
         expect(screen.getByText('$800.00')).toBeInTheDocument();
     });
 
+    // flex-9: el jornal de team leaders y runners salía como complemento, y ellos como quien no llega al mínimo
+    it('the wages of who is paid by the hour have their own line, and the lines still add up', async () => {
+        const day = { date: '2026-02-14', hours: 5, pieceEarnings: 0, topUp: 150, isPublicHoliday: false };
+        mockCalculatePayroll.mockResolvedValue({ ...mockPayrollResult, picker_breakdown: [{ picker_id: 'tl', hourly: true, top_up_required: 150, days: [day] }] });
+        render(<DayClosureButton />);
+        await user.click(screen.getByRole('button'));
+        const line = async (label: string) => (await screen.findByText(label)).parentElement!;
+        // 1.600 de cubetas + 150 por horas + 100 de complemento = 1.850
+        expect(await line('Paid hourly')).toHaveTextContent('$150.00');
+        expect(await line('Wage Top-Up')).toHaveTextContent('$100.00');
+        expect(screen.getByText('$1,850.00 NZD')).toBeInTheDocument();
+        expect(screen.queryByText('Public holiday premium')).toBeNull();
+    });
+
     it('cancel closes the confirmation modal', async () => {
         render(<DayClosureButton />);
         await user.click(screen.getByRole('button'));

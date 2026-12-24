@@ -20,7 +20,7 @@ import { logger } from '@/utils/logger';
 import { Picker } from '@/types';
 import { supabase } from '@/services/supabase';
 import { attendanceRowOf, payForRange, pieceRateOn, nzDateOf, PAY_RULES, type ContractRates, type DailyPieceRate } from '@/services/harvestMetrics';
-import { companyMinWageOn, contractRateOn, minWageFloorOn, round2, type PastRate, type PayDay } from '@/services/harvestMetrics/pay';
+import { companyMinWageOn, contractRateOn, minWageFloorOn, paidByTheHour, round2, type PastRate, type PayDay } from '@/services/harvestMetrics/pay';
 import { tonsToBuckets } from '@/services/harvestMetrics/buckets';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { contractRatesByPerson, getContractRates } from '@/repositories/pay-rates.repository';
@@ -99,7 +99,7 @@ interface WeekBucketRow {
 export function buildWeekBreakdown(params: {
     attendance: ReadonlyArray<WeekAttendanceRow>;
     buckets: ReadonlyArray<WeekBucketRow>;
-    crew: ReadonlyArray<Pick<Picker, 'id' | 'name'>>;
+    crew: ReadonlyArray<Pick<Picker, 'id' | 'name'> & Partial<Pick<Picker, 'role'>>>;
     pieceRate: number;
     minWage: number;
     /** Mínimos anteriores: cada día, el que valía */
@@ -137,9 +137,10 @@ export function buildWeekBreakdown(params: {
         const sum = (of: (d: PayDay) => number) => days.reduce((s, d) => round2(s + of(d)), 0);
         const hours = sum(d => d.hours);
         const pieceEarnings = sum(d => d.pieceEarnings);
+        const person = params.crew.find(c => c.id === r.pickerId);
         return [{
             picker_id: r.pickerId,
-            picker_name: params.crew.find(c => c.id === r.pickerId)?.name || translate('common.unknown'),
+            picker_name: person?.name || translate('common.unknown'),
             buckets: sum(d => d.buckets),
             hours_worked: hours,
             piece_rate_earnings: pieceEarnings,
@@ -149,6 +150,7 @@ export function buildWeekBreakdown(params: {
             top_up_required: sum(d => d.topUp),
             total_earnings: sum(d => d.total),
             is_below_minimum: days.some(d => d.belowMinimum),
+            hourly: paidByTheHour(person?.role),
             estimated_days: days.filter(d => d.estimated).length,
             days,
         }];

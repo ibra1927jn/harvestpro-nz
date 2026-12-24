@@ -233,6 +233,15 @@ describe('buildDailyRecord', () => {
     expect(first).toMatchObject({ top_up: 0, minimum_required: 0, total_earnings: 65, is_below_minimum: true });
   });
 
+  // flex-9
+  it('who is paid by the hour is not a picker who needed a top-up', () => {
+    const day = dayTopUpFor({
+      day: { byOrchard: [{ orchardId: 'o1', topUp: 240 } as never], belowMinimum: true, isPublicHoliday: false, hourly: true },
+      orchardId: 'o1', hours: 8, minWageRate: 30, pieceRate: 6.5, localBuckets: 0, localEarnings: 0, isPublicHoliday: false,
+    });
+    expect(buildDailyRecord(ts, undefined, true, day, 6.5, false)).toMatchObject({ pay_type: 'hourly', top_up: 240, total_earnings: 240 });
+  });
+
   it('public holiday adds half the piece earnings', () => {
     const r = buildDailyRecord(ts, { total: 10, rejected: 0, earnings: 65, grades: {} }, true, undefined, 6.5, true);
     expect(r.total_earnings).toBe(97.5);

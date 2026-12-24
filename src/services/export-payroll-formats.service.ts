@@ -3,6 +3,7 @@
  * NZ Payroll format adapters: Xero & PaySauce CSV generation
  */
 import type { PayrollExportData } from './export.service';
+import { round2 } from '@/services/harvestMetrics/pay';
 import { escapeCsvCell as escCsv } from '@/utils/escape';
 
 
@@ -19,6 +20,20 @@ export function topUpQuantityRate(hours: number, amount: number): [string, strin
         if (Math.round(qty * Number(rate) * 100) === Math.round(amount * 100)) return [qty.toFixed(2), rate];
     }
     return ['1', amount.toFixed(2)];
+}
+
+/**
+ * Lo que se paga además de las cubetas, con su nombre: el jornal de quien cobra
+ * por horas son horas normales, no un complemento al mínimo. Las partes suman
+ * siempre holidayPremium + minimumTopUp.
+ */
+function besidesBuckets(p: PayrollExportData['crew'][number]) {
+    const { hours, ordinary, holidayPremium } = p.hourlyPay ?? { hours: 0, ordinary: 0, holidayPremium: 0 };
+    return {
+        ordinary: { hours, amount: ordinary },
+        holiday: round2((p.holidayPremium ?? 0) + holidayPremium),
+        topUp: { hours: p.hours - hours, amount: round2(p.minimumTopUp - ordinary - holidayPremium) },
+    };
 }
 
 // =============================================
@@ -39,6 +54,7 @@ export function generateXeroCSV(data: PayrollExportData): string {
 
     // Cobra lo mayor entre cubetas y mínimo: líneas de cubetas (una por variedad
     // y precio) + complemento al mínimo si lo hay. Nunca las dos cosas enteras.
+    // Cada nombre tiene que existir como concepto de pago en Xero.
     data.crew.forEach(p => {
         const lines = p.pieceLines?.length
             ? p.pieceLines
@@ -53,18 +69,26 @@ export function generateXeroCSV(data: PayrollExportData): string {
                 l.earnings.toFixed(2),
             ]);
         }
-        // Festivo trabajado: la media parte extra de lo ganado por cubetas
-        if ((p.holidayPremium ?? 0) > 0) {
+        const { ordinary, holiday, topUp } = besidesBuckets(p);
+        if (ordinary.amount > 0) {
             rows.push([
-                escCsv(p.employeeId), escCsv(p.name), 'Public Holiday Premium',
-                '1', (p.holidayPremium ?? 0).toFixed(2), (p.holidayPremium ?? 0).toFixed(2),
+                escCsv(p.employeeId), escCsv(p.name), 'Ordinary Hours',
+                ...topUpQuantityRate(ordinary.hours, ordinary.amount),
+                ordinary.amount.toFixed(2),
             ]);
         }
-        if (p.minimumTopUp > 0) {
+        // Festivo trabajado: la media parte extra de lo ganado
+        if (holiday > 0) {
+            rows.push([
+                escCsv(p.employeeId), escCsv(p.name), 'Public Holiday Premium',
+                '1', holiday.toFixed(2), holiday.toFixed(2),
+            ]);
+        }
+        if (topUp.amount > 0) {
             rows.push([
                 escCsv(p.employeeId), escCsv(p.name), 'Minimum Wage Top-Up',
-                ...topUpQuantityRate(p.hours, p.minimumTopUp),
-                p.minimumTopUp.toFixed(2),
+                ...topUpQuantityRate(topUp.hours, topUp.amount),
+                topUp.amount.toFixed(2),
             ]);
         }
     });
@@ -100,19 +124,28 @@ export function generatePaySauceCSV(data: PayrollExportData): string {
                 l.buckets.toString(), l.rate.toFixed(2), l.earnings.toFixed(2),
             ]);
         }
-        if ((p.holidayPremium ?? 0) > 0) {
+        const { ordinary, holiday, topUp } = besidesBuckets(p);
+        if (ordinary.amount > 0) {
             rows.push([
-                escCsv(p.employeeId), 'PUBLIC_HOLIDAY',
-                escCsv('Public holiday premium (time and a half on piece earnings)'),
-                '1', (p.holidayPremium ?? 0).toFixed(2), (p.holidayPremium ?? 0).toFixed(2),
+                escCsv(p.employeeId), 'ORDINARY',
+                escCsv(`Ordinary hours (${ordinary.hours.toFixed(2)}h)`),
+                ...topUpQuantityRate(ordinary.hours, ordinary.amount),
+                ordinary.amount.toFixed(2),
             ]);
         }
-        if (p.minimumTopUp > 0 || lines.length === 0) {
+        if (holiday > 0) {
+            rows.push([
+                escCsv(p.employeeId), 'PUBLIC_HOLIDAY',
+                escCsv(`Public holiday premium (time and a half${p.hourlyPay ? '' : ' on piece earnings'})`),
+                '1', holiday.toFixed(2), holiday.toFixed(2),
+            ]);
+        }
+        if (topUp.amount > 0 || (lines.length === 0 && ordinary.amount === 0)) {
             rows.push([
                 escCsv(p.employeeId), 'MIN_WAGE_TOPUP',
-                escCsv(`Minimum wage top-up (${p.hours.toFixed(2)}h)`),
-                ...topUpQuantityRate(p.hours, p.minimumTopUp),
-                p.minimumTopUp.toFixed(2),
+                escCsv(`Minimum wage top-up (${topUp.hours.toFixed(2)}h)`),
+                ...topUpQuantityRate(topUp.hours, topUp.amount),
+                topUp.amount.toFixed(2),
             ]);
         }
     });

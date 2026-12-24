@@ -35,6 +35,9 @@ export const PickerBreakdownSchema = z.object({
     top_up_required: z.number().nonnegative(),
     total_earnings: z.number().nonnegative(),
     is_below_minimum: z.boolean(),
+    // Cobra por horas (team leader, runner): su top_up_required es el jornal.
+    // Optional — versiones anteriores y semanas ya cerradas no lo llevan.
+    hourly: z.boolean().optional(),
     // Días con horas estimadas (turno sin cerrar): revisar la hoja de horas
     // antes de pagar. Optional — versiones anteriores no lo devolvían.
     estimated_days: z.number().int().nonnegative().optional(),

@@ -412,6 +412,14 @@ export function dayPay(input: DayPayInput): DayPay {
     };
 }
 
+/**
+ * Quien no recoge (team leader, runner) cobra por horas: su jornal no es un
+ * complemento al mínimo ni un aviso, aunque el cálculo sea el mismo. Lo dice el
+ * puesto y no «0 cubetas»: quien recoge y no tiene cubetas es justo lo que hay
+ * que mirar. El tipo de contrato (fijo, temporada, eventual) no dice cómo cobra.
+ */
+export const paidByTheHour = (role: string | null | undefined): boolean => !!role && role !== 'picker';
+
 // Un solo formateador: crear un Intl.DateTimeFormat por llamada costaba ~125 µs
 // y una semana de temporada (14.000 cubetas) tardaba 2 s solo en fechas.
 const NZ_DATE_FMT = new Intl.DateTimeFormat('en-CA', {

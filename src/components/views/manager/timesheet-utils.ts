@@ -7,6 +7,7 @@ import { logger } from '@/utils/logger';
 import { PAY_RULES, mealBreakMissing, shiftHoursOf } from '@/services/harvestMetrics/pay';
 import { BREAK_MAX_MINUTES, breakEndMissing } from '@/services/payroll/timesheetLogic';
 import type { AttendanceCorrectionItem } from '@/services/attendance.service';
+import type { DailyTimesheetRecord } from '@/services/payroll/payroll.types';
 import { addDaysYMD, dateInNZST, todayNZST, nzOffsetOn } from '@/utils/nzst';
 
 /** Attendance record row shape */
@@ -363,7 +364,7 @@ export function buildBatchItems(
 /** Totales de la hoja diaria (pie de tabla) */
 export function dailyTimesheetTotals(rows: Array<{
     hours_worked: number; buckets_total: number; buckets_rejected: number;
-    piece_earnings: number; top_up: number; total_earnings: number; is_below_minimum: boolean;
+    piece_earnings: number; top_up: number; total_earnings: number; is_below_minimum: boolean; pay_type?: DailyTimesheetRecord['pay_type'];
 }>): { hours: number; buckets: number; rejected: number; piece: number; topUp: number; total: number; belowMinimum: number } {
     const sum = (f: (r: (typeof rows)[number]) => number) => rows.reduce((s, r) => s + f(r), 0);
     return {
@@ -373,6 +374,6 @@ export function dailyTimesheetTotals(rows: Array<{
         piece: sum(r => r.piece_earnings),
         topUp: sum(r => r.top_up),
         total: sum(r => r.total_earnings),
-        belowMinimum: rows.filter(r => r.is_below_minimum).length,
+        belowMinimum: rows.filter(r => r.is_below_minimum && r.pay_type !== 'hourly').length,
     };
 }

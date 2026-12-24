@@ -233,7 +233,12 @@ export interface DayTopUp {
   topUp: number;
   belowMinimum: boolean;
   minimum: number;
+  /** Cobra por horas: topUp es su jornal */
+  hourly?: boolean;
 }
+
+/** El día de una persona según la nómina, con cómo cobra */
+export type ServerDay = PayDay & Pick<PickerBreakdown, 'hourly'>;
 
 /**
  * Complemento al mínimo del día de una persona en este huerto. Con el día
@@ -241,7 +246,7 @@ export interface DayTopUp {
  * calcula solo con lo de este huerto.
  */
 export function dayTopUpFor(params: {
-  day: Pick<PayDay, 'byOrchard' | 'belowMinimum' | 'isPublicHoliday'> | undefined;
+  day: Pick<ServerDay, 'byOrchard' | 'belowMinimum' | 'isPublicHoliday' | 'hourly'> | undefined;
   orchardId: string;
   hours: number;
   minWageRate: number;
@@ -257,7 +262,7 @@ export function dayTopUpFor(params: {
   if (day && share) {
     const multiplier = day.isPublicHoliday ? PAY_RULES.publicHolidayMultiplier : 1;
     const minimum = round2(hours * Math.max(minWageRate, minWageFloorOn(date)) * multiplier);
-    return { topUp: share.topUp, belowMinimum: day.belowMinimum, minimum };
+    return { topUp: share.topUp, belowMinimum: day.belowMinimum, minimum, ...(day.hourly ? { hourly: true } : {}) };
   }
   const p = dayPay({ buckets: localBuckets, pieceEarnings: localEarnings, hours, pieceRate, minWage: minWageRate, isPublicHoliday, date });
   return { topUp: p.topUp, belowMinimum: p.belowMinimum, minimum: p.minimumEarnings };
@@ -292,6 +297,6 @@ export function buildDailyRecord(
     top_up: topUp,
     total_earnings: round2(pieceEarnings + holidayPremium + topUp),
     is_below_minimum: belowMinimum,
-    pay_type: belowMinimum ? 'hourly_topup' : 'piece_rate',
+    pay_type: day?.hourly ? 'hourly' : belowMinimum ? 'hourly_topup' : 'piece_rate',
   };
 }

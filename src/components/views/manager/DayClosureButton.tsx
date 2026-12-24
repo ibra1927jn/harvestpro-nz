@@ -6,6 +6,7 @@ import { todayNZST } from '@/utils/nzst';
 import { dayClosureRepository } from '@/repositories/day-closure.repository';
 import { logAudit } from '@/services/audit.service';
 import { payrollService, PayrollResult } from '@/services/payroll.service';
+import { totalHourlyPay } from '@/services/payroll/hourlyPay';
 import Toast from '@/components/ui/Toast';
 import ModalOverlay from '@/components/ui/ModalOverlay';
 import { useTranslation } from '@/i18n';
@@ -26,6 +27,7 @@ const ClosureConfirmModal = ({ summary, onConfirm, onCancel, isLoading }: Closur
     const { total_earnings, total_piece_rate_earnings, total_top_up } = summary.summary;
     // En festivo las líneas no sumaban el total: faltaba el plus
     const premium = round2(total_earnings - total_piece_rate_earnings - total_top_up);
+    const hourly = totalHourlyPay(summary.picker_breakdown);
     // Al aparecer, el botón rojo espera: un segundo toque del «Cerrar el día» no confirma
     const [armed, setArmed] = useState(false);
     useEffect(() => {
@@ -57,7 +59,8 @@ const ClosureConfirmModal = ({ summary, onConfirm, onCancel, isLoading }: Closur
                         {row(t('pay.calc.hours'), `${summary.summary.total_hours.toFixed(1)}h`)}
                         {row(t('pay.piece_rate'), formatNZD(total_piece_rate_earnings))}
                         {premium > 0 && row(t('insights.holiday.title'), formatNZD(premium))}
-                        {row(t('close.wage_top_up'), formatNZD(total_top_up))}
+                        {hourly > 0 && row(t('pay.hourly'), formatNZD(hourly))}
+                        {row(t('close.wage_top_up'), formatNZD(total_top_up - hourly))}
                         {row(t('close.total_cost'), `${formatNZD(total_earnings)} NZD`, true)}
                     </div>
                 </div>

@@ -7,6 +7,7 @@ import { generatePDFContent } from './export-pdf-template.service';
 import { analytics } from '@/config/analytics';
 import { CSV_BOM, escapeCsvCell as escCsv } from '@/utils/escape';
 import { round2 } from '@/services/harvestMetrics/pay';
+import { hourlyPay, totalHourlyPay } from '@/services/payroll/hourlyPay';
 import { saveFile } from '@/utils/saveFile';
 
 
@@ -27,7 +28,10 @@ export interface PayrollExportData {
     pieceEarnings: number;
     /** Festivo: media parte extra de lo ganado por cubetas */
     holidayPremium?: number;
+    /** Lo que se paga además de las cubetas: complemento al mínimo y, de quien cobra por horas, su jornal */
     minimumTopUp: number;
+    /** La parte de minimumTopUp que es jornal de quien cobra por horas (team leader, runner) */
+    hourlyPay?: { hours: number; ordinary: number; holidayPremium: number };
     totalEarnings: number;
     status: string;
     /** Días con horas estimadas (turno sin cerrar) */
@@ -60,6 +64,8 @@ export interface PayrollExportData {
     totalHours: number;
     totalPieceEarnings: number;
     totalMinimumTopUp: number;
+    /** Jornales de quien cobra por horas: no son complemento al mínimo */
+    totalHourlyPay?: number;
     grandTotal: number;
     averageBucketsPerHour: number;
     /** Pickers con algún día estimado: revisar hojas de horas antes de pagar */
@@ -125,10 +131,11 @@ export const exportService = {
           pieceEarnings: p.piece_rate_earnings,
           holidayPremium: p.holiday_premium ?? 0,
           minimumTopUp: p.top_up_required,
+          ...(p.hourly ? { hourlyPay: hourlyPay(p) } : {}),
           totalEarnings: p.total_earnings,
           status: estimatedDays > 0
             ? 'check_timesheet'
-            : p.is_below_minimum ? 'topped_up' : 'ok',
+            : p.hourly ? 'hourly' : p.is_below_minimum ? 'topped_up' : 'ok',
           estimatedDays,
           pieceLines: (() => {
             const lines = new Map<string, { variety: string; rate: number; buckets: number; earnings: number }>();
@@ -175,6 +182,7 @@ export const exportService = {
       round2(crewData.reduce((s, p) => s + p[k], 0));
     const totalBuckets = sum('buckets');
     const totalHours = sum('hours');
+    const totalHourly = totalHourlyPay(pickers);
 
     return {
       date: periodLabel(period),
@@ -187,7 +195,8 @@ export const exportService = {
         totalBuckets,
         totalHours,
         totalPieceEarnings: sum('pieceEarnings'),
-        totalMinimumTopUp: sum('minimumTopUp'),
+        totalMinimumTopUp: round2(sum('minimumTopUp') - totalHourly),
+        totalHourlyPay: totalHourly,
         grandTotal: sum('totalEarnings'),
         averageBucketsPerHour: totalHours > 0 ? Math.round((totalBuckets / totalHours) * 10) / 10 : 0,
         pickersWithEstimatedDays: crewData.filter(p => (p.estimatedDays ?? 0) > 0).length,
@@ -206,7 +215,7 @@ export const exportService = {
       'Hours',
       'Piece Earnings (NZD)',
       'Public Holiday Premium (NZD)',
-      'Minimum Top-Up (NZD)',
+      'Top-Up / Hourly Pay (NZD)',
       'Total Earnings (NZD)',
       'Status',
       'Estimated Days',
@@ -234,13 +243,14 @@ export const exportService = {
     rows.push(['Total Piece Earnings', '', '', '', data.summary.totalPieceEarnings.toFixed(2)]);
     rows.push(['Total Public Holiday Premium', '', '', '', '', round2(data.crew.reduce((s, p) => s + (p.holidayPremium ?? 0), 0)).toFixed(2)]);
     rows.push(['Total Minimum Top-Up', '', '', '', '', '', data.summary.totalMinimumTopUp.toFixed(2)]);
+    rows.push(['Total Hourly Pay', '', '', '', '', '', (data.summary.totalHourlyPay ?? 0).toFixed(2)]);
     rows.push(['Grand Total', '', '', '', '', '', '', data.summary.grandTotal.toFixed(2)]);
     rows.push(['Avg Buckets/Hour', data.summary.averageBucketsPerHour.toString()]);
 
     // Detalle por día: huertos, horas de entrada/salida, descanso, trayecto, variedades
     const detail: string[][] = [[], ['DAILY DETAIL'], [
       'Employee ID', 'Name', 'Date', 'Orchards', 'In-Out', 'Break (min, unpaid)', 'Travel (min, paid)',
-      'Paid Hours', 'Buckets', 'Piece Earnings (NZD)', 'Public Holiday Premium (NZD)', 'Top-Up (NZD)', 'Total (NZD)', 'Estimated',
+      'Paid Hours', 'Buckets', 'Piece Earnings (NZD)', 'Public Holiday Premium (NZD)', 'Top-Up / Hourly Pay (NZD)', 'Total (NZD)', 'Estimated',
     ]];
     for (const p of data.crew) for (const d of p.days ?? []) {
       detail.push([
@@ -250,7 +260,7 @@ export const exportService = {
       ]);
     }
     // Coste por huerto (trayecto: mitad a cada huerto; complemento según horas)
-    const orchards: string[][] = [[], ['COST BY ORCHARD'], ['Orchard', 'Paid Hours', 'Buckets', 'Piece Earnings (NZD)', 'Public Holiday Premium (NZD)', 'Top-Up (NZD)', 'Total (NZD)']];
+    const orchards: string[][] = [[], ['COST BY ORCHARD'], ['Orchard', 'Paid Hours', 'Buckets', 'Piece Earnings (NZD)', 'Public Holiday Premium (NZD)', 'Top-Up / Hourly Pay (NZD)', 'Total (NZD)']];
     for (const o of data.byOrchard ?? []) {
       orchards.push([escCsv(o.orchard), o.hours.toFixed(2), String(o.buckets), o.pieceEarnings.toFixed(2), o.holidayPremium.toFixed(2), o.topUp.toFixed(2), o.total.toFixed(2)]);
     }

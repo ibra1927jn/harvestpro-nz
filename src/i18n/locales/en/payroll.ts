@@ -146,6 +146,8 @@ const payroll: TranslationDict = {
     'pay.ts.check_again': 'Check again',
     'pay.ts.day': 'Day',
     'pay.ts.whole_week': 'Whole week',
+    'pay.hourly': 'Paid hourly',
+    'pay.detail_line_hourly': '{buckets} buckets · {hours} h · {piece} piece + {hourly} paid hourly + {topup} top-up',
 };
 
 export default payroll;
