@@ -2,7 +2,7 @@
  * ExportTab — exporta la semana de pago con las cifras del cálculo único.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import type { PickerBreakdown } from '@/services/payroll.service';
 
@@ -16,6 +16,7 @@ vi.mock('@/stores/useHarvestStore', () => ({
 import { ExportTab } from './PayrollTabs';
 import { exportService } from '@/services/export.service';
 import { payrollExportsRepository } from '@/repositories/payroll-exports.repository';
+import { payrollRepository } from '@/repositories/payroll.repository';
 
 const WEEK = { start: '2026-10-05', end: '2026-10-11', closesOn: '2026-10-12' };
 const row = (o: Partial<PickerBreakdown>): PickerBreakdown => ({
@@ -52,6 +53,51 @@ describe('ExportTab', () => {
             filename: 'xero-payroll-2026-10-05_to_2026-10-11-DRAFT.csv', record_count: 1, total_earnings: 179.63, week_status: 'draft',
         });
         expect(screen.getByRole('status').textContent).toContain('xero-payroll');
+    });
+
+    // money-4: la cuadrilla del store solo trae gente activa
+    const BEA = '22222222-2222-4222-8222-222222222222';
+    const xeroButton = () => screen.getByText('Xero').closest('button') as HTMLButtonElement;
+
+    it('busca el código de quien ya no está activo (archivado antes de exportar)', async () => {
+        const download = vi.spyOn(exportService, 'downloadFile').mockImplementation(() => {});
+        vi.spyOn(payrollExportsRepository, 'log').mockResolvedValue({} as never);
+        const codes = vi.spyOn(payrollRepository, 'fetchPickerCodes').mockResolvedValue({ [BEA]: 'EMP-777' });
+        render(<ExportTab pickers={[row({}), row({ picker_id: BEA, picker_name: 'Bea' })]} week={WEEK} />);
+        // Sin los códigos todavía no se puede exportar
+        expect(xeroButton().disabled).toBe(true);
+        await waitFor(() => expect(xeroButton().disabled).toBe(false));
+        expect(codes).toHaveBeenCalledTimes(1);
+        expect(codes).toHaveBeenCalledWith([BEA]);
+        expect(screen.queryByTestId('export-no-code-warning')).toBeNull();
+        fireEvent.click(xeroButton());
+        const [content] = download.mock.calls[0];
+        expect(content).toContain('EMP-777,Bea');
+        expect(content).toContain('EMP001,Ana');
+        expect(content).not.toContain(BEA);
+    });
+
+    it.each([
+        ['no existe', () => Promise.resolve({})],
+        ['no se puede leer', () => Promise.reject(new Error('offline'))],
+    ])('si el código %s, avisa con el nombre y no pone el id interno', async (_case, load) => {
+        const download = vi.spyOn(exportService, 'downloadFile').mockImplementation(() => {});
+        vi.spyOn(payrollExportsRepository, 'log').mockResolvedValue({} as never);
+        vi.spyOn(payrollRepository, 'fetchPickerCodes').mockImplementation(load);
+        render(<ExportTab pickers={[row({}), row({ picker_id: BEA, picker_name: 'Bea' })]} week={WEEK} />);
+        const warning = await screen.findByTestId('export-no-code-warning');
+        expect(warning.textContent).toContain('Bea');
+        expect(warning.textContent).not.toContain('Ana');
+        fireEvent.click(xeroButton());
+        expect(download.mock.calls[0][0]).toContain('NO EMPLOYEE CODE (Bea)');
+        expect(download.mock.calls[0][0]).not.toContain(BEA);
+    });
+
+    it('con toda la gente en la cuadrilla no pide nada más', () => {
+        const codes = vi.spyOn(payrollRepository, 'fetchPickerCodes').mockResolvedValue({});
+        render(<ExportTab pickers={[row({})]} week={WEEK} />);
+        expect(codes).not.toHaveBeenCalled();
+        expect(xeroButton().disabled).toBe(false);
     });
 
     it('sin datos los botones están desactivados', () => {

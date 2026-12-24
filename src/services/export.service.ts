@@ -18,6 +18,8 @@ export interface PayrollExportData {
     id: string;
     name: string;
     employeeId: string;
+    /** No se encontró su código de empleado: employeeId es un texto que lo dice */
+    missingCode?: boolean;
     buckets: number;
     hours: number;
     pieceEarnings: number;
@@ -94,6 +96,8 @@ export const exportService = {
    * Datos de nómina a exportar, a partir del desglose por picker del cálculo
    * único (calculate-payroll / buildWeekBreakdown): horas con descanso no
    * pagado y complemento al mínimo calculado por día. Aquí no se recalcula nada.
+   * Sin código de empleado lo dice en el fichero (con el nombre: PaySauce no
+   * tiene columna de nombre) en vez de poner el id interno.
    */
   preparePayrollData(
     pickers: ReadonlyArray<PickerBreakdown>,
@@ -110,10 +114,12 @@ export const exportService = {
       .sort((a, b) => a.picker_name.localeCompare(b.picker_name))
       .map(p => {
         const estimatedDays = p.estimated_days ?? 0;
+        const code = employeeIdOf(p.picker_id);
         return {
           id: p.picker_id,
           name: p.picker_name,
-          employeeId: employeeIdOf(p.picker_id) || p.picker_id,
+          employeeId: code || `NO EMPLOYEE CODE (${p.picker_name})`,
+          ...(code ? {} : { missingCode: true }),
           buckets: p.buckets,
           hours: p.hours_worked,
           pieceEarnings: p.piece_rate_earnings,

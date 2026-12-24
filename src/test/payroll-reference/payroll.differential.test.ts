@@ -265,7 +265,7 @@ describe('payroll differential: exports (CSV / Xero / PaySauce) ↔ calculate-pa
     it('re-read exports: per-employee lines add up to the payroll total, to the cent', async () => {
         await fc.assert(fc.asyncProperty(weekArb, async w => {
             const result = await edgePayroll(w);
-            const data = exportService.preparePayrollData(result.picker_breakdown, { start: w.weekStart, end: w.weekEnd });
+            const data = exportService.preparePayrollData(result.picker_breakdown, { start: w.weekStart, end: w.weekEnd }, id => id);
             const totalOf = new Map(result.picker_breakdown.map(p => [p.picker_id, cents(p.total_earnings)]));
 
             // CSV: columnas por persona

@@ -9,6 +9,7 @@ import { exportService, type ExportFormat } from '@/services/export.service';
 import { logExportToHistory } from './ExportHistoryTab';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { loadOrchardNames } from '@/repositories/pay-rates.repository';
+import { payrollRepository } from '@/repositories/payroll.repository';
 import { namePreview } from './payrollTabsLogic';
 import { useTranslation } from '@/i18n';
 import { formatNZD, formatNZDate } from '@/utils/nzFormat';
@@ -41,12 +42,29 @@ export const ExportTab: React.FC<{
     useEffect(() => { loadOrchardNames().then(setOrchards).catch(() => setOrchards({})); }, []);
 
     const codeById = new Map(crew.map(p => [p.id, p.picker_id]));
-    const data = exportService.preparePayrollData(pickers, { start: week.start, end: week.end }, id => codeById.get(id), {
+    // La cuadrilla solo trae gente activa: el código de quien ya está archivado o
+    // inactivo se pide aparte (antes salía su id interno en el fichero)
+    const missingIds = pickers.map(p => p.picker_id).filter(id => !codeById.get(id)).sort().join(',');
+    const [extraCodes, setExtraCodes] = useState<{ ids: string; byId: Record<string, string> }>({ ids: '', byId: {} });
+    useEffect(() => {
+        if (!missingIds) return;
+        let current = true;
+        payrollRepository.fetchPickerCodes(missingIds.split(','))
+            .catch(err => {
+                logger.error('[Payroll] Employee codes could not be loaded:', err);
+                return {} as Record<string, string>;
+            })
+            .then(byId => { if (current) setExtraCodes({ ids: missingIds, byId }); });
+        return () => { current = false; };
+    }, [missingIds]);
+    const loadingCodes = missingIds !== '' && extraCodes.ids !== missingIds;
+    const data = exportService.preparePayrollData(pickers, { start: week.start, end: week.end }, id => codeById.get(id) || extraCodes.byId[id], {
         closedAt,
         orchardName: id => (id ? orchards[id] ?? id.slice(0, 8) : '—'),
     });
     const toReview = data.crew.filter(p => (p.estimatedDays ?? 0) > 0);
-    const disabled = isLoading || data.crew.length === 0;
+    const withoutCode = loadingCodes ? [] : data.crew.filter(p => p.missingCode);
+    const disabled = isLoading || loadingCodes || data.crew.length === 0;
 
     const handleExport = (format: ExportFormat) => {
         setExportError(null);
@@ -87,6 +105,15 @@ export const ExportTab: React.FC<{
                 <div data-testid="export-draft-warning" className="bg-orange-50/90 border border-orange-200 rounded-2xl px-5 py-3">
                     <p className="text-sm font-extrabold text-orange-900">{t('pay.exp.draft_title')}</p>
                     <p className="text-[12px] text-orange-800 mt-1">{t('pay.exp.draft_body')}</p>
+                </div>
+            )}
+
+            {withoutCode.length > 0 && (
+                <div data-testid="export-no-code-warning" className="bg-red-50/90 border border-red-200 rounded-2xl px-5 py-4">
+                    <p className="text-sm font-extrabold text-red-900">{t('pay.exp.no_code', { n: withoutCode.length })}</p>
+                    <p className="text-[12px] text-red-800 mt-1">
+                        {t('pay.exp.no_code_body', { names: namePreview(withoutCode.map(p => p.name)) })}
+                    </p>
                 </div>
             )}
 

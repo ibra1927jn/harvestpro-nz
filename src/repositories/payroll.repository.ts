@@ -121,5 +121,16 @@ export const payrollRepository = {
         ).catch(() => [] as { id: string; name: string }[]);
         return Object.fromEntries(data.map(p => [p.id, p.name]));
     },
+
+    /**
+     * Código de empleado (pickers.picker_id) por id, de cualquier estado: quien
+     * trabajó la semana puede estar ya archivado al exportarla.
+     */
+    async fetchPickerCodes(pickerIds: string[]): Promise<Record<string, string>> {
+        const data = await fetchInChunks<{ id: string; picker_id: string | null }>(pickerIds, (ids, from, to) =>
+            supabase.from('pickers').select('id, picker_id').in('id', ids).order('id').range(from, to),
+        );
+        return Object.fromEntries(data.flatMap(p => (p.picker_id ? [[p.id, p.picker_id]] : [])));
+    },
 };
 

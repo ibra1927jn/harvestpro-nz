@@ -75,6 +75,8 @@ const payroll: TranslationDict = {
     'pay.exp.estimated_one': '{n} cueilleur avec des heures estimées',
     'pay.exp.estimated_other': '{n} cueilleurs avec des heures estimées',
     'pay.exp.estimated_body': 'Ces postes n’ont jamais été clôturés : leurs heures sont estimées de l’arrivée au dernier seau. Demandez au chef d’équipe de corriger les feuilles d’heures avant de payer : {names}',
+    'pay.exp.no_code': 'Code employé introuvable pour {n} personne(s)',
+    'pay.exp.no_code_body': 'Le logiciel de paie ne les reconnaîtra pas : le fichier indique "NO EMPLOYEE CODE". Vérifiez la connexion et leur fiche dans les RH avant de payer : {names}',
     'pay.exp.downloaded': '{file} téléchargé',
     'pay.exp.empty': 'Aucune heure ni aucun seau enregistré sur cette semaine de paie.',
     'pay.ts.approved_for': 'Feuille d’heures de {name} approuvée',

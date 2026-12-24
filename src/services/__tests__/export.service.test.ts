@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { exportService } from '../export.service';
+import { generatePaySauceCSV, generateXeroCSV } from '../export-payroll-formats.service';
 import { buildWeekBreakdown } from '@/hooks/useWeeklyReport';
 import type { PickerBreakdown } from '../payroll.service';
 
@@ -57,9 +58,16 @@ describe('exportService.preparePayrollData', () => {
         expect(data.summary.grandTotal).toBe(371.23);
     });
 
-    it('usa el código de empleado si existe y si no el id', () => {
-        const data = exportService.preparePayrollData([row({ picker_id: 'uuid-1' })], WEEK, () => undefined);
-        expect(data.crew[0].employeeId).toBe('uuid-1');
+    // money-4: antes salía el UUID interno, que ningún programa de nómina reconoce
+    it('usa el código de empleado; si no lo hay lo dice, y nunca pone el id interno', () => {
+        const uuid = '22222222-2222-4222-8222-222222222222';
+        expect(exportService.preparePayrollData([row({ picker_id: uuid })], WEEK, () => 'EMP-9').crew[0]).toMatchObject({ employeeId: 'EMP-9' });
+        const data = exportService.preparePayrollData([row({ picker_id: uuid, picker_name: 'Bea', hours_worked: 1, top_up_required: 23.95, total_earnings: 23.95 })], WEEK, () => undefined);
+        expect(data.crew[0]).toMatchObject({ employeeId: 'NO EMPLOYEE CODE (Bea)', missingCode: true });
+        for (const file of [exportService.generateCSV(data), generateXeroCSV(data), generatePaySauceCSV(data)]) {
+            expect(file).toContain('NO EMPLOYEE CODE (Bea)');
+            expect(file).not.toContain(uuid);
+        }
     });
 });
 
