@@ -17,6 +17,7 @@ import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { orchardMapRepository } from '@/repositories/orchard-map.repository';
 import { useTranslation } from '@/i18n';
 import { logger } from '@/utils/logger';
+import { isPayWeekClosing } from '@/utils/payWeekClosing';
 import { changedVarieties, dominantVariety, validateSetup, type ManagerSetupForm } from './managerSetupLogic';
 
 interface ManagerSetupWizardProps {
@@ -73,7 +74,7 @@ const ManagerSetupWizard: React.FC<ManagerSetupWizardProps> = ({ onComplete, onC
             onComplete();
         } catch (err) {
             logger.error('[ManagerSetup] Save failed:', err);
-            setError(t('msetup.err.save', { error: err instanceof Error ? err.message : String(err) }));
+            setError(isPayWeekClosing(err) ? t('pay.week_closing') : t('msetup.err.save', { error: err instanceof Error ? err.message : String(err) }));
         } finally {
             setSaving(false);
         }

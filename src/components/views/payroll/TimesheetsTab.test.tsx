@@ -116,6 +116,25 @@ describe('TimesheetsTab (Payroll screen)', () => {
     await waitFor(() => expect(screen.getByText('2 Pending')).toBeDefined());
   });
 
+  it('a week that payroll is closing right now: says to try again, one by one and in batch', async () => {
+    const closing = 'Payroll is closing this pay week. Try again in a minute.';
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    invoke.mockResolvedValueOnce({ data: null, error: { message: 'PAY_WEEK_CLOSING: payroll is closing this pay week right now. (503)' } });
+    render(<TimesheetsTab orchardId="o1" />);
+    await screen.findByText('2 Pending');
+    fireEvent.click(within(pendingCard('Aroha')).getByRole('button', { name: /Approve/ }));
+    await screen.findByText(closing);
+
+    invoke.mockResolvedValueOnce({ data: { success: true, approved: 1, results: [
+      { attendance_id: 'att-2', status: 'approved', updated_at: 'y' },
+      { attendance_id: 'att-1', status: 'error', reason: 'PAY_WEEK_CLOSING: payroll is closing this pay week right now.' },
+    ] }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: /Approve all/ }));
+    await screen.findByText(`Could not approve 1 timesheets. ${closing}`);
+    expect(screen.getByText('1 Pending')).toBeDefined();
+    confirmSpy.mockRestore();
+  });
+
   it('an open shift (no check-out) cannot be approved and says why; Approve all skips it and says so', async () => {
     vi.spyOn(payrollService, 'fetchTimesheets').mockResolvedValue([
       entry({ id: 'att-1', picker_name: 'Aroha' }),

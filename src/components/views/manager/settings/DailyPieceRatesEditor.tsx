@@ -20,6 +20,7 @@ import { addDaysYMD, todayNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
 import { formatNZD } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
+import { isPayWeekClosing } from '@/utils/payWeekClosing';
 
 const GENERAL = '__general__';
 const HISTORY_DAYS = 14;
@@ -138,7 +139,7 @@ export const DailyPieceRatesEditor: React.FC<{
             await load();
         } catch (e) {
             logger.warn('[PieceRates] save failed', e);
-            setMessage({ text: t('pieceRates.save_failed'), ok: false });
+            setMessage({ text: t(isPayWeekClosing(e) ? 'pay.week_closing' : 'pieceRates.save_failed'), ok: false });
         } finally {
             setSaving(null);
         }
@@ -153,7 +154,7 @@ export const DailyPieceRatesEditor: React.FC<{
             await load();
         } catch (e) {
             logger.warn('[PieceRates] clear failed', e);
-            setMessage({ text: t('pieceRates.save_failed'), ok: false });
+            setMessage({ text: t(isPayWeekClosing(e) ? 'pay.week_closing' : 'pieceRates.save_failed'), ok: false });
         } finally {
             setSaving(null);
         }

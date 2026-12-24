@@ -39,6 +39,7 @@ import DailyTimesheetSummary from './DailyTimesheetSummary';
 import { formatNZDate } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
 import { useAttendanceLiveRefresh } from '@/hooks/useAttendanceLiveRefresh';
+import { isPayWeekClosing } from '@/utils/payWeekClosing';
 
 interface TimesheetEditorProps {
   orchardId: string;
@@ -142,6 +143,11 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
     setBatchValues(EMPTY_CORRECTION);
   };
 
+  /** Por qué no se guardó la corrección */
+  const saveError = (err: unknown) => isPayWeekClosing(err)
+    ? t('pay.week_closing')
+    : t('tse.error', { error: err instanceof Error ? err.message : t('common.unknown') });
+
   const applyBatch = async () => {
     if (!appUser?.id || selectedRecords.length === 0) return;
     if (!batchValues.reason.trim()) {
@@ -168,7 +174,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
       }
       await loadRecords();
     } catch (err) {
-      showToast(t('tse.error', { error: err instanceof Error ? err.message : t('common.unknown') }), 'error');
+      showToast(saveError(err), 'error');
     } finally {
       setBatchSaving(false);
     }
@@ -226,7 +232,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
       setTimeout(() => setSuccessMsg(''), 3000);
       await loadRecords();
     } catch (err) {
-      showToast(t('tse.error', { error: err instanceof Error ? err.message : t('common.unknown') }), 'error');
+      showToast(saveError(err), 'error');
     } finally {
       setSaving(false);
     }

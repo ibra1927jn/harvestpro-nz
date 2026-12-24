@@ -129,6 +129,19 @@ describe('DailyPieceRatesEditor', () => {
         expect(history.textContent).toMatch(/Braeburn.*\$8\.10/);
     });
 
+    it('nómina está cerrando la semana: lo dice y pide probar en un momento', async () => {
+        setForDay.mockRejectedValue(new Error('PAY_WEEK_CLOSING: payroll is closing the pay week of 2026-02-10 right now.'));
+        clearForDay.mockRejectedValue(new Error('PAY_WEEK_CLOSING: payroll is closing the pay week of 2026-02-10 right now.'));
+        render(<DailyPieceRatesEditor orchardId="o1" />);
+        fireEvent.change(await screen.findByLabelText(/Price per bucket today: General price/), { target: { value: '7.5' } });
+        fireEvent.click(screen.getByTestId('piece-rate-general').querySelector('button') as HTMLButtonElement);
+        expect((await screen.findByRole('status')).textContent).toMatch(/closing this pay week.*Try again/);
+        fireEvent.change(screen.getByLabelText(/Price per bucket today: Braeburn/), { target: { value: '-1' } });
+        fireEvent.click(screen.getByText('Undo today'));
+        await waitFor(() => expect(clearForDay).toHaveBeenCalled());
+        expect(screen.getByRole('status').textContent).toMatch(/closing this pay week.*Try again/);
+    });
+
     it('si el servidor rechaza el guardado, lo dice', async () => {
         setForDay.mockRejectedValue(new Error('rls'));
         render(<DailyPieceRatesEditor orchardId="o1" />);

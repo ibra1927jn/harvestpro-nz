@@ -90,6 +90,7 @@ const payroll: TranslationDict = {
     'pay.ts.rejected_for': 'Feuille d’heures de {name} refusée',
     'pay.ts.reject_failed': 'Impossible de refuser la feuille d’heures de {name}',
     'pay.ts.week_closed': 'Cette semaine de paie est clôturée. Rouvrez-la pour modifier la feuille d’heures de {name}',
+    'pay.week_closing': 'La paie clôture cette semaine. Réessayez dans une minute.',
     'pay.ts.pending_approval': 'En attente d’approbation',
     'pay.ts.pending_count': '{n} en attente',
     'pay.ts.loading': 'Chargement des feuilles d’heures…',

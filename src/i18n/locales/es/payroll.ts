@@ -90,6 +90,7 @@ const payroll: TranslationDict = {
     'pay.ts.rejected_for': 'Planilla de {name} rechazada',
     'pay.ts.reject_failed': 'No se pudo rechazar la planilla de {name}',
     'pay.ts.week_closed': 'Esta semana de pago está cerrada. Reábrela para cambiar la planilla de {name}',
+    'pay.week_closing': 'Nómina está cerrando esta semana de pago. Prueba otra vez en un minuto.',
     'pay.ts.pending_approval': 'Pendientes de aprobar',
     'pay.ts.pending_count': '{n} pendientes',
     'pay.ts.loading': 'Cargando planillas...',

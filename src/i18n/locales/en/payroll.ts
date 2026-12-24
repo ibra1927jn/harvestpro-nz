@@ -90,6 +90,7 @@ const payroll: TranslationDict = {
     'pay.ts.rejected_for': 'Timesheet rejected for {name}',
     'pay.ts.reject_failed': 'Failed to reject timesheet for {name}',
     'pay.ts.week_closed': "This pay week is closed. Reopen it to change {name}'s timesheet",
+    'pay.week_closing': 'Payroll is closing this pay week. Try again in a minute.',
     'pay.ts.pending_approval': 'Pending Approval',
     'pay.ts.pending_count': '{n} Pending',
     'pay.ts.loading': 'Loading timesheets...',
