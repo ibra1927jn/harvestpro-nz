@@ -50,7 +50,7 @@ describe('FleetTab saves what is edited', () => {
         render(<FleetTab tractors={[tractor({})]} onUpdateTractor={onUpdate} />);
         fireEvent.click(screen.getByRole('button', { name: 'Edit Tractor Alpha' }));
         fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-        expect(await screen.findByRole('alert')).toHaveTextContent('no permission');
+        expect(await screen.findByRole('alert')).toHaveTextContent('Not saved: You do not have permission');
     });
 
     it('adds a vehicle with name, plate, type, zone and capacity', async () => {

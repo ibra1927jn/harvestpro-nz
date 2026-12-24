@@ -209,7 +209,7 @@ describe('CalendarTab (Agenda)', () => {
         const tue = screen.getByTestId('agenda-week-day-2026-10-20');
         fireEvent.click(within(tue).getByText('Approve'));
         fireEvent.click(within(tue).getByText('Confirm'));
-        await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/not allowed/));
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/do not have permission/));
     });
 
     it('a team leader sees the agenda but has no approve / reject buttons', async () => {

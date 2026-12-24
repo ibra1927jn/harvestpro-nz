@@ -14,6 +14,7 @@ import {
 import { vehiclesForTransport, type TransportVehicleFilter } from './logisticsLogic';
 import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { statusLabel } from '@/i18n/statusLabel';
 import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
 
@@ -74,7 +75,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ requests, tractors = [], onRe
         try {
             await action;
         } catch (e) {
-            showToast(t('logi.bins.save_failed', { error: e instanceof Error ? e.message : String(e) }), 'error');
+            showToast(t('logi.bins.save_failed', { error: serverErrorText(t, e) }), 'error');
             return;
         }
         showToast(ok, type);

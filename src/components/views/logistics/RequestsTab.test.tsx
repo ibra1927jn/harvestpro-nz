@@ -121,7 +121,7 @@ describe('RequestsTab', () => {
     svc.completeTransportRequest.mockRejectedValue(new Error('QuotaExceededError'));
     render(<RequestsTab {...defaultProps} />);
     fireEvent.click(screen.getAllByText(/Mark Completed/)[0]);
-    expect(await screen.findByText('Not saved: QuotaExceededError')).toBeTruthy();
+    expect(await screen.findByText(/^Not saved: This phone has no space left/)).toBeTruthy();
     expect(screen.queryByText('Transport request completed')).toBeNull();
   });
 

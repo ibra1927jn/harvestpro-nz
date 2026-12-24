@@ -60,7 +60,7 @@ const LogisticsWorkspace: React.FC<LogisticsWorkspaceProps> = ({ logistics, acti
     // Huerto donde dar de alta vehículos y bins: el cargado (el de la cuenta)
     const orchardId = useHarvestStore(s => s.orchard?.id) ?? null;
     const requireOrchard = (): string => {
-        if (!orchardId) throw new Error(t('logi.no_orchard'));
+        if (!orchardId) throw new Error('No orchard');
         return orchardId;
     };
     // Flota y bins (B6): cada escritura recarga su lista (realtime también avisa)

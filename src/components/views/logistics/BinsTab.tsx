@@ -10,6 +10,7 @@ import React, { useState } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
 import { BinInventory, LogisticsSummary, type BinDbStatus } from '@/services/logistics-dept.service';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { statusLabel } from '@/i18n/statusLabel';
 
 interface BinsTabProps {
@@ -43,7 +44,7 @@ const BinsTab: React.FC<BinsTabProps> = ({ bins, summary, onSetStatus, onAddBin,
             setNotice(ok);
             return true;
         } catch (e) {
-            setError(t('logi.bins.save_failed', { error: e instanceof Error ? e.message : String(e) }));
+            setError(t('logi.bins.save_failed', { error: serverErrorText(t, e) }));
             return false;
         } finally {
             setBusy(false);

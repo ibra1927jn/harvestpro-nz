@@ -1,10 +1,10 @@
-import { logger } from '@/utils/logger';
 import { useAuth } from '../../../context/AuthContext';
 import { useAttendance } from '../../../hooks/useAttendance';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { useToast } from '@/hooks/useToast';
 import Toast from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
 import { useState, useMemo } from 'react';
 import { useLeaveOnDay, useMyLeaveRequests } from '@/hooks/useLeave';
@@ -63,7 +63,7 @@ const AttendanceView = () => {
             // Toast visible (y lo anuncia al lector de pantalla): antes solo se anunciaba
             else showToast(t('tl.attendance.sr_checked_in', { name: picker.name }), 'success');
         } catch (error: unknown) {
-            showToast((error as Error).message || t('tl.attendance.check_in_failed'), 'error');
+            showToast(serverErrorText(t, error), 'error');
         }
     };
 
@@ -74,8 +74,7 @@ const AttendanceView = () => {
             if (res.state === 'queued') showToast(t('tl.attendance.queued_check_out', { name: who }), 'info');
             else showToast(t('tl.attendance.sr_checked_out', { name: who }), 'success');
         } catch (err) {
-            logger.error(err);
-            showToast((err as Error)?.message || t('tl.attendance.check_out_failed'), 'error');
+            showToast(serverErrorText(t, err), 'error');
         }
     };
 
@@ -85,8 +84,7 @@ const AttendanceView = () => {
             if (res.state === 'queued') showToast(t('tl.attendance.queued_break', { name }), 'info');
             else showToast(t(ending ? 'tl.attendance.sr_break_ended' : 'tl.attendance.sr_break_started', { name }), 'success');
         } catch (err) {
-            logger.error(err);
-            showToast((err as Error)?.message || t('tl.attendance.break_failed'), 'error');
+            showToast(serverErrorText(t, err), 'error');
         }
     };
 

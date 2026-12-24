@@ -23,6 +23,7 @@ import { useHarvestStore } from '@/stores/useHarvestStore';
 import { setEmployeeActive, type Employee } from '@/services/hhrr.service';
 import { formatNZD } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import Toast from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import { CouldNotLoad } from '@/components/common/LoadState';
@@ -58,7 +59,7 @@ const HHRR: React.FC = () => {
             reload();
             return null;
         } catch (e) {
-            return e instanceof Error ? e.message : 'Not saved';
+            return serverErrorText(t, e);
         }
     };
 

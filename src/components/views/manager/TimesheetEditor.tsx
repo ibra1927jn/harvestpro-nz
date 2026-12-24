@@ -43,6 +43,7 @@ import TimesheetBatchPanel from './TimesheetBatchPanel';
 import DailyTimesheetSummary from './DailyTimesheetSummary';
 import { formatNZDate } from '@/utils/nzFormat';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { useAttendanceLiveRefresh } from '@/hooks/useAttendanceLiveRefresh';
 import { isPayWeekClosing } from '@/utils/payWeekClosing';
 
@@ -175,7 +176,7 @@ export default function TimesheetEditor({ orchardId, pickerIds }: TimesheetEdito
   /** Por qué no se guardó la corrección */
   const saveError = (err: unknown) => isPayWeekClosing(err)
     ? t('pay.week_closing')
-    : t('tse.error', { error: err instanceof Error ? err.message : t('common.unknown') });
+    : t('tse.error', { error: serverErrorText(t, err) });
 
   const applyBatch = async () => {
     if (!appUser?.id || selectedRecords.length === 0) return;

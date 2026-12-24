@@ -13,6 +13,7 @@ import FilterBar from '@/components/ui/FilterBar';
 import InlineSelect from '@/components/ui/InlineSelect';
 import InlineEdit from '@/components/ui/InlineEdit';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { statusLabel } from '@/i18n/statusLabel';
 import { formatNZTime } from '@/utils/nzFormat';
 
@@ -71,7 +72,7 @@ const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVeh
             setNotice(ok);
             return true;
         } catch (e) {
-            setError(t('logi.fleet.save_failed', { error: e instanceof Error ? e.message : String(e) }));
+            setError(t('logi.fleet.save_failed', { error: serverErrorText(t, e) }));
             return false;
         } finally {
             setBusy(false);

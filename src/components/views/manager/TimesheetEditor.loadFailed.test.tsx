@@ -88,7 +88,7 @@ describe('TimesheetEditor when the hours cannot be read', () => {
         fireEvent.click(screen.getByRole('button', { name: /Edit/ }));
         fireEvent.change(screen.getByPlaceholderText(/Reason/i), { target: { value: 'fix' } });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })); });
-        expect(await screen.findByText(/DAY_CLOSED/)).toBeInTheDocument();
+        expect(await screen.findByText(/The day was already closed/)).toBeInTheDocument();
     });
 
     it('the daily sheet of one day is not kept under another date', async () => {

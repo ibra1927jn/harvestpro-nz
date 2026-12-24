@@ -11,6 +11,7 @@ import { Picker } from '@/types';
 import RowTeamDisplay from './RowTeamDisplay';
 import RowGrid from './RowGrid';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { blockRowNumbers } from '@/utils/blockRows';
 
 interface RowAssignmentModalProps {
@@ -109,7 +110,7 @@ const RowAssignmentModal: React.FC<RowAssignmentModalProps> = ({ onClose, initia
             onAssigned?.([...selectedRows].sort((a, b) => a - b));
             onClose();
         } catch (e) {
-            setAssignError(e instanceof Error ? e.message : 'Row assignment not saved');
+            setAssignError(serverErrorText(t, e));
         } finally {
             setAssigning(false);
         }

@@ -28,6 +28,7 @@ import { formatNZDate } from '@/utils/nzFormat';
 import { logger } from '@/utils/logger';
 import { statusLabel } from '@/i18n/statusLabel';
 import type { TFunction } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { useTranslation } from '@/i18n';
 import NewLeaveModal from './agenda/NewLeaveModal';
 import Toast from '@/components/ui/Toast';
@@ -137,7 +138,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
             onChanged?.();
         } catch (e) {
             // Toast encima de todo (también del formulario abierto) y el aviso en la Agenda
-            setError(e instanceof Error ? e.message : t('hr.agenda.not_saved'));
+            setError(serverErrorText(t, e));
             showToast(t('hr.agenda.not_saved'), 'error');
         } finally {
             setBusy(false);
@@ -158,7 +159,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
             onChanged?.();
         } catch (e) {
             // Toast encima de todo (también del formulario abierto) y el aviso en la Agenda
-            setError(e instanceof Error ? e.message : t('hr.agenda.not_saved'));
+            setError(serverErrorText(t, e));
             showToast(t('hr.agenda.not_saved'), 'error');
         } finally {
             setBusy(false);
