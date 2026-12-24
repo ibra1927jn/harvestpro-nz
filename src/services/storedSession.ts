@@ -12,6 +12,8 @@ export interface TokenClaims {
   /** Cambia con cada entrada con contraseña; se mantiene al renovar y con el código 2FA */
   session_id?: string;
   aal?: string;
+  /** Caducidad con la hora del servidor, en segundos epoch */
+  exp?: number;
 }
 
 export interface StoredSession {
@@ -110,6 +112,16 @@ export function outlivesItsToken({ expiresAt, lifetime }: Expiry, now = Date.now
 /** ¿Caducado (o a punto)? Hasta renovarlo, el servidor no acepta nada de esta persona */
 export function isTokenExpired(session: Expiry, now = Date.now()): boolean {
   return session.expiresAt * 1000 - now < EXPIRY_MARGIN_MS || outlivesItsToken(session, now);
+}
+
+/**
+ * Cuánto va adelantado el reloj de este dispositivo (ms; 0 si va bien, atrasado o no se
+ * sabe): la caducidad guardada lleva su hora (sessionGate.ts) y la del token, la del servidor.
+ */
+export function phoneAheadBy(): number {
+  const session = readStoredSession();
+  if (!session?.claims.exp) return 0;
+  return Math.max(0, session.expiresAt - session.claims.exp) * 1000;
 }
 
 /** Da por caducado el token de esta pestaña: supabase-js lo renueva al preguntarle por la sesión */

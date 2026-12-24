@@ -100,3 +100,20 @@ describe('between the load and the live channel', () => {
     expect(ids()).toEqual(['b1', 'b3']);
   });
 });
+
+describe('phone or PC with the clock ahead', () => {
+  it('asks from the time of the server: from its own, what the others sent never came in', async () => {
+    // Una hora adelantado: el token dice las 02:00 + 1 h y aquí se guardó una hora más tarde
+    const real = Date.parse(NOW);
+    vi.setSystemTime(real + 3_600_000);
+    const claims = btoa(JSON.stringify({ exp: real / 1000 + 3600 }));
+    sessionStorage.setItem('harvestpro_tab_id', 'tab_1_a');
+    localStorage.setItem('sb-harvestpro-auth-tab_1_a', JSON.stringify({
+      access_token: `h.${claims}.s`, refresh_token: 'r', expires_in: 3600, expires_at: real / 1000 + 7200, user: { id: 'm1' },
+    }));
+    await fetchOrchardData(useHarvestStore.getState, set, undefined, { catchUp: true });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(Date.parse(useHarvestStore.getState().lastSyncAt!)).toBeLessThanOrEqual(real + 10_000);
+    localStorage.removeItem('sb-harvestpro-auth-tab_1_a');
+  });
+});

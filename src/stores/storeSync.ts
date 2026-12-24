@@ -8,6 +8,7 @@
  */
 import { supabase } from '@/services/supabase';
 import { offlineService } from '@/services/offline.service';
+import { phoneAheadBy } from '@/services/storedSession';
 import { logger } from '@/utils/logger';
 import { todayNZST, nzMidnight, nzDayRangeMs } from '@/utils/nzst';
 import { queryClient, queryKeys } from '@/config/queryClient';
@@ -132,7 +133,9 @@ export async function fetchOrchardData(
     return null;
   }
   const lastSync = state.lastSyncAt;
-  const now = new Date().toISOString();
+  // Con la hora del servidor: con el reloj adelantado, lo que subían los demás mientras el
+  // móvil estaba bloqueado quedaba «antes» de la última carga y no se pedía nunca
+  const now = new Date(Date.now() - phoneAheadBy()).toISOString();
   const today = todayNZST();
   const useDelta = shouldUseDelta({
     lastSyncAt: lastSync,
