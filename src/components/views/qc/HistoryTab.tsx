@@ -28,12 +28,13 @@ const GRADE_PILL_COLORS: Record<string, string> = {
 
 /** Miniatura de la foto (bucket privado: enlace firmado) */
 function QcThumb({ stored, alt }: { stored: string; alt: string }) {
-    const src = useQcPhotoUrl(stored);
-    if (!src) return <span className="block w-10 h-10 rounded border border-border-light bg-slate-100" aria-hidden="true" />;
+    const { url, onError } = useQcPhotoUrl(stored);
+    if (!url) return <span className="block w-10 h-10 rounded border border-border-light bg-slate-100" aria-hidden="true" />;
     return (
         <img
-            src={src}
+            src={url}
             alt={alt}
+            onError={onError}
             className="w-10 h-10 object-cover rounded border border-border-light hover:ring-2 hover:ring-indigo-400 transition-all cursor-pointer"
         />
     );
@@ -79,7 +80,7 @@ export default function HistoryTab({ inspections, crew, canViewWellbeing = false
     const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
     const lightboxRef = useRef<HTMLDivElement>(null);
     useDialogA11y(lightboxRef, { onClose: () => setLightboxUrl(null), enabled: !!lightboxUrl });
-    const lightboxSrc = useQcPhotoUrl(lightboxUrl);
+    const lightbox = useQcPhotoUrl(lightboxUrl);
 
     const gradeOptions = useMemo(() =>
         [...new Set(inspections.map(i => i.grade))].sort(),
@@ -225,7 +226,8 @@ export default function HistoryTab({ inspections, crew, canViewWellbeing = false
                 >
                     <div className="relative max-w-2xl max-h-[80vh]">
                         <img
-                            src={lightboxSrc ?? undefined}
+                            src={lightbox.url ?? undefined}
+                            onError={lightbox.onError}
                             alt={t('qc.photo_alt')}
                             className="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl"
                         />

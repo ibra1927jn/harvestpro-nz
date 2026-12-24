@@ -17,7 +17,7 @@ import { messagingRepository, type ChatParticipant } from '@/repositories/messag
 import { formatBytes, formatDuration } from '@/services/chat-attachments.service';
 import { logger } from '@/utils/logger';
 import type { ChatGroup, DBMessage } from '@/context/messaging.types';
-import { useAttachmentUrl } from './ChatAttachmentView';
+import { openAttachment, useAttachmentUrl } from './ChatAttachmentView';
 
 interface Props {
     chat: ChatGroup;
@@ -34,19 +34,33 @@ interface Props {
 
 const SharedThumb: React.FC<{ m: DBMessage }> = ({ m }) => {
     const { t } = useTranslation();
-    const url = useAttachmentUrl(m.attachment_path, m.local_file_id);
+    const { url, onError } = useAttachmentUrl(m.attachment_path, m.local_file_id);
+    const [problem, setProblem] = useState<string | null>(null);
     const label = m.attachment_name || t(`chat.file_kind.${m.attachment_type ?? 'image'}`);
+    const link = {
+        href: url ?? '#', target: '_blank', rel: 'noopener noreferrer',
+        // Con un enlace pedido al tocar: el de antes pudo caducar
+        onClick: async (e: React.MouseEvent) => {
+            if (!m.attachment_path || url?.startsWith('blob:')) return;
+            e.preventDefault();
+            setProblem(null);
+            setProblem(await openAttachment(m.attachment_path, t));
+        },
+    };
+    const alert = problem && <p role="alert" className="text-xs font-bold text-red-700">{problem}</p>;
     if (m.attachment_type === 'image') {
         return url
-            ? <a href={url} target="_blank" rel="noopener noreferrer" className="block size-16 rounded-lg overflow-hidden bg-slate-100"><img src={url} alt={label} className="size-full object-cover" /></a>
+            ? <div><a {...link} className="block size-16 rounded-lg overflow-hidden bg-slate-100"><img src={url} alt={label} onError={onError} className="size-full object-cover" /></a>{alert}</div>
             : <span className="block size-16 rounded-lg bg-slate-100" />;
     }
     return (
-        <a href={url ?? undefined} target="_blank" rel="noopener noreferrer"
-            className="flex items-center gap-2 rounded-lg border border-slate-100 px-2 py-1.5 text-xs text-slate-600 min-w-0">
-            <span aria-hidden="true" className="material-symbols-outlined text-lg text-slate-400">{m.attachment_type === 'pdf' ? 'picture_as_pdf' : 'mic'}</span>
-            <span className="truncate">{m.attachment_type === 'audio' ? `${label} · ${formatDuration(m.duration_ms ?? 0)}` : `${label}${m.attachment_size ? ` · ${formatBytes(m.attachment_size)}` : ''}`}</span>
-        </a>
+        <div className="min-w-0">
+            <a {...link} className="flex items-center gap-2 rounded-lg border border-slate-100 px-2 py-1.5 text-xs text-slate-600 min-w-0">
+                <span aria-hidden="true" className="material-symbols-outlined text-lg text-slate-400">{m.attachment_type === 'pdf' ? 'picture_as_pdf' : 'mic'}</span>
+                <span className="truncate">{m.attachment_type === 'audio' ? `${label} · ${formatDuration(m.duration_ms ?? 0)}` : `${label}${m.attachment_size ? ` · ${formatBytes(m.attachment_size)}` : ''}`}</span>
+            </a>
+            {alert}
+        </div>
     );
 };
 
