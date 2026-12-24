@@ -212,7 +212,7 @@ export default function InspectTab({
 
     // Tocar una nota final guarda la inspección (haptic en Turbo, avance si los 6 criterios están marcados)
     const handleTurboGrade = async (grade: QualityGrade) => {
-        if (!selectedPicker) return;
+        if (!selectedPicker || isCapturing) return;
         const currentId = selectedPicker.id;
         const advance = turboMode && complete;
         // Haptic feedback
@@ -486,7 +486,7 @@ export default function InspectTab({
                     <button
                         type="button"
                         onClick={capturePhoto}
-                        disabled={isCapturing}
+                        disabled={!selectedPicker || isCapturing}
                         className="w-full flex justify-center items-center gap-2 px-4 py-3.5 text-[12px] uppercase tracking-widest font-bold text-slate-600 bg-white border border-slate-200 rounded-2xl hover:bg-slate-50 hover:text-slate-800 transition-all shadow-sm disabled:opacity-50 active:scale-[0.98]"
                     >
                         <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
@@ -537,11 +537,11 @@ export default function InspectTab({
                                         aria-label={gradeLongLabel(t, grade)}
                                         aria-pressed={suggested}
                                         onClick={() => handleTurboGrade(grade)}
-                                        disabled={!selectedPicker || isSubmitting}
+                                        disabled={!selectedPicker || isSubmitting || isCapturing}
                                         className={`${config.bg} ${config.border} ${suggested ? config.ring : ''} relative rounded-2xl ${turboMode ? 'p-6' : 'p-4'} min-h-[56px] flex items-center gap-4
                                             transition-all duration-300
                                             ${!selectedPicker ? 'opacity-40 cursor-not-allowed grayscale' : 'active:scale-95'}
-                                            ${isSubmitting ? 'pointer-events-none' : ''}`}
+                                            ${isCapturing ? 'opacity-40' : ''} ${isSubmitting ? 'pointer-events-none' : ''}`}
                                     >
                                         {suggested && (
                                             <span className="absolute -top-2 right-3 text-[9px] font-black uppercase tracking-widest bg-slate-800 text-white px-2 py-0.5 rounded-full shadow">

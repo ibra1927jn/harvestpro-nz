@@ -37,8 +37,11 @@ export function usePhotoCapture(options?: UsePhotoCaptureOptions): UsePhotoCaptu
     const [photoError, setPhotoError] = useState(false);
     const previewRef = useRef<string | null>(null);
     const inputRef = useRef<HTMLInputElement | null>(null);
+    /** Sube al quitar la foto: la que aún se estaba preparando ya no vale (era de otra persona) */
+    const turnRef = useRef(0);
 
     const clearPhoto = useCallback(() => {
+        turnRef.current++;
         if (previewRef.current) URL.revokeObjectURL(previewRef.current);
         previewRef.current = null;
         setPhotoBlob(null);
@@ -102,14 +105,16 @@ export function usePhotoCapture(options?: UsePhotoCaptureOptions): UsePhotoCaptu
         if (!file) return;
 
         setIsCapturing(true);
+        const turn = turnRef.current;
         try {
             const compressed = await compressImage(file);
+            if (turn !== turnRef.current) return;
             clearPhoto(); // revokes the old preview
             previewRef.current = URL.createObjectURL(compressed);
             setPhotoBlob(compressed);
             setPhotoPreview(previewRef.current);
         } catch (err) {
-            setPhotoError(true);
+            if (turn === turnRef.current) setPhotoError(true);
             logger.error('[usePhotoCapture] Compression failed:', err);
         } finally {
             setIsCapturing(false);

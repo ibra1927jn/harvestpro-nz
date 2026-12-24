@@ -66,4 +66,36 @@ describe('InspectTab: the photo', () => {
         rerender(<InspectTab {...props(crew[0])} />);
         expect(screen.queryByAltText('QC inspection photo')).toBeNull();
     });
+
+    describe('while it is still being prepared', () => {
+        let finish: (() => void) | undefined;
+        beforeEach(() => {
+            readable = true;
+            vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation(done => { finish = () => done(new Blob(['x'])); });
+        });
+
+        it('does not land on the next person', async () => {
+            const { rerender } = render(<InspectTab {...props(crew[0])} />);
+            await choosePhoto();
+            rerender(<InspectTab {...props(crew[1])} />);
+            await act(async () => { finish?.(); await new Promise(r => setTimeout(r, 0)); });
+            expect(screen.queryByAltText('QC inspection photo')).toBeNull();
+        });
+
+        it('the grade waits for it: it was saved without the photo', async () => {
+            const p = props(crew[0]);
+            render(<InspectTab {...p} />);
+            await choosePhoto();
+            fireEvent.click(document.querySelector('[data-grade="A"]')!);
+            expect(p.onGrade).not.toHaveBeenCalled();
+            await act(async () => { finish?.(); await new Promise(r => setTimeout(r, 0)); });
+            await act(async () => { fireEvent.click(document.querySelector('[data-grade="A"]')!); });
+            expect(p.onGrade.mock.calls[0][1]).toBeInstanceOf(Blob);
+        });
+    });
+
+    it('with nobody chosen there is no photo to take: it would be lost on choosing the person', () => {
+        render(<InspectTab {...props(crew[0])} selectedPicker={null} />);
+        expect(screen.getByText('Attach Visual Proof').closest('button')).toBeDisabled();
+    });
 });
