@@ -55,6 +55,7 @@ const sync: TranslationDict = {
     'sync.reason.badge_taken': 'ce numéro d’ID appartient déjà à une autre personne. Ajoutez-la à nouveau avec un autre numéro et saisissez à la main les heures et les seaux enregistrés ici pour elle',
     'sync.held_other_user': '{n} modification(s) de {name} attendent sur ce téléphone. Elles partiront quand {name} se reconnectera ici.',
     'sync.reason.other_orchard': 'il a été enregistré pour votre ancien verger. Demandez au responsable de ce verger de l’ajouter',
+    'sync.reason.other_team': 'cette personne est maintenant dans une autre équipe. Demandez au chef de cette équipe ou au responsable de l’ajouter',
     'sync.orchard_moved': 'Vous travaillez maintenant à {orchard}. Les écrans affichent ce verger.',
     'sync.orchard_unassigned': 'Vous n’êtes affecté à aucun verger. Demandez à votre responsable ou aux RH de vous ajouter.',
 };

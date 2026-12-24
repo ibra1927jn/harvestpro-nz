@@ -17,6 +17,8 @@ export function syncFailureReason(t: TFunction, reason: string | undefined): str
     if (r.includes('DAY_CLOSED')) return t('sync.reason.day_closed');
     if (r.includes('BADGE_TAKEN')) return t('sync.reason.badge_taken');
     if (r.includes('PAY_WEEK_CLOSED')) return t('sync.reason.pay_week_closed');
+    // RRHH la cambió de equipo antes de que este fichaje saliera del móvil (attendance-access.ts)
+    if (r.includes('attendance of your own team')) return t('sync.reason.other_team');
     if (r === 'OTHER_ORCHARD') return t('sync.reason.other_orchard');
     return r;
 }
