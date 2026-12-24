@@ -5,7 +5,6 @@ const manager: TranslationDict = {
     'analytics.eta_awaiting': 'Esperando datos...',
     'analytics.eta_not_today': 'Hoy no, a este ritmo',
     'mgr.page_title': 'Encargado de cosecha',
-    'mgr.page_subtitle': '{orchard} • En directo',
     'mgr.row_history_by_team': 'Historial de hileras por equipo',
     'mgr.empty_title': 'Aún no hay datos de cosecha',
     'mgr.empty_desc': 'Añade tu cuadrilla y empieza a escanear cubetas para ver aquí los indicadores, el ritmo y los costes en directo.',

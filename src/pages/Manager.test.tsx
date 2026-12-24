@@ -173,6 +173,11 @@ describe('Manager Page', () => {
     expect(screen.getAllByText('Harvest Manager').length).toBeGreaterThan(0);
   });
 
+  it('the header names the orchard, without saying «Live» (it said so with no signal too)', () => {
+    render(<Manager />);
+    expect(screen.queryByText(/\bLive\b/)).toBeNull();
+  });
+
   it('renders the dashboard view by default', () => {
     render(<Manager />);
     expect(screen.getByTestId('dashboard-view')).toBeTruthy();

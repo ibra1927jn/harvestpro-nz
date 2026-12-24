@@ -5,7 +5,6 @@ const manager: TranslationDict = {
     'analytics.eta_awaiting': 'En attente de données…',
     'analytics.eta_not_today': 'Pas aujourd’hui à ce rythme',
     'mgr.page_title': 'Responsable de récolte',
-    'mgr.page_subtitle': '{orchard} • En direct',
     'mgr.row_history_by_team': 'Historique des rangs par équipe',
     'mgr.empty_title': 'Pas encore de données de récolte',
     'mgr.empty_desc': 'Ajoutez votre équipe et commencez à scanner des seaux pour voir ici les indicateurs, la cadence et les coûts en direct.',

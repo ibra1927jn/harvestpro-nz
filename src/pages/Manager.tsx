@@ -340,7 +340,7 @@ const Manager = () => {
       {/* El avatar abre «Mi cuenta» (lo hace la propia cabecera); Ajustes del huerto sigue en su pestaña */}
       <Header
         title={t('mgr.page_title')}
-        subtitle={t('mgr.page_subtitle', { orchard: orchard?.name || t('teams.no_orchard') })}
+        subtitle={orchard?.name || t('teams.no_orchard')}
         onNavigateToMessaging={() => setActiveTab('messaging' as Tab)}
       />
 
