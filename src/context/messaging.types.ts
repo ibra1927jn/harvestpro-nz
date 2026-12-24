@@ -43,6 +43,7 @@ export interface ChatGroup {
     name: string;
     members: string[];
     isGroup?: boolean;
+    /** '' = no hay mensajes; undefined = no se ha podido leer */
     lastMsg?: string;
     /** El último mensaje es solo un adjunto (sin texto): la lista dice «Foto», «PDF»… */
     lastAttachmentType?: 'image' | 'pdf' | 'audio';
@@ -59,6 +60,10 @@ export interface MessagingState {
     broadcasts: Broadcast[];
     chatGroups: ChatGroup[];
     unreadCount: number;
+    /** ¿Falló la última lectura? Sin valor = todavía no se ha leído nada */
+    loadFailed?: { chats: boolean; alerts: boolean };
+    /** Conversación abierta cuyos mensajes no se han podido leer */
+    historyFailedId?: string | null;
 }
 
 /** Archivo que se va a enviar al chat (ya reducido si es una foto) */

@@ -6,6 +6,7 @@ import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { getAvatarColor, getRoleBadge } from './messagingHelpers';
 import { useTranslation } from '@/i18n';
 import { roleLabel } from '@/i18n/roleLabel';
+import { CouldNotLoad } from '../LoadState';
 
 interface Props {
     availableUsers: Array<{ id: string; name: string; role: string }>;
@@ -13,10 +14,15 @@ interface Props {
     onClose: () => void;
     onStartDirect: (userId: string) => void;
     onCreateGroup: (name: string, ids: string[]) => void;
+    /** La lista de personas no se ha podido leer */
+    peopleFailed?: boolean;
+    onReloadPeople?: () => unknown;
+    /** Por qué no se abrió el chat o no se creó el grupo */
+    error?: string | null;
 }
 
 const NewChatModal: React.FC<Props> = ({
-    availableUsers, currentUserId, onClose, onStartDirect, onCreateGroup,
+    availableUsers, currentUserId, onClose, onStartDirect, onCreateGroup, peopleFailed, onReloadPeople, error,
 }) => {
     const { t } = useTranslation();
     const dialogRef = useRef<HTMLDivElement>(null);
@@ -78,6 +84,9 @@ const NewChatModal: React.FC<Props> = ({
 
                 {/* Content */}
                 <div className="flex-1 overflow-y-auto p-4">
+                    {error && (
+                        <div role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">{error}</div>
+                    )}
                     {mode === 'group' && (
                         <div className="mb-4">
                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 block px-1">{t('chat.group_name')}</label>
@@ -90,6 +99,7 @@ const NewChatModal: React.FC<Props> = ({
                         <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder={t('chat.search_people')}
                             className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-100 rounded-xl text-sm focus:outline-none focus:border-indigo-300 transition font-medium placeholder:text-slate-300" />
                     </div>
+                    {peopleFailed && availableUsers.length === 0 && <CouldNotLoad onRetry={onReloadPeople} />}
                     <div className="space-y-1.5">
                         {filteredUsers.map(p => {
                             const isSelected = selectedIds.includes(p.id);

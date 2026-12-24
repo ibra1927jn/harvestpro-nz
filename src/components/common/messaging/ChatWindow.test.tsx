@@ -152,4 +152,38 @@ describe('ChatWindow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledWith('bad');
   });
+
+  describe('messages that are not there yet or could not be read', () => {
+    const open = (extra: Partial<React.ComponentProps<typeof ChatWindow>>) => render(
+      <ChatWindow selectedChat={selectedChat} messages={[]} appUserId="u1" isManager={false} userNameMap={userNameMap}
+        isSending={false} onSend={onSend} onBack={onBack} {...extra} />
+    );
+
+    it('while they load it does not invite to start the conversation', () => {
+      open({ history: 'loading' });
+      expect(screen.queryByText('Start the conversation')).toBeNull();
+      expect(screen.getByRole('status')).toHaveTextContent('Loading');
+    });
+
+    it('says they could not be loaded and tries again', () => {
+      const onReload = vi.fn();
+      open({ history: 'failed', onReload });
+      expect(screen.queryByText('Start the conversation')).toBeNull();
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not load this');
+      fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+      expect(onReload).toHaveBeenCalled();
+    });
+
+    it('the messages already seen stay, marked as the last ones read', () => {
+      open({ history: 'failed', messages });
+      expect(screen.getByText('Hello everyone!')).toBeTruthy();
+      expect(screen.getByText(/Showing the last data loaded/)).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('a conversation with no messages invites to start it', () => {
+      open({});
+      expect(screen.getByText('Start the conversation')).toBeTruthy();
+    });
+  });
 });

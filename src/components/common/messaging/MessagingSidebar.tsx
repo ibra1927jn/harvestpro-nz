@@ -3,9 +3,11 @@
  */
 import React, { useMemo } from 'react';
 import { ChatGroup } from '../../../context/MessagingContext';
+import type { MessagingState } from '../../../context/messaging.types';
 import type { Broadcast } from '../../../types';
 import { getAvatarColor, formatTime } from './messagingHelpers';
 import { useTranslation } from '@/i18n';
+import { CouldNotLoad, SavedCopyNotice } from '../LoadState';
 
 interface Props {
     activeTab: 'alerts' | 'chats';
@@ -21,12 +23,21 @@ interface Props {
     onNewChat: () => void;
     onNewBroadcast: () => void;
     isSidebarOpen: boolean;
+    /** Qué no se pudo leer; sin valor = todavía cargando */
+    loadFailed?: MessagingState['loadFailed'];
+    onRetry?: () => unknown;
 }
+
+const ListLoading: React.FC<{ label: string }> = ({ label }) => (
+    <div role="status" aria-label={label} className="flex justify-center py-16">
+        <span className="size-8 border-3 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
+    </div>
+);
 
 const MessagingSidebar: React.FC<Props> = ({
     activeTab, setActiveTab, chatGroups, broadcasts, selectedChat,
     searchQuery, setSearchQuery, unreadCounts, isManager,
-    onSelectChat, onNewChat, onNewBroadcast, isSidebarOpen,
+    onSelectChat, onNewChat, onNewBroadcast, isSidebarOpen, loadFailed, onRetry,
 }) => {
     const { t } = useTranslation();
     const filteredChats = useMemo(() => {
@@ -52,7 +63,10 @@ const MessagingSidebar: React.FC<Props> = ({
                         </div>
                         <div>
                             <h2 className="text-base font-black text-slate-800 tracking-tight">{t('chat.field_comms')}</h2>
-                            <p className="text-[10px] text-slate-400 font-medium -mt-0.5">{t('chat.conversations_n', { n: chatGroups.length })}</p>
+                            {/* Sin haber podido leer la lista no se dice «0» */}
+                            {(chatGroups.length > 0 || loadFailed?.chats === false) && (
+                                <p className="text-[10px] text-slate-400 font-medium -mt-0.5">{t('chat.conversations_n', { n: chatGroups.length })}</p>
+                            )}
                         </div>
                     </div>
                     <button aria-label={t('chat.new_chat')} onClick={onNewChat} className="size-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition active:scale-95">
@@ -92,7 +106,12 @@ const MessagingSidebar: React.FC<Props> = ({
                                 <span aria-hidden="true" className="material-symbols-outlined text-sm">campaign</span>{t('chat.new_broadcast')}
                             </button>
                         )}
-                        {filteredBroadcasts.length === 0 ? (
+                        {loadFailed?.alerts && broadcasts.length > 0 && <SavedCopyNotice onRetry={onRetry} />}
+                        {broadcasts.length === 0 && !loadFailed ? (
+                            <ListLoading label={t('common.loading')} />
+                        ) : broadcasts.length === 0 && loadFailed?.alerts ? (
+                            <CouldNotLoad onRetry={onRetry} />
+                        ) : filteredBroadcasts.length === 0 ? (
                             <div className="text-center py-16 px-6">
                                 <div className="size-16 mx-auto mb-3 rounded-2xl bg-amber-50 flex items-center justify-center">
                                     <span aria-hidden="true" className="material-symbols-outlined text-3xl text-amber-300">notifications_off</span>
@@ -115,7 +134,12 @@ const MessagingSidebar: React.FC<Props> = ({
                     </div>
                 ) : (
                     <div className="p-3 space-y-1">
-                        {filteredChats.length === 0 && !searchQuery ? (
+                        {loadFailed?.chats && chatGroups.length > 0 && <SavedCopyNotice onRetry={onRetry} />}
+                        {chatGroups.length === 0 && !loadFailed ? (
+                            <ListLoading label={t('common.loading')} />
+                        ) : chatGroups.length === 0 && loadFailed?.chats ? (
+                            <CouldNotLoad onRetry={onRetry} />
+                        ) : filteredChats.length === 0 && !searchQuery ? (
                             <div className="text-center py-16 px-6">
                                 <div className="size-16 mx-auto mb-3 rounded-2xl bg-indigo-50 flex items-center justify-center">
                                     <span aria-hidden="true" className="material-symbols-outlined text-3xl text-indigo-300">chat_bubble</span>
@@ -147,7 +171,7 @@ const MessagingSidebar: React.FC<Props> = ({
                                             <div className="flex items-center gap-1.5">
                                                 {chat.isGroup && <span className="text-[10px] text-slate-400">👥 {chat.members.length}</span>}
                                                 {chat.muted && <span role="img" aria-label={t('chat.muted')} title={t('chat.muted')} className="material-symbols-outlined text-[13px] text-slate-400">notifications_off</span>}
-                                                <p className="text-xs text-slate-400 truncate">{chat.lastMsg || (chat.lastAttachmentType ? t(`chat.file_kind.${chat.lastAttachmentType}`) : t('chat.no_messages'))}</p>
+                                                <p className="text-xs text-slate-400 truncate">{chat.lastMsg || (chat.lastAttachmentType ? t(`chat.file_kind.${chat.lastAttachmentType}`) : chat.lastMsg === undefined ? '' : t('chat.no_messages'))}</p>
                                             </div>
                                         </div>
                                         {(unreadCounts[chat.id] || (chat.unreadCount ?? 0)) > 0 && (

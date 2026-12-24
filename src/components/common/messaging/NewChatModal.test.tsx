@@ -47,4 +47,17 @@ describe('NewChatModal', () => {
         const input = screen.getByPlaceholderText(/search/i);
         expect(input).toBeTruthy();
     });
+
+    it('people that could not be loaded: says so and tries again, instead of an empty list', () => {
+        const onReload = vi.fn();
+        render(<NewChatModal availableUsers={[]} peopleFailed onReloadPeople={onReload} currentUserId="u1" onClose={onClose} onStartDirect={onStartDirect} onCreateGroup={onCreateGroup} />);
+        expect(screen.getByRole('alert')).toHaveTextContent('Could not load this');
+        fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+        expect(onReload).toHaveBeenCalled();
+    });
+
+    it('says why nothing happened when the chat could not be opened', () => {
+        render(<NewChatModal availableUsers={users} error="Could not open the chat" currentUserId="u1" onClose={onClose} onStartDirect={onStartDirect} onCreateGroup={onCreateGroup} />);
+        expect(screen.getByRole('alert')).toHaveTextContent('Could not open the chat');
+    });
 });
