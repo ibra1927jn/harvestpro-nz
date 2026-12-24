@@ -39,14 +39,26 @@ describe('hadLeft: person archived or deleted before the check-in time', () => {
 });
 
 describe('reviewsHours: what counts as having checked the hours of a shift', () => {
-    const normal = { check_in: '2026-02-09T18:00:00Z', check_out: '2026-02-10T02:00:00Z' };
-    const long = { check_in: '2026-02-09T18:00:00Z', check_out: '2026-02-10T17:30:00Z' };
+    const rest = { break_start: null, break_minutes: 30 };
+    const normal = { check_in: '2026-02-09T18:00:00Z', check_out: '2026-02-10T02:00:00Z', ...rest };
+    const long = { check_in: '2026-02-09T18:00:00Z', check_out: '2026-02-10T17:30:20Z', ...rest };
+    const lunch = '2026-02-09T23:00:00Z';
+    // El editor de una fila manda siempre las horas que enseña, aunque no se toquen
+    const shown = { check_in: long.check_in, check_out: '2026-02-10T17:30:00Z' };
     it.each([
-        ['check-out of a long shift', { check_out: long.check_out }, long, true],
-        ['check-in of a long shift', { check_in: long.check_in }, long, true],
-        ['only the break of a long shift', {}, long, false],
-        ['only the break of an open shift', {}, { ...normal, check_out: null }, false],
-        ['only the break of a normal shift', {}, normal, true],
+        ['the check-out of a long shift moved', { check_out: '2026-02-10T04:00:00Z' }, long, true],
+        ['a long shift saved as it is: confirmed', shown, long, true],
+        ['… also with its break as it was', { ...shown, break_start: lunch, break_minutes: 30 }, { ...long, break_start: lunch }, true],
+        ['one-row editor, only the break changed', { ...shown, break_start: lunch }, long, false],
+        ['one-row editor, only the break length changed', { ...shown, break_minutes: 45 }, { ...long, break_start: lunch }, false],
+        ['one-row editor, only the break removed', { ...shown, break_start: null }, { ...long, break_start: lunch }, false],
+        ['one-row editor, break and check-out changed', { check_in: long.check_in, check_out: '2026-02-10T17:00:00Z', break_start: lunch }, long, true],
+        ['bulk edit of the check-in: nobody looked at the check-out', { check_in: '2026-02-09T18:10:00Z' }, long, false],
+        ['bulk edit of the check-in that leaves a normal shift', { check_in: '2026-02-10T05:00:00Z' }, long, true],
+        ['only the break of a long shift', { break_start: lunch }, long, false],
+        ['only the break of an open shift', { break_start: lunch }, { ...normal, check_out: null }, false],
+        ['check-in of an open shift', { check_in: '2026-02-09T18:10:00Z' }, { ...normal, check_out: null }, true],
+        ['only the break of a normal shift', { break_start: lunch }, normal, true],
     ])('%s', (_name, correction, current, expected) => {
         expect(reviewsHours(correction, current)).toBe(expected);
     });

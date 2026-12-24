@@ -103,18 +103,38 @@ export function hadLeft(person: PersonRow, at: string): boolean {
     return !person.archived_at || ms(person.archived_at) <= ms(at)
 }
 
+interface CorrectedTimes {
+    check_in?: string | null
+    check_out?: string | null
+    break_start?: string | null
+    break_minutes?: number | null
+}
+
+/** La misma hora para quien corrige: la hoja trabaja en minutos (manda 06:30:00 por 06:30:20) */
+const sameMinute = (a: string | null | undefined, b: string | null | undefined) =>
+    a && b ? Math.floor(ms(a) / 60_000) === Math.floor(ms(b) / 60_000) : !a && !b
+
 /**
- * ¿Esta corrección da por revisadas las horas (corrected_at)? Sí si trae
- * entrada o salida. Una que solo anota el descanso no: en un tramo de más de
- * 14 h (salida olvidada) o sin cerrar, quien la hizo no ha mirado la salida, y
- * marcarla quitaba el tope y dejaba aprobarlo. Su autor queda en audit_logs.
+ * ¿Esta corrección da por revisadas las horas (corrected_at)? En un tramo que se
+ * queda en más de 14 h (salida olvidada) quita el tope y deja aprobarlo, así que
+ * solo vale si alguien ha mirado la salida:
+ * - tiene que traerla. Un lote que solo anota el descanso o la entrada, no;
+ * - el editor de una fila manda siempre las horas que enseña: si llegan igual y
+ *   lo que cambia es el descanso, es una corrección del descanso. Guardar la
+ *   hoja tal cual sí la confirma.
+ * Si no vale, quien corrigió queda en audit_logs y no en la hoja.
  */
-export function reviewsHours(
-    correction: { check_in?: string; check_out?: string },
-    shift: { check_in: string | null; check_out: string | null },
-): boolean {
-    if (correction.check_in || correction.check_out) return true
-    return Boolean(shift.check_in && shift.check_out) && !shiftNeedsReview({ checkIn: shift.check_in, checkOut: shift.check_out })
+export function reviewsHours(correction: CorrectedTimes, shift: CorrectedTimes): boolean {
+    const checkIn = correction.check_in || shift.check_in
+    const checkOut = correction.check_out || shift.check_out
+    // Sin cerrar: una corrección de ahora no cubre la salida que venga después (correctionCovers)
+    if (!checkIn || !checkOut) return Boolean(correction.check_in || correction.check_out)
+    if (!shiftNeedsReview({ checkIn, checkOut })) return true
+    if (!correction.check_out) return false
+    const timesKept = sameMinute(checkIn, shift.check_in) && sameMinute(checkOut, shift.check_out)
+    const breakChanged = (correction.break_start !== undefined && !sameMinute(correction.break_start, shift.break_start))
+        || (correction.break_minutes != null && correction.break_minutes !== shift.break_minutes)
+    return !(timesKept && breakChanged)
 }
 
 export interface CheckInInput {

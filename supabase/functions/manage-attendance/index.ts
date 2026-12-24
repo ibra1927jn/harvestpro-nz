@@ -116,7 +116,7 @@ async function applyCorrection(
         updatePayload.break_end = new Date(Date.parse(break_start) + (existing.break_minutes ?? 30) * 60_000).toISOString()
     }
 
-    // Solo el descanso en un tramo largo o sin cerrar: nadie ha mirado la salida
+    // Tramo largo o sin cerrar y nadie ha mirado la salida (solo descanso, solo entrada)
     if (!reviewsHours(item, existing)) {
         for (const column of ['corrected_at', 'corrected_by', 'correction_reason']) delete updatePayload[column]
     }
