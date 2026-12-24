@@ -6,7 +6,7 @@ import React from 'react';
 import { useTranslation } from '@/i18n';
 import type { DailyRecord, PickerHistory } from '@/services/picker-history.service';
 import Sparkline from './Sparkline';
-import { formatNZDate } from '@/utils/nzFormat';
+import { formatNZD, formatNZDate } from '@/utils/nzFormat';
 
 interface HistoryTabProps {
     history: PickerHistory;
@@ -16,7 +16,7 @@ interface HistoryTabProps {
 /** Por qué no se enseña el pago de ese día */
 const whyNoPay = (r: DailyRecord): string => {
     if (r.partElsewhere) return 'panel.history.earned_part_elsewhere';
-    return r.contractUnread ? 'panel.history.earned_contract_unread' : 'panel.history.earned_other_orchard';
+    return r.payUnread ? 'panel.history.earned_contract_unread' : 'panel.history.earned_other_orchard';
 };
 
 const HistoryTab: React.FC<HistoryTabProps> = ({ history, dailyBuckets }) => {
@@ -95,7 +95,7 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ history, dailyBuckets }) => {
                                     {/* Ganado */}
                                     {r.earnings === null
                                         ? <span className="text-text-muted ml-auto" data-testid={r.partElsewhere ? `history-part-elsewhere-${r.date}` : undefined} title={t(whyNoPay(r))}>—</span>
-                                        : <span className="font-medium text-text-main ml-auto">${r.earnings.toFixed(0)}</span>}
+                                        : <span className="font-medium text-text-main ml-auto">{formatNZD(r.earnings, 0)}</span>}
                                 </div>
                             ))}
                         </div>

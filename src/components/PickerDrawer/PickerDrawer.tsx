@@ -20,6 +20,7 @@ import { drawerTheme, drawerProfileOf, statusLabelKey } from './drawerTheme';
 import { DrawerLoading, DrawerNotFound, ProfileHeader, PickerTabs } from './PickerDrawerParts';
 import type { DrawerTab } from './PickerDrawerParts';
 import { RiskBadge as RiskBadgeComponent, RunnerPanel, TeamLeaderPanel } from '../common/picker-profile';
+import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
 import type { Picker } from '@/types';
 
 interface DrawerBodyProps {
@@ -33,7 +34,7 @@ interface DrawerBodyProps {
 /** Perfil + contenido según el rol (team leader, runner o picker con pestañas) */
 const DrawerBody: React.FC<DrawerBodyProps> = ({ data, pickerId, crew, activeTab, setActiveTab }) => {
     const { t } = useTranslation();
-    const { picker, today, history, isHistoryLoading, role, minWage, pieceRate } = data;
+    const { picker, today, history, isHistoryLoading, historyFailed, retryHistory, perPicker, role, minWage, pieceRate } = data;
     const isTL = role === 'team_leader';
     const isRunner = role === 'runner';
     const isPicker = !isTL && !isRunner;
@@ -70,14 +71,14 @@ const DrawerBody: React.FC<DrawerBodyProps> = ({ data, pickerId, crew, activeTab
                 <TeamLeaderPanel
                     leader={picker}
                     crew={crew}
-                    pieceRate={pieceRate}
-                    minWage={minWage}
+                    perPicker={perPicker}
+                    hours={today.hoursWorked}
                 />
             )}
 
             {/* Runner: sin tabs */}
             {isRunner && picker && (
-                <RunnerPanel member={picker} crew={crew} />
+                <RunnerPanel member={picker} crew={crew} hours={today.hoursWorked} />
             )}
 
             {/* Picker: 3 tabs */}
@@ -88,6 +89,8 @@ const DrawerBody: React.FC<DrawerBodyProps> = ({ data, pickerId, crew, activeTab
                     crew={crew}
                     history={history}
                     isHistoryLoading={isHistoryLoading}
+                    historyFailed={historyFailed}
+                    retryHistory={retryHistory}
                     minWage={minWage}
                     pieceRate={pieceRate}
                     activeTab={activeTab}
@@ -112,13 +115,16 @@ const PickerDrawer: React.FC = () => {
 
     if (!pickerId) return null;
 
-    const { picker, today, history, isHistoryLoading } = data;
+    const { picker, today, history, isHistoryLoading, historyFailed, retryHistory } = data;
     const { displayName, notFound } = drawerProfileOf(pickerId, picker, history, isHistoryLoading, today.empty);
 
     let content: React.ReactNode;
     if (isHistoryLoading && !picker) {
         /* Cargando y sin datos en crew todavía */
         content = <DrawerLoading />;
+    } else if (notFound && historyFailed) {
+        // No se sabe si existe: no se pudo leer
+        content = <LoadFailedNotice onRetry={retryHistory} className="m-5 mt-16" />;
     } else if (notFound) {
         content = <DrawerNotFound />;
     } else {

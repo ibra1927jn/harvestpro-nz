@@ -206,7 +206,7 @@ describe('pickerHistoryService', () => {
             vi.spyOn(supabase, 'from').mockReturnValue({
                 select: vi.fn().mockReturnValue({
                     eq: vi.fn().mockReturnValue({
-                        single: vi.fn().mockResolvedValue({ data: null, error: { message: 'Not found' } }),
+                        single: vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST116', message: 'Not found' } }),
                     }),
                 }),
             } as never);

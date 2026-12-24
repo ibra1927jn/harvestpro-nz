@@ -18,15 +18,15 @@ export interface PickerInspectionRow {
 }
 
 export const pickerHistoryRepository = {
-    /** Get picker profile by ID */
+    /** Get picker profile by ID (null = no existe) */
     async getPickerById(pickerId: string) {
         const { data, error } = await supabase
             .from('pickers')
             .select('*')
             .eq('id', pickerId)
             .single();
-        if (error) return null;
-        return data;
+        if (error && error.code !== 'PGRST116') throw error;
+        return data ?? null;
     },
 
     /** Get user's full_name by ID */
@@ -41,12 +41,13 @@ export const pickerHistoryRepository = {
 
     /** Get attendance records for a picker since a given date */
     async getAttendanceSince(pickerId: string, sinceDate: string) {
-        const { data } = await supabase
+        const { data, error } = await supabase
             .from('daily_attendance')
             .select('*')
             .eq('picker_id', pickerId)
             .gte('date', sinceDate)
             .order('date', { ascending: false });
+        if (error) throw error;
         return data || [];
     },
 
@@ -62,7 +63,7 @@ export const pickerHistoryRepository = {
                 .order('scanned_at', { ascending: false })
                 .order('id')
                 .range(from, to)
-        ).catch(() => []);
+        );
     },
 
     /**
@@ -99,6 +100,7 @@ export const pickerHistoryRepository = {
         // 2026-10-23, punto 7; la tabla no se borra).
         const qc = await supabase.from('qc_inspections').select('grade, created_at, criteria, score, row_number')
             .eq('picker_id', pickerId).gte('created_at', sinceIso);
+        if (qc.error) throw qc.error;
         return ((qc.data || []) as Array<{ grade: string; created_at: string | null; criteria?: unknown; score?: number | null; row_number?: number | null }>)
             .map(i => ({
                 quality_grade: i.grade,
@@ -111,12 +113,13 @@ export const pickerHistoryRepository = {
 
     /** Get day setups for an orchard since a given date */
     async getDaySetupsSince(orchardId: string, sinceDate: string) {
-        const { data } = await supabase
+        const { data, error } = await supabase
             .from('day_setups')
             .select('date, variety, piece_rate, min_wage_rate')
             .eq('orchard_id', orchardId)
             .gte('date', sinceDate)
             .order('date', { ascending: false });
+        if (error) throw error;
         return data || [];
     },
 };

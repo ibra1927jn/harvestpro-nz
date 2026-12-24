@@ -35,9 +35,18 @@ describe('pickerHistoryRepository.getPickerById', () => {
         expect(res).toEqual({ id: 'p1', name: 'Alice' });
     });
 
-    it('devuelve null cuando error', async () => {
-        fromSpy.mockReturnValue(mockChain({ data: null, error: { message: 'rls' } }) as never);
+    it('null si no existe; si no se pudo leer, lanza', async () => {
+        fromSpy.mockReturnValue(mockChain({ data: null, error: { code: 'PGRST116', message: 'no rows' } }) as never);
         expect(await pickerHistoryRepository.getPickerById('p1')).toBeNull();
+        fromSpy.mockReturnValue(mockChain({ data: null, error: { message: '500' } }) as never);
+        await expect(pickerHistoryRepository.getPickerById('p1')).rejects.toMatchObject({ message: '500' });
+    });
+});
+
+describe('pickerHistoryRepository: una lectura que falla no es una lista vacía', () => {
+    it.each(['getAttendanceSince', 'getBucketRecordsSince', 'getInspectionsSince', 'getDaySetupsSince'] as const)('%s', async read => {
+        fromSpy.mockReturnValue(mockChain({ data: null, error: { message: '500' } }) as never);
+        await expect(pickerHistoryRepository[read]('p1', '2026-04-10')).rejects.toMatchObject({ message: '500' });
     });
 });
 

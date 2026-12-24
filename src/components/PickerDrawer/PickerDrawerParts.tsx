@@ -12,6 +12,7 @@ import type { PickerTodayData } from './usePickerDrawerData';
 import type { DrawerTheme } from './drawerTheme';
 import { QualityRing, TabButton as TabBtn, QualityTab } from '../common/picker-profile';
 import UserAvatar from '../common/account/UserAvatar';
+import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
 
 export type DrawerTab = 'today' | 'history' | 'quality';
 
@@ -95,6 +96,8 @@ interface PickerTabsProps {
     crew: Picker[];
     history: PickerHistory | null;
     isHistoryLoading: boolean;
+    historyFailed: boolean;
+    retryHistory: () => void;
     minWage: number;
     pieceRate: number;
     /** La pestaña vive en el contenedor: se mantiene al abrir otra persona */
@@ -104,7 +107,7 @@ interface PickerTabsProps {
 
 /** Picker: pestañas hoy / historial / calidad */
 export const PickerTabs: React.FC<PickerTabsProps> = ({
-    today, picker, crew, history, isHistoryLoading, minWage, pieceRate, activeTab, setActiveTab,
+    today, picker, crew, history, isHistoryLoading, historyFailed, retryHistory, minWage, pieceRate, activeTab, setActiveTab,
 }) => {
     const { t } = useTranslation();
     return (
@@ -136,7 +139,9 @@ export const PickerTabs: React.FC<PickerTabsProps> = ({
                     pieceRate={pieceRate}
                 />
             )}
-            {activeTab === 'history' && (
+            {/* Historial y calidad salen de la misma lectura */}
+            {activeTab !== 'today' && historyFailed && <LoadFailedNotice onRetry={retryHistory} />}
+            {activeTab === 'history' && !historyFailed && (
                 <PickerDrawerHistory
                     history={history}
                     isLoading={isHistoryLoading}
@@ -145,7 +150,7 @@ export const PickerTabs: React.FC<PickerTabsProps> = ({
             {activeTab === 'quality' && history?.quality && (
                 <QualityTab quality={history.quality} />
             )}
-            {activeTab === 'quality' && !history?.quality && (
+            {activeTab === 'quality' && !history?.quality && !historyFailed && (
                 <div className="text-center py-8 text-text-muted text-sm">
                     {t('panel.no_data')}
                 </div>
