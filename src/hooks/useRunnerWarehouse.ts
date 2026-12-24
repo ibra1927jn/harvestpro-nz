@@ -24,6 +24,7 @@ import {
     type BinInventory,
     type TransportRequest,
 } from '@/services/logistics-dept.service';
+import { savedCopyAt } from '@/services/savedCopy';
 import { safeUUID } from '@/utils/uuid';
 import { logger } from '@/utils/logger';
 
@@ -84,7 +85,7 @@ export function useRunnerWarehouse() {
         ]);
         const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
         if (failed.length > 0) logger.warn('[RunnerWarehouse] reload failed', failed.map(f => f.reason));
-        setLoadFailed(failed.length > 0);
+        setLoadFailed(failed.length > 0 || !!savedCopyAt('bins', 'transport_requests'));
         setLoading(false);
     }, [orchardId]);
 

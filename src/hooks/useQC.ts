@@ -17,6 +17,7 @@ import { pendingFiles } from '@/services/pending-uploads.service';
 import { useTranslation } from '@/i18n';
 import { todayNZST } from '@/utils/nzst';
 import { canViewWellbeing } from '@/services/qcAlerts';
+import { savedCopyAt } from '@/services/savedCopy';
 import { useOrchardLoad } from './useOrchardLoad';
 
 type QualityGrade = 'A' | 'B' | 'C' | 'reject';
@@ -89,7 +90,7 @@ export function useQC(): UseQCResult {
       // Una consulta: el reparto sale de las mismas inspecciones (antes se pedían dos veces)
       const data = await qcService.getInspections(orchardId);
       setInspections(data);
-      setLoadFailed(false);
+      setLoadFailed(!!savedCopyAt('qc_inspections'));
     } catch (err) {
       logger.warn('[QC] Failed to load inspections:', err);
       setLoadFailed(true);

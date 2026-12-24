@@ -12,6 +12,7 @@ import {
     type LogisticsSummary, type Tractor, type BinInventory,
     type TransportRequest, type TransportLog
 } from '@/services/logistics-dept.service';
+import { savedCopyAt } from '@/services/savedCopy';
 import { logger } from '@/utils/logger';
 import { reloadWhenLiveAgain } from '@/utils/liveAgain';
 
@@ -20,6 +21,10 @@ export const LOGISTICS_REFRESH_DEBOUNCE_MS = 2000;
 
 type LogisticsPart = 'requests' | 'fleet' | 'bins';
 type ReadPart = LogisticsPart | 'summary';
+/** De qué tablas sale cada parte (para saber si la contestó la copia del móvil) */
+const TABLES: Record<ReadPart, string[]> = {
+    fleet: ['fleet_vehicles'], bins: ['bins'], requests: ['transport_requests'], summary: ['bins', 'fleet_vehicles', 'transport_requests'],
+};
 /** 'failed' = no se ha podido leer nunca (vacío no es «no hay»); 'stale' = se ve lo último leído */
 type PartStatus = Partial<Record<ReadPart, 'ok' | 'stale' | 'failed'>>;
 
@@ -78,7 +83,7 @@ export function useLogistics(): UseLogisticsResult {
         }));
         setStatus(prev => {
             const next = { ...prev };
-            for (const [part, ok] of results) next[part] = ok ? 'ok' : prev[part] && prev[part] !== 'failed' ? 'stale' : 'failed';
+            for (const [part, ok] of results) next[part] = ok ? (savedCopyAt(...TABLES[part]) ? 'stale' : 'ok') : prev[part] && prev[part] !== 'failed' ? 'stale' : 'failed';
             return next;
         });
     }, []);

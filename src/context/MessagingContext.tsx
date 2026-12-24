@@ -40,6 +40,7 @@ import {
 } from './messagingLogic';
 import { useMessagingRealtime } from './useMessagingRealtime';
 import { mergeOutbox } from './messagingOutbox';
+import { savedCopyAt } from '@/services/savedCopy';
 
 // Types extracted to messaging.types.ts for reuse
 import type {
@@ -411,8 +412,12 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
   // cada aviso o contador nuevo
   const loadConversation = useCallback(async (conversationId: string, onScreen: DBMessage[] = []): Promise<DBMessage[]> => {
     const loaded = await readOrNull(() => messagingRepository.getConversationMessages(conversationId));
-    const failedId = loaded === null ? conversationId : null;
-    setState(prev => ((prev.historyFailedId ?? null) === failedId ? prev : { ...prev, historyFailedId: failedId }));
+    // Una conversación que ya no se mira y llega tarde no tapa que la abierta ha fallado
+    setState(prev => {
+      const before = prev.historyFailedId ?? null;
+      const failedId = loaded === null || savedCopyAt('chat_messages') ? conversationId : before === conversationId ? null : before;
+      return before === failedId ? prev : { ...prev, historyFailedId: failedId };
+    });
     // Sin cobertura se queda lo que ya se veía (lo propio sin enviar sale de la bandeja)
     const serverMessages: DBMessage[] = loaded === null
       ? onScreen.filter(m => m.conversation_id === conversationId && !m.delivery)
@@ -459,8 +464,8 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
         ...prev,
         broadcasts: broadcasts === null ? prev.broadcasts : broadcasts || [],
         loadFailed: {
-          chats: convData === null || (convIds.length > 0 && (unreadMap === null || lastMsgs === null)),
-          alerts: broadcasts === null,
+          chats: convData === null || !!savedCopyAt('conversations') || (convIds.length > 0 && (unreadMap === null || lastMsgs === null)),
+          alerts: broadcasts === null || !!savedCopyAt('broadcasts'),
         },
       };
       if (convData === null) return next;

@@ -12,7 +12,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { GradeDistribution, InspectionDetails, QCInspection } from '@/services/qc.service';
 import { Picker } from '@/types';
 import DistributionBar from './DistributionBar';
-import { CouldNotLoad, isUnread, NotReadYet } from '@/components/common/LoadState';
+import { CouldNotLoad, isUnread, NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
 import { useOrchardLoad } from '@/hooks/useOrchardLoad';
 import { usePhotoCapture } from '@/hooks/usePhotoCapture';
 import { useTranslation } from '@/i18n';
@@ -126,6 +126,9 @@ export default function InspectTab({
 }: InspectTabProps) {
     const { t } = useTranslation();
     const { status: crewStatus, retry: reloadCrew } = useOrchardLoad('team');
+    // Sin saber quién ha fichado nadie está «sin fichar»; la gente que se ve es la guardada en el móvil
+    const { status: presence } = useOrchardLoad('presence');
+    const savedCrew = crewStatus === 'failed' || [crewStatus, presence].includes('stale');
     const [searchQuery, setSearchQuery] = React.useState('');
     const [turboMode, setTurboMode] = React.useState(false);
     const [showAll, setShowAll] = React.useState(false);
@@ -291,6 +294,8 @@ export default function InspectTab({
                         />
                     </div>
 
+                    {crew.length > 0 && (savedCrew ? <SavedCopyNotice onRetry={reloadCrew} />
+                        : presence === 'failed' && <CouldNotLoad title={t('tl.attendance.unknown')} onRetry={reloadCrew} />)}
                     <div className="space-y-1.5 max-h-72 overflow-y-auto no-scrollbar" role="list">
                         {visible.map(({ picker, present, inspected }) => {
                             const isSelected = selectedPicker?.id === picker.id;
@@ -322,7 +327,7 @@ export default function InspectTab({
                                                     {t('runner.row_n', { n: picker.current_row })}
                                                 </span>
                                                 <span className="text-[10px] font-bold text-primary uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded-md border border-primary/10">
-                                                    {t('qc.bkt_n', { n: picker.total_buckets_today })}
+                                                    {t('qc.bkt_n', { n: isUnread(crewStatus) ? '—' : picker.total_buckets_today })}
                                                 </span>
                                                 {inspected && (
                                                     <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 uppercase tracking-widest bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
@@ -330,7 +335,7 @@ export default function InspectTab({
                                                         {t('qc.inspected_today')}
                                                     </span>
                                                 )}
-                                                {!present && (
+                                                {!present && !isUnread(presence) && (
                                                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 px-2 py-0.5 rounded-md border border-slate-100">
                                                         {t('qc.not_checked_in')}
                                                     </span>

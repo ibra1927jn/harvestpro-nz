@@ -27,6 +27,12 @@ import WarehouseView from './WarehouseView';
 import MyTimesheetView from './MyTimesheetView';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { defaultSettings } from '@/stores/slices/settingsSlice';
+import { noteSavedCopies } from '@/services/savedCopy';
+
+/** El service worker contestó esta tabla con su copia, sin llegar al servidor */
+const servedFromCopy = (table: string, at = Date.now() - 3_600_000) =>
+    noteSavedCopies(async () => new Response('[]', { headers: { 'x-hp-stored-at': String(at) } }))(`https://x.supabase.co/rest/v1/${table}`);
+const servedByServer = (table: string) => noteSavedCopies(async () => new Response('[]'))(`https://x.supabase.co/rest/v1/${table}`);
 
 const down = () => Promise.reject(new Error('500'));
 const flush = () => act(async () => { await new Promise(r => setTimeout(r, 0)); });
@@ -42,7 +48,7 @@ beforeEach(() => {
     svc.fetchBinInventory.mockReset().mockResolvedValue([]);
     svc.fetchTransportRequests.mockReset().mockResolvedValue([]);
     hours.fetchMyShifts.mockReset().mockResolvedValue([]);
-    useHarvestStore.setState({ orchard: { id: 'o1', total_rows: 3 }, crew: [], bucketRecords: [], fetchGlobalData, loadState: { team: 'ok', bins: 'ok', rows: 'ok', blocks: 'ok' } });
+    useHarvestStore.setState({ orchard: { id: 'o1', total_rows: 3 }, crew: [], bucketRecords: [], fetchGlobalData, loadState: { team: 'ok', bins: 'ok', rows: 'ok', blocks: 'ok', presence: 'ok' } });
 });
 
 describe('supply hub', () => {
@@ -101,6 +107,56 @@ describe('runners in the orchard', () => {
         expect(screen.queryByRole('alert')).toBeNull();
     });
 
+    it('people read but not who is checked in: not "No runners"', async () => {
+        useHarvestStore.setState({ crew: [{ ...runner, check_in: undefined }] as never, loadState: { team: 'ok', presence: 'failed' } });
+        render(<RunnersView onBack={vi.fn()} />);
+        await flush();
+        expect(screen.queryByText('No runners in the orchard')).toBeNull();
+        expect(screen.getByTestId('could-not-load')).toBeInTheDocument();
+    });
+
+    it('nor is a runner who is scanning marked "not clocked in"; says what is missing', async () => {
+        const scan = { id: 'b1', scanned_by: 'r1', scanned_at: new Date().toISOString(), row_number: 2 };
+        useHarvestStore.setState({ crew: [{ ...runner, check_in: undefined }] as never, bucketRecords: [scan] as never, loadState: { team: 'ok', presence: 'failed' } });
+        render(<RunnersView onBack={vi.fn()} />);
+        await flush();
+        expect(screen.getByTestId('runner-row')).toHaveTextContent('Rui');
+        expect(screen.queryByText('not clocked in')).toBeNull();
+        expect(screen.getByTestId('could-not-load')).toHaveTextContent('Could not read who is checked in');
+    });
+
+    it('vehicles answered with the copy of the service worker: says so', async () => {
+        await servedFromCopy('fleet_vehicles');
+        render(<RunnersView onBack={vi.fn()} />);
+        await flush();
+        expect(screen.getByTestId('saved-copy')).toBeInTheDocument();
+        await servedByServer('fleet_vehicles');
+    });
+
+    it('people from the copy of the service worker, which does not say who is checked in: not "No runners"', async () => {
+        useHarvestStore.setState({ crew: [{ ...runner, check_in: undefined }] as never, loadState: { team: 'stale', presence: 'failed' } });
+        render(<RunnersView onBack={vi.fn()} />);
+        await flush();
+        expect(screen.queryByText('No runners in the orchard')).toBeNull();
+        expect(screen.getByTestId('could-not-load')).toBeInTheDocument();
+    });
+
+    it('people read and the check-ins still on their way: neither "No runners" nor a failure', async () => {
+        useHarvestStore.setState({ crew: [{ ...runner, check_in: undefined }] as never, loadState: { team: 'ok' } });
+        render(<RunnersView onBack={vi.fn()} />);
+        await flush();
+        expect(screen.queryByText('No runners in the orchard')).toBeNull();
+        expect(screen.queryByTestId('could-not-load')).toBeNull();
+    });
+
+    it('vehicles read but the people are the ones kept on the phone: says so', async () => {
+        useHarvestStore.setState({ crew: [runner] as never, loadState: { team: 'failed' } });
+        render(<RunnersView onBack={vi.fn()} />);
+        await flush();
+        expect(screen.getByText('Rui')).toBeInTheDocument();
+        expect(screen.getByTestId('saved-copy')).toBeInTheDocument();
+    });
+
     it('all read and nobody there: no runners', async () => {
         render(<RunnersView onBack={vi.fn()} />);
         await flush();
@@ -157,6 +213,16 @@ describe('my hours', () => {
         expect(screen.queryByText('0')).toBeNull();
         expect(screen.getAllByText('—')).toHaveLength(2);
         expect(screen.getByText('Could not load your hours')).toBeInTheDocument();
+    });
+
+    it('answered with the copy of the service worker: the hours, as the last ones loaded', async () => {
+        await servedFromCopy('daily_attendance');
+        hours.fetchMyShifts.mockResolvedValue([shift]);
+        render(<MyTimesheetView />);
+        await flush();
+        expect(screen.getByText('8')).toBeInTheDocument();
+        expect(screen.getByTestId('saved-copy')).toBeInTheDocument();
+        await servedByServer('daily_attendance');
     });
 
     it('another week that cannot be read does not show the hours of this one', async () => {

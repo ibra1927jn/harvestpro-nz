@@ -7,6 +7,7 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { payrollService } from '@/services/payroll.service';
+import { savedCopyAt } from '@/services/savedCopy';
 import { logger } from '@/utils/logger';
 import { nzClock } from './payrollTabsLogic';
 import { useTranslation } from '@/i18n';
@@ -61,7 +62,7 @@ export const TimesheetsTab: React.FC<{ orchardId?: string }> = ({ orchardId }) =
             const data = await payrollService.fetchTimesheets(orchardId);
             if (mine !== request.current) return;
             setTimesheets(data);
-            setLoadFailed(false);
+            setLoadFailed(!!savedCopyAt('daily_attendance'));
         } catch (err) {
             logger.warn('[Payroll] Timesheets could not be loaded:', err);
             if (mine === request.current) setLoadFailed(true);
@@ -70,7 +71,8 @@ export const TimesheetsTab: React.FC<{ orchardId?: string }> = ({ orchardId }) =
         }
     };
     // No haber podido leer las hojas no es «todas aprobadas»
-    const status = !orchardId ? (orchardLoad.status === 'loading' ? 'loading' : 'failed')
+    // (sin huerto: o no se ha leído cuál es, o la empresa aún no tiene ninguno)
+    const status = !orchardId ? (orchardLoad.status === 'stale' ? 'failed' : orchardLoad.status)
         : isLoading ? 'loading' : !loadFailed ? 'ok' : timesheets.length > 0 ? 'stale' : 'failed';
     const unread = isUnread(status);
 

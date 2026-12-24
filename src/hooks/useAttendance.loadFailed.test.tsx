@@ -18,6 +18,12 @@ vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error
 import { useAttendance } from './useAttendance';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { todayNZST } from '@/utils/nzst';
+import { noteSavedCopies } from '@/services/savedCopy';
+
+/** El service worker contestó esta tabla con su copia, sin llegar al servidor */
+const servedFromCopy = (table: string, at = Date.now() - 3_600_000) =>
+    noteSavedCopies(async () => new Response('[]', { headers: { 'x-hp-stored-at': String(at) } }))(`https://x.supabase.co/rest/v1/${table}`);
+const servedByServer = (table: string) => noteSavedCopies(async () => new Response('[]'))(`https://x.supabase.co/rest/v1/${table}`);
 
 const down = () => Promise.reject(new Error('500'));
 const start = () => {
@@ -30,7 +36,7 @@ const ana = { id: 'p1', name: 'Ana', role: 'picker', status: 'active', team_lead
 beforeEach(() => {
     api.team.mockReset().mockResolvedValue([ana]);
     api.attendance.mockReset().mockResolvedValue([]);
-    useHarvestStore.setState({ crew: [], loadState: {} });
+    useHarvestStore.setState({ crew: [], loadState: {}, lastSyncAt: null });
 });
 afterEach(() => onlineManager.setOnline(true));
 
@@ -74,6 +80,27 @@ describe('useAttendance: was it read?', () => {
         await waitFor(() => expect(result.current.status).toBe('stale'));
         expect(result.current.attendanceKnown).toBe(true);
         expect(result.current.mergedList).toHaveLength(1);
+    });
+
+    it.each([
+        ['today', () => new Date().toISOString(), true],
+        ['another day', () => new Date(Date.now() - 3 * 86_400_000).toISOString(), false],
+    ])('app closed and opened again without signal, crew saved %s: who is in is known only if it is from today', async (_, savedAt, known) => {
+        api.team.mockImplementation(down);
+        api.attendance.mockImplementation(down);
+        const since = new Date(Date.now() - 60_000).toISOString();
+        useHarvestStore.setState({ loadState: { team: 'failed' }, lastSyncAt: savedAt(), crew: [{ ...ana, shifts: [{ id: 's1', check_in: since, check_out: null }] }] as never });
+        const { result } = start();
+        await waitFor(() => expect(result.current.status).toBe('stale'));
+        expect(result.current.attendanceKnown).toBe(known);
+    });
+
+    it('answered with the copy of the service worker: the list is there, as the last one loaded', async () => {
+        await servedFromCopy('daily_attendance');
+        const { result } = start();
+        await waitFor(() => expect(result.current.status).toBe('stale'));
+        expect(result.current.attendanceKnown).toBe(true);
+        await servedByServer('daily_attendance');
     });
 
     it('a refresh that fails keeps the list as the last one loaded; trying again fixes it', async () => {

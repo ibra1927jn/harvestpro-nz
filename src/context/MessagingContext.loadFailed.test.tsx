@@ -31,6 +31,12 @@ vi.mock('@/repositories/messaging.repository', () => ({ messagingRepository: rep
 vi.mock('@/repositories/user.repository', () => ({ userRepository2: names }));
 
 import { MessagingProvider, useMessaging } from './MessagingContext';
+import { noteSavedCopies } from '@/services/savedCopy';
+
+/** El service worker contestó esta tabla con su copia, sin llegar al servidor */
+const servedFromCopy = (table: string, at = Date.now() - 3_600_000) =>
+    noteSavedCopies(async () => new Response('[]', { headers: { 'x-hp-stored-at': String(at) } }))(`https://x.supabase.co/rest/v1/${table}`);
+const servedByServer = (table: string) => noteSavedCopies(async () => new Response('[]'))(`https://x.supabase.co/rest/v1/${table}`);
 
 const wrapper = ({ children }: { children: React.ReactNode }) => <MessagingProvider>{children}</MessagingProvider>;
 const down = () => Promise.reject(new Error('500'));
@@ -115,6 +121,28 @@ describe('chat that could not be read', () => {
         repo.getConversationMessages.mockResolvedValue([]);
         await act(async () => { await result.current.loadConversation('c1'); });
         expect(result.current.historyFailedId).toBeNull();
+    });
+
+    it('a conversation left behind that arrives late does not hide that the open one failed', async () => {
+        const { result } = await openChat();
+        let late: (v: unknown[]) => void = () => undefined;
+        repo.getConversationMessages.mockImplementationOnce(() => new Promise(r => { late = r; })).mockImplementationOnce(down);
+        let first: Promise<unknown> = Promise.resolve();
+        act(() => { first = result.current.loadConversation('c1'); });
+        await act(async () => { await result.current.loadConversation('c2'); });
+        expect(result.current.historyFailedId).toBe('c2');
+        await act(async () => { late([]); await first; });
+        expect(result.current.historyFailedId).toBe('c2');
+    });
+
+    it('answered with the copy of the service worker: the last one loaded, not up to date', async () => {
+        for (const table of ['conversations', 'chat_messages']) await servedFromCopy(table);
+        repo.getConversationMessages.mockResolvedValue([]);
+        const { result } = await openChat();
+        expect(result.current.loadFailed).toEqual({ chats: true, alerts: false });
+        await act(async () => { await result.current.loadConversation('c1'); });
+        expect(result.current.historyFailedId).toBe('c1');
+        for (const table of ['conversations', 'chat_messages']) await servedByServer(table);
     });
 
     it('does not open a second conversation when it cannot tell whether there is one', async () => {

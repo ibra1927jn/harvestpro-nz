@@ -30,6 +30,11 @@ vi.mock('@/services/logistics-dept.service', () => svc);
 
 import { useRunnerWarehouse, groupBinsByZone, WAREHOUSE_ZONE, MY_REQUESTS_DEBOUNCE_MS } from './useRunnerWarehouse';
 import type { BinInventory, TransportRequest } from '@/services/logistics-dept.service';
+import { noteSavedCopies } from '@/services/savedCopy';
+
+/** El service worker contestó esta tabla con su copia, sin llegar al servidor */
+const servedFromCopy = (table: string) => noteSavedCopies(async () => new Response('[]', { headers: { 'x-hp-stored-at': '1000' } }))(`https://x.supabase.co/rest/v1/${table}`);
+const servedByServer = (table: string) => noteSavedCopies(async () => new Response('[]'))(`https://x.supabase.co/rest/v1/${table}`);
 
 const req = (id: string, requested_by: string, status: TransportRequest['status']): TransportRequest => ({
     id, requested_by, requester_name: requested_by, zone: 'Row 3', bins_count: 1, priority: 'normal', status, created_at: '2026-10-12T09:00:00+13:00',
@@ -70,6 +75,15 @@ describe('useRunnerWarehouse', () => {
         expect(svc.fetchTransportRequests).toHaveBeenCalledWith('o1');
         expect(result.current.myRequests.map(r => r.id)).toEqual(['mine-pending', 'mine-assigned']);
         expect(result.current.zones.map(z => z.zone)).toEqual(['A']);
+    });
+
+    it('si contesta la copia del service worker, se avisa de que es lo último leído', async () => {
+        await servedFromCopy('bins');
+        const { result } = renderHook(() => useRunnerWarehouse());
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        expect(result.current.loadFailed).toBe(true);
+        expect(result.current.binsStatus).toBe('ok');
+        await servedByServer('bins');
     });
 
     it('sin cobertura se conservan los bins y mis solicitudes, y se avisa', async () => {

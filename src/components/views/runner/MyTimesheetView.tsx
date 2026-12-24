@@ -13,10 +13,12 @@ import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/i18n';
 import { myTimesheetService, payWeekAt, type MyShift } from '@/services/my-timesheet.service';
 import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
+import { savedCopyAt } from '@/services/savedCopy';
 import { logger } from '@/utils/logger';
 import { useToast } from '@/hooks/useToast';
 import Toast from '@/components/ui/Toast';
 import EmptyState from '@/components/ui/EmptyState';
+import { SavedCopyNotice } from '@/components/common/LoadState';
 
 const STATUS_STYLE: Record<MyShift['status'], { key: string; className: string; icon: string }> = {
     open: { key: 'runner.myts.status_open', className: 'bg-emerald-50 text-emerald-700 border-emerald-100', icon: 'radio_button_checked' },
@@ -105,6 +107,7 @@ const MyTimesheetView: React.FC = () => {
     const [shifts, setShifts] = useState<MyShift[]>([]);
     const [loading, setLoading] = useState(true);
     const [failed, setFailed] = useState(false);
+    const [fromCopy, setFromCopy] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
 
     const week = useMemo(() => payWeekAt(weekOffset), [weekOffset]);
@@ -118,7 +121,7 @@ const MyTimesheetView: React.FC = () => {
         setFailed(false);
         try {
             const list = await myTimesheetService.fetchMyShifts(appUser.id, week.start, week.end);
-            if (mine === request.current) setShifts(list);
+            if (mine === request.current) { setShifts(list); setFromCopy(!!savedCopyAt('daily_attendance')); }
         } catch (e) {
             logger.error('[MyTimesheet] load failed', e);
             if (mine === request.current) setFailed(true);
@@ -189,6 +192,8 @@ const MyTimesheetView: React.FC = () => {
                 </div>
                 <p className="text-[11px] text-text-muted mt-3">{t('runner.myts.self_note')}</p>
             </div>
+
+            {known && fromCopy && <SavedCopyNotice onRetry={load} />}
 
             {/* Tramos */}
             {loading ? (

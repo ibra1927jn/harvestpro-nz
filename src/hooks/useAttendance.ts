@@ -8,8 +8,9 @@ import { CLOCK_SKEW_WARN_MS } from '../utils/phoneClock';
 import { Picker, AppUser, AttendanceRecord } from '../types';
 import { queryKeys } from '@/config/queryClient';
 import { PAY_RULES, mealBreakMissing } from '@/services/harvestMetrics/pay';
+import { savedCopyAt } from '@/services/savedCopy';
 import { useHarvestStore } from '@/stores/useHarvestStore';
-import { todayNZST } from '@/utils/nzst';
+import { dateInNZST, todayNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
 
 const QUEUED_KEY = ['attendance', 'queued'] as const;
@@ -91,9 +92,11 @@ export const useAttendance = (appUser: AppUser | undefined) => {
   // Equipo vacío sin haberlo podido leer = 'failed'; con algo que enseñar = 'stale' (lo último leído)
   const status: 'loading' | 'ok' | 'stale' | 'failed' = loading ? 'loading'
     : notRead(rosterQuery) && roster.length === 0 ? 'failed'
-      : notRead(rosterQuery) || notRead(attendanceQuery) ? 'stale' : 'ok';
-  // ¿Se sabe quién ha fichado hoy? Si no, nadie es «no ha fichado»
-  const readOnPhone = useHarvestStore(s => s.loadState?.team === 'ok' || s.loadState?.team === 'stale');
+      : notRead(rosterQuery) || notRead(attendanceQuery) || savedCopyAt('pickers', 'daily_attendance') ? 'stale' : 'ok';
+  // ¿Se sabe quién ha fichado hoy? Si no, nadie es «no ha fichado». La copia del móvil vale
+  // también tras cerrar y abrir la app sin señal, si se leyó hoy
+  const readOnPhone = useHarvestStore(s => s.loadState?.team === 'ok' || s.loadState?.team === 'stale'
+    || (!!s.lastSyncAt && dateInNZST(s.lastSyncAt) === today));
   const attendanceKnown = attendanceQuery.data !== undefined || readOnPhone;
 
   // La cola se vació (se envió todo): volver a leer los fichajes del servidor
