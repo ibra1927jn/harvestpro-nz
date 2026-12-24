@@ -42,7 +42,7 @@ describe('AuditLogViewer', () => {
   });
 
   it('says there are more, and loads them', async () => {
-    page.mockImplementation(async (_f, { after }) => (after ? [row(500)] : Array.from({ length: 100 }, (_, i) => row(i))));
+    page.mockImplementation(async (_f, { after }) => (after ? [row(500)] : Array.from({ length: 101 }, (_, i) => row(i))));
     show();
     expect(await screen.findByText('Showing the latest 100. There are more for these filters.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Load 100 more' }));
@@ -58,6 +58,16 @@ describe('AuditLogViewer', () => {
     fireEvent.change(screen.getByLabelText('Table'), { target: { value: 'harvest_settings' } });
     await waitFor(() => expect(page.mock.calls.at(-1)?.[0]).toEqual({ fromDay: '2026-12-17', toDay: '2026-12-17', tableName: 'harvest_settings' }));
     expect(screen.getByLabelText('From')).toHaveValue('2026-12-17');
+  });
+
+  it('a year typed with six digits is not asked for: it is not a date', async () => {
+    show();
+    await screen.findByText('admin@test.com');
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '202612-12-17' } });
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '202612-12-16' } });
+    await waitFor(() => expect(page.mock.calls.at(-1)?.[0]).toEqual({ fromDay: '2026-12-11' }));
+    expect(screen.getByLabelText('To')).toHaveAttribute('max', '9999-12-31');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('the file has every change of the filters, not only the ones on screen', async () => {
