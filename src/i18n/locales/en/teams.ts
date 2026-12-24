@@ -30,7 +30,6 @@ const teams: TranslationDict = {
     'teams.assign_leader': 'Assign a leader',
     'teams.no_runners_assigned': 'No Bucket Runners Assigned',
     'teams.no_runners_sub': 'Runners help transport buckets from pickers to bins. Assign runners from the team leader selection.',
-    'teams.confirm_q': 'Confirm?',
 };
 
 export default teams;

@@ -47,7 +47,6 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
-    const [confirmUnlinkId, setConfirmUnlinkId] = useState<string | null>(null);
     const { toast, showToast, hideToast } = useToast();
     /** Se ha vinculado a alguien: al cerrar hay que releer los equipos */
     const [linkedSome, setLinkedSome] = useState(false);
@@ -136,19 +135,11 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
 
     const close = () => (linkedSome ? onAdd('') : onClose());
 
-    const handleUnlink = async (e: React.MouseEvent, userId: string) => {
+    const handleUnlink = async (e: React.MouseEvent, { id: userId, full_name: name }: StaffInfo) => {
         e.stopPropagation();
+        // Con ventana: el segundo toque en el mismo botón era también un doble toque
+        if (!window.confirm(t('mgr.unlink_confirm', { name }))) return;
 
-        // First click: show confirm
-        if (confirmUnlinkId !== userId) {
-            setConfirmUnlinkId(userId);
-            // Auto-reset after 3 seconds
-            setTimeout(() => setConfirmUnlinkId(prev => prev === userId ? null : prev), 3000);
-            return;
-        }
-
-        // Second click: execute unlink
-        setConfirmUnlinkId(null);
         setUnlinkingId(userId);
         try {
             if (onRemoveUser) {
@@ -277,7 +268,6 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
                                 alreadyHere={person.orchard_id === orchardId}
                                 isSelected={selectedIds.has(person.id)}
                                 isUnlinking={unlinkingId === person.id}
-                                isConfirming={confirmUnlinkId === person.id}
                                 onToggle={toggleSelection}
                                 onUnlink={handleUnlink}
                             />

@@ -18,6 +18,7 @@ const manager: TranslationDict = {
     'mgr.bins_today_n': '{n} cubetas hoy',
     'mgr.view_profile_of': 'Ver el perfil de {name}',
     'mgr.unlink_orchard': 'Quitar del huerto',
+    'mgr.unlink_confirm': '¿Quitar a {name} del huerto?',
     'mgr.avatar_of': 'Avatar de {name}',
     'mgr.lead': 'Jefe',
     'mgr.unlink': 'Quitar',

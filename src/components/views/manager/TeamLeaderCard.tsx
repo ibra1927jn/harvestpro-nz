@@ -27,7 +27,6 @@ const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, found, on
     const [openByHand, setIsExpanded] = useState(false);
     const isExpanded = openByHand || !!found;
     const [unlinking, setUnlinking] = useState<string | null>(null);
-    const [confirmId, setConfirmId] = useState<string | null>(null);
 
     // Get all rows this leader is assigned to from rowAssignments
     const rowAssignments = useHarvestStore(s => s.rowAssignments);
@@ -52,22 +51,14 @@ const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, found, on
     // Calculate Team Stats
     const totalBuckets = crew.reduce((acc, p) => acc + (p.total_buckets_today || 0), 0) + (leader.total_buckets_today || 0);
 
-    const handleUnlink = async (e: React.MouseEvent, userId: string) => {
+    const handleUnlink = async (e: React.MouseEvent, person: Picker) => {
         e.stopPropagation();
-        if (!onRemoveUser) return;
+        // Con ventana: el segundo toque en el mismo botón era también un doble toque
+        if (!onRemoveUser || !window.confirm(t('mgr.unlink_confirm', { name: person.name }))) return;
 
-        // Two-click pattern: first click shows confirm, second click executes
-        if (confirmId !== userId) {
-            setConfirmId(userId);
-            // Auto-reset after 3 seconds
-            setTimeout(() => setConfirmId(prev => prev === userId ? null : prev), 3000);
-            return;
-        }
-
-        setConfirmId(null);
-        setUnlinking(userId);
+        setUnlinking(person.id);
         try {
-            await onRemoveUser(userId);
+            await onRemoveUser(person.id);
         } catch (err) {
             logger.error('Unlink failed:', err);
         } finally {
@@ -137,18 +128,14 @@ const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, found, on
                 {/* Unlink Leader button */}
                 {onRemoveUser && (
                     <button
-                        onClick={(e) => handleUnlink(e, leader.id)}
+                        onClick={(e) => handleUnlink(e, leader)}
                         disabled={unlinking === leader.id}
-                        className={`ml-1 px-2 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all duration-200 active:scale-90 ${confirmId === leader.id
-                            ? 'bg-red-500 text-white shadow-sm'
-                            : 'text-slate-300 hover:text-red-500 hover:bg-red-50'
-                            }`}
-                        title={confirmId === leader.id ? t('teams.confirm_q') : t('mgr.unlink_orchard')}
+                        className="ml-1 px-2 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all duration-200 active:scale-90 text-slate-300 hover:text-red-500 hover:bg-red-50"
+                        title={t('mgr.unlink_orchard')}
                     >
                         <span aria-hidden="true" className="material-symbols-outlined text-lg">
                             {unlinking === leader.id ? 'hourglass_top' : 'link_off'}
                         </span>
-                        {confirmId === leader.id && <span>{t('teams.confirm_q')}</span>}
                     </button>
                 )}
 
@@ -231,13 +218,10 @@ const TeamLeaderCard: React.FC<TeamLeaderCardProps> = ({ leader, crew, found, on
                                 {/* Sacar pickers del equipo es cosa del team leader o RRHH, no del manager */}
                                 {onRemoveUser && member.role !== 'picker' && (
                                     <button
-                                        onClick={(e) => handleUnlink(e, member.id)}
+                                        onClick={(e) => handleUnlink(e, member)}
                                         disabled={unlinking === member.id}
-                                        className={`flex-shrink-0 p-1 rounded-lg transition-all duration-200 active:scale-90 ${confirmId === member.id
-                                            ? 'bg-red-500 text-white opacity-100'
-                                            : 'text-slate-300 hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100'
-                                            }`}
-                                        title={confirmId === member.id ? t('teams.confirm_q') : t('mgr.unlink')}
+                                        className="flex-shrink-0 p-1 rounded-lg transition-all duration-200 active:scale-90 text-slate-300 hover:text-red-500 hover:bg-red-50"
+                                        title={t('mgr.unlink')}
                                     >
                                         <span aria-hidden="true" className="material-symbols-outlined text-sm">
                                             {unlinking === member.id ? 'hourglass_top' : 'link_off'}

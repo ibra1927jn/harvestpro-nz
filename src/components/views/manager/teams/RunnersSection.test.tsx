@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@/test-utils';
+import { act, render, screen, fireEvent } from '@/test-utils';
 import RunnersSection from './RunnersSection';
 
 const runners = [
@@ -50,5 +50,21 @@ describe('RunnersSection', () => {
         render(<RunnersSection runners={runners} onSelectUser={onSelectUser} onRemoveUser={vi.fn()} />);
         const unlinkBtns = screen.getAllByText('link_off');
         expect(unlinkBtns.length).toBe(2);
+    });
+
+    it('a double tap on unlink never does it on its own: it asks, with the name', async () => {
+        const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        const onRemoveUser = vi.fn().mockResolvedValue(undefined);
+        render(<RunnersSection runners={runners} onSelectUser={onSelectUser} onRemoveUser={onRemoveUser} />);
+        const button = () => screen.getAllByText('link_off')[0];
+        fireEvent.click(button());
+        fireEvent.click(button());
+        expect(ask).toHaveBeenCalledWith(expect.stringContaining('Juan Runner'));
+        expect(onRemoveUser).not.toHaveBeenCalled();
+
+        ask.mockReturnValue(true);
+        await act(async () => { fireEvent.click(button()); });
+        expect(onRemoveUser).toHaveBeenCalledWith('r1');
+        ask.mockRestore();
     });
 });

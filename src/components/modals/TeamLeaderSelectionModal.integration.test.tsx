@@ -95,6 +95,21 @@ describe('TeamLeaderSelectionModal Integration', () => {
         expect(defaultProps.onAdd).toHaveBeenCalledWith('');
     });
 
+    it('a double tap on unlink never does it on its own: it asks, with the name', async () => {
+        const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        render(React.createElement(TeamLeaderSelectionModal, defaultProps));
+        await screen.findByText('Bob Staff');
+        await act(async () => { screen.getByText('link_off').click(); });
+        await act(async () => { screen.getByText('link_off').click(); });
+        expect(ask).toHaveBeenCalledWith(expect.stringContaining('Bob Staff'));
+        expect(defaultProps.onRemoveUser).not.toHaveBeenCalled();
+
+        ask.mockReturnValue(true);
+        await act(async () => { screen.getByText('link_off').click(); });
+        expect(defaultProps.onRemoveUser).toHaveBeenCalledWith('s2');
+        ask.mockRestore();
+    });
+
     it('renders modal overlay', async () => {
         render(React.createElement(TeamLeaderSelectionModal, defaultProps));
         expect(screen.getByTestId('modal-overlay')).toBeDefined();

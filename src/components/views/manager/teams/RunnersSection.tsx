@@ -39,25 +39,17 @@ const DOT: Partial<Record<Presence, string>> = { on_shift: 'bg-emerald-400', on_
 const RunnersSection: React.FC<RunnersSectionProps> = ({ runners, onSelectUser, onRemoveUser, leaveToday }) => {
     const { t } = useTranslation();
     const [unlinking, setUnlinking] = useState<string | null>(null);
-    const [confirmId, setConfirmId] = useState<string | null>(null);
     // Quién está sale de los fichajes de hoy, no de estar en la plantilla
     const count = countPresence(runners.map(r => presenceOf(r, !!leaveToday?.has(r.id))));
 
-    const handleUnlink = async (e: React.MouseEvent, userId: string) => {
+    const handleUnlink = async (e: React.MouseEvent, runner: Picker) => {
         e.stopPropagation();
-        if (!onRemoveUser) return;
+        // Con ventana: el segundo toque en el mismo botón era también un doble toque
+        if (!onRemoveUser || !window.confirm(t('mgr.unlink_confirm', { name: runner.name }))) return;
 
-        // Two-click pattern: first click shows confirm, second click executes
-        if (confirmId !== userId) {
-            setConfirmId(userId);
-            setTimeout(() => setConfirmId(prev => prev === userId ? null : prev), 3000);
-            return;
-        }
-
-        setConfirmId(null);
-        setUnlinking(userId);
+        setUnlinking(runner.id);
         try {
-            await onRemoveUser(userId);
+            await onRemoveUser(runner.id);
         } catch (err) {
             logger.error('Unlink runner failed:', err);
         } finally {
@@ -106,21 +98,17 @@ const RunnersSection: React.FC<RunnersSectionProps> = ({ runners, onSelectUser, 
                                 </div>
 
                                 <div className="flex items-center gap-1">
-                                    {/* Unlink button — two-click confirmation */}
+                                    {/* Unlink button */}
                                     {onRemoveUser && (
                                         <button
-                                            onClick={(e) => handleUnlink(e, runner.id)}
+                                            onClick={(e) => handleUnlink(e, runner)}
                                             disabled={unlinking === runner.id}
-                                            className={`p-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all duration-200 active:scale-90 ${confirmId === runner.id
-                                                ? 'bg-red-500 text-white shadow-sm opacity-100'
-                                                : 'text-slate-300 hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100'
-                                                }`}
-                                            title={confirmId === runner.id ? t('teams.confirm_q') : t('mgr.unlink_orchard')}
+                                            className="p-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all duration-200 active:scale-90 text-slate-300 hover:text-red-500 hover:bg-red-50"
+                                            title={t('mgr.unlink_orchard')}
                                         >
                                             <span aria-hidden="true" className="material-symbols-outlined text-sm">
                                                 {unlinking === runner.id ? 'hourglass_top' : 'link_off'}
                                             </span>
-                                            {confirmId === runner.id && <span className="text-[10px]">{t('teams.confirm_q')}</span>}
                                         </button>
                                     )}
                                     <span aria-hidden="true" className="material-symbols-outlined text-slate-300 group-hover:text-blue-500 transition-colors">
