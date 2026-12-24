@@ -140,8 +140,9 @@ const HHRR: React.FC = () => {
                 />
             )}
 
-            {/* Tab Content */}
-            <div key={activeTab} className="animate-fade-in">
+            {/* Tab Content. Al acabar la animación no queda transform: con él, un aviso `fixed` de la
+                pestaña se colocaba arriba de la lista y, bajando, no se veía */}
+            <div key={activeTab} className="animate-fade-in" style={{ animationFillMode: 'backwards' }}>
                 <Suspense fallback={<TabLoader />}>
                     {showData && renderContent()}
                 </Suspense>

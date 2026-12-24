@@ -139,4 +139,12 @@ describe('HHRR Page', () => {
         const employeesTab = await screen.findByTestId('employees-tab');
         expect(employeesTab).toBeTruthy();
     });
+
+    // Medido en Chromium a 360x740: con el transform que deja la animación, el aviso «lo cambió otra
+    // persona» de Contratos salía a -264 px (encima de la lista ya desplazada) y nadie lo veía
+    it('the tab does not keep the transform of its animation: a fixed notice stays on the screen', async () => {
+        render(<HHRR />);
+        const tab = (await screen.findByTestId('employees-tab')).closest<HTMLElement>('.animate-fade-in');
+        expect(tab?.style.animationFillMode).toBe('backwards');
+    });
 });
