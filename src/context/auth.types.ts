@@ -45,6 +45,8 @@ export interface AuthState {
   needsPrivacyConsent: boolean;
   /** Cuándo se aceptó el código 2FA en esta sesión (los datos se recargan con aal2) */
   mfaVerifiedAt?: number;
+  /** Sesión del servidor (session_id del token): cambia al volver a poner la contraseña, no al renovar */
+  sessionId?: string;
 }
 
 // =============================================

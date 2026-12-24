@@ -58,6 +58,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setState(prev => ({ ...prev, ...updates }));
   }, []);
 
+  const noteSession = useCallback((sessionId: string) => {
+    // La misma sesión: ni un render de más (llega en cada desbloqueo del móvil)
+    setState(prev => (prev.sessionId === sessionId ? prev : { ...prev, sessionId }));
+  }, []);
+
   // BUG-1: ref para que el listener de onAuthStateChange no lea un estado obsoleto
   const isAuthenticatedRef = useRef(false);
   useEffect(() => {
@@ -191,7 +196,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     [state.availableOrchards, state.user?.id, updateAuthState]
   );
 
-  useAuthLifecycle({ isAuthenticatedRef, loadUserData, signOut, updateAuthState });
+  useAuthLifecycle({
+    isAuthenticatedRef,
+    isSigningOutRef,
+    loadUserData,
+    signOut,
+    updateAuthState,
+    noteSession,
+  });
   useSessionKeepAlive();
   // Idioma guardado en la cuenta («Mi cuenta»): se aplica una vez al cargar el perfil
   usePreferredLocale(state.appUser?.id, state.appUser?.preferred_locale);

@@ -18,6 +18,7 @@ vi.mock('./chat-attachments.service', () => ({
     chatAttachmentsService: { upload: (...a: unknown[]) => upload(...a) },
 }));
 
+import { supabase } from './supabase';
 import { db } from './db';
 import { messageOutbox } from './message-outbox.service';
 import { pendingFiles } from './pending-uploads.service';
@@ -35,6 +36,8 @@ beforeEach(async () => {
     sendMessage.mockReset();
     messageExists.mockReset();
     messageExists.mockResolvedValue(false);
+    // Ha entrado quien escribió los mensajes (los de otra persona esperan)
+    vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null } as never);
     upload.mockReset();
     await db.message_queue.clear();
     await db.pending_files.clear();

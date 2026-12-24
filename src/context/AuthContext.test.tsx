@@ -430,6 +430,8 @@ describe('AuthContext', () => {
 
       await act(async () => {
         await authListener!('SIGNED_OUT', null);
+        // El cierre va fuera del callback (dentro, supabase-js se esperaba a sí mismo)
+        await new Promise(resolve => setTimeout(resolve, 0));
       });
 
       expect(mocks.signOut).toHaveBeenCalled();

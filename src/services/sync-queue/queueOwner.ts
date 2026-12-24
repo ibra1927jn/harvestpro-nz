@@ -4,7 +4,7 @@
  * fichajes a nombre de otro, o rechazados por no ser de su equipo.
  */
 import { supabase } from '../supabase';
-import { mfaRequiredFor } from '@/config/mfa';
+import { MFA_ENFORCED, mfaRequiredFor } from '@/config/mfa';
 import type { QueuedSyncItem } from '../db';
 
 /** Quien está usando la app (del store: también sin red). Import diferido: el store importa la cola */
@@ -41,13 +41,15 @@ export function isHeldForOwner(item: Pick<QueuedSyncItem, 'owner_id'>, userId: s
  * Un rol con 2FA obligatorio que solo ha puesto la contraseña: el servidor le
  * rechaza todo con 403 y la cola lo daba por perdido. Se espera al código
  * (MFAGuard relanza la cola al verificarlo). Lo dice el token local, sin red.
+ * Si aún no se sabe el rol, espera quien tiene un 2FA que todavía no ha usado.
  */
 export async function isWaitingFor2FA(): Promise<boolean> {
   try {
     const { useHarvestStore } = await import('@/stores/useHarvestStore');
-    if (!mfaRequiredFor(useHarvestStore.getState().currentUser?.role)) return false;
+    const role = useHarvestStore.getState().currentUser?.role;
+    if (!MFA_ENFORCED || (role && !mfaRequiredFor(role))) return false;
     const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    return data?.currentLevel === 'aal1';
+    return data?.currentLevel === 'aal1' && (!!role || data.nextLevel === 'aal2');
   } catch {
     return false;
   }

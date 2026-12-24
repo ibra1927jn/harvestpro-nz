@@ -10,6 +10,7 @@ import { encryptRecord, decryptRecord } from './dbCrypto';
 import { messagingRepository } from '@/repositories/messaging.repository';
 import { chatAttachmentsService } from './chat-attachments.service';
 import { pendingFiles } from './pending-uploads.service';
+import { isHeldForOwner, isWaitingFor2FA, sessionUserId } from './sync-queue/queueOwner';
 import { logger } from '@/utils/logger';
 
 const isNetworkError = (e: unknown) => {
@@ -108,7 +109,13 @@ export const messageOutbox = {
         flushing = true;
         let sent = 0;
         try {
-            const rows = await db.message_queue.where('synced').equals(0).toArray();
+            const pending = await db.message_queue.where('synced').equals(0).toArray();
+            if (pending.length === 0) return 0;
+            // Solo lo de quien ha entrado, y con su 2FA puesto si su rol lo pide: el
+            // servidor rechaza el resto y un rechazo lo dejaba como «no enviado»
+            const userId = await sessionUserId();
+            const rows = pending.filter(m => !isHeldForOwner({ owner_id: m.sender_id }, userId));
+            if (rows.length === 0 || (await isWaitingFor2FA())) return 0;
             const items = (await Promise.all(
                 rows.map(r => decryptRecord('message_queue', r as unknown as Record<string, unknown>))
             )) as unknown as QueuedMessage[];
