@@ -30,6 +30,7 @@ import { statusLabel } from '@/i18n/statusLabel';
 import type { TFunction } from '@/i18n';
 import { useTranslation } from '@/i18n';
 import { personWithRef } from '@/services/hhrr/hrLogic';
+import { bringIntoView } from '@/utils/bringIntoView';
 import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
 import NewLeaveModal from './agenda/NewLeaveModal';
 import PersonRef from './PersonRef';
@@ -223,7 +224,7 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ employees, onChanged }) => {
                 </div>
             </div>
 
-            {error && <div role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-800">
+            {error && <div ref={bringIntoView} role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-800">
                 {error}
                 <button type="button" onClick={() => void load()} className="min-h-11 px-3 font-bold underline">{t('common.retry')}</button>
             </div>}

@@ -13,6 +13,7 @@ import { formatNZDate } from '@/utils/nzFormat';
 import { roleLabel } from '@/i18n/roleLabel';
 import { statusLabel } from '@/i18n/statusLabel';
 import type { TFunction } from '@/i18n';
+import { bringIntoView } from '@/utils/bringIntoView';
 import { useTranslation } from '@/i18n';
 import InvitationsPanel from '@/components/common/invitations/InvitationsPanel';
 import EmployeeDrawer from './EmployeeDrawer';
@@ -105,7 +106,7 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
             )}
             {showInvitations && <InvitationsPanel canInviteAdmin={false} />}
             {saveError && (
-                <div role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-800">{saveError}</div>
+                <div ref={bringIntoView} role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-800">{saveError}</div>
             )}
             <FilterBar
                 searchValue={searchQuery}

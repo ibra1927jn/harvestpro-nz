@@ -67,12 +67,16 @@ describe('FleetTab saves what is edited', () => {
     });
 
     it('the same field changed by somebody else: says so and closes the old form', async () => {
+        const scrolled: Element[] = [];
+        Element.prototype.scrollIntoView = function () { scrolled.push(this); };
         const onUpdate = vi.fn().mockRejectedValue(new ChangedMeanwhileError());
         render(<FleetTab tractors={[tractor({})]} onUpdateTractor={onUpdate} />);
         fireEvent.click(screen.getByRole('button', { name: 'Edit Tractor Alpha' }));
         fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'X' } });
         fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
         expect(await screen.findByRole('alert')).toHaveTextContent('Somebody else changed this');
+        // El aviso está arriba de la lista: en el móvil quedaba fuera de la vista
+        expect(scrolled).toContain(screen.getByRole('alert'));
         expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
     });
 

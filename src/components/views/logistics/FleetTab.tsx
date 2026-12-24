@@ -15,6 +15,7 @@ import InlineSelect from '@/components/ui/InlineSelect';
 import InlineEdit from '@/components/ui/InlineEdit';
 import { useTranslation } from '@/i18n';
 import { statusLabel } from '@/i18n/statusLabel';
+import { bringIntoView } from '@/utils/bringIntoView';
 import { formatNZTime } from '@/utils/nzFormat';
 
 const STATUS_STYLES: Record<string, { bg: string; text: string; dot: string }> = {
@@ -132,7 +133,7 @@ const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVeh
                 onClearAll={() => { setSearchQuery(''); setActiveFilters({}); }}
             />
 
-            {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>}
+            {error && <div ref={bringIntoView} role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>}
             {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</div>}
 
             {/* Alta de vehículo */}

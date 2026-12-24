@@ -27,6 +27,7 @@ import FilterBar from '@/components/ui/FilterBar';
 import { openWhenReady } from '@/utils/openWhenReady';
 import { docTypeLabel } from './docTypeLabel';
 import { personWithRef } from '@/services/hhrr/hrLogic';
+import { bringIntoView } from '@/utils/bringIntoView';
 import { useTranslation } from '@/i18n';
 
 const daysUntil = (ymd: string | null): number | null => (ymd ? daysBetweenYMD(todayNZST(), ymd) : null);
@@ -133,7 +134,7 @@ const DocumentsTab: React.FC = () => {
     return (
         <div className="space-y-4">
             {err && (
-                <div role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-red-800 text-sm">
+                <div ref={bringIntoView} role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-red-800 text-sm">
                     {err}
                     {loadFailed && <button type="button" onClick={() => void reload()} className="min-h-11 px-3 font-bold underline">{t('common.retry')}</button>}
                 </div>
