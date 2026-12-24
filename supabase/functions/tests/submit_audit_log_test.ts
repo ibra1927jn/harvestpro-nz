@@ -49,6 +49,9 @@ Deno.test({ name: 'submit-audit-log records the caller, not the body', ...testOp
             event('eft_cut_emoji', { name: 'Ana \ud83d', code: 'A\u00001' }),
             { ...event('eft_no_email', {}), user_email: 'ana@localhost' },
             { ...event('eft_huge', {}), details: { run: RUN, dump: 'x'.repeat(300_000) } },
+            // Lo raro también puede ser el nombre de un campo, o un dato suelto del evento
+            event('eft_odd_keys', { 'k\u0000': 1, nested: [{ 'n\ud83d': '\\u0000' }] }),
+            { ...event('eft_odd_fields', {}), orchard_id: null, entity_id: 5 },
         ] } })
         assertEquals(odd.status, 200, show(odd))
         const { data: rows } = await service.from('audit_logs').select('new_values').like('new_values->>event', 'eft_%').gte('created_at', row.created_at)
@@ -56,6 +59,8 @@ Deno.test({ name: 'submit-audit-log records the caller, not the body', ...testOp
         assertEquals(details('eft_cut_emoji'), { run: RUN, name: 'Ana \ufffd', code: 'A1' })
         assertEquals(details('eft_no_email'), { run: RUN })
         assertEquals(details('eft_huge').truncated, true)
+        assertEquals(details('eft_odd_keys'), { run: RUN, k: 1, nested: [{ 'n\ufffd': '\\u0000' }] })
+        assertEquals(details('eft_odd_fields'), { run: RUN })
         assert(JSON.stringify(details('eft_huge')).length < 30_000)
     } finally {
         await cleanupAll()

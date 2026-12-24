@@ -425,13 +425,13 @@ export const AuditLogEntrySchema = z.object({
   event_type: z.string().min(1),
   severity: z.enum(['info', 'warning', 'error', 'critical']),
   action: z.string().min(1),
-  // Quién y cuándo los pone el servidor: uno raro no tira el lote
+  // Quién y cuándo los pone el servidor; un dato opcional raro se deja fuera: no tira el lote
   user_id: z.unknown().optional(),
   user_email: z.unknown().optional(),
-  orchard_id: z.string().uuid().optional(),
-  entity_type: z.string().optional(),
-  entity_id: z.string().optional(),
-  details: z.record(z.string(), z.unknown()).optional(),
+  orchard_id: z.string().uuid().optional().catch(undefined),
+  entity_type: z.string().optional().catch(undefined),
+  entity_id: z.string().optional().catch(undefined),
+  details: z.record(z.string(), z.unknown()).optional().catch(undefined),
   created_at: z.unknown().optional(),
 });
 

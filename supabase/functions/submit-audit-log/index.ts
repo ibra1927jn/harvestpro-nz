@@ -19,9 +19,10 @@ const clean = (text: string, max = 200): string =>
 /** Detalles que la BD admite. Uno malo tiraba el lote entero, y el móvil lo reenvía siempre. */
 function cleanDetails(details: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
     if (!details) return undefined
-    const text = JSON.stringify(details)
-    if (text.length > MAX_DETAILS) return { truncated: true, text: clean(text, MAX_DETAILS) }
-    return JSON.parse(text, (_key, value) => typeof value === 'string' ? clean(value, MAX_DETAILS) : value)
+    // En JSON, el nulo y el medio emoji salen como \uXXXX (también en los nombres de los campos)
+    const text = JSON.stringify(details).replace(/\\\\|\\u(?:0000|d[89a-f]..)/g, m =>
+        m === '\\\\' ? m : m === '\\u0000' ? '' : '\ufffd')
+    return text.length > MAX_DETAILS ? { truncated: true, text: clean(text, MAX_DETAILS) } : JSON.parse(text)
 }
 
 /**
