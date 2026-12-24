@@ -154,7 +154,7 @@ const AddPickerModal: React.FC<AddPickerModalProps> = ({ onClose, onAdd }) => {
                             </div>
                             <div>
                                 <h3 className="font-black text-text-main text-sm">{t('addPicker.safety_induction')}</h3>
-                                <p className="text-xs font-medium text-text-muted">{t('addPicker.protocols', { name: 'Cooper Lane' })}</p>
+                                {orchard?.name && <p className="text-xs font-medium text-text-muted">{t('addPicker.protocols', { name: orchard.name })}</p>}
                             </div>
                         </div>
 

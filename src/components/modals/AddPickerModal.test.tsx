@@ -60,6 +60,13 @@ describe('AddPickerModal', () => {
         expect(screen.getByText('Safety Induction')).toBeTruthy();
     });
 
+    // Decía «Cooper Lane Protocols» (el huerto de la demo) en todos los huertos
+    it('the safety protocols are those of this orchard', () => {
+        render(<AddPickerModal onClose={onClose} onAdd={onAdd} />);
+        expect(screen.getByText('Test Orchard Protocols')).toBeTruthy();
+        expect(screen.queryByText(/Cooper Lane/)).toBeNull();
+    });
+
     it('submit button is disabled when fields are empty', () => {
         render(<AddPickerModal onClose={onClose} onAdd={onAdd} />);
         const btn = screen.getByText('Add Picker to Team');
