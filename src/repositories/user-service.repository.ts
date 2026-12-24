@@ -43,7 +43,8 @@ export const userServiceRepository = {
     async getUsersByRole(role: string) {
         const { data, error } = await supabase
             .from('users')
-            .select('*')
+            // Lo que enseña el selector de personal: sin correo ni teléfono
+            .select('id, full_name, role, orchard_id, is_active')
             .eq('role', role)
             .order('full_name');
         if (error) throw error;

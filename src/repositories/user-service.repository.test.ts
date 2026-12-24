@@ -68,6 +68,13 @@ describe('userServiceRepository.getAvailableUsers', () => {
 });
 
 describe('userServiceRepository.getUsersByRole', () => {
+    it('asks only for what the staff picker shows (no email or phone)', async () => {
+        const chain = mockChain({ data: [], error: null });
+        vi.spyOn(supabase, 'from').mockReturnValue(chain as never);
+        await userServiceRepository.getUsersByRole('runner');
+        expect(chain.select).toHaveBeenCalledWith('id, full_name, role, orchard_id, is_active');
+    });
+
     it('order full_name', async () => {
         const chain = mockChain({ data: [], error: null });
         vi.spyOn(supabase, 'from').mockReturnValue(chain as never);
