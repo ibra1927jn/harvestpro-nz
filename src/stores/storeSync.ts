@@ -214,13 +214,15 @@ export async function fetchOrchardData(
  * cuadrilla y el runner ya no podía apuntar cubetas («not checked in»).
  */
 async function loadSimple(set: StoreSetter, orchardKey: string, today: string, startOfDayNZ: string): Promise<void> {
-  const [pickersRes, bucketsData] = await Promise.all([
-    storeSyncRepository.getPickersQuery(orchardKey, today),
+  const [people, bucketsData] = await Promise.all([
+    fetchAllRows<PickerWithAttendance>((from, to) =>
+      storeSyncRepository.getPickersQuery(orchardKey, today).order('id').range(from, to)
+    ).catch(() => null),
     fetchAllRows<BucketRecord>((from, to) =>
       storeSyncRepository.getBucketRecordsQuery(orchardKey, startOfDayNZ).order('id').range(from, to)
     ).catch(() => null),
   ]);
-  const crew = pickersRes.error || !pickersRes.data ? null : pickersRes.data.map(mapPickerWithAttendance);
+  const crew = people?.map(mapPickerWithAttendance) ?? null;
   if (!crew && !bucketsData) {
     // Sin red: lastSyncAt tampoco cambia, así el próximo delta trae todo lo de este hueco
     logger.warn('[Sync] Nothing could be read — keeping the data already on this device');
@@ -273,16 +275,11 @@ async function loadCrewAndBuckets(p: {
   now: string;
 }): Promise<void> {
   const { state, set, orchardKey, today, startOfDayNZ, useDelta, lastSync, now } = p;
-  let pickersQuery = storeSyncRepository.getPickersQuery(orchardKey, today, { onlyStaff: !useDelta });
-
-  if (useDelta) {
-    const safeSyncDate = deltaSinceISO(lastSync!);
-    pickersQuery = pickersQuery.gte('updated_at', safeSyncDate);
-    logger.info(`[Sync] Delta mode: fetching changes since ${safeSyncDate}`);
-  } else {
-    pickersQuery = pickersQuery.is('deleted_at', null);
-    logger.info('[Sync] Full mode: downloading all active records');
-  }
+  logger.info(useDelta ? `[Sync] Delta mode: fetching changes since ${deltaSinceISO(lastSync!)}` : '[Sync] Full mode: downloading all active records');
+  const peoplePromise = fetchAllRows<PickerWithAttendance>((from, to) => {
+    const query = storeSyncRepository.getPickersQuery(orchardKey, today, { onlyStaff: !useDelta });
+    return (useDelta ? query.gte('updated_at', deltaSinceISO(lastSync!)) : query).order('id').range(from, to);
+  });
 
   // Por páginas, también el delta: PostgREST devuelve como mucho 1000 filas por
   // petición. Un móvil que estuvo bloqueado una hora en un huerto que hace
@@ -308,27 +305,25 @@ async function loadCrewAndBuckets(p: {
   const attendancePromise = useDelta
     ? storeSyncRepository.getAttendanceChanges(orchardKey, today, deltaSinceISO(lastSync!))
     : Promise.resolve([] as AttendanceRecord[]);
-  const [pickersRes, bucketsRes, attendanceChanges] = await Promise.all([pickersQuery, bucketsPromise, attendancePromise]);
-  if (pickersRes.error) throw pickersRes.error;
+  const [people, bucketsRes, attendanceChanges] = await Promise.all([peoplePromise, bucketsPromise, attendancePromise]);
   if (bucketsRes.error) throw bucketsRes.error;
 
   if (useDelta) {
     set({
       crew: applyAttendanceChanges(
-        mergeCrewDelta(state.crew, pickersRes.data as PickerWithAttendance[]),
+        mergeCrewDelta(state.crew, people),
         attendanceChanges
       ),
       bucketRecords: mergeBucketDelta(state.bucketRecords, bucketsRes.data as BucketRecord[]),
       lastSyncAt: now,
     });
     logger.info(
-      `[Sync] Delta applied: ${pickersRes.data.length} pickers, ${bucketsRes.data.length} buckets`
+      `[Sync] Delta applied: ${people.length} pickers, ${bucketsRes.data.length} buckets`
     );
   } else {
-    const crewWithAttendance = pickersRes.data?.map(mapPickerWithAttendance) || [];
-    set({ crew: crewWithAttendance, bucketRecords: bucketsRes.data || [], lastSyncAt: now });
+    set({ crew: people.map(mapPickerWithAttendance), bucketRecords: bucketsRes.data || [], lastSyncAt: now });
     logger.info(
-      `[Sync] Full load: ${crewWithAttendance.length} pickers, ${(bucketsRes.data || []).length} buckets`
+      `[Sync] Full load: ${people.length} pickers, ${(bucketsRes.data || []).length} buckets`
     );
   }
 }
