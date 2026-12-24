@@ -74,7 +74,7 @@ export async function isWaitingFor2FA(): Promise<boolean> {
  * pero la paga y el precio irían al huerto equivocado.
  */
 export async function isRefusedForOrchard(orchardId: unknown, reason: string): Promise<boolean> {
-  if (typeof orchardId !== 'string' || !/row-level security|in your own orchard/.test(reason)) return false;
+  if (typeof orchardId !== 'string' || !/row-level security|in your own orchard|PERSON_IN_ANOTHER_ORCHARD/.test(reason)) return false;
   const { useHarvestStore } = await import('@/stores/useHarvestStore');
   const me = useHarvestStore.getState().currentUser;
   if (me?.orchard_id !== undefined && me.orchard_id !== orchardId) return true;

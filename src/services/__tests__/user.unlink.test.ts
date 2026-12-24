@@ -8,6 +8,9 @@ import { FakeTables } from '@/test/fakeTables';
 import { supabase } from '../supabase';
 import { userService } from '../user.service';
 import { processUnlink } from '../sync-processors/unlink.processor';
+import { SyncRejectedError } from '../sync-queue/rejectedError';
+import { isRefusedForOrchard } from '../sync-queue/queueOwner';
+import { useHarvestStore } from '@/stores/useHarvestStore';
 import { PersonElsewhereError } from '@/utils/personElsewhereError';
 
 let db: FakeTables;
@@ -64,6 +67,23 @@ describe('unlinking someone from an orchard', () => {
       return q;
     }) as never);
     await expect(userService.unassignUserFromOrchard('moved', 'o1')).rejects.toBeInstanceOf(PersonElsewhereError);
+  });
+
+  it('an unlink queued without signal is not dropped when it is the manager who changed orchard', async () => {
+    // La persona sigue en o1; la base rechaza porque quien lo pidió ya no es de o1
+    vi.mocked(supabase.from).mockImplementation(((t: string) => {
+      const q = db.from(t) as unknown as Record<string, unknown>;
+      q.update = () => { const no = { eq: () => no, then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: null, error: { code: '42501', message: 'PERSON_IN_ANOTHER_ORCHARD: this person works in another orchard' } }).then(ok) }; return no; };
+      return q;
+    }) as never);
+    for (const id of ['here', 'no-account']) {
+      await expect(processUnlink({ userId: id, orchardId: 'o1' })).rejects.toBeInstanceOf(SyncRejectedError);
+      expect(row('pickers', id)).toMatchObject({ orchard_id: 'o1', status: 'active' });
+    }
+    // En pantalla nadie dice que la persona cambió de huerto, y en la cola sale el motivo que toca
+    await expect(userService.unassignUserFromOrchard('here', 'o1')).rejects.not.toBeInstanceOf(PersonElsewhereError);
+    useHarvestStore.setState({ currentUser: { id: 'm1', orchard_id: 'o2' } as never });
+    expect(await isRefusedForOrchard('o1', 'PERSON_IN_ANOTHER_ORCHARD: this person works in another orchard')).toBe(true);
   });
 
   it('an unlink queued without signal does nothing to someone who moved meanwhile, and is not retried', async () => {
