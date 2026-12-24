@@ -4,10 +4,17 @@
 #
 # Usage:
 #   ./scripts/backup.sh                    # Backup production DB
-#   ./scripts/backup.sh --restore FILE     # Restore from a backup file
 #   ./scripts/backup.sh --list FILE        # List contents of a backup
 #
+# No restaura. Restaurar encima de una base de Supabase con datos
+# (pg_restore --clean) borra los REVOKE de las migraciones: en una prueba, anon
+# pasó de poder ejecutar 36 funciones a 128 (24 dic 2026). La forma segura es la
+# de scripts/restore-local.sh --fresh-stack: base nueva, las migraciones ponen el
+# esquema y los permisos, y de la copia solo se cargan los datos.
+# Guía: docs/backups-local.md
+#
 # Prerequisites:
+#   - pg_dump of the same major version as the server, or newer
 #   - PostgreSQL client installed (sudo apt install postgresql-client)
 #   - DATABASE_URL environment variable set
 #     OR individual vars: DATABASE_HOST, DATABASE_USER, DATABASE_PASSWORD, DATABASE_NAME
@@ -35,9 +42,9 @@ ACTION="backup"
 TARGET_FILE=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --restore) ACTION="restore"; TARGET_FILE="$2"; shift 2 ;;
+    --restore) error "This script does not restore: on top of a database with data it would open internal functions to everyone. Load the data into a new, empty database instead, as scripts/restore-local.sh --fresh-stack does (docs/backups-local.md)." ;;
     --list)    ACTION="list";    TARGET_FILE="$2"; shift 2 ;;
-    *) error "Unknown argument: $1. Use --restore FILE or --list FILE" ;;
+    *) error "Unknown argument: $1. Use --list FILE" ;;
   esac
 done
 
@@ -59,61 +66,29 @@ fi
 do_backup() {
   mkdir -p "$BACKUP_DIR"
   info "Starting backup → $BACKUP_FILE"
-  
+
+  # Con otro nombre hasta saber que está entera: un pg_dump que falla deja un
+  # archivo vacío que parecía una copia buena
+  local partial="$BACKUP_FILE.partial"
+  trap 'rm -f -- "$BACKUP_FILE.partial"' EXIT
+
+  # Con dueños y permisos (sin --no-owner ni --no-acl): una copia sin ellos
+  # restaura las funciones internas abiertas a todo el mundo
   if [[ -n "${DATABASE_URL:-}" ]]; then
-    pg_dump "$DATABASE_URL" \
-      --format=custom \
-      --compress=9 \
-      --no-acl \
-      --no-owner \
-      --file="$BACKUP_FILE"
+    pg_dump "$DATABASE_URL" --format=custom --compress=9 --file="$partial"
   else
-    pg_dump $CONN_ARGS \
-      --format=custom \
-      --compress=9 \
-      --no-acl \
-      --no-owner \
-      --file="$BACKUP_FILE"
+    # shellcheck disable=SC2086
+    pg_dump $CONN_ARGS --format=custom --compress=9 --file="$partial"
   fi
 
   # Verify integrity
-  pg_restore --list "$BACKUP_FILE" > /dev/null
-  
+  [[ -s "$partial" ]] || error "pg_dump wrote an empty file"
+  pg_restore --list "$partial" > /dev/null
+  mv -- "$partial" "$BACKUP_FILE"
+
   SIZE=$(ls -lh "$BACKUP_FILE" | awk '{print $5}')
   info "✅ Backup complete: $BACKUP_FILE ($SIZE)"
   info "   Integrity: verified (pg_restore --list passed)"
-  info "   Restore with: $0 --restore $BACKUP_FILE"
-}
-
-do_restore() {
-  [[ -f "$TARGET_FILE" ]] || error "File not found: $TARGET_FILE"
-  
-  warn "⚠️  This will restore from: $TARGET_FILE"
-  warn "⚠️  Target database: ${DATABASE_NAME:-from DATABASE_URL}"
-  warn ""
-  read -rp "Type 'RESTORE' to confirm: " CONFIRM
-  [[ "$CONFIRM" == "RESTORE" ]] || error "Aborted."
-  
-  info "Restoring from $TARGET_FILE..."
-  if [[ -n "${DATABASE_URL:-}" ]]; then
-    pg_restore "$DATABASE_URL" \
-      --format=custom \
-      --no-acl \
-      --no-owner \
-      --clean \
-      --if-exists \
-      "$TARGET_FILE"
-  else
-    pg_restore $CONN_ARGS \
-      --format=custom \
-      --no-acl \
-      --no-owner \
-      --clean \
-      --if-exists \
-      "$TARGET_FILE"
-  fi
-  
-  info "✅ Restore complete"
 }
 
 do_list() {
@@ -124,6 +99,5 @@ do_list() {
 
 case "$ACTION" in
   backup)  do_backup ;;
-  restore) do_restore ;;
   list)    do_list ;;
 esac
