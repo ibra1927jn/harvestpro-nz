@@ -15,6 +15,7 @@ vi.mock('@/stores/useHarvestStore', () => ({
       stats: { totalBuckets: 10 },
       orchard: { id: 'o1', name: 'A' },
       orchardBlocks: [],
+      loadState: { team: 'ok', bins: 'ok' },
       settings: { piece_rate: 7, piece_rates: [{ orchardId: 'o1', variety: null, effectiveDate: '2000-01-01', pieceRate: 7.4 }] },
     }),
 }));

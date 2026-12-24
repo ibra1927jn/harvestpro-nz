@@ -15,6 +15,7 @@ import SummaryCard from '@/components/ui/SummaryCard';
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
 import type { UseLogisticsResult } from '@/hooks/useLogistics';
+import { CouldNotLoad, SavedCopyNotice } from '@/components/common/LoadState';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import {
     updateVehicle, addVehicle, retireVehicle, setBinStatus, addBin, retireBin,
@@ -55,7 +56,7 @@ interface LogisticsWorkspaceProps {
 
 const LogisticsWorkspace: React.FC<LogisticsWorkspaceProps> = ({ logistics, activeTab, onTabChange, showTabBar = false, onPendingRequests }) => {
     const { t } = useTranslation();
-    const { summary, tractors, bins, requests, history, isLoading, loadFailed, reload, refreshFleet, refreshBins } = logistics;
+    const { summary, tractors, bins, requests, history, isLoading, loadFailed, status, reload, refreshFleet, refreshBins } = logistics;
     // Huerto donde dar de alta vehículos y bins: el cargado (el de la cuenta)
     const orchardId = useHarvestStore(s => s.orchard?.id) ?? null;
     const requireOrchard = (): string => {
@@ -89,9 +90,19 @@ const LogisticsWorkspace: React.FC<LogisticsWorkspaceProps> = ({ logistics, acti
         );
     }
 
+    // Lo que no se ha leído nunca no es «0» ni «no hay»
+    const unread = status?.[activeTab === 'history' ? 'requests' : activeTab] === 'failed';
+    const summaryUnread = status?.summary === 'failed';
+    const shown = (n: number) => (summaryUnread ? '—' : n);
+    const countOf = (s: string) => bins.filter(b => b.db_status === s).length;
+    const binCounts = summaryUnread
+        ? { ...summary, fullBins: countOf('full'), emptyBins: countOf('empty'), binsInTransit: countOf('collected') }
+        : summary;
+
     const renderContent = () => {
+        if (unread) return <CouldNotLoad title={t('logi.load_failed')} onRetry={reload} />;
         switch (activeTab) {
-            case 'bins': return <ComponentErrorBoundary componentName="Bin Inventory"><BinsTab bins={bins} summary={summary} {...binHandlers} /></ComponentErrorBoundary>;
+            case 'bins': return <ComponentErrorBoundary componentName="Bin Inventory"><BinsTab bins={bins} summary={binCounts} {...binHandlers} /></ComponentErrorBoundary>;
             case 'requests': return <ComponentErrorBoundary componentName="Requests"><RequestsTab requests={requests} tractors={tractors} onRefresh={reload} /></ComponentErrorBoundary>;
             case 'history': return <ComponentErrorBoundary componentName="History"><HistoryTab history={history} /></ComponentErrorBoundary>;
             case 'fleet':
@@ -104,11 +115,7 @@ const LogisticsWorkspace: React.FC<LogisticsWorkspaceProps> = ({ logistics, acti
     return (
         <div>
             {/* Estado en vivo, o aviso de que lo que se ve no está al día */}
-            {loadFailed ? (
-                <p role="alert" className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm font-medium text-amber-800 mb-4">
-                    {t('logi.load_failed')}
-                </p>
-            ) : (
+            {loadFailed ? !unread && <SavedCopyNotice onRetry={reload} className="mb-4" /> : (
                 <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 flex items-center gap-3 mb-4">
                     <span className="size-2.5 bg-emerald-500 rounded-full" />
                     <p className="text-sm font-medium text-emerald-800">
@@ -121,18 +128,18 @@ const LogisticsWorkspace: React.FC<LogisticsWorkspaceProps> = ({ logistics, acti
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
                 <SummaryCard
                     icon="inventory_2" iconColor="text-red-500" label={t('logi.full_bins')}
-                    value={summary.fullBins}
+                    value={shown(summary.fullBins)}
                     progress={(summary.fullBins / totalBins) * 100}
                     progressColor="bg-red-400"
                 />
                 <SummaryCard
                     icon="check_box_outline_blank" iconColor="text-emerald-500" label={t('runner.empty_bins')}
-                    value={summary.emptyBins}
+                    value={shown(summary.emptyBins)}
                     progress={(summary.emptyBins / totalBins) * 100}
                     progressColor="bg-emerald-400"
                 />
-                <SummaryCard icon="agriculture" iconColor="text-indigo-500" label={t('logi.active_tractors')} value={summary.activeTractors} />
-                <SummaryCard icon="swap_horiz" iconColor="text-amber-500" label={t('logi.transport_requests')} value={summary.pendingRequests} />
+                <SummaryCard icon="agriculture" iconColor="text-indigo-500" label={t('logi.active_tractors')} value={shown(summary.activeTractors)} />
+                <SummaryCard icon="swap_horiz" iconColor="text-amber-500" label={t('logi.transport_requests')} value={shown(summary.pendingRequests)} />
             </div>
 
             {/* Pestañas dentro de la página (manager) */}

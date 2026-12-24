@@ -8,7 +8,7 @@
  *   - «Pedir corrección»: mensaje al manager del huerto con lo que propone la
  *     persona; nadie se corrige a sí mismo.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/i18n';
 import { myTimesheetService, payWeekAt, type MyShift } from '@/services/my-timesheet.service';
@@ -109,22 +109,28 @@ const MyTimesheetView: React.FC = () => {
 
     const week = useMemo(() => payWeekAt(weekOffset), [weekOffset]);
 
+    // Solo cuenta la última petición: la de otra semana puede llegar tarde
+    const request = useRef(0);
     const load = useCallback(async () => {
         if (!appUser?.id) return;
+        const mine = ++request.current;
         setLoading(true);
         setFailed(false);
         try {
-            setShifts(await myTimesheetService.fetchMyShifts(appUser.id, week.start, week.end));
+            const list = await myTimesheetService.fetchMyShifts(appUser.id, week.start, week.end);
+            if (mine === request.current) setShifts(list);
         } catch (e) {
             logger.error('[MyTimesheet] load failed', e);
-            setFailed(true);
+            if (mine === request.current) setFailed(true);
         } finally {
-            setLoading(false);
+            if (mine === request.current) setLoading(false);
         }
     }, [appUser?.id, week.start, week.end]);
 
     useEffect(() => { void load(); }, [load]);
 
+    // Sin leer la semana no hay «0 horas» (ni las de la semana que se veía antes)
+    const known = !loading && !failed;
     const totalHours = useMemo(() => shifts.reduce((s, x) => s + x.hours, 0), [shifts]);
     const daysWorked = useMemo(() => new Set(shifts.filter(s => s.hours > 0).map(s => s.date)).size, [shifts]);
 
@@ -173,11 +179,11 @@ const MyTimesheetView: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-2 gap-3 mt-4">
                     <div className="rounded-xl bg-slate-50 p-3 text-center">
-                        <p className="text-2xl font-black text-text-main tabular-nums">{fmtHours(totalHours)}</p>
+                        <p className="text-2xl font-black text-text-main tabular-nums">{known ? fmtHours(totalHours) : '—'}</p>
                         <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{t('runner.myts.hours_week')}</p>
                     </div>
                     <div className="rounded-xl bg-slate-50 p-3 text-center">
-                        <p className="text-2xl font-black text-text-main tabular-nums">{daysWorked}</p>
+                        <p className="text-2xl font-black text-text-main tabular-nums">{known ? daysWorked : '—'}</p>
                         <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{t('runner.myts.days_worked')}</p>
                     </div>
                 </div>

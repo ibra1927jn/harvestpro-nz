@@ -9,12 +9,14 @@
  *     recogiendo · fila N / conduciendo tractor / forklift / en espera / sin actividad.
  * No hay GPS: la posición es la última fila escaneada o la zona del vehículo.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '@/i18n';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { fetchFleet, type Tractor } from '@/services/logistics-dept.service';
 import { runnersNow, pickersByRow, type RunnerNow, type RunnerActivity } from '@/services/runnersNow';
 import EmptyState from '@/components/ui/EmptyState';
+import { CouldNotLoad, isUnread, NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
+import { useOrchardLoad } from '@/hooks/useOrchardLoad';
 import { logger } from '@/utils/logger';
 
 export const FLEET_REFRESH_MS = 60_000;
@@ -85,27 +87,38 @@ const RunnersView: React.FC<RunnersViewProps> = ({ onBack }) => {
     const bucketRecords = useHarvestStore(s => s.bucketRecords);
     const [fleet, setFleet] = useState<Tractor[]>([]);
     const [now, setNow] = useState(() => new Date());
+    // Sin leer los vehículos, quien conduce saldría «sin actividad»
+    const [fleetLoad, setFleetLoad] = useState<'loading' | 'ok' | 'stale' | 'failed'>('loading');
+    const { status: teamLoad, retry: reloadTeam } = useOrchardLoad('team');
+
+    const loadFleet = useCallback(async (isCurrent: () => boolean = () => true) => {
+        try {
+            const f = await fetchFleet(orchard?.id);
+            if (!isCurrent()) return;
+            setFleet(f);
+            setFleetLoad('ok');
+        } catch (e) {
+            logger.warn('[RunnersView] fleet load failed', e);
+            if (isCurrent()) setFleetLoad(prev => (prev === 'ok' || prev === 'stale' ? 'stale' : 'failed'));
+        }
+        if (isCurrent()) setNow(new Date());
+    }, [orchard?.id]);
+    const reload = useCallback(() => Promise.all([loadFleet(), reloadTeam()]), [loadFleet, reloadTeam]);
 
     useEffect(() => {
         let cancelled = false;
-        const load = async () => {
-            try {
-                const f = await fetchFleet(orchard?.id);
-                if (!cancelled) setFleet(f);
-            } catch (e) {
-                logger.warn('[RunnersView] fleet load failed', e);
-            }
-            if (!cancelled) setNow(new Date());
-        };
-        void load();
-        const id = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, FLEET_REFRESH_MS);
+        const isCurrent = () => !cancelled;
+        void loadFleet(isCurrent);
+        const id = setInterval(() => { if (document.visibilityState === 'visible') void loadFleet(isCurrent); }, FLEET_REFRESH_MS);
         return () => { cancelled = true; clearInterval(id); };
-    }, [orchard?.id]);
+    }, [loadFleet]);
 
     const runners = useMemo(() => runnersNow({ crew, fleet, bucketRecords, now }), [crew, fleet, bucketRecords, now]);
     const pickersPerRow = useMemo(() => pickersByRow(crew), [crew]);
     const activeVehicles = useMemo(() => fleet.filter(v => v.status === 'active'), [fleet]);
     const totalRows = orchard?.total_rows ?? 0;
+    // Nadie en la lista porque no se ha leído, no porque no haya nadie
+    const unread = runners.length === 0 && isUnread(teamLoad);
 
     return (
         <div className="flex flex-col h-full bg-slate-50 relative overflow-hidden">
@@ -121,7 +134,10 @@ const RunnersView: React.FC<RunnersViewProps> = ({ onBack }) => {
             </header>
 
             <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-24">
-                <RowMap totalRows={totalRows} runners={runners} pickersPerRow={pickersPerRow} />
+                {!unread && (fleetLoad === 'failed'
+                    ? <CouldNotLoad title={t('runner.now.vehicles')} onRetry={reload} />
+                    : (fleetLoad === 'stale' || teamLoad === 'stale') && <SavedCopyNotice onRetry={reload} />)}
+                {!unread && <RowMap totalRows={totalRows} runners={runners} pickersPerRow={pickersPerRow} />}
 
                 {/* Vehículos activos */}
                 {activeVehicles.length > 0 && (
@@ -146,11 +162,11 @@ const RunnersView: React.FC<RunnersViewProps> = ({ onBack }) => {
                 <section aria-labelledby="runners-title">
                     <div className="flex items-center justify-between px-1 mb-2">
                         <h3 id="runners-title" className="text-xs font-black text-slate-500 uppercase tracking-widest">{t('runner.now.list_title')}</h3>
-                        <span className="text-emerald-700 font-bold text-[10px] uppercase tracking-wider px-2.5 py-1 bg-emerald-50 rounded-full border border-emerald-100">
+                        {!unread && <span className="text-emerald-700 font-bold text-[10px] uppercase tracking-wider px-2.5 py-1 bg-emerald-50 rounded-full border border-emerald-100">
                             {t('runner.now.in_orchard_n', { n: runners.length })}
-                        </span>
+                        </span>}
                     </div>
-                    {runners.length === 0 ? (
+                    {unread ? <NotReadYet status={teamLoad} onRetry={reload} /> : runners.length === 0 ? (
                         <EmptyState icon="directions_run" title={t('runner.now.empty_title')} subtitle={t('runner.now.empty_desc')} iconColor="text-emerald-400" />
                     ) : (
                         <ul className="space-y-2">

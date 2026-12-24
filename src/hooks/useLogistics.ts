@@ -19,6 +19,9 @@ import { reloadWhenLiveAgain } from '@/utils/liveAgain';
 export const LOGISTICS_REFRESH_DEBOUNCE_MS = 2000;
 
 type LogisticsPart = 'requests' | 'fleet' | 'bins';
+type ReadPart = LogisticsPart | 'summary';
+/** 'failed' = no se ha podido leer nunca (vacío no es «no hay»); 'stale' = se ve lo último leído */
+type PartStatus = Partial<Record<ReadPart, 'ok' | 'stale' | 'failed'>>;
 
 export interface UseLogisticsResult {
     summary: LogisticsSummary;
@@ -29,6 +32,8 @@ export interface UseLogisticsResult {
     isLoading: boolean;
     /** La última carga falló en algo: lo que se ve es lo último que se pudo leer */
     loadFailed: boolean;
+    /** Cómo fue la última lectura de cada parte (requests incluye el historial) */
+    status?: PartStatus;
     reload: () => Promise<void>;
     /** Vuelve a leer flota y resumen (tras guardar un vehículo) */
     refreshFleet: () => Promise<void>;
@@ -46,15 +51,15 @@ export function useLogistics(): UseLogisticsResult {
     const [history, setHistory] = useState<TransportLog[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    const [failedParts, setFailedParts] = useState<Partial<Record<LogisticsPart | 'summary', boolean>>>({});
-    const loadFailed = Object.values(failedParts).some(Boolean);
+    const [status, setStatus] = useState<PartStatus>({});
+    const loadFailed = Object.values(status).some(s => s !== 'ok');
 
     /**
      * Carga lo pedido y pinta lo que llegó. Lo que falla (sin cobertura) se queda
      * como estaba: una lista vacía parecería que no hay flota ni solicitudes.
      */
     const load = useCallback(async (want: Partial<Record<LogisticsPart, boolean>>) => {
-        const jobs: [LogisticsPart | 'summary', Promise<unknown>][] = [['summary', fetchLogisticsSummary().then(setSummary)]];
+        const jobs: [ReadPart, Promise<unknown>][] = [['summary', fetchLogisticsSummary().then(setSummary)]];
         if (want.fleet) jobs.push(['fleet', fetchFleet().then(setTractors)]);
         if (want.bins) jobs.push(['bins', fetchBinInventory().then(setBins)]);
         // Una solicitud completada pasa al historial: van juntos
@@ -65,13 +70,17 @@ export function useLogistics(): UseLogisticsResult {
         const results = await Promise.all(jobs.map(async ([part, job]) => {
             try {
                 await job;
-                return [part, false] as const;
+                return [part, true] as const;
             } catch (err) {
                 logger.warn(`[Logistics] Failed to load ${part}:`, err);
-                return [part, true] as const;
+                return [part, false] as const;
             }
         }));
-        setFailedParts(prev => ({ ...prev, ...Object.fromEntries(results) }));
+        setStatus(prev => {
+            const next = { ...prev };
+            for (const [part, ok] of results) next[part] = ok ? 'ok' : prev[part] && prev[part] !== 'failed' ? 'stale' : 'failed';
+            return next;
+        });
     }, []);
 
     const reload = useCallback(async () => {
@@ -114,5 +123,5 @@ export function useLogistics(): UseLogisticsResult {
         };
     }, [reload, load]);
 
-    return { summary, tractors, bins, requests, history, isLoading, loadFailed, reload, refreshFleet, refreshBins };
+    return { summary, tractors, bins, requests, history, isLoading, loadFailed, status, reload, refreshFleet, refreshBins };
 }

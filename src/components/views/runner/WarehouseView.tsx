@@ -18,6 +18,8 @@ import EmptyState from '@/components/ui/EmptyState';
 import Toast from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import { useRunnerWarehouse } from '@/hooks/useRunnerWarehouse';
+import { useOrchardLoad } from '@/hooks/useOrchardLoad';
+import { isUnread, NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
 import type { BinInventory, TransportRequest } from '@/services/logistics-dept.service';
 import { formatNZTime } from '@/utils/nzFormat';
 import { logger } from '@/utils/logger';
@@ -49,7 +51,12 @@ const BIN_STATUS: Record<BinInventory['status'], { key: string; dot: string }> =
 
 const WarehouseView: React.FC<WarehouseViewProps> = ({ inventory }) => {
     const { t } = useTranslation();
-    const { zones, myRequests, loading, loadFailed, requestPickup, cancelMine } = useRunnerWarehouse();
+    const { zones, myRequests, loadFailed, binsStatus, requestsStatus, reload, requestPickup, cancelMine } = useRunnerWarehouse();
+    // Los contadores salen de los bins del store: sin leerlos, «0» y «crítico» eran falsos
+    const { status: countLoad, retry: reloadCounts } = useOrchardLoad('bins');
+    const countsKnown = !isUnread(countLoad);
+    const retry = () => Promise.all([reload(), ...(countLoad === 'ok' ? [] : [reloadCounts()])]);
+    const nothingRead = binsStatus === 'failed' && requestsStatus === 'failed';
     const { toast, showToast, hideToast } = useToast();
     const [requesting, setRequesting] = useState(false);
     const fullBins = inventory?.full_bins || 0;
@@ -97,32 +104,28 @@ const WarehouseView: React.FC<WarehouseViewProps> = ({ inventory }) => {
                 <div className="grid grid-cols-3 gap-3" aria-label={t('runner.warehouse.title')}>
                     {[
                         { value: fullBins, label: t('runner.warehouse.full_bins'), color: 'text-red-600', bg: 'bg-red-50 border-red-100' },
-                        { value: emptyBins, label: t('runner.empty_bins'), color: emptyBins < 5 ? 'text-amber-700' : 'text-emerald-700', bg: emptyBins < 5 ? 'bg-amber-50 border-amber-100' : 'bg-emerald-50 border-emerald-100' },
+                        { value: emptyBins, label: t('runner.empty_bins'), color: countsKnown && emptyBins < 5 ? 'text-amber-700' : 'text-emerald-700', bg: countsKnown && emptyBins < 5 ? 'bg-amber-50 border-amber-100' : 'bg-emerald-50 border-emerald-100' },
                         { value: inProgress, label: t('orchardMap.status.in_progress'), color: 'text-sky-700', bg: 'bg-sky-50 border-sky-100' },
                     ].map(c => (
                         <div key={c.label} className={`rounded-2xl border p-3 text-center ${c.bg}`}>
-                            <p className={`text-2xl font-black tabular-nums ${c.color}`}>{c.value}</p>
+                            <p className={`text-2xl font-black tabular-nums ${c.color}`}>{countsKnown ? c.value : '—'}</p>
                             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider leading-tight">{c.label}</p>
                         </div>
                     ))}
                 </div>
-                {emptyBins < 5 && (
+                {countsKnown && emptyBins < 5 && (
                     <p className="text-xs font-bold text-amber-700 flex items-center gap-1.5">
                         <span aria-hidden="true" className="material-symbols-outlined text-base">warning</span>
                         {t('runner.warehouse.critical')}
                     </p>
                 )}
 
-                {loadFailed && (
-                    <p role="alert" className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-sm font-medium text-amber-800">
-                        {t('logi.load_failed')}
-                    </p>
-                )}
+                {(loadFailed || countLoad === 'stale') && !nothingRead && <SavedCopyNotice onRetry={retry} />}
 
                 {/* Mis solicitudes */}
                 <section aria-labelledby="my-requests-title">
                     <h3 id="my-requests-title" className="text-xs font-black text-slate-500 uppercase tracking-widest mb-2">{t('runner.warehouse.my_requests')}</h3>
-                    {myRequests.length === 0 ? (
+                    {myRequests.length === 0 && isUnread(requestsStatus) ? <NotReadYet status={requestsStatus} onRetry={retry} /> : myRequests.length === 0 ? (
                         <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-100 p-4">{t('runner.warehouse.no_requests')}</p>
                     ) : (
                         <ul className="space-y-2">
@@ -155,11 +158,7 @@ const WarehouseView: React.FC<WarehouseViewProps> = ({ inventory }) => {
                 {/* Bins por zona */}
                 <section aria-labelledby="bins-by-zone-title">
                     <h3 id="bins-by-zone-title" className="text-xs font-black text-slate-500 uppercase tracking-widest mb-2">{t('runner.warehouse.bins_by_zone')}</h3>
-                    {loading ? (
-                        <div className="flex justify-center py-6" role="status" aria-busy="true">
-                            <div className="w-7 h-7 border-3 border-primary/20 border-t-primary rounded-full animate-spin" />
-                        </div>
-                    ) : zones.length === 0 ? (
+                    {isUnread(binsStatus) ? <NotReadYet status={binsStatus} onRetry={retry} /> : zones.length === 0 ? (
                         <EmptyState icon="warehouse" title={t('runner.warehouse.empty_title')} subtitle={t('runner.warehouse.empty_desc')} iconColor="text-primary" />
                     ) : (
                         <div className="space-y-3">
