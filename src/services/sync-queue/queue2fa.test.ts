@@ -30,6 +30,7 @@ describe('queue while the 2FA code is missing', () => {
   const send = vi.spyOn(dispatch, 'dispatchSyncItem');
 
   beforeEach(async () => {
+    vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null } as never);
     deps.moveToDeadLetter.mockClear();
     send.mockReset().mockResolvedValue(true);
     await db.sync_queue.clear();

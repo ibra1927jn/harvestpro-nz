@@ -123,6 +123,17 @@ describe('pushService', () => {
         expect(remove).toHaveBeenCalledWith('https://push.example.com/a');
     });
 
+    it('forgetDevice() without signal: the browser drops the subscription, so no notice arrives after signing out', async () => {
+        const push = await load();
+        current = makeSub('https://push.example.com/a');
+        const { unsubscribe } = current;
+        localStorage.setItem('harvestpro_push_endpoint', 'https://push.example.com/a');
+        remove.mockResolvedValue({ error: { message: 'Failed to fetch' } });
+        await push.forgetDevice();
+        expect(unsubscribe).toHaveBeenCalled();
+        expect(push.isRegistered()).toBe(false);
+    });
+
     it('setMutedTypes() updates this device', async () => {
         const push = await load();
         localStorage.setItem('harvestpro_push_endpoint', 'https://push.example.com/a');

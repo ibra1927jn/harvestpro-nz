@@ -179,6 +179,22 @@ describe('changes left by another person on the phone', () => {
   });
 });
 
+describe('nobody signed in', () => {
+  it('nothing is sent, not even what has no owner: the server would refuse it as anonymous', async () => {
+    await clockInOffline();
+    await db.sync_queue.toCollection().modify(i => { delete i.owner_id; delete i.owner_name; });
+    setOnline(true);
+    signIn(null);
+    await syncService._doProcessQueue();
+    expect(server.calls).toHaveLength(0);
+    expect(await db.sync_queue.toArray()).toEqual([expect.objectContaining({ type: 'ATTENDANCE', retryCount: 0 })]);
+
+    signIn(TL);
+    await syncService._doProcessQueue();
+    expect(server.calls).toHaveLength(1);
+  });
+});
+
 describe('a call that does not get through', () => {
   it('connection fails with the phone "online": the clock-in stays saved on the phone', async () => {
     setOnline(true);

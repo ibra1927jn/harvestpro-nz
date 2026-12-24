@@ -125,8 +125,10 @@ export async function runQueuePass(deps: QueuePassDeps): Promise<void> {
   const syncStartTime = Date.now(); // M-3: hora real de inicio para analytics
   const pending = await deps.getQueue();
   if (pending.length === 0 || (await isWaitingForToken())) return;
-  // Lo que dejó otra persona en este móvil espera a que vuelva a entrar
-  const userId = pending.some(i => i.owner_id) ? await sessionUserId() : undefined;
+  // Sin sesión no se envía nada (el servidor lo rechazaría como anónimo) y lo que dejó
+  // otra persona en este móvil espera a que vuelva a entrar
+  const userId = await sessionUserId();
+  if (userId === null) return;
   const queue = pending.filter(i => !isHeldForOwner(i, userId));
   if (queue.length === 0 || (await isWaitingFor2FA())) return;
   // Zod (~45 KB gzip) solo se carga cuando hay algo que sincronizar, no en el arranque

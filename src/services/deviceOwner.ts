@@ -19,6 +19,9 @@ const API_CACHE = 'supabase-api-cache';
 /** Quién está de permiso, para el pase de lista sin señal (lo guarda useLeave.ts) */
 export const ON_LEAVE_KEY = 'harvestpro_on_leave';
 
+/** Suscripción push de este dispositivo (la guarda push.service.ts) */
+export const PUSH_ENDPOINT_KEY = 'harvestpro_push_endpoint';
+
 /** Import diferido: el store importa la cola, y la cola la sesión */
 const getStore = async () => (await import('@/stores/useHarvestStore')).useHarvestStore;
 
@@ -62,7 +65,7 @@ async function clearAll(keepProfilesOf: string[]): Promise<void> {
   // El de quien entra se queda: sin señal es lo único con lo que puede abrir la app
   await attempt('the profiles', () => db.auth_cache.where('id').noneOf(keepProfilesOf).delete());
   await attempt('the data copies', () =>
-    Promise.all([db.user_cache.clear(), db.settings_cache.clear(), db.runners_cache.clear()])
+    Promise.all([db.user_cache, db.settings_cache, db.runners_cache, db.sync_conflicts].map(table => table.clear()))
   );
   await attempt('who is on leave', () => localStorage.removeItem(ON_LEAVE_KEY));
   await attempt('the owner', () => localStorage.removeItem(OWNER_KEY));
@@ -90,5 +93,11 @@ export async function claimDevice(userId: string): Promise<void> {
  * las sigue usando ella.
  */
 export async function releaseDevice(): Promise<void> {
-  if (deviceSessions().length === 0) await clearPersonalCopies();
+  if (deviceSessions().length > 0) return;
+  // Sin sesión la fila del servidor no se puede borrar: se corta en el navegador, y el
+  // servidor la quita cuando el siguiente aviso no llega
+  await attempt('the push notices', async () => {
+    if (localStorage.getItem(PUSH_ENDPOINT_KEY)) await (await import('./push.service')).pushService.disable();
+  });
+  await clearPersonalCopies();
 }

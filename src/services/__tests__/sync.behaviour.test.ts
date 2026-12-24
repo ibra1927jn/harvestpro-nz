@@ -40,6 +40,7 @@ vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error
 
 import { db, type QueuedSyncItem } from '../db';
 import { syncService } from '../sync.service';
+import { supabase } from '../supabase';
 import { analytics } from '@/config/analytics';
 
 const SCAN = { picker_id: 'p1', orchard_id: 'o1', scanned_by: 'runner1', quality_grade: 'A' };
@@ -57,6 +58,8 @@ async function queue(type: QueuedSyncItem['type'], payload: Record<string, unkno
 
 let online = true;
 beforeEach(async () => {
+    // Alguien ha entrado: sin sesión la cola no envía nada
+    vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null } as never);
     await db.sync_queue.clear();
     await db.dead_letter_queue.clear();
     await db.sync_conflicts.clear();

@@ -14,9 +14,9 @@
  */
 import { pushRepository, type PushMuteType } from '@/repositories/push.repository';
 import { logger } from '@/utils/logger';
+import { PUSH_ENDPOINT_KEY } from './deviceOwner';
 
 const VAPID_PUBLIC_KEY: string = import.meta.env.VITE_VAPID_PUBLIC_KEY || '';
-const ENDPOINT_KEY = 'harvestpro_push_endpoint';
 const READY_TIMEOUT_MS = 8000;
 
 export type PushUnavailableReason = 'unsupported' | 'ios_needs_install' | 'not_configured' | 'denied';
@@ -84,14 +84,14 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 
 function rememberEndpoint(endpoint: string | null): void {
     try {
-        if (endpoint) localStorage.setItem(ENDPOINT_KEY, endpoint);
-        else localStorage.removeItem(ENDPOINT_KEY);
+        if (endpoint) localStorage.setItem(PUSH_ENDPOINT_KEY, endpoint);
+        else localStorage.removeItem(PUSH_ENDPOINT_KEY);
     } catch { /* almacenamiento lleno o bloqueado */ }
 }
 
 function rememberedEndpoint(): string | null {
     try {
-        return localStorage.getItem(ENDPOINT_KEY);
+        return localStorage.getItem(PUSH_ENDPOINT_KEY);
     } catch {
         return null;
     }
@@ -164,15 +164,20 @@ async function disable(): Promise<void> {
     }
 }
 
-/** Al cerrar sesión (con la sesión aún válida): este móvil deja de avisar a esta cuenta */
+/**
+ * Al cerrar sesión (con la sesión aún válida): este móvil deja de avisar a esta cuenta.
+ * Si la fila no se pudo borrar (sin señal), se quita la suscripción del navegador.
+ */
 async function forgetDevice(): Promise<void> {
     const endpoint = rememberedEndpoint();
     if (!endpoint) return;
     try {
-        await pushRepository.delete(endpoint);
+        const { error } = await pushRepository.delete(endpoint);
+        if (error) await (await currentSubscription())?.unsubscribe();
     } catch (err) {
         logger.warn('[PushService] Could not remove the device on sign-out:', err);
     }
+    rememberEndpoint(null);
 }
 
 /**
