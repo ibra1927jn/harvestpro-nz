@@ -68,6 +68,28 @@ const isAuthCall = (url: string): boolean => url.includes('/auth/v1/');
 const isTokenRenewal = (url: string): boolean => isAuthCall(url) && url.includes('grant_type=refresh_token');
 
 /**
+ * Lecturas con el token caducado: van con ese mismo token para que el service
+ * worker conteste con la copia guardada de esta persona (es la clave de su caché).
+ * El servidor contesta 401, y eso es «espera», no «sin permiso». Lo demás espera.
+ */
+async function answerFromCopy(
+  base: typeof fetch,
+  input: RequestInfo | URL,
+  url: string,
+  accessToken: string,
+  init?: RequestInit
+): Promise<Response> {
+  if ((init?.method ?? 'GET').toUpperCase() === 'GET' && url.includes('/rest/v1/')) {
+    const headers = new Headers(init?.headers);
+    headers.set('Authorization', `Bearer ${accessToken}`);
+    const response = await base(input, { ...init, headers });
+    if (response.status !== 401) return response;
+  }
+  // El mensaje es el de un fallo de red: se guarda y se reintenta igual
+  throw new TypeError('Failed to fetch: waiting for a new session token');
+}
+
+/**
  * fetch del cliente que no deja salir como anónimo lo de una persona con sesión.
  * La renovación del token hecha sin señal espera a que vuelva: supabase-js la
  * reintentaba a ciegas cada vez más espaciado, y al volver la señal se tardaba
@@ -80,8 +102,7 @@ export function holdWithoutToken(base: typeof fetch, anonKey: string): typeof fe
     if (navigator.onLine === false && isTokenRenewal(url)) await signalIsBack();
     if (!isAuthCall(url) && new Headers(init?.headers).get('Authorization') === anonymous) {
       const stored = readStoredSession();
-      // El mensaje es el de un fallo de red: se guarda y se reintenta igual
-      if (stored && isTokenExpired(stored)) throw new TypeError('Failed to fetch: waiting for a new session token');
+      if (stored && isTokenExpired(stored)) return answerFromCopy(base, input, url, stored.accessToken, init);
     }
     return base(input, init);
   };

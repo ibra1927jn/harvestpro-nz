@@ -16,6 +16,7 @@ export interface TokenClaims {
 
 export interface StoredSession {
   user: User;
+  accessToken: string;
   /** Caducidad del token, en segundos epoch (0 = no se sabe) */
   expiresAt: number;
   claims: TokenClaims;
@@ -47,7 +48,7 @@ export function readStoredSession(): StoredSession | null {
     };
     // Sin refresh token no hay manera de renovarla: no es una sesión que esperar
     if (!s.refresh_token || !s.user?.id) return null;
-    return { user: s.user, expiresAt: s.expires_at ?? 0, claims: tokenClaims(s.access_token) };
+    return { user: s.user, accessToken: s.access_token ?? '', expiresAt: s.expires_at ?? 0, claims: tokenClaims(s.access_token) };
   } catch {
     return null;
   }
