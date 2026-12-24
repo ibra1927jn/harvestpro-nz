@@ -123,6 +123,11 @@ async function handleFailure(
 
 export async function runQueuePass(deps: QueuePassDeps): Promise<void> {
   const syncStartTime = Date.now(); // M-3: hora real de inicio para analytics
+  // Zod (~45 KB gzip) no va en el arranque: se carga con la primera pasada (5 s después),
+  // aunque no haya nada que enviar. Si se instala una versión nueva con la app abierta, el
+  // fichero de esta desaparece y la cola no enviaba nada hasta reabrir
+  const loading = import('../sync.schemas');
+  loading.catch(() => undefined);
   const pending = await deps.getQueue();
   if (pending.length === 0 || (await isWaitingForToken())) return;
   // Sin sesión no se envía nada (el servidor lo rechazaría como anónimo) y lo que dejó
@@ -131,8 +136,7 @@ export async function runQueuePass(deps: QueuePassDeps): Promise<void> {
   if (userId === null) return;
   const queue = pending.filter(i => !isHeldForOwner(i, userId));
   if (queue.length === 0 || (await isWaitingFor2FA())) return;
-  // Zod (~45 KB gzip) solo se carga cuando hay algo que sincronizar, no en el arranque
-  const schemas = await import('../sync.schemas');
+  const schemas = await loading;
 
   const processedIds: string[] = [];
   let refused = 0; // ya salieron de la cola al pasar a fallidos (putDeadLetter)

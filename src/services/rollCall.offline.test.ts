@@ -21,9 +21,14 @@ import { syncService } from './sync.service';
 import { rollCallService, applyQueuedRollCall, isOfflineFailure } from './rollCall.service';
 import { correctedNow } from '@/utils/phoneClock';
 import { useHarvestStore } from '@/stores/useHarvestStore';
+import { supabase } from './supabase';
 
 const ORCH = 'o-1';
 const setOnline = (v: boolean) => Object.defineProperty(navigator, 'onLine', { value: v, writable: true, configurable: true });
+// Alguien ha entrado: sin sesión la cola no envía nada
+beforeEach(() => {
+    vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: { user: { id: 'tl' } } }, error: null } as never);
+});
 const httpError = (message: string, status: number) => Object.assign(new Error(message), { status });
 
 describe('rollCallService without signal', () => {
