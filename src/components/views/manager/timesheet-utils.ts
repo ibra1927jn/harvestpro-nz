@@ -5,7 +5,7 @@
  */
 import { logger } from '@/utils/logger';
 import { PAY_RULES, mealBreakMissing, shiftHoursOf } from '@/services/harvestMetrics/pay';
-import { breakEndMissing } from '@/services/payroll/timesheetLogic';
+import { BREAK_MAX_MINUTES, breakEndMissing } from '@/services/payroll/timesheetLogic';
 import type { AttendanceCorrectionItem } from '@/services/attendance.service';
 import { addDaysYMD, dateInNZST, todayNZST, nzOffsetOn } from '@/utils/nzst';
 
@@ -147,8 +147,7 @@ export interface CorrectionForm {
 
 export const EMPTY_CORRECTION: CorrectionForm = { checkIn: '', checkOut: '', breakStart: '', breakMinutes: '', reason: '' };
 
-/** Minutos del descanso (CHECK de la tabla) */
-export const BREAK_MAX_MINUTES = 120;
+export { BREAK_MAX_MINUTES };
 
 /** Vacío (no tocar) o minutos enteros de 0 a 120 */
 export function isBreakMinutesValid(value: string): boolean {

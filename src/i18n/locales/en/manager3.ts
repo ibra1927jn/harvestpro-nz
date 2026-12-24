@@ -29,7 +29,7 @@ const manager3: TranslationDict = {
     'tse.break_minutes': 'Break length (minutes)',
     'tse.break_length': '{n} min',
     'tse.break_unfinished': 'End not recorded',
-    'tse.break_unfinished_title': 'Nobody recorded the end of this break: {n} min are deducted. Edit the timesheet to confirm or change its length.',
+    'tse.break_unfinished_title': 'Nobody recorded the end of this break, or only hours later: {n} min are deducted. Edit the timesheet to confirm or change its length.',
     'tse.break_minutes_invalid': 'The break length must be between 0 and 120 minutes.',
     'tse.break_missing': 'Not recorded',
     'tse.break_missing_title': 'Meal break not recorded. Shifts over 4 h need one: add the break time. Breaks that are not recorded are not deducted from pay.',

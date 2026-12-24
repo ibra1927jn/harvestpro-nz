@@ -108,7 +108,15 @@ describe('buildTimesheetEntry', () => {
     const autoClosed = { ...row, break_end: row.check_out!.replace('Z', '+00:00') };
     expect(buildTimesheetEntry(autoClosed, 'A', 6, '2026-10-13')).toMatchObject({ requires_review: true, break_unfinished: true, break_minutes: 120 });
     // Hasta 30 min no se descontó de más; con otro fin, alguien lo anotó
-    expect(buildTimesheetEntry({ ...autoClosed, break_minutes: 20 }, 'A', 6, '2026-10-13').break_unfinished).toBeUndefined();
+    expect(buildTimesheetEntry({ ...autoClosed, break_start: '2026-10-13T03:10:00Z', break_minutes: 20 }, 'A', 8.17, '2026-10-13').break_unfinished).toBeUndefined();
+    expect(buildTimesheetEntry({ ...row, break_end: '2026-10-13T01:00:00Z' }, 'A', 6, '2026-10-13').break_unfinished).toBeUndefined();
+  });
+
+  it('a break ended hours late (recorded as the 120 min maximum) is marked until someone corrects its length', () => {
+    const row = att({ break_start: '2026-10-12T23:00:00Z', break_minutes: 120 });
+    // Empezó a las 12:00 y el fin se marcó a las 15:30
+    expect(buildTimesheetEntry({ ...row, break_end: '2026-10-13T02:30:00Z' }, 'A', 6, '2026-10-13')).toMatchObject({ requires_review: true, break_unfinished: true });
+    // Corregirlo pone el fin a inicio + minutos, también si confirma los 120
     expect(buildTimesheetEntry({ ...row, break_end: '2026-10-13T01:00:00Z' }, 'A', 6, '2026-10-13').break_unfinished).toBeUndefined();
   });
 

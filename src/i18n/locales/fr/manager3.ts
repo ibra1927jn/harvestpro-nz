@@ -29,7 +29,7 @@ const manager3: TranslationDict = {
     'tse.break_minutes': 'Durée de la pause (minutes)',
     'tse.break_length': '{n} min',
     'tse.break_unfinished': 'Fin non enregistrée',
-    'tse.break_unfinished_title': 'Personne n’a enregistré la fin de cette pause : {n} min sont déduites. Modifiez la feuille pour confirmer ou changer sa durée.',
+    'tse.break_unfinished_title': 'Personne n’a enregistré la fin de cette pause, ou seulement des heures après : {n} min sont déduites. Modifiez la feuille pour confirmer ou changer sa durée.',
     'tse.break_minutes_invalid': 'La durée de la pause doit être comprise entre 0 et 120 minutes.',
     'tse.break_missing': 'Non enregistrée',
     'tse.break_missing_title': 'Pause repas non enregistrée. Les postes de plus de 4 h en exigent une : ajoutez l’heure de la pause. Une pause non enregistrée n’est pas déduite de la paie.',

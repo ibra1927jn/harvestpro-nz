@@ -77,15 +77,21 @@ export interface AttendanceForTimesheet {
   corrected_at?: string | null;
 }
 
+/** Máximo de break_minutes (CHECK de daily_attendance) */
+export const BREAK_MAX_MINUTES = 120;
+
 /**
- * ¿Turno cerrado con un descanso que nadie terminó? Sin fin anotado, o cerrado
+ * ¿Turno cerrado con un descanso que nadie terminó a su hora? Sin fin anotado,
+ * con el fin marcado horas después (se guardan 120 min, el máximo), o cerrado
  * por el servidor a la misma hora de la salida: así lo hacía hasta el
  * 24-12-2026, descontando hasta 120 min, y esas filas no se han reescrito.
  */
 export function breakEndMissing(a: Pick<AttendanceForTimesheet, 'check_out' | 'break_start' | 'break_end' | 'break_minutes'>): boolean {
   if (!a.check_out || !a.break_start || a.break_end === undefined) return false;
   if (a.break_end === null) return true;
-  return (a.break_minutes ?? 0) > PAY_RULES.mealBreakMinutes && Date.parse(a.break_end) === Date.parse(a.check_out);
+  const end = Date.parse(a.break_end);
+  return end - Date.parse(a.break_start) > BREAK_MAX_MINUTES * 60_000
+    || ((a.break_minutes ?? 0) > PAY_RULES.mealBreakMinutes && end === Date.parse(a.check_out));
 }
 
 /**

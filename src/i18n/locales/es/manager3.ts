@@ -29,7 +29,7 @@ const manager3: TranslationDict = {
     'tse.break_minutes': 'Duración del descanso (minutos)',
     'tse.break_length': '{n} min',
     'tse.break_unfinished': 'Fin sin anotar',
-    'tse.break_unfinished_title': 'Nadie anotó el fin de este descanso: se descuentan {n} min. Edita la hoja para confirmar o cambiar la duración.',
+    'tse.break_unfinished_title': 'Nadie anotó el fin de este descanso, o solo horas después: se descuentan {n} min. Edita la hoja para confirmar o cambiar la duración.',
     'tse.break_minutes_invalid': 'La duración del descanso debe estar entre 0 y 120 minutos.',
     'tse.break_missing': 'Sin anotar',
     'tse.break_missing_title': 'Descanso de comida sin anotar. Los turnos de más de 4 h necesitan uno: anota la hora. Un descanso sin anotar no se descuenta de la paga.',
