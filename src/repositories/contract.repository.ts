@@ -114,15 +114,15 @@ export const contractRepository2 = {
     },
 
     /**
-     * Termina un contrato. Sin fecha de fin, acaba hoy (día NZ): nómina paga su
-     * tarifa por los días que cubrió. Con fecha de fin, o si aún no había
-     * empezado, sus fechas no se tocan.
+     * Termina un contrato: acaba hoy (día NZ) si no tenía fecha de fin o la
+     * pactada es más tarde, y nómina paga su tarifa por los días que cubrió. Si
+     * ya había acabado, o aún no había empezado, sus fechas no se tocan.
      */
     async terminate(contractId: string, updates: Record<string, unknown> = {}) {
         const today = todayNZST();
         const { data, error } = await supabase.from('contracts')
             .update({ ...updates, status: 'terminated', end_date: today })
-            .eq('id', contractId).is('end_date', null).lte('start_date', today)
+            .eq('id', contractId).or(`end_date.is.null,end_date.gt.${today}`).lte('start_date', today)
             .select('id').maybeSingle();
         if (error) throw error;
         if (!data) await this.updateOne(contractId, { ...updates, status: 'terminated' });

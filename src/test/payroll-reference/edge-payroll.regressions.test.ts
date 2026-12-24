@@ -85,6 +85,15 @@ describe('computePayroll — tarifa de contrato por día', () => {
         expect((await pay({ status: 'terminated', updated_at: at('2026-09-10', '09:00') })).perDay).toEqual([K, K, K, K, MIN]);
     });
 
+    it('de temporada con fin pactado más tarde: no paga después del día en que se terminó', async () => {
+        const seasonal = { status: 'terminated', end_date: '2027-04-30' };
+        // Terminado el miércoles 9 (o un mes antes): el fin pactado ya no cuenta
+        expect((await pay({ ...seasonal, updated_at: at('2026-09-09', '10:00') })).perDay).toEqual([K, K, K, MIN, MIN]);
+        expect((await pay({ ...seasonal, updated_at: at('2026-08-09', '10:00') })).perDay).toEqual([MIN, MIN, MIN, MIN, MIN]);
+        // Con el fin ya pasado, un cambio posterior en la fila no lo alarga
+        expect((await pay({ status: 'terminated', end_date: '2026-09-08', updated_at: at('2026-09-11', '10:00') })).perDay).toEqual([K, K, MIN, MIN, MIN]);
+    });
+
     it('empieza el jueves: lun–mié al mínimo (1054.80, antes 1200)', async () => {
         const r = await pay({ start_date: '2026-09-10' });
         expect(r).toEqual({ total: 1054.8, minimum: 1054.8, perDay: [MIN, MIN, MIN, K, K] });

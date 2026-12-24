@@ -133,7 +133,7 @@ interface TestContract {
 const plusDays = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Contratos de picker-1 que empiezan o acaban cualquier día de la semana, vivos o ya terminados */
-function contractOf(w: GeneratedWeek, spec: { kind: 'open' | 'ends' | 'terminated' | 'terminated-no-end'; startDay: number; endDay: number }): TestContract {
+function contractOf(w: GeneratedWeek, spec: { kind: 'open' | 'ends' | 'terminated' | 'terminated-early' | 'terminated-no-end'; startDay: number; endDay: number }): TestContract {
     const start = plusDays(w.weekStart, spec.startDay);
     const last = plusDays(w.weekStart, Math.max(spec.startDay, spec.endDay));
     // 13:30 UTC de la víspera = madrugada NZ de ese día: la fecha que cuenta es la NZ
@@ -141,11 +141,13 @@ function contractOf(w: GeneratedWeek, spec: { kind: 'open' | 'ends' | 'terminate
     const base = { employee_id: 'picker-1', hourly_rate: 27.5, start_date: start, updated_at: updated };
     if (spec.kind === 'open') return { row: { ...base, end_date: null, status: 'active' }, to: null };
     if (spec.kind === 'ends') return { row: { ...base, end_date: last, status: 'active' }, to: last };
-    return { row: { ...base, end_date: spec.kind === 'terminated' ? last : null, status: 'terminated' }, to: last };
+    // terminated-early: tenía un fin pactado más tarde; acaba el día en que se terminó
+    const agreed = { terminated: last, 'terminated-early': plusDays(last, 30), 'terminated-no-end': null }[spec.kind];
+    return { row: { ...base, end_date: agreed, status: 'terminated' }, to: last };
 }
 
 const contractSpecArb = fc.option(fc.record({
-    kind: fc.constantFrom('open' as const, 'ends' as const, 'terminated' as const, 'terminated-no-end' as const),
+    kind: fc.constantFrom('open' as const, 'ends' as const, 'terminated' as const, 'terminated-early' as const, 'terminated-no-end' as const),
     startDay: fc.integer({ min: -3, max: 6 }),
     endDay: fc.integer({ min: 0, max: 8 }),
 }), { nil: null });
