@@ -19,6 +19,7 @@ import { createTransportRequest } from '@/services/logistics-dept.service';
 import { binService, bucketsInBin } from '@/services/bin.service';
 import { MAX_BUCKETS_PER_BIN } from '@/types/app.types';
 import { isForeignCode, looksLikePerson, matchCode, type BatchRow, type ScanVerdict } from '@/services/scanLookup';
+import { rowOfPerson } from '@/services/harvestMetrics/rowTeams';
 import { bucketSavedAnnouncement, isOnlineNow } from './runnerAnnouncements';
 import { useTranslation } from '@/i18n';
 
@@ -199,16 +200,7 @@ export function useRunnerData(): UseRunnerDataResult {
     }
   }, [orchard?.id, orchard?.name, currentUser?.id, currentUser?.name, crew, t]);
 
-  // Fila del picker: la que tiene asignada en el mapa, o su fila actual
   const rowAssignments = useHarvestStore(s => s.rowAssignments);
-  const rowOf = useCallback(
-    (pickerId: string, currentRow?: number): number | undefined => {
-      const assigned = rowAssignments.find(r => r.assigned_pickers?.includes(pickerId));
-      const row = assigned?.row_number ?? currentRow;
-      return row && row > 0 ? row : undefined;
-    },
-    [rowAssignments]
-  );
 
   /**
    * Guarda una cubeta en el móvil en cuanto se lee: cerrar el escáner, Atrás o que el
@@ -231,7 +223,7 @@ export function useRunnerData(): UseRunnerDataResult {
       quality_grade: 'A',
       timestamp: nowNZST(),
       orchard_id: orchard?.id || 'offline_pending',
-      row_number: picker && rowOf(picker.id, picker.current_row),
+      row_number: picker && rowOfPerson(rowAssignments, picker),
       bin_id: selectedBinId || null,
     }]);
     // Si el guardado se rompe del todo, no está guardada y hay que decirlo
@@ -244,7 +236,7 @@ export function useRunnerData(): UseRunnerDataResult {
     }));
     paintBatch();
     return row;
-  }, [addBuckets, orchard?.id, rowOf, selectedBinId, paintBatch]);
+  }, [addBuckets, orchard?.id, rowAssignments, selectedBinId, paintBatch]);
 
   const addOne = useCallback((code: string) => {
     // El manager puede cerrar el día con el escáner abierto

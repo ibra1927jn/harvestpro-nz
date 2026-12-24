@@ -13,7 +13,7 @@ import { logger } from '@/utils/logger';
 import { todayNZST, nzMidnight, nzDayRangeMs } from '@/utils/nzst';
 import { queryClient, queryKeys } from '@/config/queryClient';
 import { fetchAllRows } from '@/utils/fetchAllRows';
-import type { BucketRecord } from '@/types';
+import type { BucketRecord, Picker } from '@/types';
 import type { HarvestStoreState, ScannedBucket } from './storeTypes';
 import { storeSyncRepository } from '@/repositories/store-sync.repository';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
@@ -581,6 +581,24 @@ export async function dropTakenOut(get: StoreGetter, set: StoreSetter, orchardId
   }
 }
 
+/**
+ * El team leader pasó a alguien a otra fila: eso solo cambia pickers.current_row, que no llega
+ * en vivo, y el runner seguía apuntando sus cubetas en la de antes. Se pide lo cambiado en los
+ * últimos minutos (al volver la señal o desbloquear, el delta trae el resto).
+ */
+async function refreshCurrentRows(get: StoreGetter, set: StoreSetter, orchardId: string): Promise<void> {
+  if (get().currentUser?.role !== 'runner') return;
+  try {
+    const since = new Date(Date.now() - phoneAheadBy() - 3 * PRESENCE_REFRESH_MS).toISOString();
+    const rows = new Map((await storeSyncRepository.getRowsChangedSince(since)).map(r => [r.id, r.current_row ?? 0]));
+    const moved = (p: Picker) => rows.has(p.id) && rows.get(p.id) !== p.current_row;
+    if (get().orchard?.id !== orchardId || !get().crew.some(moved)) return;
+    set(s => ({ crew: s.crew.map(p => (moved(p) ? { ...p, current_row: rows.get(p.id) as number } : p)) }));
+  } catch (e) {
+    logger.warn('[Sync] Could not read row changes:', e);
+  }
+}
+
 let presenceTimer: ReturnType<typeof setInterval> | null = null;
 
 /**
@@ -594,6 +612,9 @@ async function loadRowAssignments(get: StoreGetter, set: StoreSetter, orchardId:
     .select('id, row_number, side, assigned_pickers, completion_percentage, team_leader_id')
     .eq('orchard_id', orchardId)
     .eq('status', 'active')
+    // Mismo orden en todos los móviles: rowOfPerson toma la primera
+    .order('assigned_at')
+    .order('row_number')
     .is('deleted_at', null);
 
   markLoad(set, !error, 'rows');
@@ -704,6 +725,7 @@ export function setupRealtimeSubscriptions(
       if (document.hidden || get().orchard?.id !== orchardId) return;
       void refreshPresence(get, set, orchardId);
       void dropTakenOut(get, set, orchardId);
+      void refreshCurrentRows(get, set, orchardId);
     }, PRESENCE_REFRESH_MS);
   }
 

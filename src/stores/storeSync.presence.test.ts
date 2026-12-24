@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const getPresenceToday = vi.fn();
 const getOpenShiftsElsewhere = vi.fn();
+const getRowsChangedSince = vi.fn();
 
 vi.mock('@/services/supabase', () => {
     const channel = { on: vi.fn(() => channel), subscribe: vi.fn() };
@@ -16,6 +17,7 @@ vi.mock('@/repositories/store-sync.repository', () => ({
     storeSyncRepository: {
         getPresenceToday: (...a: unknown[]) => getPresenceToday(...a),
         getOpenShiftsElsewhere: (...a: unknown[]) => getOpenShiftsElsewhere(...a),
+        getRowsChangedSince: (...a: unknown[]) => getRowsChangedSince(...a),
     },
 }));
 
@@ -70,6 +72,36 @@ describe('presence for roles that do not read all attendance', () => {
         const store = makeStore({ crew: before, orchard: { id: 'o1' } } as Partial<HarvestStoreState>);
         await refreshPresence(store.get, store.set, 'o1');
         expect(store.state().crew).toBe(before);
+    });
+});
+
+describe('the row the team leader moved somebody to', () => {
+    beforeEach(() => { vi.useFakeTimers(); getPresenceToday.mockReset().mockResolvedValue([]); getRowsChangedSince.mockReset(); });
+    afterEach(() => { vi.useRealTimers(); });
+    const minuteOf = async (role: string) => {
+        const store = makeStore({ crew: [{ ...crew[0], current_row: 10 }], orchard: { id: 'o1' }, currentUser: { id: 'x', name: 'X', role } } as Partial<HarvestStoreState>);
+        setupRealtimeSubscriptions('o1', store.get, store.set);
+        await vi.advanceTimersByTimeAsync(PRESENCE_REFRESH_MS + 10);
+        return store.state().crew[0].current_row;
+    };
+
+    it("reaches the runner's phone within a minute: the next buckets go on that row", async () => {
+        getRowsChangedSince.mockResolvedValue([{ id: 'p1', current_row: 30 }, { id: 'someone-else', current_row: 5 }]);
+        expect(await minuteOf('runner')).toBe(30);
+        // Solo lo que cambió hace poco, no toda la plantilla
+        const since = Date.parse(getRowsChangedSince.mock.calls[0][0] as string);
+        expect(Date.now() - since).toBeLessThan(5 * 60_000);
+        expect(Date.now() - since).toBeGreaterThan(PRESENCE_REFRESH_MS);
+    });
+
+    it('without signal the runner keeps the row it knows', async () => {
+        getRowsChangedSince.mockRejectedValue(new TypeError('Failed to fetch'));
+        expect(await minuteOf('runner')).toBe(10);
+    });
+
+    it('is not read by who does not record buckets', async () => {
+        for (const role of ['team_leader', 'qc_inspector', 'manager']) await minuteOf(role);
+        expect(getRowsChangedSince).not.toHaveBeenCalled();
     });
 });
 

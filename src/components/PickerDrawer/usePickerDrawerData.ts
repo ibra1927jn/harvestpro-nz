@@ -15,6 +15,7 @@ import type { Picker } from '@/types';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
 import { computePerPicker, type PickerMetrics } from '@/services/harvestMetrics';
 import { useTodayPieceRate } from '@/hooks/useTodayPieceRate';
+import { rowOfPerson } from '@/services/harvestMetrics/rowTeams';
 
 export interface PickerTodayData {
     bins: number;
@@ -52,6 +53,7 @@ export interface PickerDrawerData {
 export function usePickerDrawerData(pickerId: string | null): PickerDrawerData {
     const metrics = useHarvestMetrics();
     const crew = useHarvestStore(s => s.crew);
+    const rowAssignments = useHarvestStore(s => s.rowAssignments);
     const settings = useHarvestStore(s => s.settings);
     const orchardId = useHarvestStore(s => s.orchard?.id);
     const orchardName = useHarvestStore(s => s.orchard?.name ?? null);
@@ -86,8 +88,8 @@ export function usePickerDrawerData(pickerId: string | null): PickerDrawerData {
         [crew, pickerId]
     );
 
-    // Precio de HOY de la variedad de su fila (o el general de hoy del huerto)
-    const { rate: pieceRate } = useTodayPieceRate(picker?.current_row);
+    // Precio de HOY de la variedad de su fila, la misma en que se apuntan sus cubetas (o el general)
+    const { rate: pieceRate } = useTodayPieceRate(picker && rowOfPerson(rowAssignments, picker));
 
     const pickerMetrics = useMemo(
         () => metrics.perPicker.find(p => p.pickerId === pickerId),

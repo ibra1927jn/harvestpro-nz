@@ -177,6 +177,19 @@ describe('a batch of stickers', () => {
   });
 });
 
+describe('a team with two rows of different varieties', () => {
+  it('each bucket goes on the row where the team leader has that person now, not on the first one', async () => {
+    const row = (n: number) => ({ id: `a${n}`, row_number: n, side: 'north' as const, assigned_pickers: ['u1', 'u2'], completion_percentage: 0, team_leader_id: 'tl' });
+    useHarvestStore.setState(s => ({ rowAssignments: [row(10), row(30)], crew: s.crew.map(p => ({ ...p, current_row: p.id === 'u1' ? 30 : 10 })) }));
+    await open('Scan Sticker');
+    await read('P101001');
+    await read('P101002');
+    await queued(2);
+    const saved = await offlineService.getPendingBuckets();
+    expect(saved.map(b => [b.picker_id, b.row_number]).sort()).toEqual([['P101001', 30], ['P101002', 10]]);
+  });
+});
+
 describe('stickers nobody on this phone knows', () => {
   const codes = ['P109991', 'P109992', 'P109993', 'P109994', 'P109995'];
 

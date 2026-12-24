@@ -105,6 +105,13 @@ export const storeSyncRepository = {
         return (data ?? []) as PresenceRow[];
     },
 
+    /** Fila actual de la gente que cambió desde entonces (hora del servidor) */
+    async getRowsChangedSince(sinceIso: string): Promise<{ id: string; current_row: number | null }[]> {
+        const { data, error } = await supabase.from('pickers').select('id, current_row').gte('updated_at', sinceIso);
+        if (error) throw error;
+        return data ?? [];
+    },
+
     /** Cubetas de hoy que el manager quitó de la paga: solo sus ids (el RLS no deja ver las borradas) */
     async getBucketsTakenOut(orchardId: string): Promise<string[]> {
         const { data, error } = await supabase.rpc('buckets_taken_out_today', { p_orchard_id: orchardId });
