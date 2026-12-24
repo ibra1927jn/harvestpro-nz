@@ -230,7 +230,8 @@ async function loadSimple(set: StoreSetter, orchardKey: string, today: string, s
   }
   set({
     ...(crew ? { crew } : {}),
-    ...(bucketsData ? { bucketRecords: bucketsData } : {}),
+    // Sin repetidas (un escaneo que entra entre dos páginas) ni borradas
+    ...(bucketsData ? { bucketRecords: mergeBucketDelta([], bucketsData) } : {}),
     lastSyncAt: null,
   });
   logger.info(`[Sync] Fallback load: ${crew?.length ?? 'kept'} pickers, ${bucketsData?.length ?? 'kept'} buckets`);
@@ -321,10 +322,9 @@ async function loadCrewAndBuckets(p: {
       `[Sync] Delta applied: ${people.length} pickers, ${bucketsRes.data.length} buckets`
     );
   } else {
-    set({ crew: people.map(mapPickerWithAttendance), bucketRecords: bucketsRes.data || [], lastSyncAt: now });
-    logger.info(
-      `[Sync] Full load: ${people.length} pickers, ${(bucketsRes.data || []).length} buckets`
-    );
+    // Sin repetidas: un escaneo que entra entre dos páginas empuja una fila a la siguiente
+    set({ crew: people.map(mapPickerWithAttendance), bucketRecords: mergeBucketDelta([], bucketsRes.data), lastSyncAt: now });
+    logger.info(`[Sync] Full load: ${people.length} pickers, ${bucketsRes.data.length} buckets`);
   }
 }
 
