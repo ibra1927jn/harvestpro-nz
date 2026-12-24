@@ -53,6 +53,7 @@ const sync: TranslationDict = {
     'sync.reason.day_closed': 'the day was already closed when it was sent. Ask the manager or an admin to add it in Timesheet',
     'sync.reason.pay_week_closed': 'the pay week was already closed when it was sent. Ask payroll to reopen it or add it by hand',
     'sync.reason.badge_taken': 'this ID number already belongs to another person. Add them again with a different one, and add by hand the hours and buckets recorded for them here',
+    'sync.reason.unknown_badge': 'nobody has this ID. Tell the manager who the bucket was from',
     'sync.held_other_user': '{n} change(s) made by {name} are waiting on this phone. They are sent when {name} signs in here again.',
     'sync.reason.other_orchard': 'it was recorded for your previous orchard. Ask the manager of that orchard to add it',
     'sync.orchard_moved': 'You now work in {orchard}. The screens show that orchard.',

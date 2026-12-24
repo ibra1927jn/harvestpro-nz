@@ -60,18 +60,32 @@ vi.mock('@/utils/logger', () => ({
 import { useRunnerData } from './useRunnerData';
 import { offlineService } from '@/services/offline.service';
 
+/** Un lote entero: cada pegatina se guarda al leerla y al cerrar sale el resumen */
+const scanAll = async (result: { current: ReturnType<typeof useRunnerData> }, ...codes: string[]) => {
+    act(() => { result.current.handleScanClick('BUCKET'); });
+    codes.forEach(code => act(() => { result.current.handleScan(code); }));
+    await act(async () => {
+        result.current.closeScanner();
+        for (let i = 0; i < 6; i++) await Promise.resolve();
+    });
+};
+
 describe('useRunnerData', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        mockAddBuckets.mockReset().mockResolvedValue([true]);
         storeFlags.dayClosed = false;
     });
 
     it('does not record buckets once the manager closed the day, and says why', () => {
         storeFlags.dayClosed = true;
         const { result } = renderHook(() => useRunnerData());
-        act(() => { result.current.handleScanComplete('101'); });
+        let verdict: unknown;
+        act(() => { result.current.handleScanClick('BUCKET'); });
+        act(() => { verdict = result.current.handleScan('101'); });
         expect(mockAddBuckets).not.toHaveBeenCalled();
-        expect(result.current.toast).toEqual({ message: 'The day is closed: this bucket was not recorded', type: 'error' });
+        // Se dice en el escáner, que sigue abierto
+        expect(verdict).toEqual({ state: 'refused', message: 'The day is closed: this bucket was not recorded' });
     });
 
     it('lists scans the server rejected (kept on the phone) with their reason', async () => {
@@ -90,12 +104,12 @@ describe('useRunnerData', () => {
         let finish: (ok: boolean[]) => void = () => undefined;
         mockAddBuckets.mockReturnValueOnce(new Promise<boolean[]>(r => { finish = r; }));
         const { result } = renderHook(() => useRunnerData());
-        act(() => { result.current.handleScanComplete('101'); });
+        await scanAll(result, '101');
         expect(mockAddBuckets).toHaveBeenCalledTimes(1);
         expect(result.current.toast?.message).not.toMatch(/Saved/);
         expect(result.current.toast?.message).toMatch(/Saving 1 bucket/);
 
-        await act(async () => { finish([true]); await Promise.resolve(); await Promise.resolve(); });
+        await act(async () => { finish([true]); for (let i = 0; i < 6; i++) await Promise.resolve(); });
         expect(result.current.toast).toEqual({
             message: 'Saved 1 Bucket(s) (Offline Ready)',
             type: 'success',
@@ -106,45 +120,53 @@ describe('useRunnerData', () => {
     it('tells the runner when a bucket was NOT stored (scan again)', async () => {
         mockAddBuckets.mockResolvedValueOnce([false]);
         const { result } = renderHook(() => useRunnerData());
-        await act(async () => { result.current.handleScanComplete('101'); await Promise.resolve(); await Promise.resolve(); });
+        await scanAll(result, '101');
         expect(result.current.toast?.type).toBe('error');
         expect(result.current.toast?.message).toMatch(/NOT saved — scan again/);
     });
 
-    it('sends a batch to be saved in one go, and says how many were not saved', async () => {
-        mockAddBuckets.mockResolvedValueOnce([true, false]);
+    it('saves each sticker as it is read, and says at the end how many were not saved', async () => {
+        mockAddBuckets.mockResolvedValueOnce([true]).mockResolvedValueOnce([false]);
         const { result } = renderHook(() => useRunnerData());
-        await act(async () => { result.current.handleScanComplete(['101', '102']); await Promise.resolve(); await Promise.resolve(); });
-        expect(mockAddBuckets).toHaveBeenCalledTimes(1);
-        expect(mockAddBuckets.mock.calls[0][0].map((b: { picker_id: string }) => b.picker_id)).toEqual(['101', '102']);
+        await scanAll(result, '101', '102');
+        expect(mockAddBuckets.mock.calls.map(([scans]) => scans.map((b: { picker_id: string }) => b.picker_id))).toEqual([['101'], ['102']]);
         expect(result.current.toast?.type).toBe('error');
         expect(result.current.toast?.message).toMatch(/1 .*NOT saved/);
     });
 
-    it('names the stickers of a batch that belong to nobody on this phone: they are not saved', async () => {
-        // Antes: 3 escaneadas, «Saved 2» en verde, y la cubeta de esa persona se perdía sin aviso
-        mockAddBuckets.mockResolvedValueOnce([true, true]);
+    it('keeps the stickers that belong to nobody on this phone, and names them', async () => {
+        // Antes no se guardaban: la cubeta de alguien dado de alta hoy se perdía
         const { result } = renderHook(() => useRunnerData());
-        await act(async () => { result.current.handleScanComplete(['101', '999', '102']); await Promise.resolve(); await Promise.resolve(); });
-        expect(mockAddBuckets.mock.calls[0][0]).toHaveLength(2);
+        await scanAll(result, '101', '999', '102');
+        expect(mockAddBuckets).toHaveBeenCalledTimes(3);
         expect(result.current.toast).toEqual({
-            message: '1 bucket(s) NOT saved — nobody here has ID 999. Tell the Team Leader (2 saved)',
-            type: 'error',
+            message: 'Saved 3 Bucket(s) (Offline Ready). 1 bucket(s) kept for review. Nobody on this phone has this ID: 999',
+            type: 'warning',
         });
     });
 
     it('a batch with unknown stickers and others the phone could not store says both', async () => {
-        mockAddBuckets.mockResolvedValueOnce([true, false]);
+        mockAddBuckets.mockResolvedValueOnce([true]).mockResolvedValueOnce([false]);
         const { result } = renderHook(() => useRunnerData());
-        await act(async () => { result.current.handleScanComplete(['101', '102', 'A', 'B', 'C', 'D']); await Promise.resolve(); await Promise.resolve(); });
+        await scanAll(result, '101', '102', 'A', 'B', 'C', 'D');
         expect(result.current.toast?.type).toBe('error');
-        expect(result.current.toast?.message).toMatch(/^1 bucket\(s\) NOT saved — scan again \(1 saved\)\. 4 bucket\(s\) NOT saved — nobody here has ID A, B, C…/);
+        expect(result.current.toast?.message).toMatch(/^1 bucket\(s\) NOT saved — scan again \(5 saved\)\. 4 bucket\(s\) kept for review.* A, B, C…/);
+    });
+
+    it('a sticker the phone could not store can be scanned again in the same batch', async () => {
+        mockAddBuckets.mockResolvedValueOnce([false]);
+        const { result } = renderHook(() => useRunnerData());
+        act(() => { result.current.handleScanClick('BUCKET'); });
+        await act(async () => { result.current.handleScan('101'); for (let i = 0; i < 6; i++) await Promise.resolve(); });
+        expect(result.current.batch).toEqual([expect.objectContaining({ code: '101', count: 0, failed: 1 })]);
+        await act(async () => { result.current.handleScan('101'); for (let i = 0; i < 6; i++) await Promise.resolve(); });
+        expect(result.current.batch).toEqual([expect.objectContaining({ code: '101', count: 1, failed: 0, repeat: false })]);
     });
 
     it('if saving breaks altogether the runner is told, not left on "Saving…"', async () => {
-        mockAddBuckets.mockRejectedValueOnce(new Error('db closed'));
+        mockAddBuckets.mockRejectedValue(new Error('db closed'));
         const { result } = renderHook(() => useRunnerData());
-        await act(async () => { result.current.handleScanComplete(['101', '102']); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+        await scanAll(result, '101', '102');
         expect(result.current.toast).toEqual({ message: expect.stringMatching(/NOT saved — scan again/), type: 'error' });
     });
 
@@ -175,16 +197,12 @@ describe('useRunnerData', () => {
         expect(result.current.showScanner).toBe(true);
     });
 
-    it('setShowScanner toggles scanner', () => {
+    it('closeScanner closes it, without a message if nothing was scanned', () => {
         const { result } = renderHook(() => useRunnerData());
-        act(() => {
-            result.current.setShowScanner(true);
-        });
-        expect(result.current.showScanner).toBe(true);
-        act(() => {
-            result.current.setShowScanner(false);
-        });
+        act(() => { result.current.handleScanClick(); });
+        act(() => { result.current.closeScanner(); });
         expect(result.current.showScanner).toBe(false);
+        expect(result.current.toast).toBeNull();
     });
 
     it('setToast updates toast', () => {
@@ -198,6 +216,6 @@ describe('useRunnerData', () => {
     it('provides handler functions', () => {
         const { result } = renderHook(() => useRunnerData());
         expect(typeof result.current.handleScanClick).toBe('function');
-        expect(typeof result.current.handleScanComplete).toBe('function');
+        expect(typeof result.current.handleScan).toBe('function');
     });
 });

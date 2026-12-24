@@ -2,7 +2,9 @@ import { logger } from '@/utils/logger';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import QrScanner from 'qr-scanner';
 import { useScanRateLimit } from '@/hooks/useScanRateLimit';
-import { nativeScannerService } from '@/services/native-scanner.service';
+import { useBackCloses } from '@/hooks/useBackCloses';
+import { nativeScannerService, type CameraProblem } from '@/services/native-scanner.service';
+import type { BatchRow, ScanVerdict } from '@/services/scanLookup';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { announce } from '@/services/announcer';
 import { useTranslation } from '@/i18n';
@@ -11,41 +13,86 @@ import { useTranslation } from '@/i18n';
 // falta WORKER_PATH (es un setter vacío que solo avisa) ni una copia ?url del worker
 
 interface ScannerModalProps {
+  /** Cierra (botón, X, Atrás, Escape). Las cubetas leídas ya están en el móvil */
   onClose: () => void;
-  onScan: (code: string) => void;
+  /** Qué hacer con un código: lo decide quien guarda (useRunnerData) */
+  onScan: (code: string) => ScanVerdict;
   scanType: 'BIN' | 'BUCKET';
-  batchMode?: boolean;
-  onBatchScan?: (codes: string[]) => void;
+  /** Pegatinas del lote en curso, la última primero */
+  batch?: BatchRow[];
+  /** Otra cubeta de alguien que ya está en el lote */
+  onAddOne?: (code: string) => void;
 }
 
-const ScannerModal: React.FC<ScannerModalProps> = ({
-  onClose,
-  onScan,
-  scanType,
-  batchMode = false,
-  onBatchScan,
-}) => {
+const NO_ROWS: BatchRow[] = [];
+
+/** Una persona del lote. La repetida ofrece otra cubeta; la que nadie conoce, en ámbar */
+const BatchLine: React.FC<{ row: BatchRow; onAddOne?: (code: string) => void }> = ({ row, onAddOne }) => {
+  const { t } = useTranslation();
+  const lineRef = useRef<HTMLLIElement>(null);
+  const known = row.name !== undefined;
+  const lost = row.failed > 0;
+  // La repetida puede estar más abajo en la lista
+  useEffect(() => {
+    if (row.repeat) lineRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [row.repeat]);
+  return (
+    <li
+      ref={lineRef}
+      className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border ${lost ? 'bg-red-900 border-red-400' : known ? 'bg-emerald-500/20 border-emerald-500/30' : 'bg-amber-900 border-amber-400'}`}
+    >
+      <span className="min-w-0 text-white text-sm">
+        <span className="font-mono font-bold tracking-widest break-all">{row.code}</span>
+        {row.count > 1 && <span className="ml-2 font-bold">×{row.count}</span>}
+        {row.name && row.name !== row.code && <span className="block text-xs text-white/80 truncate">{row.name}</span>}
+        {!known && <span className="block text-xs font-bold text-amber-200">{t('runner.scanner.unknown')}</span>}
+        {lost && <span className="block text-xs font-bold text-red-200">{t('runner.toast.not_saved', { n: row.failed })}</span>}
+        {row.repeat && <span className="block text-xs font-bold text-amber-200">{t('runner.scanner.repeat')}</span>}
+      </span>
+      {row.repeat ? (
+        <button
+          type="button"
+          onClick={() => onAddOne?.(row.code)}
+          aria-label={`${t('runner.scanner.add_one')}: ${row.name ?? row.code}`}
+          className="shrink-0 min-h-11 px-3 rounded-lg bg-white text-slate-900 text-sm font-bold"
+        >
+          {t('runner.scanner.add_one')}
+        </button>
+      ) : (
+        <span aria-hidden="true" className={`material-symbols-outlined text-sm ${lost ? 'text-red-300' : known ? 'text-emerald-400' : 'text-amber-300'}`}>
+          {lost ? 'error' : known ? 'check_circle' : 'help'}
+        </span>
+      )}
+    </li>
+  );
+};
+
+const PROBLEM_TEXT: Record<CameraProblem, string | null> = {
+  none: 'runner.scanner.no_camera',
+  denied: 'runner.scanner.denied',
+  cancelled: 'runner.scanner.cancelled',
+  other: null,
+};
+
+const ScannerModal: React.FC<ScannerModalProps> = ({ onClose, onScan, scanType, batch = NO_ROWS, onAddOne }) => {
   const { t } = useTranslation();
   const isBin = scanType === 'BIN';
   const [manualCode, setManualCode] = useState('');
-  const [scannedCodes, setScannedCodes] = useState<string[]>([]);
   const [showManual, setShowManual] = useState(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraError, setCameraError] = useState<CameraProblem | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
-  const [isNative] = useState(() => nativeScannerService.isNativePlatform());
+  /** Un código que no se ha apuntado: por qué, y qué se puede hacer */
+  const [refused, setRefused] = useState<Extract<ScanVerdict, { state: 'refused' }> | null>(null);
+  // El lector nativo solo si está instalado; si no, la cámara web, también en la app de Android
+  const [isNative, setIsNative] = useState(() => nativeScannerService.isNativePlatform());
   const [nativeScanning, setNativeScanning] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  // Lote actual fuera del updater de estado (para anunciar sin efectos en el updater)
-  const batchRef = useRef<string[]>([]);
-
-  // Teclado / lector de pantalla: foco dentro, Tab atrapado, Escape cierra, foco de vuelta
-  useDialogA11y(dialogRef, { onClose });
+  const count = batch.reduce((n, r) => n + r.count, 0);
 
   // 🔊 Audio Feedback helper
   const playSuccessFeedback = useCallback(() => {
     try {
-      if (navigator.vibrate) navigator.vibrate(50);
       const AudioContextClass =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -65,45 +112,37 @@ const ScannerModal: React.FC<ScannerModalProps> = ({
     }
   }, []);
 
-  // 🔧 Intelligent rate limiting — same code = 3s block, different code = 500ms debounce
-  const { handleScan: rateLimitedScan } = useScanRateLimit(
-    (code: string) => {
-      if (batchMode) {
-        if (batchRef.current.includes(code)) return; // Exclude duplicates within the same batch
-        batchRef.current = [code, ...batchRef.current];
-        setScannedCodes(batchRef.current);
-        setShowSuccess(true);
-        playSuccessFeedback();
-        setTimeout(() => setShowSuccess(false), 500); // Shorter success visual for batch
-        const n = batchRef.current.length;
-        announce(t(n === 1 ? 'runner.scanner.sr_batch_added_one' : 'runner.scanner.sr_batch_added_other', { code, n }));
-      } else {
-        setShowSuccess(true);
-        playSuccessFeedback();
-        setTimeout(() => setShowSuccess(false), 1500);
-        announce(t('runner.scanner.sr_scanned', { code }));
-        onScan(code);
-      }
-    },
-    { sameScanCooldownMs: 3000, globalDebounceMs: 500 }
-  );
-
-  // ── Native Scanner Flow ──────────────────────
-  const startNativeScan = useCallback(async () => {
-    setNativeScanning(true);
-    try {
-      const result = await nativeScannerService.scanNative();
-      if (result) {
-        rateLimitedScan(result.code);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Native scanner failed';
-      logger.error('[Scanner] Native scan error:', msg);
-      setCameraError(msg);
-    } finally {
-      setNativeScanning(false);
+  // 🔧 Intelligent rate limiting — same code = 3s block, different code = 500ms debounce.
+  // false = no se ha apuntado: vibra como rechazo
+  const { handleScan: rateLimitedScan, flush } = useScanRateLimit((code: string) => {
+    const verdict = onScan(code);
+    setRefused(verdict.state === 'refused' ? verdict : null);
+    if (verdict.state === 'refused') return false;
+    if (verdict.state === 'repeat') {
+      announce(`${verdict.code}. ${t('runner.scanner.repeat')}`, 'assertive');
+      return false;
     }
-  }, [rateLimitedScan]);
+    if (verdict.state === 'added' && !verdict.known) {
+      announce(`${verdict.code}. ${t('runner.scanner.unknown')}`, 'assertive');
+      return false;
+    }
+    playSuccessFeedback();
+    setShowSuccess(true);
+    setTimeout(() => setShowSuccess(false), 500);
+    announce(verdict.state === 'done'
+      ? t('runner.scanner.sr_scanned', { code })
+      : t(verdict.n === 1 ? 'runner.scanner.sr_batch_added_one' : 'runner.scanner.sr_batch_added_other', { code: verdict.code, n: verdict.n }));
+    return true;
+  }, { sameScanCooldownMs: 3000, globalDebounceMs: 500 });
+
+  // Lo leído que esperaba su turno también se guarda
+  const close = useCallback(() => {
+    if (!isBin) flush();
+    onClose();
+  }, [isBin, flush, onClose]);
+  // Teclado / lector de pantalla: foco dentro, Tab atrapado, Escape cierra, foco de vuelta
+  useDialogA11y(dialogRef, { onClose: close });
+  useBackCloses(close);
 
   // El callback cambia en cada render (lote, aviso de éxito…). La cámara lee
   // siempre el último desde un ref: si fuera dependencia del efecto, la cámara
@@ -113,6 +152,29 @@ const ScannerModal: React.FC<ScannerModalProps> = ({
     scanHandlerRef.current = rateLimitedScan;
   }, [rateLimitedScan]);
 
+  // ── Native Scanner Flow ──────────────────────
+  // Una lectura; con cubetas sigue con la siguiente. Denegado o cancelado: espera a la persona
+  const startNativeScan = useCallback(async () => {
+    setNativeScanning(true);
+    setCameraError(null);
+    let result = await nativeScannerService.scanNative();
+    while (dialogRef.current && result.status === 'scanned') {
+      scanHandlerRef.current(result.code);
+      if (isBin) break;
+      result = await nativeScannerService.scanNative();
+    }
+    if (!dialogRef.current) return; // cerrado mientras tanto
+    setNativeScanning(false);
+    if (result.status === 'unavailable') setIsNative(false);
+    else if (result.status !== 'scanned') setCameraError(result.status);
+  }, [isBin]);
+
+  useEffect(() => {
+    if (!isNative || showManual) return;
+    void startNativeScan();
+    return () => { void nativeScannerService.stopNativeScan(); };
+  }, [isNative, showManual, startNativeScan]);
+
   // ── Web Scanner Flow (qr-scanner — CSP-compatible, sin eval()) ──────────
   useEffect(() => {
     // Skip web scanner if native or manual mode
@@ -120,6 +182,7 @@ const ScannerModal: React.FC<ScannerModalProps> = ({
     if (!videoRef.current) return;
 
     let scanner: QrScanner | null = null;
+    let closed = false;
 
     const initScanner = async () => {
       try {
@@ -134,9 +197,10 @@ const ScannerModal: React.FC<ScannerModalProps> = ({
         await scanner.start();
       } catch (e) {
         // FIX H2: Camera init failure — auto-switch to manual
-        const message = e instanceof Error ? e.message : 'Camera not available';
-        logger.error('[Scanner] Camera init failed:', message);
-        setCameraError(message);
+        logger.error('[Scanner] Camera init failed:', e);
+        const problem = await nativeScannerService.cameraProblem();
+        if (closed) return;
+        setCameraError(problem);
         setShowManual(true);
       }
     };
@@ -144,31 +208,16 @@ const ScannerModal: React.FC<ScannerModalProps> = ({
     initScanner();
 
     return () => {
+      closed = true;
       scanner?.stop();
       scanner?.destroy();
     };
   }, [showManual, isNative]);
 
-  // ── Cleanup native scanner on unmount ─────────
-  useEffect(() => {
-    return () => {
-      if (isNative) {
-        nativeScannerService.stopNativeScan();
-      }
-    };
-  }, [isNative]);
-
-  // ── Auto-start native scan when modal opens ───
-  useEffect(() => {
-    if (isNative && !showManual && !nativeScanning) {
-      startNativeScan();
-    }
-  }, [isNative, showManual, nativeScanning, startNativeScan]);
-
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (manualCode.trim()) {
-      rateLimitedScan(manualCode.trim().toUpperCase());
+      rateLimitedScan(manualCode.trim());
       setManualCode('');
     }
   };
@@ -198,7 +247,7 @@ const ScannerModal: React.FC<ScannerModalProps> = ({
           </p>
         </div>
         <button
-          onClick={onClose}
+          onClick={close}
           aria-label={t('runner.scanner.close')}
           className="size-10 bg-white/10 backdrop-blur-md rounded-full flex items-center justify-center text-white"
         >
@@ -206,14 +255,31 @@ const ScannerModal: React.FC<ScannerModalProps> = ({
         </button>
       </div>
 
-      {/* Camera Error Banner */}
+      {/* Camera Error Banner: en el flujo, no encima del campo */}
       {cameraError && (
-        <div role="alert" className="absolute top-20 left-4 right-4 z-20 bg-red-500/90 backdrop-blur-md text-white px-4 py-3 rounded-xl flex items-center gap-3">
+        <div role="alert" className="shrink-0 mx-4 bg-red-700 text-white px-4 py-3 rounded-xl flex items-center gap-3">
           <span aria-hidden="true" className="material-symbols-outlined text-xl">videocam_off</span>
           <div>
             <p className="text-sm font-bold">{t('scanner.camera_unavailable')}</p>
-            <p className="text-xs opacity-80">{t('runner.scanner.use_manual')}</p>
+            {PROBLEM_TEXT[cameraError] && <p className="text-sm">{t(PROBLEM_TEXT[cameraError])}</p>}
+            {showManual && <p className="text-xs opacity-80">{t('runner.scanner.use_manual')}</p>}
           </div>
+        </div>
+      )}
+
+      {/* Un código que no se ha apuntado: se queda hasta la siguiente lectura */}
+      {refused && (
+        <div role="alert" className="shrink-0 mx-4 mt-2 bg-amber-100 text-amber-950 px-4 py-3 rounded-xl">
+          <p className="text-sm font-bold break-words">{refused.message}</p>
+          {refused.action && (
+            <button
+              type="button"
+              onClick={() => { setRefused(null); refused.action?.run(); }}
+              className="mt-2 min-h-11 px-4 rounded-lg bg-amber-900 text-white text-sm font-bold"
+            >
+              {refused.action.label}
+            </button>
+          )}
         </div>
       )}
 
@@ -245,11 +311,11 @@ const ScannerModal: React.FC<ScannerModalProps> = ({
                   id="scanner-manual-code"
                   type="text"
                   autoComplete="off"
-                  autoCapitalize="characters"
+                  autoCapitalize="none"
                   value={manualCode}
-                  onChange={e => setManualCode(e.target.value.toUpperCase())}
+                  onChange={e => setManualCode(e.target.value)}
                   className="w-full bg-black/50 border border-white/20 rounded-xl px-4 py-3 text-white font-mono text-lg focus:border-primary outline-none mb-4"
-                  placeholder={t('runner.scanner.code_example', { code: 'BKT-1024' })}
+                  placeholder={t('runner.scanner.code_example', { code: isBin ? 'BIN-07' : 'P101001' })}
                   autoFocus
                 />
                 <button
@@ -294,26 +360,16 @@ const ScannerModal: React.FC<ScannerModalProps> = ({
             )}
           </div>
           {/* Batch List UI: debajo del campo, para que el campo quede a la vista */}
-          {batchMode && scannedCodes.length > 0 && (
-            <div className="mx-4 max-h-48 overflow-y-auto bg-black/60 backdrop-blur-md rounded-xl border border-white/20 p-3 custom-scrollbar">
+          {batch.length > 0 && (
+            <div className="mx-4 max-h-56 overflow-y-auto bg-black/60 backdrop-blur-md rounded-xl border border-white/20 p-3 custom-scrollbar">
               <h3 className="text-white text-xs font-bold mb-2 px-1 uppercase tracking-wider">
-                {t('runner.scanner.batch_count', { n: scannedCodes.length })}
+                {t('runner.scanner.batch_count', { n: count })}
               </h3>
-              <div className="flex flex-col gap-1.5">
-                {scannedCodes.map(code => (
-                  <div
-                    key={code}
-                    className="flex items-center justify-between bg-emerald-500/20 px-3 py-2 rounded-lg border border-emerald-500/30"
-                  >
-                    <span className="text-white font-mono font-bold text-sm tracking-widest">
-                      {code}
-                    </span>
-                    <span aria-hidden="true" className="material-symbols-outlined text-emerald-400 text-sm">
-                      check_circle
-                    </span>
-                  </div>
+              <ul className="flex flex-col gap-1.5">
+                {batch.map(row => (
+                  <BatchLine key={row.code} row={row} onAddOne={onAddOne} />
                 ))}
-              </div>
+              </ul>
             </div>
           )}
         </div>
@@ -331,17 +387,14 @@ const ScannerModal: React.FC<ScannerModalProps> = ({
           {showManual ? t('scanner.switch_camera') : t('scanner.problem_scanning')}
         </button>
         {/* Batch Done Button */}
-        {batchMode && scannedCodes.length > 0 && (
+        {batch.length > 0 && (
           <div className="w-full">
             <button
-              onClick={() => {
-                if (onBatchScan) onBatchScan(scannedCodes);
-                onClose();
-              }}
+              onClick={close}
               className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-black text-lg py-4 rounded-xl shadow-[0_0_20px_rgba(16,185,129,0.3)] active:scale-95 transition-all flex items-center justify-center gap-2"
             >
               <span aria-hidden="true" className="material-symbols-outlined">done_all</span>
-              {t('runner.scanner.complete_batch', { n: scannedCodes.length })}
+              {t('runner.scanner.complete_batch', { n: count })}
             </button>
           </div>
         )}

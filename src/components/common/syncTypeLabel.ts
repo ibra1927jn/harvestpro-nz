@@ -16,6 +16,7 @@ export function syncFailureReason(t: TFunction, reason: string | undefined): str
     const r = reason ?? '';
     if (r.includes('DAY_CLOSED')) return t('sync.reason.day_closed');
     if (r.includes('BADGE_TAKEN')) return t('sync.reason.badge_taken');
+    if (r.includes('UNKNOWN_BADGE')) return t('sync.reason.unknown_badge');
     if (r.includes('PAY_WEEK_CLOSED')) return t('sync.reason.pay_week_closed');
     if (r === 'OTHER_ORCHARD') return t('sync.reason.other_orchard');
     return r;

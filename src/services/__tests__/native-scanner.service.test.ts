@@ -1,55 +1,60 @@
-// =============================================
-// NATIVE SCANNER SERVICE TESTS
-// =============================================
-// Tests for platform detection logic — validated without
-// importing the full service to avoid Capacitor module resolution.
-import { describe, it, expect } from 'vitest';
+/**
+ * Cámara del escáner: antes «falta el lector nativo», «permiso denegado» y «cancelado»
+ * eran el mismo null, y en la app de Android no salía ni la cámara ni un error.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cameraProblem, isNativePlatform, scanNative } from '../native-scanner.service';
 
-describe('Native Scanner Service — Platform Detection', () => {
-  /**
-   * Test the core platform detection logic in isolation.
-   * The actual service uses `window.Capacitor` to detect the platform.
-   */
-  it('window.Capacitor should not exist in jsdom (web mode)', () => {
-    const win = window as any;
-    expect(win.Capacitor).toBeUndefined();
+vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
+
+const native = window as unknown as { Capacitor?: unknown };
+const media = (devices: string[], getUserMedia: () => Promise<unknown> = () => Promise.reject(new Error('busy'))) =>
+  Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia, enumerateDevices: async () => devices.map(kind => ({ kind })) }, configurable: true });
+const permission = (state?: PermissionState) =>
+  Object.defineProperty(navigator, 'permissions', { value: state && { query: async () => ({ state }) }, configurable: true });
+
+afterEach(() => {
+  delete native.Capacitor;
+  Reflect.deleteProperty(navigator, 'mediaDevices');
+  Reflect.deleteProperty(navigator, 'permissions');
+});
+
+describe('native scanner', () => {
+  it('a normal web page is not native', () => {
+    expect(isNativePlatform()).toBe(false);
   });
 
-  it('platform detection logic returns "web" when no Capacitor', () => {
-    // Inline the same logic as getPlatform() to test in isolation
-
-    const win = window as any;
-    const isNative = win?.Capacitor?.isNativePlatform?.() === true;
-    const isWeb = win?.Capacitor?.getPlatform?.() === 'web';
-    const platform = isNative ? 'native' : isWeb ? 'web' : 'web';
-    expect(platform).toBe('web');
+  it('the Android app without the plugin in the project uses the web camera', () => {
+    native.Capacitor = { isNativePlatform: () => true, isPluginAvailable: () => false };
+    expect(isNativePlatform()).toBe(false);
+    native.Capacitor = { isNativePlatform: () => true, isPluginAvailable: () => true };
+    expect(isNativePlatform()).toBe(true);
   });
 
-  it('platform detection logic returns "native" when Capacitor present', () => {
-    // Simulate Capacitor global
+  it('if the plugin does not load it says so, not «cancelled»', async () => {
+    expect(await scanNative()).toEqual({ status: 'unavailable' });
+  });
+});
 
-    const win = window as any;
-    win.Capacitor = {
-      isNativePlatform: () => true,
-      getPlatform: () => 'ios',
-    };
-
-    const isNative = win.Capacitor.isNativePlatform();
-    expect(isNative).toBe(true);
-
-    // Cleanup
-    delete win.Capacitor;
+describe('why the web camera did not open', () => {
+  it('no camera, permission denied, question dismissed, or in use', async () => {
+    expect(await cameraProblem()).toBe('none');
+    media(['audioinput']);
+    expect(await cameraProblem()).toBe('none');
+    media(['videoinput']);
+    permission('denied');
+    expect(await cameraProblem()).toBe('denied');
+    permission('prompt');
+    expect(await cameraProblem()).toBe('cancelled');
+    permission('granted');
+    expect(await cameraProblem()).toBe('other');
   });
 
-  it('ScanResult type should have required fields', () => {
-    // Validates the type shape used by the service
-    const mockResult = {
-      code: 'BKT-1024',
-      format: 'QR_CODE',
-      source: 'native' as const,
-    };
-    expect(mockResult.code).toBe('BKT-1024');
-    expect(mockResult.format).toBe('QR_CODE');
-    expect(mockResult.source).toBe('native');
+  it('where the browser cannot be asked (Android WebView) the error itself says it', async () => {
+    permission(undefined);
+    media(['videoinput'], () => Promise.reject(Object.assign(new Error(), { name: 'NotAllowedError' })));
+    expect(await cameraProblem()).toBe('denied');
+    media(['videoinput'], () => Promise.reject(Object.assign(new Error(), { name: 'NotReadableError' })));
+    expect(await cameraProblem()).toBe('other');
   });
 });

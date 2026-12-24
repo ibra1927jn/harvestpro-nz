@@ -17,6 +17,7 @@ import Toast from '@/components/ui/Toast';
 import SyncStatusMonitor from '@/components/common/SyncStatusMonitor';
 import { useRunnerData } from '@/hooks/useRunnerData';
 import { RUNNER_NAV_TABS, type RunnerTab } from '@/config/navigation/runner.nav';
+import ScanBar from '@/components/views/runner/ScanBar';
 import DayClosedBanner from '@/components/common/DayClosedBanner';
 import { useTranslation } from '@/i18n';
 
@@ -88,9 +89,9 @@ const Runner = () => {
               {activeTab === 'logistics' && (
                 <ComponentErrorBoundary componentName="Logistics">
                   <LogisticsView
-                    onScan={runner.handleScanClick}
                     pendingUploads={runner.pendingUploads}
                     rejectedScans={runner.rejectedScans}
+                    unknownScans={runner.unknownScans}
                     inventory={runner.inventory}
                     onOpenNotifications={() => setActiveTab('messaging')}
                     onRequestRefill={runner.handleRequestRefill}
@@ -125,6 +126,8 @@ const Runner = () => {
         </div>
       </ResponsiveLayout>
 
+      {activeTab === 'logistics' && !runner.showScanner && <ScanBar onScan={runner.handleScanClick} />}
+
       {/* Global toast (fuera del layout — overlay global) */}
       {runner.toast && (
         <Toast
@@ -145,11 +148,11 @@ const Runner = () => {
           }
         >
           <ScannerModal
-            onClose={() => runner.setShowScanner(false)}
-            onScan={code => runner.handleScanComplete(code)}
-            onBatchScan={codes => runner.handleScanComplete(codes)}
+            onClose={runner.closeScanner}
+            onScan={runner.handleScan}
+            onAddOne={runner.addOne}
+            batch={runner.batch}
             scanType={runner.scanType || 'BUCKET'}
-            batchMode={runner.scanType === 'BUCKET'}
           />
         </Suspense>
       )}

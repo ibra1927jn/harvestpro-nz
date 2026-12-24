@@ -38,7 +38,7 @@ describe('useRunnerData: a bin used twice in a day', () => {
     it('starts again from zero after it was emptied', () => {
         const { result } = renderHook(() => useRunnerData());
         act(() => { result.current.handleScanClick('BIN'); });
-        act(() => { result.current.handleScanComplete('BIN-1'); });
+        act(() => { result.current.handleScan('BIN-1'); });
         expect(result.current.selectedBinId).toBe('b1');
         expect(updateBinStatus.mock.calls.map(c => c[1])).toEqual(['in-progress']);
     });
@@ -46,7 +46,7 @@ describe('useRunnerData: a bin used twice in a day', () => {
     it('still fills up with the buckets of this round', () => {
         const { result } = renderHook(() => useRunnerData());
         act(() => { result.current.handleScanClick('BIN'); });
-        act(() => { result.current.handleScanComplete('BIN-1'); });
+        act(() => { result.current.handleScan('BIN-1'); });
         act(() => {
             useHarvestStore.setState({
                 bucketRecords: [...morning, ...morning.map(b => ({ ...b, id: `t${b.id}`, scanned_at: '2026-04-14T13:05:00+12:00' }))],
@@ -60,7 +60,7 @@ describe('useRunnerData: a bin used twice in a day', () => {
         useHarvestStore.setState({ clockSkew: -3_600_000 });
         const { result } = renderHook(() => useRunnerData());
         act(() => { result.current.handleScanClick('BIN'); });
-        act(() => { result.current.handleScanComplete('BIN-1'); });
+        act(() => { result.current.handleScan('BIN-1'); });
         expect(updateBinStatus).toHaveBeenCalledWith('b1', 'in-progress', '2026-04-14T00:00:00.000Z');
         expect(useHarvestStore.getState().inventory[0].fillStartedAt).toBe(Date.parse('2026-04-14T12:00:00+12:00'));
     });

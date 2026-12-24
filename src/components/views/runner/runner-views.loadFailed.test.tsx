@@ -54,27 +54,28 @@ beforeEach(() => {
 describe('supply hub', () => {
     it('price of today never read: no made-up $6.50', async () => {
         useHarvestStore.setState({ settings: defaultSettings });
-        render(<LogisticsView onScan={vi.fn()} inventory={none} />);
+        render(<LogisticsView inventory={none} />);
         await flush();
         expect(screen.getByTestId('runner-price-today')).toHaveTextContent('Price per bucket today: —');
     });
 
     it.each([[{}], [{ bins: 'failed' as const }]])('bins not read (%o): no zeros, no "low", no "safe"', async loadState => {
         useHarvestStore.setState({ loadState });
-        render(<LogisticsView onScan={vi.fn()} inventory={none} />);
+        render(<LogisticsView inventory={none} />);
         await flush();
         expect(screen.queryByText('Low')).toBeNull();
         expect(screen.queryByText('Safe Level')).toBeNull();
         expect(screen.queryByText('0', { selector: 'span' })).toBeNull();
         expect(screen.queryByText('00:00:00')).toBeNull();
-        expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3);
+        // Bins vacíos y tiempo al sol (las cubetas vacías eran una cifra inventada: ya no salen)
+        expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
         // Pedir más bins se puede igual: va a la cola
         expect(screen.getByRole('button', { name: /Request Refill/i })).toBeEnabled();
     });
 
     it('bins read, or the last ones read: the usual', async () => {
         useHarvestStore.setState({ loadState: { bins: 'stale' } });
-        render(<LogisticsView onScan={vi.fn()} inventory={{ ...none, empty_bins: 12 }} />);
+        render(<LogisticsView inventory={{ ...none, empty_bins: 12 }} />);
         await flush();
         expect(screen.getByText('12')).toBeInTheDocument();
         expect(screen.queryByText('—')).toBeNull();

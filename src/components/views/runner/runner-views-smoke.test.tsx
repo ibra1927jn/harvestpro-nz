@@ -30,7 +30,6 @@ vi.mock('@/hooks/useToast', () => ({
 
 describe('runner LogisticsView', () => {
   let LogisticsView: React.ComponentType<{
-    onScan: (type?: 'BIN' | 'BUCKET') => void;
     pendingUploads?: number;
     rejectedScans?: { id: string; picker_id: string; timestamp: string; reason: string }[];
     inventory?: { empty_bins?: number; raw?: { status: string }[] };
@@ -41,36 +40,39 @@ describe('runner LogisticsView', () => {
     LogisticsView = mod.default;
   });
 
-  it('renders scan button area', () => {
-    const onScan = vi.fn();
-    const { container } = render(<LogisticsView onScan={onScan} />);
+  it('renders on its own', () => {
+    const { container } = render(<LogisticsView />);
     expect(container.firstChild).not.toBeNull();
   });
 
   // Auditoría 23-10 A4: el runner no enseñaba ningún precio
   it('shows today\'s piece rate of the orchard', () => {
-    const { getByTestId } = render(<LogisticsView onScan={vi.fn()} />);
+    const { getByTestId } = render(<LogisticsView />);
     expect(getByTestId('runner-price-today').textContent).toContain('$7.40');
   });
 
   it('renders with inventory data', () => {
-    const onScan = vi.fn();
     const { container } = render(
-      <LogisticsView onScan={onScan} inventory={{ empty_bins: 5, raw: [{ status: 'full' }] }} />
+      <LogisticsView inventory={{ empty_bins: 5, raw: [{ status: 'full' }] }} />
     );
     expect(container.firstChild).not.toBeNull();
   });
 
+  it('claims nothing that is not measured: no "safe level" and no invented empty buckets', () => {
+    const { container } = render(<LogisticsView inventory={{ empty_bins: 200, raw: [{ status: 'full' }] }} />);
+    expect(screen.getByText('200')).toBeInTheDocument();
+    expect(screen.queryByText('1000')).toBeNull();
+    expect(container).not.toHaveTextContent(/Safe Level|Empty Buckets|Stock OK/i);
+  });
+
   it('shows pending uploads badge', () => {
-    const onScan = vi.fn();
-    const { container } = render(<LogisticsView onScan={onScan} pendingUploads={3} />);
+    const { container } = render(<LogisticsView pendingUploads={3} />);
     expect(container.innerHTML).toContain('3');
   });
 
-  it('shows scans the server did not accept, with the reason on tap', () => {
+  it('shows scans the server did not accept, with the code, the time and the reason in words', () => {
     render(
       <LogisticsView
-        onScan={vi.fn()}
         rejectedScans={[
           { id: 's1', picker_id: 'LOC-018', timestamp: '2026-10-12T10:01:00+13:00', reason: 'PAY_WEEK_CLOSED: the pay week of this bucket is closed.' },
           { id: 's2', picker_id: 'LOC-020', timestamp: '2026-10-12T10:02:00+13:00', reason: 'UNKNOWN_BADGE: "LOC-020"' },
@@ -79,10 +81,12 @@ describe('runner LogisticsView', () => {
     );
     const notice = screen.getByTestId('rejected-scans');
     expect(notice).toHaveTextContent('2 scans not accepted');
-    expect(notice).not.toHaveTextContent('PAY_WEEK_CLOSED');
+    // A la vista sin tocar nada: antes había que abrirlo, y el motivo era el código en inglés
+    expect(notice).toHaveTextContent(/LOC-018 · 2026-10-12 10:01 · .*pay week/i);
+    expect(notice).toHaveTextContent('LOC-020 · 2026-10-12 10:02 · nobody has this ID');
+    expect(notice).not.toHaveTextContent('UNKNOWN_BADGE');
     fireEvent.click(screen.getByRole('button', { name: /2 scans not accepted/ }));
-    expect(notice).toHaveTextContent('LOC-018 · 2026-10-12 10:01 · PAY_WEEK_CLOSED');
-    expect(notice).toHaveTextContent('UNKNOWN_BADGE');
+    expect(notice).not.toHaveTextContent('LOC-018');
   });
 });
 

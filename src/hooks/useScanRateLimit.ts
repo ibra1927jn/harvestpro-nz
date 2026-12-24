@@ -1,32 +1,36 @@
 /**
- * useScanRateLimit — Intelligent rate limiting for QR scanner
+ * useScanRateLimit — Intelligent scan rate limiting
  * 
- * SMART LOGIC (per counterpart pro-tip):
- * - Same code scanned again → BLOCK for 3000ms (trembling hand duplicate)
- * - Different code scanned → Allow after small 500ms debounce (legitimate rapid scanning)
- * - Haptic feedback on success/rejection
+ * Problem: Workers with trembling hands (fatigue/tremors) generate spam scans.
+ * But experts can legitimately scan different buckets rapidly.
+ * 
+ * Solution:
+ * - Different codes: 500ms global debounce (prevents mechanical spam)
+ * - Same exact code: 3s cooldown while it stays in view (prevents tremor-induced duplicates)
+ * - Haptic feedback on success/rejection: onScan puede devolver false (código que no
+ *   vale o ya está en el lote) y entonces vibra como rechazo
  */
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { logger } from '@/utils/logger';
 
+/** Sin verla este rato, la misma pegatina se ha vuelto a escanear a propósito: onScan decide */
+const OUT_OF_VIEW_MS = 1000;
+
 interface ScanRateLimitOptions {
-    /** Cooldown for SAME code re-scan (trembling hand protection). Default: 3000ms */
+    /** Cooldown for same code in ms (default: 3000ms) */
     sameScanCooldownMs?: number;
-    /** Minimum gap between ANY scans (anti-spam). Default: 500ms */
+    /** Global debounce for any scan in ms (default: 500ms) */
     globalDebounceMs?: number;
 }
 
 interface ScanRateLimitResult {
-    /** Wrap onScan with this — it applies the intelligent rate limiting */
     handleScan: (code: string) => void;
-    /** True if currently in cooldown for same-code block */
-    isCoolingDown: boolean;
-    /** The last successfully accepted scan code */
-    lastAcceptedCode: string | null;
+    /** Acepta ya los códigos leídos que esperaban su turno (antes de cerrar el escáner) */
+    flush: () => void;
 }
 
 export function useScanRateLimit(
-    onScan: (code: string) => void,
+    onScan: (code: string) => boolean | void,
     options: ScanRateLimitOptions = {},
 ): ScanRateLimitResult {
     const {
@@ -35,18 +39,34 @@ export function useScanRateLimit(
     } = options;
 
     const lastScanTime = useRef<number>(0);
-    const lastScanCode = useRef<string | null>(null);
-    const isCoolingDownRef = useRef(false);
+    // Por código, no solo el último: con dos pegatinas a la vista la cámara lee A, B, A, B…
+    const times = useRef(new Map<string, { accepted: number; seen: number }>());
+    // Los que esperan su turno, una vez cada uno: la cámara lee ~10 veces por segundo y el
+    // mismo código se programaba, y se aceptaba, varias veces
+    const waiting = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+    // El último onScan: cambia en cada render
+    const onScanRef = useRef(onScan);
+    onScanRef.current = onScan;
+
+    const accept = useCallback((code: string) => {
+        waiting.current.delete(code);
+        const now = Date.now();
+        lastScanTime.current = now;
+        times.current.set(code, { accepted: now, seen: now });
+        logger.info(`[Scanner] Scan accepted: "${code}"`);
+        const ok = onScanRef.current(code) !== false;
+        if (navigator.vibrate) navigator.vibrate(ok ? [200] : [50, 50, 50]);
+    }, []);
 
     const handleScan = useCallback((code: string) => {
         const now = Date.now();
-        const timeSinceLastScan = now - lastScanTime.current;
-        const isSameCode = lastScanCode.current === code;
+        const known = times.current.get(code);
+        const stillInView = !!known && now - known.seen < OUT_OF_VIEW_MS;
+        if (known) known.seen = now;
 
         // Case 1: Same code scanned again within long cooldown → REJECT (trembling hand)
-        if (isSameCode && timeSinceLastScan < sameScanCooldownMs) {
-            logger.info(`[Scanner] Duplicate scan blocked: "${code}" (${timeSinceLastScan}ms ago)`);
-            isCoolingDownRef.current = true;
+        if (known && stillInView && now - known.accepted < sameScanCooldownMs) {
+            logger.info(`[Scanner] Duplicate scan blocked: "${code}" (${now - known.accepted}ms ago)`);
             // Haptic rejection feedback: short triple vibration
             if (navigator.vibrate) {
                 navigator.vibrate([50, 50, 50]);
@@ -54,39 +74,31 @@ export function useScanRateLimit(
             return;
         }
 
-        // Case 2: Different code but too fast → REJECT (mechanical spam)
-        if (!isSameCode && timeSinceLastScan < globalDebounceMs) {
-            logger.info(`[Scanner] Debounce: different code "${code}" too fast (${timeSinceLastScan}ms)`);
-            // Still allow after debounce — schedule it
-            const remaining = globalDebounceMs - timeSinceLastScan;
-            setTimeout(() => {
-                lastScanTime.current = Date.now();
-                lastScanCode.current = code;
-                isCoolingDownRef.current = false;
-                // Haptic success
-                if (navigator.vibrate) {
-                    navigator.vibrate([200]);
-                }
-                onScan(code);
-            }, remaining);
+        // Case 2: Too soon after another scan → después del antirrebote
+        const timeSinceLastScan = now - lastScanTime.current;
+        if (timeSinceLastScan < globalDebounceMs) {
+            if (waiting.current.has(code)) return;
+            logger.info(`[Scanner] Debounce: code "${code}" too fast (${timeSinceLastScan}ms)`);
+            waiting.current.set(code, setTimeout(() => accept(code), globalDebounceMs - timeSinceLastScan));
             return;
         }
 
         // Case 3: Legitimate scan → ACCEPT
-        lastScanTime.current = now;
-        lastScanCode.current = code;
-        isCoolingDownRef.current = false;
-        // Haptic success feedback
-        if (navigator.vibrate) {
-            navigator.vibrate([200]);
-        }
-        logger.info(`[Scanner] Scan accepted: "${code}"`);
-        onScan(code);
-    }, [onScan, sameScanCooldownMs, globalDebounceMs]);
+        accept(code);
+    }, [accept, sameScanCooldownMs, globalDebounceMs]);
 
-    return {
-        handleScan,
-        isCoolingDown: isCoolingDownRef.current,
-        lastAcceptedCode: lastScanCode.current,
-    };
+    const flush = useCallback(() => {
+        for (const [code, timer] of [...waiting.current]) {
+            clearTimeout(timer);
+            accept(code);
+        }
+    }, [accept]);
+
+    // Cerrado el escáner no se acepta nada más (con un bin, el segundo código a la vista)
+    useEffect(() => {
+        const timers = waiting.current;
+        return () => { timers.forEach(clearTimeout); timers.clear(); };
+    }, []);
+
+    return { handleScan, flush };
 }
