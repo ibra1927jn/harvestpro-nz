@@ -29,10 +29,28 @@ describe('fetchWithTimeout', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('does not put a limit on file uploads or Edge Functions', () => {
-    for (const path of ['storage/v1/object/photos/a.jpg', 'functions/v1/manage-attendance']) {
-      void fetchWithTimeout(hanging)(`https://x.supabase.co/${path}`);
-    }
+  // Antes una subida no tenía plazo: una foto colgada paraba las siguientes hasta cerrar la app
+  it('a photo upload that hangs is cut too, but it is given time for its size', async () => {
+    const photo = new FormData();
+    photo.append('cacheControl', '3600');
+    photo.append('', new Blob([new Uint8Array(400 * 1024)]));
+    const UPLOAD = 'https://x.supabase.co/storage/v1/object/chat-attachments/c/a.jpg';
+    const result = fetchWithTimeout(hanging, 30_000)(UPLOAD, { method: 'POST', body: photo }).catch((e: unknown) => e);
+    // 400 KB con muy mala señal (3 KB/s) tardan más de dos minutos: no se corta
+    await vi.advanceTimersByTimeAsync(140_000);
+    await expect(Promise.race([result, 'still waiting'])).resolves.toBe('still waiting');
+    await vi.advanceTimersByTimeAsync(110_000);
+    await expect(Promise.race([result, 'still waiting'])).resolves.toMatchObject({ name: 'TimeoutError' });
+  });
+
+  it('a link or a download from the file store is a small request like any other', async () => {
+    const result = fetchWithTimeout(hanging, 30_000)('https://x.supabase.co/storage/v1/object/sign/qc-photos/a.webp', { method: 'POST', body: '{"expiresIn":3600}' }).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await expect(Promise.race([result, 'still waiting'])).resolves.toMatchObject({ name: 'TimeoutError' });
+  });
+
+  it('does not put a limit on Edge Functions (gateway.service has its own)', () => {
+    void fetchWithTimeout(hanging)('https://x.supabase.co/functions/v1/manage-attendance');
     expect(vi.getTimerCount()).toBe(0);
   });
 
