@@ -38,6 +38,11 @@ export function toDailyPieceRate(r: PieceRateRow): DailyPieceRate {
 const sameVariety = (a: string | null | undefined, b: string | null | undefined) =>
     (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
 
+/** La RLS que no deja tocar un día pasado no da error: cambia 0 filas y parecía guardado */
+function assertChanged(rows: unknown): void {
+    if (!Array.isArray(rows) || rows.length === 0) throw new Error('PIECE_RATE_NOT_CHANGED');
+}
+
 /** Filas de piece_rates que deciden el precio de cada día del rango */
 async function loadRows(from: string, to: string, orchardId?: string): Promise<PieceRateRow[]> {
     const { data: asOf, error } = await supabase.rpc('piece_rates_as_of', {
@@ -111,10 +116,14 @@ export const pieceRatesRepository = {
         const { data: existing, error: findErr } = await q;
         if (findErr) throw new Error(findErr.message);
         const id = ((existing ?? []) as { id: string; variety: string | null }[]).find(r => sameVariety(r.variety, v))?.id;
-        const { error } = id
-            ? await supabase.from('piece_rates').update({ piece_rate: pieceRate }).eq('id', id)
-            : await supabase.from('piece_rates').insert({ orchard_id: orchardId, variety: v, effective_date: day, piece_rate: pieceRate });
+        if (!id) {
+            const { error } = await supabase.from('piece_rates').insert({ orchard_id: orchardId, variety: v, effective_date: day, piece_rate: pieceRate });
+            if (error) throw new Error(error.message);
+            return;
+        }
+        const { data: changed, error } = await supabase.from('piece_rates').update({ piece_rate: pieceRate }).eq('id', id).select('id');
         if (error) throw new Error(error.message);
+        assertChanged(changed);
     },
 
     /** Quita el precio fijado HOY para una variedad: vuelve a valer el anterior (o el general) */
@@ -130,8 +139,9 @@ export const pieceRatesRepository = {
             .filter(r => sameVariety(r.variety, variety))
             .map(r => r.id);
         if (ids.length === 0) return;
-        const { error } = await supabase.from('piece_rates').delete().in('id', ids);
+        const { data: removed, error } = await supabase.from('piece_rates').delete().in('id', ids).select('id');
         if (error) throw new Error(error.message);
+        assertChanged(removed);
     },
 
     /**

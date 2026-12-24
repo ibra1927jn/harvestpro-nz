@@ -119,7 +119,6 @@ export const DailyPieceRatesEditor: React.FC<{
                 settings: { ...s.settings, piece_rate: general, piece_rates: daily.filter(r => r.effectiveDate <= day) },
             } : {});
             onGeneralRateChange?.(general);
-            setDrafts({});
         } catch (e) {
             logger.warn('[PieceRates] load failed', e);
             setFailed(true);
@@ -127,6 +126,20 @@ export const DailyPieceRatesEditor: React.FC<{
     }, [orchardId, fallback, onGeneralRateChange]);
 
     useEffect(() => { void load(); }, [load]);
+
+    // La pantalla abierta de un día para otro: «hoy» es el día en que se mira, no el
+    // día en que se abrió
+    useEffect(() => {
+        const check = () => {
+            if (document.visibilityState === 'visible' && todayNZST() !== today) void load();
+        };
+        document.addEventListener('visibilitychange', check);
+        const timer = setInterval(check, 60_000);
+        return () => {
+            document.removeEventListener('visibilitychange', check);
+            clearInterval(timer);
+        };
+    }, [today, load]);
 
     const nameOf = (line: RateLine) => line.variety ?? t('pieceRates.general');
 
@@ -139,10 +152,12 @@ export const DailyPieceRatesEditor: React.FC<{
         }
         setSaving(line.key);
         try {
-            await pieceRatesRepository.setForDay(orchardId, line.variety, value, today);
+            await pieceRatesRepository.setForDay(orchardId, line.variety, value, todayNZST());
             // Compatibilidad: harvest_settings.piece_rate = precio general de hoy
             if (line.variety === null) await settingsRepository.upsert(orchardId, { piece_rate: value });
             setMessage({ text: t('pieceRates.saved', { name: nameOf(line), price: formatNZD(value) }), ok: true });
+            // Solo lo de esta línea: lo escrito en otra sigue sin guardar
+            setDrafts(({ [line.key]: _saved, ...rest }) => rest);
             await load();
         } catch (e) {
             logger.warn('[PieceRates] save failed', e);
@@ -154,6 +169,8 @@ export const DailyPieceRatesEditor: React.FC<{
 
     const clear = async (line: RateLine) => {
         if (!orchardId || line.variety === null) return;
+        // Se abrió ayer: hoy no hay cambio que deshacer (y el de ayer ya se pagó)
+        if (todayNZST() !== today) { await load(); return; }
         setSaving(line.key);
         try {
             await pieceRatesRepository.clearForDay(orchardId, line.variety, today);

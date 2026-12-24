@@ -84,7 +84,7 @@ describe('pieceRatesRepository', () => {
         const calls: Call[] = [];
         fromSpy
             .mockReturnValueOnce(chain({ data: [{ id: 'today', variety: 'Braeburn' }], error: null }, calls) as never)
-            .mockReturnValueOnce(chain({ data: null, error: null }, calls) as never);
+            .mockReturnValueOnce(chain({ data: [{ id: 'today' }], error: null }, calls) as never);
         await pieceRatesRepository.setForDay('o1', ' Braeburn ', 8.1, '2026-10-23');
         expect(calls).toEqual(expect.arrayContaining([
             { method: 'eq', args: ['effective_date', '2026-10-23'] },
@@ -112,11 +112,23 @@ describe('pieceRatesRepository', () => {
         await expect(pieceRatesRepository.setForDay('o1', null, 7, '2026-10-01')).rejects.toThrow('row-level security');
     });
 
+    // offices-2: la RLS que no deja cambiar un día pasado no da error, solo cambia 0 filas
+    it('setForDay y clearForDay lanzan si no se cambió ninguna fila (nada de «guardado»)', async () => {
+        fromSpy
+            .mockReturnValueOnce(chain({ data: [{ id: 'g', variety: null }], error: null }) as never)
+            .mockReturnValueOnce(chain({ data: [], error: null }) as never);
+        await expect(pieceRatesRepository.setForDay('o1', null, 7, '2026-10-22')).rejects.toThrow('PIECE_RATE_NOT_CHANGED');
+        fromSpy
+            .mockReturnValueOnce(chain({ data: [{ id: 'a', variety: 'Braeburn' }], error: null }) as never)
+            .mockReturnValueOnce(chain({ data: [], error: null }) as never);
+        await expect(pieceRatesRepository.clearForDay('o1', 'Braeburn', '2026-10-22')).rejects.toThrow('PIECE_RATE_NOT_CHANGED');
+    });
+
     it('clearForDay: borra solo la fila de ese día y esa variedad', async () => {
         const calls: Call[] = [];
         fromSpy
             .mockReturnValueOnce(chain({ data: [{ id: 'a', variety: 'Braeburn' }, { id: 'b', variety: 'Braeburn Extra' }], error: null }, calls) as never)
-            .mockReturnValueOnce(chain({ data: null, error: null }, calls) as never);
+            .mockReturnValueOnce(chain({ data: [{ id: 'a' }], error: null }, calls) as never);
         await pieceRatesRepository.clearForDay('o1', 'braeburn', '2026-10-23');
         expect(calls).toEqual(expect.arrayContaining([
             { method: 'delete', args: [] },

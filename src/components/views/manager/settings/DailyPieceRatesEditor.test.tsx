@@ -2,7 +2,7 @@
  * «Precio por cubeta — hoy»: general y por variedad, con el de ayer y el historial
  */
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@/test-utils';
 import { todayNZST, addDaysYMD } from '@/utils/nzst';
 import type { PieceRateRow } from '@/repositories/piece-rates.repository';
@@ -178,6 +178,64 @@ describe('DailyPieceRatesEditor', () => {
         fireEvent.click(screen.getByText('Retry'));
         await waitFor(() => expect(screen.getByTestId('piece-rate-general').textContent).toMatch(/\$7\.00/));
         expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    // offices-2: la pantalla abierta desde anoche guardaba en la fila de ayer y decía «desde hoy»
+    describe('con la pantalla abierta de un día para otro', () => {
+        beforeEach(() => {
+            vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+            vi.setSystemTime(new Date('2026-12-24T07:30:00Z')); // jueves 24, 20:30 NZ
+        });
+        afterEach(() => { vi.useRealTimers(); });
+
+        it('guardar va al día de hoy, no al del que se abrió', async () => {
+            render(<DailyPieceRatesEditor orchardId="o1" />);
+            const input = await screen.findByLabelText(/Price per bucket today: General price/);
+            vi.setSystemTime(new Date('2026-12-24T17:53:00Z')); // viernes 25, 06:53 NZ
+            fireEvent.change(input, { target: { value: '7' } });
+            fireEvent.click(screen.getByTestId('piece-rate-general').querySelector('button') as HTMLButtonElement);
+            await waitFor(() => expect(setForDay).toHaveBeenCalledWith('o1', null, 7, '2026-12-25'));
+        });
+
+        it('«Deshacer hoy» de ayer ya no deshace nada: enseña el día nuevo', async () => {
+            loadHistory.mockResolvedValue([row('v1', 'Braeburn', '2026-12-24', 8.1)]);
+            render(<DailyPieceRatesEditor orchardId="o1" />);
+            const undo = await screen.findByText('Undo today');
+            vi.setSystemTime(new Date('2026-12-24T17:53:00Z'));
+            fireEvent.click(undo);
+            expect(await screen.findByText(/today \(Fri, 25 Dec\)/)).toBeTruthy();
+            await waitFor(() => expect(screen.queryByText('Undo today')).toBeNull());
+            expect(clearForDay).not.toHaveBeenCalled();
+        });
+
+        it('al volver a la pantalla otro día recarga la fecha y los precios sin borrar lo escrito', async () => {
+            render(<DailyPieceRatesEditor orchardId="o1" />);
+            const input = await screen.findByLabelText(/Price per bucket today: General price/) as HTMLInputElement;
+            expect(screen.getByText(/today \(Thu, 24 Dec\)/)).toBeTruthy();
+            fireEvent.change(input, { target: { value: '7,2' } });
+            fireEvent(document, new Event('visibilitychange'));
+            expect(loadHistory).toHaveBeenCalledTimes(1); // mismo día: nada que recargar
+            vi.setSystemTime(new Date('2026-12-24T17:53:00Z'));
+            fireEvent(document, new Event('visibilitychange'));
+            expect(await screen.findByText(/today \(Fri, 25 Dec\)/)).toBeTruthy();
+            await waitFor(() => expect(loadHistory).toHaveBeenLastCalledWith('o1', 14, '2026-12-25'));
+            expect(input.value).toBe('7,2');
+        });
+    });
+
+    it('Reintentar conserva lo escrito, y guardar una línea no borra lo escrito en otra', async () => {
+        loadOrchardVarieties.mockRejectedValueOnce(new Error('down'));
+        render(<DailyPieceRatesEditor orchardId="o1" />);
+        const general = await screen.findByLabelText(/Price per bucket today: General price/) as HTMLInputElement;
+        const braeburn = screen.getByLabelText(/Price per bucket today: Braeburn/) as HTMLInputElement;
+        fireEvent.change(general, { target: { value: '7.5' } });
+        fireEvent.change(braeburn, { target: { value: '9' } });
+        fireEvent.click(screen.getByText('Retry'));
+        await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+        expect([general.value, braeburn.value]).toEqual(['7.5', '9']);
+        fireEvent.click(screen.getByTestId('piece-rate-Braeburn').querySelector('button') as HTMLButtonElement);
+        await waitFor(() => expect(braeburn.value).toBe(''));
+        expect(general.value).toBe('7.5');
     });
 
     it('variedades sin leer: no dice que las filas no tienen variedades', async () => {
