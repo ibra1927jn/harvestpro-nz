@@ -3,7 +3,7 @@
  * cola de errores / dead letter) con IndexedDB real (fake-indexeddb).
  * Los procesadores y servicios remotos son el limite que se simula.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import 'fake-indexeddb/auto';
 import fc from 'fast-check';
 
@@ -40,6 +40,7 @@ vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error
 
 import { db, type QueuedSyncItem } from '../db';
 import { syncService } from '../sync.service';
+import { RETRY_MAX_MS } from '../sync-queue/retryScheduler';
 import { analytics } from '@/config/analytics';
 
 const SCAN = { picker_id: 'p1', orchard_id: 'o1', scanned_by: 'runner1', quality_grade: 'A' };
@@ -54,6 +55,11 @@ async function queue(type: QueuedSyncItem['type'], payload: Record<string, unkno
     await db.sync_queue.put(item);
     return item;
 }
+
+// La cola carga su código al usarla: aquí ya cargado, para no medir la velocidad del equipo
+beforeAll(async () => {
+    await Promise.all([import('../sync-queue/runQueuePass'), import('../sync.schemas'), import('@/stores/useHarvestStore')]);
+});
 
 let online = true;
 beforeEach(async () => {
@@ -109,6 +115,31 @@ describe('processQueue — success', () => {
         expect(recordBucket).not.toHaveBeenCalled();
         expect(await db.sync_queue.count()).toBe(1);
         expect(await syncService.getLastSyncTime()).toBeNull();
+    });
+});
+
+// iOS y Android cierran a veces la base del móvil al volver de segundo plano. Con
+// señal estable nada más despertaba la cola: los fichajes se quedaban parados.
+describe('when the phone database fails for a moment', () => {
+    const closed = () => Object.assign(new Error('Database has been closed'), { name: 'DatabaseClosedError' });
+
+    it('counting what is left fails: no unhandled error, and the queue tries again by itself', async () => {
+        await queue('UNLINK', { userId: 'u1' });
+        processors.processUnlink.mockRejectedValueOnce(new Error('status 503'));
+        vi.spyOn(db.sync_queue, 'count').mockRejectedValueOnce(closed());
+        await expect(syncService.processQueue()).resolves.toBeUndefined();
+        await vi.advanceTimersByTimeAsync(RETRY_MAX_MS);
+        await vi.waitFor(() => expect(processors.processUnlink).toHaveBeenCalledTimes(2));
+        await vi.waitFor(async () => expect(await db.sync_queue.count()).toBe(0));
+    });
+
+    it('writing the result of a send fails: the queue tries again by itself', async () => {
+        await queue('UNLINK', { userId: 'u1' });
+        processors.processUnlink.mockRejectedValueOnce(new Error('status 503'));
+        vi.spyOn(db.sync_queue, 'update').mockRejectedValueOnce(closed());
+        await expect(syncService.processQueue()).resolves.toBeUndefined();
+        await vi.advanceTimersByTimeAsync(RETRY_MAX_MS);
+        await vi.waitFor(() => expect(processors.processUnlink).toHaveBeenCalledTimes(2));
     });
 });
 

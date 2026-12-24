@@ -56,8 +56,16 @@ export const syncService = {
   async processQueue() {
     if (!navigator.onLine) return;
     const runAndReschedule = async () => {
-      await this._doProcessQueue();
-      scheduleRetry(isOnline() ? await db.sync_queue.count() : 0, () => {
+      let remaining = 1;
+      try {
+        await this._doProcessQueue();
+        remaining = await db.sync_queue.count();
+      } catch (e) {
+        // El sistema cierra a veces la base del móvil al volver de segundo plano. Sin saber
+        // qué queda se vuelve a intentar: con señal estable nada más despierta la cola
+        logger.warn('[SyncService] The phone database failed during the pass, will retry:', e);
+      }
+      scheduleRetry(isOnline() ? remaining : 0, () => {
         syncService.processQueue();
       });
     };
