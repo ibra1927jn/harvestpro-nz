@@ -3,6 +3,7 @@
 --   · Un turno (horas de alguien) solo lo borra un admin, también con deleted_at.
 --   · Quien no tiene huerto asignado no pasa por «orchard = NULL».
 --   · De baja a «suspendido» no se vuelve a abrir la cuenta.
+-- 20261224037000: una versión vieja da PT409, nunca 40001 (PostgREST < 16 lo repite sin fin).
 -- =============================================================================
 \set ON_ERROR_STOP 1
 BEGIN;
@@ -49,6 +50,21 @@ SELECT sec_test.record((SELECT NOT is_active FROM public.users WHERE id = sec_te
 DO $$ BEGIN UPDATE public.pickers SET status = 'active' WHERE id = sec_test.id_of('A.runner'); END $$;
 SELECT sec_test.record((SELECT is_active FROM public.users WHERE id = sec_test.id_of('A.runner')),
     'server: bringing them back opens it', NULL);
+
+-- ── Versión vieja ───────────────────────────────────────────────────────────
+CREATE FUNCTION sec_test.state_of(q text) RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+    EXECUTE q;
+    RETURN 'no error';
+EXCEPTION WHEN OTHERS THEN RETURN SQLSTATE;
+END $$;
+SELECT sec_test.record(v = 'PT409', 'an outdated version answers 409 once: ' || split_part(q, ' ', 2), v)
+FROM unnest(ARRAY[
+    'UPDATE public.pickers SET version = COALESCE(version, 0) + 7 WHERE id = sec_test.id_of(''A.picker'')',
+    'UPDATE public.harvest_settings SET updated_at = updated_at - interval ''1 day'' WHERE orchard_id = sec_test.id_of(''A'')'
+]) AS q, sec_test.state_of(q) AS v;
+SELECT sec_test.record(count(*) = 0, 'no function of ours raises 40001', string_agg(proname, ', '))
+FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND prosrc LIKE '%40001%';
 
 SELECT sec_test.finish();
 ROLLBACK;
