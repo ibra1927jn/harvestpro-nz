@@ -209,6 +209,13 @@ export const orchardStructureRepository = {
         fail(error);
     },
 
+    /** Cubetas ya recogidas esta temporada en esas filas que se quedan con otra variedad (y su precio) */
+    async bucketsKeepingVariety(blockId: string, from: number, to: number, variety: string | null): Promise<{ variety: string | null; buckets: number }[]> {
+        const { data, error } = await supabase.rpc('buckets_keeping_variety', { p_block_id: blockId, p_from: from, p_to: to, p_variety: variety });
+        fail(error);
+        return data ?? [];
+    },
+
     async archiveRow(id: string): Promise<void> {
         const { error } = await supabase.from('block_rows').update({ deleted_at: new Date().toISOString() }).eq('id', id);
         fail(error);

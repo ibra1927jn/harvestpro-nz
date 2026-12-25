@@ -6,6 +6,7 @@ import { todayNZST } from '@/utils/nzst';
 import { fetchInChunks } from '@/utils/fetchInChunks';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
+import type { ContractRate } from '@/services/harvestMetrics/pay';
 
 export interface OpenContractRow {
     id: string;
@@ -13,6 +14,9 @@ export interface OpenContractRow {
     status: string;
     end_date: string | null;
 }
+
+/** Lo que vuelve al guardar: la versión nueva y lo que dice su tarifa cada día (contractRateOn) */
+const SAVED = 'id, updated_at, status, start_date, end_date, hourly_rate, hourly_rate_history';
 
 export const contractRepository2 = {
     /**
@@ -107,20 +111,20 @@ export const contractRepository2 = {
     /**
      * Cambia un contrato por SU id. Lanza si no existe o no se puede, y con
      * `seenVersion` (su updated_at en pantalla) también si otra persona lo cambió
-     * mientras: renovar desde una lista vieja resucitaba uno terminado. Devuelve la
-     * versión nueva.
+     * mientras: renovar desde una lista vieja resucitaba uno terminado. Devuelve cómo
+     * ha quedado.
      */
-    async updateOne(contractId: string, updates: Record<string, unknown>, seenVersion?: string): Promise<string | null> {
+    async updateOne(contractId: string, updates: Record<string, unknown>, seenVersion?: string): Promise<ContractRate> {
         const query = supabase.from('contracts').update(updates).eq('id', contractId);
-        const { data, error } = await (seenVersion ? query.eq('updated_at', seenVersion) : query).select('id, updated_at').maybeSingle();
+        const { data, error } = await (seenVersion ? query.eq('updated_at', seenVersion) : query).select(SAVED).maybeSingle();
         if (error) throw error;
-        if (data) return data.updated_at;
+        if (data) return data as ContractRate;
         if (seenVersion) {
             const { data } = await supabase.from('contracts').select('*').eq('id', contractId).maybeSingle();
-            const now = data as ({ updated_at: string | null } & Record<string, unknown>) | null;
+            const now = data as (ContractRate & Record<string, unknown>) | null;
             if (now && now.updated_at !== seenVersion) {
                 // Ya está como se pide: lo guardó el intento cuya respuesta se perdió
-                if (Object.entries(updates).every(([field, value]) => now[field] === value)) return now.updated_at;
+                if (Object.entries(updates).every(([field, value]) => now[field] === value)) return now;
                 throw new ChangedMeanwhileError();
             }
         }
@@ -132,13 +136,13 @@ export const contractRepository2 = {
      * pactada es más tarde, y nómina paga su tarifa por los días que cubrió. Si
      * ya había acabado, o aún no había empezado, sus fechas no se tocan.
      */
-    async terminate(contractId: string, updates: Record<string, unknown> = {}, seenVersion?: string): Promise<string | null> {
+    async terminate(contractId: string, updates: Record<string, unknown> = {}, seenVersion?: string): Promise<ContractRate> {
         const today = todayNZST();
         const query = supabase.from('contracts')
             .update({ ...updates, status: 'terminated', end_date: today })
             .eq('id', contractId).or(`end_date.is.null,end_date.gt.${today}`).lte('start_date', today);
-        const { data, error } = await (seenVersion ? query.eq('updated_at', seenVersion) : query).select('id, updated_at').maybeSingle();
+        const { data, error } = await (seenVersion ? query.eq('updated_at', seenVersion) : query).select(SAVED).maybeSingle();
         if (error) throw error;
-        return data ? data.updated_at : this.updateOne(contractId, { ...updates, status: 'terminated' }, seenVersion);
+        return data ? data as ContractRate : this.updateOne(contractId, { ...updates, status: 'terminated' }, seenVersion);
     },
 };

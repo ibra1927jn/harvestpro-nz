@@ -35,6 +35,7 @@ import account from './account';
 import audit from './audit';
 import comms from './comms';
 import orchardSetup from './orchardSetup';
+import bucketFix from './bucketFix';
 
 // Claves propias de este idioma (sin heredar de otro: el checker exige todas)
 const fr: TranslationDict = {
@@ -74,6 +75,7 @@ const fr: TranslationDict = {
     ...audit,
     ...comms,
     ...orchardSetup,
+    ...bucketFix,
 };
 
 export default fr;

@@ -73,7 +73,15 @@ BEGIN
         VALUES (gen_random_uuid(), sec_test.id_of(o), sec_test.id_of(o || '.runner'), 'SECTEST', 'sectest matrix')
         RETURNING id INTO v_id;
         INSERT INTO sec_test.ids VALUES (o || '.rejected', v_id);
+
+        INSERT INTO public.picker_released_codes (code, picker_id) VALUES ('SECTEST-' || o, sec_test.id_of(o || '.picker'))
+        RETURNING id INTO v_id;
+        INSERT INTO sec_test.ids VALUES (o || '.released', v_id);
     END LOOP;
+
+    INSERT INTO public.pay_week_snapshots (week_start, snapshot) VALUES (DATE '2020-01-06', '{}')
+    RETURNING id INTO v_id;
+    INSERT INTO sec_test.ids VALUES ('earlier_close', v_id);
 
     INSERT INTO public.payroll_exports (exported_by, week_start, week_end, format, filename)
     VALUES (sec_test.id_of('A.payroll_admin'), DATE '2020-01-06', DATE '2020-01-12', 'csv', 'sectest.csv')
@@ -148,10 +156,14 @@ INSERT INTO sec_test.m_tables VALUES
 ('pay_weeks', 'id = {payweek}', NULL,
  $$INSERT INTO public.pay_weeks (week_start, week_end, status, snapshot) VALUES (DATE '2019-01-07', DATE '2019-01-13', 'closed', '{}')$$),
 -- Marca de «cerrándose»: solo el servidor (99_pay_week_closing.sql)
+('pay_week_snapshots', 'id = {earlier_close}', NULL,
+ $$INSERT INTO public.pay_week_snapshots (week_start, snapshot) VALUES (DATE '2019-01-07', '{}')$$),
 ('pay_week_locks', 'week_start = DATE ''2020-03-02''', NULL,
  $$INSERT INTO public.pay_week_locks (week_start, expires_at) VALUES (DATE '2020-03-09', now())$$),
 ('payroll_exports', 'id = {export}', NULL,
  $$INSERT INTO public.payroll_exports (exported_by, week_start, week_end, format, filename) VALUES (auth.uid(), DATE '2020-01-06', DATE '2020-01-12', 'csv', 'sectest-new.csv')$$),
+('picker_released_codes', 'id = {A.released}', 'id = {B.released}',
+ $$INSERT INTO public.picker_released_codes (code, picker_id) VALUES ('SECTEST-NEW', {A.picker})$$),
 ('pickers', 'id = {A.picker}', 'id = {B.picker}',
  $$INSERT INTO public.pickers (picker_id, name, orchard_id, team_leader_id, role, status) VALUES ('SECTEST-NEW', 'SecTest new picker', {A}, auth.uid(), 'picker', 'active')$$),
 ('piece_rates', 'id = {A.piece_rate}', 'id = {B.piece_rate}',
@@ -240,14 +252,12 @@ BEGIN
     PERFORM sec_test.m_allow('broadcasts', ARRAY['update_b', 'delete_b'], ARRAY['B.admin', 'B.manager']);
 
     -- Cubetas: las ve su huerto y la oficina de la empresa (admin, RRHH, nómina); el manager
-    -- de otro huerto no (20261027070000); escanean runner, TL, manager y admin; corrigen
-    -- manager de su huerto y admin
+    -- de otro huerto no (20261027070000); escanean runner, TL, manager y admin; a mano no las
+    -- cambia ni las borra nadie: manager y admin corrigen con correct_buckets (20261224120000)
     PERFORM sec_test.m_allow('bucket_records', ARRAY['read_a'], ARRAY['A.*'] || of_b);
     PERFORM sec_test.m_allow('bucket_records', ARRAY['read_b'], ARRAY['B.*'] || of_a);
     PERFORM sec_test.m_allow('bucket_records', ARRAY['insert'],
         ARRAY['A.admin', 'A.manager', 'A.team_leader', 'A.team_leader2', 'A.runner', 'B.admin']);
-    PERFORM sec_test.m_allow('bucket_records', ARRAY['update_a', 'delete_a'], ARRAY['A.admin', 'A.manager', 'B.admin']);
-    PERFORM sec_test.m_allow('bucket_records', ARRAY['update_b', 'delete_b'], ARRAY['A.admin', 'B.admin', 'B.manager']);
 
     -- Chat: solo quien participa en la conversación (A.conv = A.manager y A.runner)
     PERFORM sec_test.m_allow('conversations', ARRAY['read_a'], ARRAY['A.manager', 'A.runner']);
@@ -352,6 +362,9 @@ BEGIN
     -- Se cierran y reabren por la Edge Function
     PERFORM sec_test.m_allow('pay_weeks', ARRAY['read_a'],
         ARRAY['A.admin', 'A.hr_admin', 'A.payroll_admin', 'B.admin', 'B.hr_admin', 'B.payroll_admin']);
+    -- Los cierres anteriores de una semana, igual (20261224122000)
+    PERFORM sec_test.m_allow('pay_week_snapshots', ARRAY['read_a'],
+        ARRAY['A.admin', 'A.hr_admin', 'A.payroll_admin', 'B.admin', 'B.hr_admin', 'B.payroll_admin']);
 
     -- Exportaciones de nómina: nómina y admin
     PERFORM sec_test.m_allow('payroll_exports', ARRAY['read_a', 'insert', 'delete_a'],
@@ -361,6 +374,8 @@ BEGIN
     -- lee entera; RRHH y admin gestionan; el TL añade a su equipo en su huerto y edita el suyo;
     -- el manager edita (sin mover de equipo ni dar de baja: trigger, 25_picker_teams)
     PERFORM sec_test.m_allow('pickers', ARRAY['read_a', 'read_b'], ARRAY['A.*', 'B.*']);
+    -- Quién tuvo un ID y hasta cuándo: lo leen los mismos, lo escribe solo el trigger (20261224123000)
+    PERFORM sec_test.m_allow('picker_released_codes', ARRAY['read_a', 'read_b'], ARRAY['A.*', 'B.*']);
     PERFORM sec_test.m_allow('pickers', ARRAY['insert'],
         ARRAY['A.admin', 'A.hr_admin', 'A.team_leader', 'A.team_leader2', 'B.admin', 'B.hr_admin']);
     PERFORM sec_test.m_allow('pickers', ARRAY['update_a'],

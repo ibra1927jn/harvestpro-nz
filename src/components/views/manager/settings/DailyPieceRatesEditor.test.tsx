@@ -11,6 +11,7 @@ const loadHistory = vi.fn();
 const loadOrchardVarieties = vi.fn();
 const setForDay = vi.fn();
 const clearForDay = vi.fn();
+const countPickedToday = vi.fn();
 const upsert = vi.fn();
 
 vi.mock('@/repositories/piece-rates.repository', async (importOriginal) => {
@@ -22,6 +23,7 @@ vi.mock('@/repositories/piece-rates.repository', async (importOriginal) => {
             loadOrchardVarieties: (...a: unknown[]) => loadOrchardVarieties(...a),
             setForDay: (...a: unknown[]) => setForDay(...a),
             clearForDay: (...a: unknown[]) => clearForDay(...a),
+            countPickedToday: (...a: unknown[]) => countPickedToday(...a),
         },
     };
 });
@@ -69,6 +71,7 @@ describe('DailyPieceRatesEditor', () => {
         loadOrchardVarieties.mockResolvedValue(['Braeburn', 'Royal Gala']);
         setForDay.mockResolvedValue(undefined);
         clearForDay.mockResolvedValue(undefined);
+        countPickedToday.mockResolvedValue(0);
         upsert.mockResolvedValue(undefined);
         act(() => { useHarvestStore.setState(s => ({ orchard: { id: 'o1', name: 'A' }, settings: { ...s.settings, piece_rate: 6.5 } })); });
     });
@@ -130,6 +133,65 @@ describe('DailyPieceRatesEditor', () => {
         fireEvent.change(input, { target: { value: '6,50' } });
         fireEvent.click(save);
         await waitFor(() => expect(setForDay).toHaveBeenCalledWith('o1', null, 6.5, today));
+    });
+
+    describe('con cubetas ya recogidas hoy', () => {
+        const typePrice = async (name: string, price: string) => {
+            const line = await screen.findByTestId(`piece-rate-${name}`);
+            fireEvent.change(line.querySelector('input') as HTMLInputElement, { target: { value: price } });
+            fireEvent.click(line.querySelector('button') as HTMLButtonElement);
+        };
+
+        it('antes de cambiar el precio dice cuántas cambian y de cuánto a cuánto; con «no», nada cambia', async () => {
+            countPickedToday.mockResolvedValue(24);
+            const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+            render(<DailyPieceRatesEditor orchardId="o1" />);
+            await typePrice('Braeburn', '6.50');
+            await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+            expect(countPickedToday).toHaveBeenCalledWith('o1', 'Braeburn');
+            expect(confirm.mock.calls[0][0]).toMatch(/Braeburn.*\$8\.10.*\$6\.50[\s\S]*already picked today: 24/);
+            await waitFor(() => expect(screen.getByTestId('piece-rate-Braeburn').querySelector('button')).toBeEnabled());
+            expect(setForDay).not.toHaveBeenCalled();
+            expect((screen.getByLabelText(/Price per bucket today: Braeburn/) as HTMLInputElement).value).toBe('6.50');
+
+            confirm.mockReturnValue(true);
+            await typePrice('Braeburn', '6.50');
+            await waitFor(() => expect(setForDay).toHaveBeenCalledWith('o1', 'Braeburn', 6.5, today));
+        });
+
+        it('quitar el cambio de hoy también lo pregunta: vuelven al precio de antes', async () => {
+            countPickedToday.mockResolvedValue(3);
+            const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+            render(<DailyPieceRatesEditor orchardId="o1" />);
+            fireEvent.click(await screen.findByText('Undo today'));
+            await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+            expect(confirm.mock.calls[0][0]).toMatch(/Braeburn.*\$8\.10.*\$7\.00[\s\S]*already picked today: 3/);
+            expect(clearForDay).not.toHaveBeenCalled();
+        });
+
+        it('dice el precio que vale ahora, aunque otra persona lo cambiara con esta pantalla abierta', async () => {
+            countPickedToday.mockResolvedValue(5);
+            const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+            render(<DailyPieceRatesEditor orchardId="o1" />);
+            await screen.findByTestId('piece-rate-Braeburn');
+            act(() => { useHarvestStore.setState(s => ({ settings: { ...s.settings, piece_rates: [{ orchardId: 'o1', variety: 'Braeburn', effectiveDate: today, pieceRate: 9 }] } })); });
+            await typePrice('Braeburn', '8.10');
+            await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+            expect(confirm.mock.calls[0][0]).toMatch(/\$9\.00.*\$8\.10/);
+        });
+
+        it('si no se pueden contar, pregunta igual y lo dice; el mismo precio no pregunta nada', async () => {
+            countPickedToday.mockRejectedValue(new Error('down'));
+            const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+            render(<DailyPieceRatesEditor orchardId="o1" />);
+            await typePrice('Braeburn', '6.50');
+            await waitFor(() => expect(setForDay).toHaveBeenCalledTimes(1));
+            expect(confirm.mock.calls[0][0]).toMatch(/already picked today: \?/);
+            confirm.mockClear();
+            await typePrice('Braeburn', '8.10');
+            await waitFor(() => expect(setForDay).toHaveBeenCalledTimes(2));
+            expect(confirm).not.toHaveBeenCalled();
+        });
     });
 
     it('deshacer el cambio de hoy de una variedad borra solo la fila de hoy', async () => {

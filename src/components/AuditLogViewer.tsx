@@ -15,7 +15,7 @@ import { saveFile } from '@/utils/saveFile';
 import SaveInBrowser from '@/components/common/SaveInBrowser';
 
 /** Tablas con registro automático (trigger log_audit_trail) */
-const TABLES = ['daily_attendance', 'pickers', 'piece_rates', 'harvest_settings', 'day_closures', 'users', 'orchards'];
+const TABLES = ['daily_attendance', 'bucket_records', 'pickers', 'piece_rates', 'harvest_settings', 'day_closures', 'users', 'orchards'];
 const ACTIONS: AuditAction[] = ['INSERT', 'UPDATE', 'DELETE', 'CUSTOM'];
 const ACTION_COLORS: Record<AuditAction, string> = {
     INSERT: 'bg-green-100 text-green-800',

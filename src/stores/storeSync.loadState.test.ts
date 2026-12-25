@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const server = vi.hoisted(() => ({ down: false, orchardDown: false, bucketsDown: false, presenceDown: false, buckets: [] as unknown[], asked: [] as string[] }));
+const server = vi.hoisted(() => ({ down: false, orchardDown: false, bucketsDown: false, presenceDown: false, buckets: [] as unknown[], asked: [] as string[], order: [] as string[] }));
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 vi.mock('@/services/dbCrypto', () => ({ initCrypto: vi.fn() }));
 vi.mock('@/services/offline.service', () => ({ offlineService: { getPendingBuckets: vi.fn().mockResolvedValue([]) } }));
@@ -25,6 +25,7 @@ vi.mock('@/services/supabase', () => {
     const query = {
         select: () => query,
         eq: (col: string, v: string) => { if (col === 'id') server.asked.push(v); return query; },
+        order: (col: string) => { server.order.push(col); return query; },
         is: async () => (server.down ? bad : { data: [], error: null }),
         single: async () => (server.orchardDown ? bad : { data: { id: 'o1', name: 'T' }, error: null }),
     };
@@ -64,7 +65,7 @@ const store = useHarvestStore.getState;
 const load = () => store().fetchGlobalData('o1');
 
 beforeEach(() => {
-    Object.assign(server, { down: false, orchardDown: false, bucketsDown: false, presenceDown: false, buckets: [], asked: [] });
+    Object.assign(server, { down: false, orchardDown: false, bucketsDown: false, presenceDown: false, buckets: [], asked: [], order: [] });
     useHarvestStore.setState({
         currentUser: { id: 'tl1', name: 'T', role: 'team_leader', orchard_id: 'o1' },
         orchard: null, crew: [], bucketRecords: [], rowAssignments: [], inventory: [], lastSyncAt: null, loadState: {},
@@ -76,6 +77,11 @@ describe('what could be read of the orchard', () => {
     it('everything read: an empty list is really empty', async () => {
         await load();
         expect(store().loadState).toEqual({ team: 'ok', rows: 'ok', bins: 'ok', blocks: 'ok', presence: 'ok' });
+    });
+
+    it('the rows come in the same order on every phone: who has several takes the first one', async () => {
+        await load();
+        expect(server.order).toEqual(['assigned_at', 'row_number']);
     });
 
     it('nothing read yet: each part says it failed', async () => {

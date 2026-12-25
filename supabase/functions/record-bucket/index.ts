@@ -9,6 +9,7 @@ import {
 } from '../_shared/security.ts'
 import { AuthError, dbErrorKind, dbFailure, refusalText, rejectionHint } from '../_shared/errors.ts'
 import { z } from 'npm:zod@^4.3.6'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { checkScanTime, measuredSkew } from '../_shared/scan-time.ts'
 
 /**
@@ -63,14 +64,36 @@ async function reportScans(supabase: any, reports: Report[]): Promise<void> {
     if (error) console.warn(`[record-bucket] Could not report ${rows.length} rejected/flagged scan(s): ${error.message}`)
 }
 
-/** Tarjeta → persona, en toda la empresa (si se repite, gana este huerto) */
+/** Quién tiene una tarjeta y quién la tuvo antes, hasta cuándo (RRHH corrige o libera los ID) */
+type BadgeHolders = {
+    now: string | null
+    before: { picker_id: string; released_at: string; pickers: { status: string | null; deleted_at: string | null } | null }[]
+}
+
+/** Tarjeta → personas, en toda la empresa (si se repite, gana este huerto) */
 // deno-lint-ignore no-explicit-any
-async function resolveBadge(supabase: any, code: string, orchardId: string): Promise<string | null> {
-    const { data, error } = await supabase.from('pickers').select('id, orchard_id').eq('picker_id', code).is('deleted_at', null)
+async function badgeHolders(supabase: any, code: string, orchardId: string): Promise<BadgeHolders> {
+    const [current, released] = await Promise.all([
+        supabase.from('pickers').select('id, orchard_id').eq('picker_id', code).is('deleted_at', null),
+        supabase.from('picker_released_codes').select('picker_id, released_at, pickers(status, deleted_at)').eq('code', code).order('released_at'),
+    ])
+    const error = current.error ?? released.error
     if (error) throw dbFailure('Badge lookup failed', error)
-    const list = (data ?? []) as { id: string; orchard_id: string | null }[]
+    const list = (current.data ?? []) as { id: string; orchard_id: string | null }[]
     const match = list.length === 1 ? list[0] : list.find(m => m.orchard_id === orchardId)
-    return match?.id ?? null
+    return { now: match?.id ?? null, before: released.data ?? [] }
+}
+
+/**
+ * De quién es una cubeta escaneada a esa hora: de quien tenía la tarjeta entonces, aunque
+ * llegue días después y la tarjeta ya sea de otro. Si ahora no la tiene nadie, del último si
+ * sigue trabajando: el móvil que la escaneó aún no sabía que su ID había cambiado.
+ */
+function holderAt({ now, before }: BadgeHolders, scannedAt: string): string | null {
+    const then = before.find(h => Date.parse(h.released_at) > Date.parse(scannedAt))
+    const last = before.at(-1)
+    const working = last?.pickers && !last.pickers.deleted_at && last.pickers.status !== 'inactive' && last.pickers.status !== 'archived'
+    return then?.picker_id ?? now ?? (working ? last.picker_id : null)
 }
 
 /** Choques entre transacciones (interbloqueo, serialización): se arreglan reintentando al momento */
@@ -79,6 +102,15 @@ function isTransientConflict(code: string): boolean {
 }
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+/** ¿Ya está ese id? Con la service role: quien escanea no ve (RLS) una cubeta quitada de la paga */
+function findStored(id: unknown) {
+    return createClient(
+        Deno.env.get('SUPABASE_URL') ?? '',
+        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+        { auth: { persistSession: false, autoRefreshToken: false } },
+    ).from('bucket_records').select('id').eq('id', id).maybeSingle()
+}
 
 type InsertOutcome = { status: 'saved' | 'duplicate' | 'rejected' | 'retry'; reason?: string }
 
@@ -122,7 +154,7 @@ async function insertScan(supabase: any, row: Record<string, unknown> & { scanne
         // Los triggers (día/semana de pago cerrados) saltan ANTES que la clave
         // única: un reenvío de algo ya guardado volvía "rejected" aunque la
         // cubeta está en la tabla (y pagada). Si el id ya existe es "duplicate".
-        const { data: existing, error: lookupError } = await supabase.from('bucket_records').select('id').eq('id', row.id).maybeSingle()
+        const { data: existing, error: lookupError } = await findStored(row.id)
         if (existing) return { status: 'duplicate' }
         // Sin saber si ya está guardada no se da por perdida
         if (lookupError) return { status: 'retry', reason: error.message }
@@ -163,7 +195,7 @@ serve(async (req) => {
             type ScanResult = { id: string | null; status: 'saved' | 'duplicate' | 'rejected' | 'retry'; reason?: string; flag?: string }
             // Un hueco por escaneo recibido: la respuesta sale en el mismo orden que el lote
             const results: ScanResult[] = new Array(scans.length)
-            const badgeCache = new Map<string, string | null>()
+            const badgeCache = new Map<string, BadgeHolders>()
             const reports: Report[] = []
             const serverNow = Date.now()
             const clientNow = typeof body.client_now === 'number' && Number.isFinite(body.client_now) ? body.client_now : null
@@ -195,8 +227,9 @@ serve(async (req) => {
                     if (time.verdict === 'reject') throw new Error(time.reason)
                     let pickerId = s.picker_id
                     if (!UUID_RE.test(pickerId)) {
-                        if (!badgeCache.has(pickerId)) badgeCache.set(pickerId, await resolveBadge(supabase, pickerId, s.orchard_id))
-                        const resolved = badgeCache.get(pickerId)
+                        const badge = badgeCache.get(pickerId) ?? await badgeHolders(supabase, pickerId, s.orchard_id)
+                        badgeCache.set(pickerId, badge)
+                        const resolved = holderAt(badge, time.scannedAt)
                         if (!resolved) throw new Error(`UNKNOWN_BADGE: "${pickerId}"`)
                         pickerId = resolved
                     }
@@ -297,33 +330,6 @@ serve(async (req) => {
 
         let finalPickerId = input.picker_id
 
-        // ── Badge-to-UUID Resolution ─────────────────
-        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-        if (!uuidRegex.test(finalPickerId)) {
-            // Tarjeta → persona. La gente rota entre huertos de la empresa: se busca
-            // en toda la plantilla; si el código se repitiera, gana el de este huerto.
-            const { data: matches, error: lookupErr } = await supabase
-                .from('pickers')
-                .select('id, orchard_id')
-                .eq('picker_id', finalPickerId)
-                .is('deleted_at', null)
-
-            if (lookupErr) throw dbFailure('Badge lookup failed', lookupErr)
-
-            const list = (matches ?? []) as { id: string; orchard_id: string | null }[]
-            const picker = list.length === 1 ? list[0] : list.find(m => m.orchard_id === input.orchard_id)
-
-            if (!picker) {
-                // EXACT MATCH ONLY — no fuzzy matching for financial safety
-                throw new Error(
-                    `Unknown badge ID: "${finalPickerId}". ` +
-                    `No picker found with this exact ID in the orchard.`
-                )
-            }
-
-            finalPickerId = picker.id
-        }
-
         // ── Insert Bucket Record ─────────────────────
         // La hora la pone el servidor. Si el móvil manda la suya (cola sin red),
         // se comprueba y corrige igual que en el lote y se apunta su desfase.
@@ -336,6 +342,19 @@ serve(async (req) => {
             if (time.verdict === 'reject') throw new Error(time.reason)
             scannedAt = time.scannedAt
             clockSkewMs = measuredSkew(serverNow, clientNow, input.clock_skew_ms)
+        }
+
+        // Tarjeta → persona. La gente rota entre huertos de la empresa: se busca en toda la plantilla
+        if (!UUID_RE.test(finalPickerId)) {
+            const holder = holderAt(await badgeHolders(supabase, finalPickerId, input.orchard_id), scannedAt)
+            if (!holder) {
+                // EXACT MATCH ONLY — no fuzzy matching for financial safety
+                throw new Error(
+                    `Unknown badge ID: "${finalPickerId}". ` +
+                    `No picker found with this exact ID in the orchard.`
+                )
+            }
+            finalPickerId = holder
         }
 
         const { data: record, error: insertErr } = await supabase

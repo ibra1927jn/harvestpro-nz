@@ -4,9 +4,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useHarvestStore } from '@/stores/useHarvestStore';
-import { useTodayPieceRate, todayPieceRate, varietyOfRow, rowOfTeam } from './useTodayPieceRate';
+import { useTodayPieceRate, useTodayPieceRates, todayPieceRate, varietyOfRow } from './useTodayPieceRate';
 import { todayNZST, addDaysYMD } from '@/utils/nzst';
-import type { RowAssignment } from '@/types';
 
 const today = todayNZST();
 
@@ -18,18 +17,6 @@ describe('useTodayPieceRate helpers', () => {
         expect(varietyOfRow(blocks, 2)).toBeNull();
         expect(varietyOfRow(blocks, 99)).toBeNull();
         expect(varietyOfRow(blocks, null)).toBeNull();
-    });
-
-    it('rowOfTeam: la última fila asignada al equipo del team leader', () => {
-        const rows = [
-            { id: 'a', row_number: 3, side: 'north', assigned_pickers: [], completion_percentage: 0, team_leader_id: 'tl1' },
-            { id: 'b', row_number: 9, side: 'north', assigned_pickers: [], completion_percentage: 0, team_leader_id: 'tl2' },
-            { id: 'c', row_number: 5, side: 'south', assigned_pickers: [], completion_percentage: 0, team_leader_id: 'tl1' },
-        ] as RowAssignment[];
-        expect(rowOfTeam(rows, 'tl1')).toBe(5);
-        expect(rowOfTeam(rows, 'tl3')).toBeNull();
-        expect(rowOfTeam(rows, undefined)).toBeNull();
-        expect(rowOfTeam(undefined, 'tl1')).toBeNull();
     });
 
     it('todayPieceRate: variedad de hoy → general de hoy → piece_rate', () => {
@@ -73,6 +60,13 @@ describe('useTodayPieceRate', () => {
         expect(renderHook(() => useTodayPieceRate(1)).result.current).toEqual({ rate: 8.1, variety: 'Braeburn', known: true });
         expect(renderHook(() => useTodayPieceRate(2)).result.current).toEqual({ rate: 7, variety: 'Royal Gala', known: true });
         expect(renderHook(() => useTodayPieceRate()).result.current).toEqual({ rate: 7, variety: null, known: true });
+    });
+
+    it('varias filas: un precio por variedad, sin repetir; sin filas, el general', () => {
+        const rows = [1, 2, 1];
+        expect(renderHook(() => useTodayPieceRates(rows)).result.current).toEqual({ prices: [{ rate: 8.1, variety: 'Braeburn' }, { rate: 7, variety: 'Royal Gala' }], known: true });
+        const none: number[] = [];
+        expect(renderHook(() => useTodayPieceRates(none)).result.current).toEqual({ prices: [{ rate: 7, variety: null }], known: true });
     });
 
     it('se actualiza cuando llegan los precios nuevos (realtime) sin recargar', () => {

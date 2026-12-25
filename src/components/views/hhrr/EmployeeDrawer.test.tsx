@@ -2,7 +2,7 @@
  * RRHH › Employees: la fila abre la ficha (contrato, documentos, ausencias, qué falta).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react';
 
 const listByPersonDocs = vi.fn();
 const listByPersonLeave = vi.fn();
@@ -125,5 +125,90 @@ describe('EmployeesTab → person file: the team', () => {
         fireEvent.click(screen.getByTestId('employee-row-p1'));
         rerender(<EmployeesTab employees={[{ ...picker, team_leader_id: 't2' }, ...staff.slice(1)]} alerts={[]} onUpdateEmployee={vi.fn()} />);
         expect(select().value).toBe('t2');
+    });
+});
+
+// undo-13: el nombre o el ID mal escritos en el alta se quedaban así hasta el archivo de nómina
+describe('EmployeesTab → person file: name and ID', () => {
+    const ana: Employee = { ...emp, full_name: 'Ana Tiu', code: 'P100', orchard_id: 'o1' };
+    const cleo: Employee = { ...emp, id: 'p2', full_name: 'Cleo Diaz', code: 'P200', status: 'terminated' };
+    const office: Employee = { ...emp, id: 'u1', full_name: 'Olive Office', role: 'manager', source: 'office' };
+    const open = (person: Employee, onUpdate = vi.fn().mockResolvedValue(null)) => {
+        render(<EmployeesTab employees={[ana, cleo, office]} alerts={[]} onUpdateEmployee={onUpdate} />);
+        fireEvent.click(screen.getByTestId(`employee-row-${person.id}`));
+        return onUpdate;
+    };
+    const name = () => screen.getByLabelText<HTMLInputElement>('Full Name');
+    const code = () => screen.getByLabelText<HTMLInputElement>('Picker ID');
+    const save = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Save' });
+
+    it('corrects the name and the ID, and says it was saved; nothing to save, no button to press', async () => {
+        const onUpdate = open(ana);
+        expect([name().value, code().value, save().disabled]).toEqual(['Ana Tiu', 'P100', true]);
+        fireEvent.change(name(), { target: { value: ' Ana Tui ' } });
+        fireEvent.click(save());
+        // Solo lo que cambia: el ID no se vuelve a escribir
+        expect(onUpdate).toHaveBeenCalledWith(ana, { full_name: 'Ana Tui' });
+        expect(await screen.findByText('Details saved')).toBeTruthy();
+        fireEvent.change(code(), { target: { value: 'P101 ' } });
+        fireEvent.click(save());
+        expect(onUpdate).toHaveBeenLastCalledWith(ana, { full_name: 'Ana Tui', code: 'P101' });
+        expect(await screen.findByText('Details saved')).toBeTruthy();
+    });
+
+    it('says what happens with the buckets still on phones, and that payroll uses the ID', () => {
+        open(ana);
+        expect(screen.getByText(/Buckets already scanned stay with this person, also those still waiting on phones.*payroll/)).toBeTruthy();
+    });
+
+    it('an ID somebody else has is not sent: it says who has it, also somebody who left', () => {
+        const onUpdate = open(ana);
+        fireEvent.change(code(), { target: { value: 'p200' } });
+        fireEvent.click(save());
+        expect(onUpdate).not.toHaveBeenCalled();
+        expect(within(screen.getByTestId('employee-drawer')).getByRole('alert')).toHaveTextContent('ID p200 is already used by Cleo Diaz.');
+    });
+
+    it('the file of somebody who left says how to give their ID to somebody else', async () => {
+        const onUpdate = open(cleo);
+        expect(screen.getByText(/To give this ID to somebody else, change it here first: for example, add -OLD\./)).toBeTruthy();
+        fireEvent.change(code(), { target: { value: 'P200-OLD' } });
+        fireEvent.click(save());
+        expect(onUpdate).toHaveBeenCalledWith(cleo, { code: 'P200-OLD' });
+        expect(await screen.findByText('Details saved')).toBeTruthy();
+    });
+
+    it('says inside the file why it was not saved, and keeps what was typed', async () => {
+        open(ana, vi.fn().mockResolvedValue('You do not have permission for this'));
+        fireEvent.change(name(), { target: { value: 'Ana Tui' } });
+        fireEvent.click(save());
+        expect(await within(screen.getByTestId('employee-drawer')).findByRole('alert')).toHaveTextContent('permission');
+        expect(name().value).toBe('Ana Tui');
+        // Sin nombre no hay nada que guardar
+        fireEvent.change(name(), { target: { value: '  ' } });
+        expect(save().disabled).toBe(true);
+    });
+
+    it('somebody else corrects the name with the file open: saving the ID does not bring the old one back', async () => {
+        const onUpdate = vi.fn().mockResolvedValue(null);
+        const list = (person: Employee) => <EmployeesTab employees={[person]} alerts={[]} onUpdateEmployee={onUpdate} />;
+        const { rerender } = render(list(ana));
+        fireEvent.click(screen.getByTestId('employee-row-p1'));
+        fireEvent.change(code(), { target: { value: 'P101' } });
+        const corrected = { ...ana, full_name: 'Ana Tui' };
+        rerender(list(corrected));
+        expect([name().value, code().value]).toEqual(['Ana Tui', 'P101']);
+        fireEvent.click(save());
+        expect(onUpdate).toHaveBeenCalledWith(corrected, { code: 'P101' });
+        expect(await screen.findByText('Details saved')).toBeTruthy();
+    });
+
+    it('office people correct their own name in their account; without permission to edit there are no fields', () => {
+        open(office);
+        expect(screen.queryByLabelText('Full Name')).toBeNull();
+        cleanup();
+        render(<EmployeesTab employees={[ana]} alerts={[]} />);
+        fireEvent.click(screen.getByTestId('employee-row-p1'));
+        expect(screen.queryByLabelText('Full Name')).toBeNull();
     });
 });

@@ -40,11 +40,21 @@ vi.mock('@/services/hhrr.service', () => ({
         payroll: [],
         alerts: [],
     }),
+    correctEmployee: vi.fn(),
 }));
 
-vi.mock('@/components/views/hhrr/EmployeesTab', () => ({
-    default: () => <div data-testid="employees-tab">Employees Tab</div>,
-}));
+vi.mock('@/components/views/hhrr/EmployeesTab', () => {
+    const EmployeesTab = ({ employees, onUpdateEmployee }: { employees: Employee[]; onUpdateEmployee: (e: Employee, c: Partial<Employee>) => Promise<string | null> }) => {
+        const [said, setSaid] = React.useState<string | null>('');
+        return (
+            <div data-testid="employees-tab">Employees Tab
+                <button onClick={async () => setSaid(await onUpdateEmployee(employees[0], { full_name: 'Ana Tui', code: 'P9' }))}>correct</button>
+                <output>{said ?? 'saved'}</output>
+            </div>
+        );
+    };
+    return { default: EmployeesTab };
+});
 vi.mock('@/components/views/hhrr/ContractsTab', () => ({
     default: () => <div>Contracts Tab</div>,
 }));
@@ -74,7 +84,9 @@ vi.mock('@/components/ui/ThemeToggle', () => ({
 }));
 
 import HHRR from './HHRR';
-import { loadHRDashboard } from '@/services/hhrr.service';
+import { correctEmployee, loadHRDashboard, type Employee } from '@/services/hhrr.service';
+import { useHarvestStore } from '@/stores/useHarvestStore';
+import type { Picker } from '@/types';
 
 describe('HHRR Page', () => {
     it('shows loading skeleton initially', () => {
@@ -153,5 +165,21 @@ describe('HHRR Page', () => {
         render(<HHRR />);
         const tab = (await screen.findByTestId('employees-tab')).closest<HTMLElement>('.animate-fade-in');
         expect(tab?.style.animationFillMode).toBe('backwards');
+    });
+
+    it('a corrected name or ID is saved and the list read again; an ID somebody just took is said', async () => {
+        useHarvestStore.setState({ crew: [{ id: 'e1', name: 'Ana Tiu', picker_id: 'P1' } as Picker] });
+        render(<HHRR />);
+        fireEvent.click(await screen.findByRole('button', { name: 'correct' }));
+        expect(await screen.findByText('saved')).toBeInTheDocument();
+        expect(correctEmployee).toHaveBeenCalledWith('e1', { full_name: 'Ana Tui', code: 'P9' });
+        // El alta mira los ID en esta lista: decía que el que se acababa de liberar seguía cogido
+        expect(useHarvestStore.getState().crew[0]).toMatchObject({ name: 'Ana Tui', picker_id: 'P9' });
+        const reads = vi.mocked(loadHRDashboard).mock.calls.length;
+
+        vi.mocked(correctEmployee).mockRejectedValueOnce({ code: '23505', message: 'duplicate key value violates unique constraint "pickers_picker_id_key"' });
+        fireEvent.click(screen.getByRole('button', { name: 'correct' }));
+        expect(await screen.findByText('P9: It already exists.')).toBeInTheDocument();
+        expect(vi.mocked(loadHRDashboard).mock.calls.length).toBe(reads);
     });
 });

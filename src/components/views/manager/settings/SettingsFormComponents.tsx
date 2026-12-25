@@ -7,6 +7,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { parseMoney, formatMoneyInput } from '@/utils/money';
+import { bringIntoView } from '@/utils/bringIntoView';
 import { useTranslation } from '@/i18n';
 
 /* ── SettingsSection ─────────────────────── */
@@ -59,6 +60,7 @@ interface FormFieldProps {
 export const FormField: React.FC<FormFieldProps> = ({
     label, value, onChange, type = 'text', prefix, suffix, step, options,
 }) => {
+    const { t } = useTranslation();
     // Para inputs numéricos: estado local de texto para evitar cursor-jump
     // y garantizar '.' como separador decimal sin importar el locale del navegador.
     const decimals = step?.includes('.') ? (step.split('.')[1]?.length ?? 2) : 0;
@@ -70,6 +72,8 @@ export const FormField: React.FC<FormFieldProps> = ({
 
     // El valor que había al empezar a escribir: «1,500» pasa por 1, 1.5… y se queda sin leer
     const before = useRef(value);
+    // Lo escrito que no se entendió: se dice hasta que se vuelva a escribir
+    const [unread, setUnread] = useState('');
 
     // Sincronizar desde el padre sólo cuando la fuente cambia externamente
     useEffect(() => {
@@ -84,7 +88,8 @@ export const FormField: React.FC<FormFieldProps> = ({
     }, [value, type]);
 
     return (
-    <div className="flex items-center justify-between py-1">
+    <div className="py-1">
+    <div className="flex items-center justify-between">
         <label className="text-sm font-medium text-text-sub">{label}</label>
         <div className="flex items-center gap-1.5">
             {prefix && <span className="text-sm text-text-muted font-medium">{prefix}</span>}
@@ -110,6 +115,7 @@ export const FormField: React.FC<FormFieldProps> = ({
                     aria-label={label}
                     onChange={(e) => {
                         setLocalText(e.target.value);
+                        setUnread('');
                         const parsed = parseMoney(e.target.value);
                         if (parsed !== null) onChange(parsed);
                     }}
@@ -119,6 +125,7 @@ export const FormField: React.FC<FormFieldProps> = ({
                         // quedó vacío) no cambia nada: vuelve el valor que había, ni 0 ni medio número
                         const typed = parseMoney(localText);
                         if (typed === null && value !== before.current) onChange(before.current);
+                        if (typed === null) setUnread(localText.trim());
                         setLocalText(show(typed ?? Number(before.current)));
                     }}
                     className="w-24 text-right bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-text-main font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all"
@@ -136,6 +143,8 @@ export const FormField: React.FC<FormFieldProps> = ({
             )}
             {suffix && <span className="text-xs text-text-muted font-medium">{suffix}</span>}
         </div>
+    </div>
+    {unread && <p ref={bringIntoView} role="alert" className="mt-1 text-xs font-medium text-red-600 break-words">{t('settings.not_understood', { text: unread })}</p>}
     </div>
     );
 };

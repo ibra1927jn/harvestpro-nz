@@ -31,6 +31,7 @@ export const bucketLedgerRepository = {
             .from('bucket_records')
             .select('*')
             .eq('picker_id', pickerId)
+            .is('deleted_at', null)
             .order('scanned_at', { ascending: false })
             .limit(limit);
         if (error) throw error;

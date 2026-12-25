@@ -22,6 +22,7 @@ import { createTransportRequest } from '@/services/logistics-dept.service';
 import { binService, bucketsInBin } from '@/services/bin.service';
 import { MAX_BUCKETS_PER_BIN } from '@/types/app.types';
 import { isForeignCode, looksLikePerson, matchCode, type BatchRow, type ScanVerdict } from '@/services/scanLookup';
+import { rowOfPerson } from '@/services/harvestMetrics/rowTeams';
 import { bucketSavedAnnouncement, isOnlineNow } from './runnerAnnouncements';
 import { useTranslation } from '@/i18n';
 
@@ -55,6 +56,8 @@ export interface UseRunnerDataResult {
   unknownScans: { id: string; picker_id: string; timestamp: string }[];
   /** Pegatinas del lote en curso, la última primero */
   batch: BatchRow[];
+  /** El bin se llenó con el escáner abierto: lo que se lee desde entonces va sin bin */
+  binFilled: string | null;
   showScanner: boolean;
   scanType: 'BIN' | 'BUCKET';
   toast: { message: string; type: 'success' | 'error' | 'info' | 'warning'; announcement?: string } | null;
@@ -166,11 +169,13 @@ export function useRunnerData(): UseRunnerDataResult {
   // Lote en curso. En un ref: la cámara lee varias pegatinas entre dos renders
   const session = useRef<BatchSession>(newSession());
   const [batch, setBatch] = useState<BatchRow[]>([]);
+  const [binFilled, setBinFilled] = useState<string | null>(null);
   const paintBatch = useCallback(() => setBatch([...session.current.rows.values()].reverse()), []);
 
   const handleScanClick = useCallback((type: 'BIN' | 'BUCKET' = 'BUCKET') => {
     feedbackService.vibrate(50);
     session.current = newSession();
+    setBinFilled(null);
     paintBatch();
     setScanType(type);
     setShowScanner(true);
@@ -211,16 +216,7 @@ export function useRunnerData(): UseRunnerDataResult {
     }
   }, [orchard?.id, orchard?.name, currentUser?.id, currentUser?.name, crew, t]);
 
-  // Fila del picker: la que tiene asignada en el mapa, o su fila actual
   const rowAssignments = useHarvestStore(s => s.rowAssignments);
-  const rowOf = useCallback(
-    (pickerId: string, currentRow?: number): number | undefined => {
-      const assigned = rowAssignments.find(r => r.assigned_pickers?.includes(pickerId));
-      const row = assigned?.row_number ?? currentRow;
-      return row && row > 0 ? row : undefined;
-    },
-    [rowAssignments]
-  );
 
   /**
    * Guarda una cubeta en el móvil en cuanto se lee: cerrar el escáner, Atrás o que el
@@ -243,7 +239,7 @@ export function useRunnerData(): UseRunnerDataResult {
       quality_grade: 'A',
       timestamp: nowNZST(),
       orchard_id: orchard?.id || 'offline_pending',
-      row_number: picker && rowOf(picker.id, picker.current_row),
+      row_number: picker && rowOfPerson(rowAssignments, picker),
       bin_id: selectedBinId || null,
     }]);
     // Si el guardado se rompe del todo, no está guardada y hay que decirlo
@@ -256,7 +252,7 @@ export function useRunnerData(): UseRunnerDataResult {
     }));
     paintBatch();
     return row;
-  }, [addBuckets, orchard?.id, rowOf, selectedBinId, paintBatch]);
+  }, [addBuckets, orchard?.id, rowAssignments, selectedBinId, paintBatch]);
 
   const addOne = useCallback((code: string) => {
     // El manager puede cerrar el día con el escáner abierto
@@ -425,7 +421,9 @@ export function useRunnerData(): UseRunnerDataResult {
     setBinStatus(selectedBinId, 'full');
     setSelectedBinId(undefined);
     feedbackService.triggerSuccess();
-    setToast({ message: t('runner.toast.bin_now_full', { code: bin?.bin_code || '', max: MAX_BUCKETS_PER_BIN }), type: 'info' });
+    const message = t('runner.toast.bin_now_full', { code: bin?.bin_code || '', max: MAX_BUCKETS_PER_BIN });
+    setBinFilled(message);
+    setToast({ message, type: 'info' });
   }, [selectedBinId, bucketsInActiveBin, setBinStatus, t]);
 
   const inventory = useMemo<DisplayInventory>(() => {
@@ -451,6 +449,7 @@ export function useRunnerData(): UseRunnerDataResult {
     rejectedScans,
     unknownScans,
     batch,
+    binFilled,
     showScanner,
     scanType,
     toast,

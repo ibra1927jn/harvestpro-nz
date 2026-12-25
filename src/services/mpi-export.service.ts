@@ -73,6 +73,7 @@ export const mpiExportService = {
                 `
         )
         .eq('orchard_id', orchardId)
+        .is('deleted_at', null)
         .eq('bin_id', binId);
 
       if (bucketError || !buckets?.length) {

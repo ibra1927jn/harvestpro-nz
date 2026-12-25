@@ -144,6 +144,65 @@ Deno.test({ name: 'record-bucket', ...testOpts, fn: async t => {
             assertStringIncludes(res[0].reason ?? '', 'PAY_WEEK_CLOSED')
         })
 
+        await t.step('a bucket taken out of the pay stays out when the phone sends it again, also once its week is closed', async () => {
+            const monday = randomMonday(2021)
+            const scan = { id: crypto.randomUUID(), picker_id: picker.badge, orchard_id: orchard, scanned_at: nzTime(addDays(monday, 2), '10:00') }
+            const first = await call('record-bucket', { token: runner.token, body: { scans: [scan] } })
+            assertEquals((first.json.results as Result[])[0].status, 'saved', show(first))
+            must(await service.from('bucket_records').update({ deleted_at: new Date().toISOString() }).eq('id', scan.id), 'take out')
+
+            const again = await call('record-bucket', { token: runner.token, body: { scans: [scan] } })
+            assertEquals((again.json.results as Result[])[0].status, 'duplicate', show(again))
+
+            // Con la semana cerrada salta antes su trigger, y quien escanea no ve las quitadas:
+            // volvía «rechazada» y el manager la veía como una cubeta perdida
+            must(await service.from('pay_weeks').insert({
+                week_start: monday, week_end: addDays(monday, 6), status: 'closed',
+                closed_at: new Date().toISOString(), snapshot: { eft: true }, total_earnings: 0,
+            }), 'pay_weeks.insert')
+            onCleanup(() => service.from('pay_weeks').delete().eq('week_start', monday))
+            const late = await call('record-bucket', { token: runner.token, body: { scans: [scan] } })
+            assertEquals((late.json.results as Result[])[0].status, 'duplicate', show(late))
+            const { count } = await service.from('rejected_scans').select('id', { count: 'exact', head: true }).eq('id', scan.id).eq('kind', 'rejected')
+            assertEquals(count, 0)
+            const { data } = must(await service.from('bucket_records').select('deleted_at').eq('id', scan.id).single(), 'read')
+            assert(data!.deleted_at, 'still taken out')
+            // El borrado de la limpieza tiene que poder con su semana cerrada
+            must(await service.from('pay_weeks').delete().eq('week_start', monday), 'pay_weeks.delete')
+        })
+
+        await t.step('an ID given to somebody else: each bucket goes to who had it when it was scanned', async () => {
+            const setPerson = async (id: string, changes: Record<string, unknown>) =>
+                must(await service.from('pickers').update(changes).eq('id', id).select('id').single(), 'pickers.update')
+            // RRHH da de baja a uno y libera su ID; mientras no lo tenga nadie, nadie lo cobra
+            const gone = await makePicker(orchard)
+            const freedAt = Date.now()
+            // Con la hora exacta, a veces era el mismo milisegundo que el cambio
+            const before = (ms: number) => new Date(freedAt - ms).toISOString()
+            await setPerson(gone.id, { status: 'inactive', picker_id: `${gone.badge}-OLD` })
+            const scan = (code: string, scannedAt: string) => ({ id: crypto.randomUUID(), picker_id: code, orchard_id: orchard, scanned_at: scannedAt, quality_grade: 'A' })
+            const send = async (scans: ReturnType<typeof scan>[]) => {
+                const r = await call('record-bucket', { token: runner.token, body: { scans } })
+                assertEquals(r.status, 200, show(r))
+                const { data } = must(await service.from('bucket_records').select('id, picker_id').in('id', scans.map(x => x.id)), 'read')
+                return scans.map((x, i) => (data as { id: string; picker_id: string }[]).find(d => d.id === x.id)?.picker_id
+                    ?? (r.json.results as Result[])[i].reason?.split(':')[0])
+            }
+            assertEquals(await send([scan(gone.badge, new Date().toISOString())]), ['UNKNOWN_BADGE'])
+
+            // El ID pasa a otra persona: las cubetas de antes, que esperaban en un móvil, no son suyas
+            const holder = await makePicker(orchard)
+            await setPerson(holder.id, { picker_id: gone.badge })
+            assertEquals(await send([scan(gone.badge, before(1000)), scan(gone.badge, new Date().toISOString())]), [gone.id, holder.id])
+            const single = await call('record-bucket', { token: runner.token, body: { picker_id: gone.badge, orchard_id: orchard, scanned_at: before(2000) } })
+            assertEquals([single.status, single.json.picker_id], [200, gone.id], show(single))
+
+            // Corregido a quien sigue trabajando: el móvil que aún no lo sabe manda el de antes, y es suya
+            const fixed = await makePicker(orchard)
+            await setPerson(fixed.id, { picker_id: `${fixed.badge}-NEW` })
+            assertEquals(await send([scan(fixed.badge, new Date().toISOString()), scan(`${fixed.badge}-NEW`, new Date().toISOString())]), [fixed.id, fixed.id])
+        })
+
         await t.step('single scan: badge resolved; unknown badge and other orchard → 400', async () => {
             const ok = await call('record-bucket', {
                 token: runner.token,

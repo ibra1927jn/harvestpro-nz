@@ -8,7 +8,7 @@ import { Employee, HRSummary } from '@/services/hhrr.service';
 import { changeContract, saveNewContract, uploadSignedContract, signedDocumentUrl } from '@/services/hhrr.service';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { useAuth } from '@/context/AuthContext';
-import { minWageFloorOn } from '@/services/harvestMetrics/pay';
+import { contractRateOn, minWageFloorOn } from '@/services/harvestMetrics/pay';
 import { HR_DOCUMENT_MAX_BYTES } from '@/repositories/hr-documents.repository';
 import { CONTRACT_TYPES, EMPLOYEE_STATUSES, domainOptions, matchesPerson, personWithRef } from '@/services/hhrr/hrLogic';
 import { ChangedMeanwhileError } from '@/utils/changedMeanwhileError';
@@ -19,6 +19,7 @@ import Toast from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import InlineEdit from '@/components/ui/InlineEdit';
 import { formatNZDate } from '@/utils/nzFormat';
+import { todayNZST } from '@/utils/nzst';
 import { MAX_HOURLY_RATE, parseMoney } from '@/utils/money';
 import { statusLabel } from '@/i18n/statusLabel';
 import type { TFunction } from '@/i18n';
@@ -98,18 +99,19 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
     const change = async (emp: Employee, updates: Parameters<typeof changeContract>[1]) => {
         const id = emp.contract_id!;
         const [mine, read] = [versions.current.get(id), emp.contract_updated_at];
-        const next = await changeContract(id, updates, mine && (!read || mine > read) ? mine : read);
-        if (next) versions.current.set(id, next);
+        const saved = await changeContract(id, updates, mine && (!read || mine > read) ? mine : read);
+        if (saved?.updated_at) versions.current.set(id, saved.updated_at);
+        return saved;
     };
 
     // Cambios sobre el contrato de verdad (por su id), esperando a que se guarde.
     // Antes se usaba el id de la persona como id de contrato: no cambiaba nada
-    // y la pantalla decía que sí.
-    const run = async (emp: Employee, action: () => Promise<void>, okMessage: string, okType: ToastType = 'success') => {
+    // y la pantalla decía que sí. okMessage puede salir de lo que quedó guardado
+    const run = async <T,>(emp: Employee, action: () => Promise<T>, okMessage: string | ((saved: T) => string), okType: ToastType = 'success') => {
         setBusy(emp.id);
         try {
-            await action();
-            showToast(okMessage, okType);
+            const saved = await action();
+            showToast(typeof okMessage === 'string' ? okMessage : okMessage(saved), okType);
             onRefresh?.();
         } catch (e) {
             showProblem(emp, e);
@@ -129,10 +131,10 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
     const handleRate = (emp: Employee, text: string) => {
         const rate = readRate(emp, text);
         if (rate === null) return;
-        // Bajarla no toca lo ya trabajado (contractRateOn): se dice al guardar. Una
-        // imposible de antes del tope nunca valió: la base no la recuerda (20261224092000)
-        const keepsOld = rate < emp.hourly_rate && emp.hourly_rate <= MAX_HOURLY_RATE;
-        void run(emp, () => change(emp, { hourly_rate: rate }), t(keepsOld ? 'hr.contracts.rate_lowered' : 'hr.contracts.rate_saved'));
+        // Bajarla no toca lo ya trabajado, salvo si se puso hoy mismo o era imposible: se
+        // dice lo que hará la nómina con lo guardado (también en uno que ya acabó)
+        void run(emp, () => change(emp, { hourly_rate: rate }), saved =>
+            t(contractRateOn([{ ...saved, end_date: null }], todayNZST()) > rate ? 'hr.contracts.rate_lowered' : 'hr.contracts.rate_saved'));
     };
 
     const orchardFor = (emp: Employee) => emp.orchard_id || storeOrchardId;
@@ -430,9 +432,10 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
                             )}
                         </div>
                         {confirmId === emp.id && (
-                            <p role="alert" className="relative z-10 mt-2 text-sm font-bold text-red-700">
-                                {t('hr.contracts.terminate_q', { name: emp.full_name })}
-                            </p>
+                            <div role="alert" className="relative z-10 mt-2 text-sm">
+                                <p className="font-bold text-red-700">{t('hr.contracts.terminate_q', { name: emp.full_name })}</p>
+                                <p className="text-slate-600">{t('hr.contracts.terminate_hint', { date: formatNZDate(emp.contract_start, 'medium', locale) })}</p>
+                            </div>
                         )}
                         </>
                         )}

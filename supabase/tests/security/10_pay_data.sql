@@ -25,19 +25,17 @@ SELECT sec_test.deny('B.runner', 'cannot scan into another orchard',
 SELECT sec_test.deny('A.runner', 'cannot scan for an archived picker',
     $$INSERT INTO bucket_records (orchard_id, picker_id, scanned_by, quality_grade) VALUES ({A}, {A.archived_picker}, auth.uid(), 'A')$$);
 
--- Cambios: solo manager/admin del huerto
-SELECT sec_test.allow('A.manager', 'corrects a bucket grade', $$UPDATE bucket_records SET quality_grade = 'B' WHERE id = {A.bucket}$$);
-SELECT sec_test.allow('A.admin', 'corrects a bucket grade', $$UPDATE bucket_records SET quality_grade = 'B' WHERE id = {A.bucket}$$);
+-- Cambios: nadie a mano, tampoco el manager ni el admin (cambiaban sin motivo ni rastro).
+-- Se corrigen con correct_buckets (99_bucket_corrections.sql)
 SELECT sec_test.deny(w, 'cannot edit bucket records', $$UPDATE bucket_records SET quality_grade = 'C' WHERE id = {A.bucket}$$)
-FROM unnest(ARRAY['anon', 'A.runner', 'A.team_leader', 'A.qc_inspector', 'A.logistics', 'A.hr_admin',
+FROM unnest(ARRAY['anon', 'A.manager', 'A.admin', 'A.runner', 'A.team_leader', 'A.qc_inspector', 'A.logistics', 'A.hr_admin',
                   'A.payroll_admin', 'A.inactive_manager', 'B.manager', 'B.runner']) AS w;
 SELECT sec_test.deny('A.runner', 'cannot reassign a bucket to another picker', $$UPDATE bucket_records SET picker_id = {A.archived_picker} WHERE id = {A.bucket}$$);
 SELECT sec_test.deny('A.manager', 'cannot move a bucket to another orchard', $$UPDATE bucket_records SET orchard_id = {B} WHERE id = {A.bucket}$$);
 SELECT sec_test.deny('A.manager', 'cannot edit a bucket of a closed day', $$UPDATE bucket_records SET quality_grade = 'C' WHERE id = {A.bucket_closed_day}$$);
 
-SELECT sec_test.allow('A.manager', 'deletes a wrong scan', $$DELETE FROM bucket_records WHERE id = {A.bucket}$$);
 SELECT sec_test.deny(w, 'cannot delete bucket records', $$DELETE FROM bucket_records WHERE id = {A.bucket}$$)
-FROM unnest(ARRAY['anon', 'A.runner', 'A.team_leader', 'A.qc_inspector', 'A.logistics', 'A.hr_admin',
+FROM unnest(ARRAY['anon', 'A.manager', 'A.admin', 'A.runner', 'A.team_leader', 'A.qc_inspector', 'A.logistics', 'A.hr_admin',
                   'A.payroll_admin', 'B.manager']) AS w;
 SELECT sec_test.deny('A.manager', 'cannot delete a bucket of a closed day', $$DELETE FROM bucket_records WHERE id = {A.bucket_closed_day}$$);
 

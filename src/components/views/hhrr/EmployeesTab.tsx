@@ -219,7 +219,7 @@ const EmployeesTab: React.FC<EmployeesTabProps> = ({ employees, alerts, onUpdate
             <EmployeeDrawer
                 employee={openEmployee}
                 employees={employees}
-                onChangeTeam={onUpdateEmployee && ((emp, teamLeaderId) => onUpdateEmployee(emp, { team_leader_id: teamLeaderId }))}
+                onChange={onUpdateEmployee}
                 onClose={() => setOpenId(null)}
             />
 

@@ -1699,6 +1699,42 @@ export type Database = {
           elsewhere_orchard_name: string | null
         }[]
       }
+      correct_buckets: {
+        Args: {
+          p_action: string
+          p_bucket_ids: string[]
+          p_picker_id: string
+          p_reason: string
+          p_to_picker_id?: string | null
+        }
+        Returns: number
+      }
+      bucket_people_of_day: {
+        Args: { p_orchard_id: string; p_day: string }
+        Returns: { picker_id: string; name: string; code: string; buckets: number; taken_out: number }[]
+      }
+      buckets_of_person: {
+        Args: { p_orchard_id: string; p_picker_id: string; p_day: string }
+        Returns: {
+          id: string
+          scanned_at: string
+          row_number: number | null
+          variety: string | null
+          quality_grade: string | null
+          scanned_by_name: string | null
+          taken_out: boolean
+          change: string | null
+          change_from: string | null
+          change_reason: string | null
+          change_by: string | null
+        }[]
+      }
+      buckets_keeping_variety: {
+        Args: { p_block_id: string; p_from: number; p_to: number; p_variety: string | null }
+        Returns: { variety: string | null; buckets: number }[]
+      }
+      buckets_priced_today: { Args: { p_orchard_id: string; p_variety: string | null }; Returns: number }
+      buckets_taken_out_today: { Args: { p_orchard_id: string }; Returns: string[] }
       check_invitation: {
         Args: { p_token: string }
         Returns: { status: string; email: string | null; full_name: string | null }[]
@@ -1725,6 +1761,10 @@ export type Database = {
           token: string
           used_at: string | null
         }[]
+      }
+      pay_week_changes: {
+        Args: { p_snapshot_id: string }
+        Returns: { picker_id: string; picker_name: string; before_total: number | null; after_total: number | null }[]
       }
       resend_invitation: {
         Args: { p_id: string }

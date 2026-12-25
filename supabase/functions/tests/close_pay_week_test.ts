@@ -25,6 +25,7 @@ Deno.test({ name: 'close-pay-week', ...testOpts, fn: async t => {
         const sunday = addDays(monday, 6)
         const tue = addDays(monday, 1)
         onCleanup(() => service.from('pay_weeks').delete().eq('week_start', monday))
+        onCleanup(() => service.from('pay_week_snapshots').delete().eq('week_start', monday))
 
         // 8 h (08:00–16:30 con descanso anotado), 20 cubetas × 5 = 100 → complemento a 191.60
         const { data: att } = must(await service.from('daily_attendance').insert({
@@ -187,6 +188,11 @@ Deno.test({ name: 'close-pay-week', ...testOpts, fn: async t => {
             assertEquals(r.json.total_earnings, 235.93)
             const { data: pw } = must(await service.from('pay_weeks').select('closed_by').eq('week_start', monday).single(), 'pw')
             assertEquals(pw!.closed_by, admin.id)
+            // Lo que se cerró la primera vez sigue ahí, con la diferencia de cada persona (undo-10)
+            const { data: earlier } = must(await service.from('pay_week_snapshots').select('id, closed_by, total_earnings, reopen_reason').eq('week_start', monday).single(), 'earlier close')
+            assertEquals([earlier!.closed_by, Number(earlier!.total_earnings), earlier!.reopen_reason], [payroll.id, closedTotal, 'rate was wrong'])
+            const { data: changes } = must(await service.rpc('pay_week_changes', { p_snapshot_id: earlier!.id }), 'changes')
+            assertEquals((changes as { picker_id: string; before_total: number; after_total: number }[]).map(c => [c.picker_id, c.before_total, c.after_total]), [[picker.id, 191.6, 200]])
             // Reabrir para que la limpieza pueda borrar los datos de la semana
             await call('close-pay-week', { token: admin.token, body: body('reopen', { reason: 'test cleanup' }) })
         })

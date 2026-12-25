@@ -97,6 +97,7 @@ async function handleGetHarvest(supabase: SupabaseClient, orchardId: string) {
     .from('bucket_records')
     .select('id, picker_id, scanned_at, quality_grade, row_number, bin_id')
     .eq('orchard_id', orchardId)
+    .is('deleted_at', null)
     .gte('scanned_at', today.toISOString())
     .order('scanned_at', { ascending: false });
 

@@ -20,7 +20,7 @@ vi.mock('@/repositories/day-closure.repository', () => ({ dayClosureRepository: 
 vi.mock('@/services/bin.service', () => ({ binService: { getBins: vi.fn().mockResolvedValue([]) } }));
 vi.mock('@/services/supabase', () => {
   const answer = () => (server.offline ? { data: null, error: { code: '', message: 'Failed to fetch' } } : { data: { id: 'o1', name: 'T' }, error: null });
-  const query = { select: () => query, eq: () => query, is: () => Promise.resolve({ data: [], error: server.offline ? { message: 'x' } : null }), single: () => Promise.resolve(answer()) };
+  const query = { select: () => query, eq: () => query, order: () => query, is: () => Promise.resolve({ data: [], error: server.offline ? { message: 'x' } : null }), single: () => Promise.resolve(answer()) };
   return { supabase: { from: () => query, channel: () => channel, getChannels: () => [], removeChannel: vi.fn() } };
 });
 vi.mock('@/repositories/store-sync.repository', () => {

@@ -54,4 +54,10 @@ describe('MoreMenuView', () => {
         fireEvent.click(screen.getByText('Settings'));
         expect(onNavigate).toHaveBeenCalledWith('settings');
     });
+
+    it('the manager on a phone reaches «Fix buckets»', () => {
+        render(<MoreMenuView onNavigate={onNavigate} />);
+        fireEvent.click(screen.getByText('Fix buckets'));
+        expect(onNavigate).toHaveBeenCalledWith('buckets');
+    });
 });

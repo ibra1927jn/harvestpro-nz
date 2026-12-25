@@ -57,6 +57,10 @@ vi.mock('@/components/AuditLogViewer', () => ({
     AuditLogViewer: () => <div>Audit Log</div>,
 }));
 
+vi.mock('@/components/views/bucket-fix/BucketFixView', () => ({
+    default: ({ orchardId }: { orchardId: string }) => <div>Buckets of {orchardId}</div>,
+}));
+
 vi.mock('@/components/common/NotificationPanel', () => ({
     default: () => <div>Notifications</div>,
 }));
@@ -106,5 +110,15 @@ describe('Admin Page', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
         expect(await screen.findByText('No orchards found')).toBeTruthy();
         expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('corrects the buckets of the orchard it chooses', async () => {
+        const orchard = (id: string, name: string) => ({ id, name, total_rows: 40, checked_in_today: 0, buckets_today: 0 });
+        vi.mocked(adminService.getAllOrchards).mockResolvedValueOnce([orchard('o1', 'North'), orchard('o2', 'South')]);
+        render(<Admin />);
+        fireEvent.click((await screen.findAllByRole('button', { name: /Fix buckets/ }))[0]);
+        expect(await screen.findByText('Buckets of o1')).toBeTruthy();
+        fireEvent.change(screen.getByLabelText('Orchard'), { target: { value: 'o2' } });
+        expect(await screen.findByText('Buckets of o2')).toBeTruthy();
     });
 });

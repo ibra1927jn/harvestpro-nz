@@ -36,6 +36,7 @@ const MapToggleView = React.lazy(() => import('@/components/views/manager/MapTog
 const InsightsView = React.lazy(() => import('@/components/views/manager/InsightsView'));
 const SettingsView = React.lazy(() => import('@/components/views/manager/SettingsView'));
 const OrchardStructureView = React.lazy(() => import('@/components/views/orchard-structure/OrchardStructureView'));
+const BucketFixView = React.lazy(() => import('@/components/views/bucket-fix/BucketFixView'));
 
 import { PickerDrawer as PickerProfileDrawer } from '@/components/PickerDrawer';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
@@ -220,6 +221,15 @@ const Manager = () => {
           </ComponentErrorBoundary>
         );
 
+      case 'buckets':
+        return (
+          <ComponentErrorBoundary componentName="Fix buckets">
+            <Suspense fallback={<TabLoader />}>
+              {orchard?.id ? <BucketFixView orchardId={orchard.id} /> : <TabLoader />}
+            </Suspense>
+          </ComponentErrorBoundary>
+        );
+
       case 'insights':
       case 'analytics':
       case 'reports':
@@ -270,8 +280,8 @@ const Manager = () => {
 
   /* ── Broadcast FAB ──────────────────────────────────── */
   const renderBroadcastFAB = () => {
-    // En «Estructura del huerto» tapaba los botones de los formularios
-    if (activeTab === 'map' || activeTab === 'messaging' || activeTab === 'structure') return null;
+    // En «Estructura del huerto» y «Corregir cubetas» tapaba los botones de los formularios
+    if (activeTab === 'map' || activeTab === 'messaging' || activeTab === 'structure' || activeTab === 'buckets') return null;
     return (
       <div className="fixed bottom-[136px] md:bottom-8 right-4 z-40">
         <button
@@ -350,7 +360,7 @@ const Manager = () => {
       <BottomNav
         tabs={mobileTabs}
         activeTab={
-          activeTab === 'insights' || activeTab === 'messaging' || activeTab === 'settings'
+          activeTab === 'insights' || activeTab === 'messaging' || activeTab === 'settings' || activeTab === 'buckets'
             ? 'more'
             : activeTab
         }

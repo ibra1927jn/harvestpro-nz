@@ -2,7 +2,7 @@
  * rowTeams — qué equipo está en cada fila (mapa y «Filas activas» del team leader)
  */
 import { describe, it, expect } from 'vitest';
-import { rowTeamHighlight, selectTeamRowAssignments, teamLeadersOnRow } from './rowTeams';
+import { rowOfPerson, rowsOfTeam, rowTeamHighlight, selectTeamRowAssignments, teamLeadersOnRow } from './rowTeams';
 
 const crew = [
     { id: 'tl1', name: 'Maria', role: 'team_leader', team_leader_id: undefined },
@@ -69,5 +69,34 @@ describe('selectTeamRowAssignments', () => {
 
     it('returns nothing without a team leader id', () => {
         expect(selectTeamRowAssignments(assignments, crew, undefined)).toEqual([]);
+    });
+});
+
+describe('rowOfPerson: the row a bucket is booked on, and whose price is shown', () => {
+    const two = [
+        { row_number: 10, assigned_pickers: ['p1', 'p2'] },
+        { row_number: 30, assigned_pickers: ['p1', 'p2'] },
+    ];
+
+    it('the row the team leader moved them to, when it is one of theirs', () => {
+        expect(rowOfPerson(two, { id: 'p1', current_row: 30 })).toBe(30);
+        expect(rowOfPerson(two, { id: 'p2', current_row: 10 })).toBe(10);
+    });
+
+    it('an old row that is no longer theirs does not count: the first assigned one', () => {
+        expect(rowOfPerson(two, { id: 'p1', current_row: 4 })).toBe(10);
+        expect(rowOfPerson(two, { id: 'p1', current_row: 0 })).toBe(10);
+    });
+
+    it('without assignments, their current row; without any row, none', () => {
+        expect(rowOfPerson(two, { id: 'p9', current_row: 5 })).toBe(5);
+        expect(rowOfPerson(undefined, { id: 'p9', current_row: 5 })).toBe(5);
+        expect(rowOfPerson([], { id: 'p9', current_row: 0 })).toBeUndefined();
+    });
+
+    it('rowsOfTeam: where the people are, each row once', () => {
+        const team = [{ id: 'p1', current_row: 30 }, { id: 'p2', current_row: 10 }, { id: 'p8', current_row: 30 }, { id: 'p9', current_row: 0 }];
+        expect(rowsOfTeam(two, team)).toEqual([10, 30]);
+        expect(rowsOfTeam(two, [])).toEqual([]);
     });
 });

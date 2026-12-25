@@ -26,6 +26,7 @@ export type Tab =
   | 'mpi'
   | 'api-keys'
   | 'structure'
+  | 'buckets'
   | 'more';
 
 export interface AppUser {

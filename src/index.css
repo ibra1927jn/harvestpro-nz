@@ -1544,6 +1544,12 @@ button:disabled {
   border-color: #475569;
 }
 
+/* Casilla marcada: el visto es blanco, y recién tocada el fondo toma este color */
+.dark input:checked {
+  background-color: currentColor;
+  color: #6366f1;
+}
+
 .dark input:focus,
 .dark select:focus,
 .dark textarea:focus {

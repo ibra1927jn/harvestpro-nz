@@ -2,6 +2,7 @@
  * Se lee a pleno sol y en modo oscuro: contraste de los textos sobre sus fondos
  * con los colores reales del tema (tailwind.config + tailwind.dark).
  */
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
@@ -59,6 +60,13 @@ describe('dark mode can be read', () => {
   it('white cards with opacity follow the same variable (they stayed white with light text)', () => {
     expect(theme.backgroundColor.white).toContain('<alpha-value>');
     expect(lum(channels(pick(theme.backgroundColor, 'white'), true))).toBeLessThan(0.05);
+  });
+
+  // El plugin de formularios pinta la casilla recién marcada con su «color», y el visto es blanco
+  it('the white tick of a ticked box can be seen, also on the one just tapped', () => {
+    const css = readFileSync(path.resolve(__dirname, '../../index.css'), 'utf8');
+    const color = ['input:checked', 'input,'].map(who => new RegExp(`\\n\\.dark ${who}[^}]*?\\scolor: (#[0-9a-f]{6});`).exec(css)?.[1]).find(Boolean) ?? '';
+    expect(1.05 / (lum(channels(color, true)) + 0.05)).toBeGreaterThanOrEqual(3);
   });
 });
 

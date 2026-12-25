@@ -16,6 +16,7 @@ import { usePayroll } from '@/hooks/usePayroll';
 import { SummaryCard, PayrollDashboard, TimesheetsTab, WageCalculatorTab, ExportTab } from '@/components/views/payroll/PayrollTabs';
 import ExportHistoryTab from '@/components/views/payroll/ExportHistoryTab';
 import { PayWeekCloseBar } from '@/components/views/payroll/PayWeekCloseBar';
+import { PayWeekChanges } from '@/components/views/payroll/PayWeekChanges';
 import { LateBucketsNotice, MissingRulesNotice, WeekendHolidayNotice } from '@/components/views/payroll/WeekendHolidayNotice';
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
@@ -109,6 +110,13 @@ const Payroll: React.FC = () => {
                 onClose={pay.closeWeek}
                 onReopen={pay.reopenWeek}
             />}
+
+            {/* Se vuelve a leer con cada cierre. El manager solo ve su huerto y esto es la paga entera */}
+            {!pay.orchardOnly && pay.closedInfo && (
+                <div className={onFirstTab ? '' : 'hidden md:block'}>
+                    <PayWeekChanges key={`${pay.week.start} ${pay.closedInfo.closed_at}`} weekStart={pay.week.start} />
+                </div>
+            )}
 
             <div className="mb-4">
                 <UnclosedShiftsAlert hint={t('pay.unclosed_hint')} />

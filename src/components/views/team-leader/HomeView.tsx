@@ -9,7 +9,8 @@ import { UnclosedShiftsAlert } from '@/components/common/UnclosedShiftsAlert';
 import { useTranslation } from '@/i18n';
 import { formatNZD, formatNZDate } from '@/utils/nzFormat';
 import { TeamQualityTodayCard } from './TeamQualityTodayCard';
-import { useTodayPieceRate, rowOfTeam } from '@/hooks/useTodayPieceRate';
+import { useTodayPieceRates } from '@/hooks/useTodayPieceRate';
+import { rowsOfTeam } from '@/services/harvestMetrics/rowTeams';
 import { useOrchardLoad } from '@/hooks/useOrchardLoad';
 import { isUnread, NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
 
@@ -32,9 +33,13 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
         return perPicker.filter(m => ids.has(m.pickerId)).reduce((sum, m) => sum + m.earned, 0);
     }, [perPicker, crew]);
 
-    // Precio por cubeta de HOY de la variedad de la fila de mi equipo (o el general
-    // de hoy); cambia sin recargar cuando el manager lo fija (realtime de piece_rates)
-    const { rate: pieceRateToday, variety: rateVariety, known: priceKnown } = useTodayPieceRate(rowOfTeam(rowAssignments, appUser?.id));
+    // Precio por cubeta de HOY de las filas donde está mi equipo (o el general): el mismo que se
+    // apunta. Cambia sin recargar cuando el manager lo fija (realtime de piece_rates)
+    const teamRows = useMemo(() => {
+        const here = selectPresentPickers(crew);
+        return rowsOfTeam(rowAssignments, here.length > 0 ? here : crew);
+    }, [rowAssignments, crew]);
+    const { prices, known: priceKnown } = useTodayPieceRates(teamRows);
 
     // 2. Safety Status (Real Monitor)
     const safetyIssuePicker = crew.find(p => p.status === 'suspended' || p.status === 'issue');
@@ -139,7 +144,7 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
                                 {t('tl.home.bkt_per_hr', { n: settings?.min_buckets_per_hour || 3.6 })}
                             </p>
                             <p className="text-[11px] font-semibold text-slate-500" data-testid="tl-price-today">
-                                {t('tl.piece_rate')}: {t('tl.per_bucket', { amount: priceKnown ? formatNZD(pieceRateToday) : '—' })}{rateVariety ? ` · ${rateVariety}` : ''}
+                                {t('tl.piece_rate')}: {prices.map(p => t('tl.per_bucket', { amount: priceKnown ? formatNZD(p.rate) : '—' }) + (p.variety ? ` · ${p.variety}` : '')).join(', ')}
                             </p>
                         </div>
                     </div>

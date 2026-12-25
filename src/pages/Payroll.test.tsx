@@ -29,7 +29,11 @@ vi.mock('@/services/offline.service', () => ({
 }));
 
 // Rol de quien abre la pantalla: nómina (empresa, exporta) o manager (su huerto)
-const scope = vi.hoisted(() => ({ canExport: true, orchardOnly: false }));
+const scope = vi.hoisted(() => ({ canExport: true, orchardOnly: false, closedInfo: null as { closed_at: string; closed_by: string } | null }));
+
+vi.mock('@/components/views/payroll/PayWeekChanges', () => ({
+    PayWeekChanges: ({ weekStart }: { weekStart: string }) => <div data-testid="pay-week-changes">{weekStart}</div>,
+}));
 
 vi.mock('@/hooks/usePayroll', () => ({
     usePayroll: () => ({
@@ -141,6 +145,21 @@ describe('Payroll Page', () => {
     it('payroll: company view, no orchard notice', () => {
         render(<Payroll />);
         expect(screen.queryByTestId('payroll-orchard-scope')).toBeNull();
+    });
+
+    it('a closed week shows what changed since it was closed before; not to a manager, who cannot read it', () => {
+        const closed = { closed_at: '2026-10-12T01:00:00Z', closed_by: 'u1' };
+        const page = render(<Payroll />);
+        expect(screen.queryByTestId('pay-week-changes')).toBeNull();
+        page.unmount();
+        scope.closedInfo = closed;
+        const again = render(<Payroll />);
+        expect(screen.getByTestId('pay-week-changes')).toHaveTextContent('2026-10-05');
+        again.unmount();
+        scope.orchardOnly = true;
+        render(<Payroll />);
+        expect(screen.queryByTestId('pay-week-changes')).toBeNull();
+        Object.assign(scope, { orchardOnly: false, closedInfo: null });
     });
 
     describe('manager (own orchard only, decisión del dueño 27-10)', () => {

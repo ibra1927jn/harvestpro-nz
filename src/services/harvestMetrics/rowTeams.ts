@@ -11,6 +11,29 @@ import type { Picker, RowAssignment } from '@/types';
 
 type Person = Pick<Picker, 'id' | 'role' | 'team_leader_id'> & Partial<Pick<Picker, 'name'>>;
 
+/**
+ * Fila donde recoge hoy una persona: la actual si es una de las que tiene asignadas (ahí la
+ * puso su team leader); si no, la primera asignada; sin ninguna, la actual. De ella salen la
+ * fila, la variedad y el precio de la cubeta que apunta el runner, y el precio que se enseña.
+ */
+export function rowOfPerson(
+    rowAssignments: ReadonlyArray<Pick<RowAssignment, 'row_number' | 'assigned_pickers'>> | null | undefined,
+    person: Pick<Picker, 'id' | 'current_row'>,
+): number | undefined {
+    const rows = (rowAssignments ?? []).filter(ra => ra.assigned_pickers?.includes(person.id)).map(ra => ra.row_number);
+    const row = rows.length === 0 || rows.includes(person.current_row) ? person.current_row : rows[0];
+    return row > 0 ? row : undefined;
+}
+
+/** Filas donde recoge hoy esta gente, de menor a mayor y sin repetir */
+export function rowsOfTeam(
+    rowAssignments: Parameters<typeof rowOfPerson>[0],
+    team: ReadonlyArray<Pick<Picker, 'id' | 'current_row'>>,
+): number[] {
+    const rows = team.map(p => rowOfPerson(rowAssignments, p)).filter((r): r is number => r !== undefined);
+    return [...new Set(rows)].sort((a, b) => a - b);
+}
+
 /** Team leader de una persona: ella misma si es team leader, si no su team_leader_id */
 function leaderOf(p: Person): string | null {
     if (p.role === 'team_leader') return p.id;

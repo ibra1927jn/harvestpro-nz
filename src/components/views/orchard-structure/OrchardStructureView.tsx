@@ -24,6 +24,7 @@ import {
     BLOCK_COLORS,
     type BlockRow,
     type OrchardRowRecord,
+    type RowPatch,
     type SeasonRow,
     type SeasonStatus,
 } from '@/repositories/orchard-structure.repository';
@@ -477,6 +478,26 @@ function RowsSection({ block, rows, busy, run, onClose }: {
     const [target, setTarget] = useState('');
     const [localError, setLocalError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
+    // Aquí y no en la fila: al guardar, la fila se vuelve a montar
+    const [rowNote, setRowNote] = useState<{ id: string; text: string } | null>(null);
+
+    /** Lo ya recogido allí se queda con la variedad (y el precio) de antes: cuánto es, o '' */
+    const keptText = async (rowFrom: number, rowTo: number, v: string | null): Promise<string> => {
+        const kept = await repo.bucketsKeepingVariety(block.id, rowFrom, rowTo, v).catch(() => null);
+        if (kept?.length === 0) return '';
+        const list = kept?.map(k => `${k.buckets} ${k.variety ?? t('ostruct.no_variety')}`).join(', ');
+        return t('ostruct.kept_variety') + (list ? ` (${list})` : '');
+    };
+
+    const saveRow = async (r: OrchardRowRecord, patch: RowPatch) => {
+        setRowNote(null);
+        let text = '';
+        const ok = await run(async () => {
+            await repo.updateRow(r.id, patch);
+            if (patch.variety !== undefined) text = await keptText(r.row_number, r.row_number, patch.variety);
+        });
+        if (ok && text) setRowNote({ id: r.id, text });
+    };
 
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -489,18 +510,20 @@ function RowsSection({ block, rows, busy, run, onClose }: {
         const v = cleanVariety(variety);
         if (mode === 'range' && v === null && tgt.value === null) { setLocalError(t('ostruct.err.range_nothing')); return; }
         let count = 0;
+        let kept = '';
         const ok = await run(async () => {
             if (mode === 'add') {
                 count = await repo.addRows(block.id, range.from, range.to, v, tgt.value);
             } else {
-                const patch: { variety?: string | null; target_buckets?: number | null } = {};
+                const patch: RowPatch = {};
                 if (v !== null) patch.variety = v;
                 if (tgt.value !== null) patch.target_buckets = tgt.value;
                 count = await repo.updateRowsRange(block.id, range.from, range.to, patch);
+                if (v !== null) kept = await keptText(range.from, range.to, v);
             }
         });
         if (ok) {
-            setNotice(t(mode === 'add' ? 'ostruct.rows_added' : 'ostruct.rows_updated', { n: count }));
+            setNotice([t(mode === 'add' ? 'ostruct.rows_added' : 'ostruct.rows_updated', { n: count }), kept].filter(Boolean).join('. '));
             setFrom(''); setTo('');
         }
     };
@@ -566,7 +589,12 @@ function RowsSection({ block, rows, busy, run, onClose }: {
                             </tr>
                         </thead>
                         <tbody>
-                            {rows.map(r => <RowLine key={`${r.id}:${r.variety ?? ''}:${r.target_buckets ?? ''}`} row={r} busy={busy} run={run} />)}
+                            {rows.map(r => (
+                                <React.Fragment key={r.id}>
+                                    <RowLine key={`${r.variety ?? ''}:${r.target_buckets ?? ''}`} row={r} busy={busy} run={run} onSave={patch => saveRow(r, patch)} />
+                                    {rowNote?.id === r.id && <tr><td colSpan={4} className="pb-2 text-xs text-amber-800" role="status">{rowNote.text}</td></tr>}
+                                </React.Fragment>
+                            ))}
                         </tbody>
                     </table>
                 </div>
@@ -575,7 +603,7 @@ function RowsSection({ block, rows, busy, run, onClose }: {
     );
 }
 
-function RowLine({ row, busy, run }: { row: OrchardRowRecord; busy: boolean; run: Run }) {
+function RowLine({ row, busy, run, onSave }: { row: OrchardRowRecord; busy: boolean; run: Run; onSave: (patch: RowPatch) => Promise<void> }) {
     const { t } = useTranslation();
     const [variety, setVariety] = useState(row.variety ?? '');
     const [target, setTarget] = useState(row.target_buckets == null ? '' : String(row.target_buckets));
@@ -589,10 +617,10 @@ function RowLine({ row, busy, run }: { row: OrchardRowRecord; busy: boolean; run
         setBad(false);
         // Solo lo cambiado: la variedad decide el precio de la cubeta, y la de esta
         // pantalla puede ser la de antes de que otra persona la corrigiera
-        await run(() => repo.updateRow(row.id, {
+        await onSave({
             ...(varietyChanged && { variety: cleanVariety(variety) }),
             ...(targetChanged && { target_buckets: tgt.value }),
-        }));
+        });
     };
 
     return (

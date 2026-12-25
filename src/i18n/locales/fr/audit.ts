@@ -34,6 +34,7 @@ const audit: TranslationDict = {
     'audit.action.DELETE': 'Suppression',
     'audit.action.CUSTOM': 'Autre',
     'audit.table.daily_attendance': 'Présences',
+    'audit.table.bucket_records': 'Seaux',
     'audit.table.pickers': 'Personnel',
     'audit.table.piece_rates': 'Tarifs au seau',
     'audit.table.harvest_settings': 'Réglages',

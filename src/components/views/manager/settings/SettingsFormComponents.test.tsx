@@ -5,6 +5,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { SettingsSection, FormField, ReadonlyField, ToggleRow } from './SettingsFormComponents';
+import { ComplianceTargetField } from './SettingsFields';
 
 describe('SettingsSection', () => {
     it('renders title', () => {
@@ -64,7 +65,20 @@ describe('FormField', () => {
             fireEvent.blur(input);
             expect(screen.getByRole('status')).toHaveTextContent(/^40$/);
             expect(input).toHaveValue('40');
+            // Volvía el de antes sin decir nada: parecía que se había guardado lo escrito
+            expect(screen.getByRole('alert')).toHaveTextContent(`“${typed}” was not understood`);
         }
+        fireEvent.change(input, { target: { value: '15' } });
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('an emptied field goes back to its value without an error', () => {
+        render(<FormField label="Rate" value={40} onChange={vi.fn()} type="number" step="1" />);
+        const input = screen.getByLabelText('Rate');
+        fireEvent.change(input, { target: { value: ' ' } });
+        fireEvent.blur(input);
+        expect(input).toHaveValue('40');
+        expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('renders label', () => {
@@ -110,6 +124,42 @@ describe('FormField', () => {
         expect(screen.getByText('Gala')).toBeTruthy();
         expect(screen.getByText('Fuji')).toBeTruthy();
         expect(screen.getByText('Jazz')).toBeTruthy();
+    });
+});
+
+describe('ComplianceTargetField', () => {
+    const setup = () => {
+        const Field = () => {
+            const [target, setTarget] = React.useState(8);
+            return <><ComplianceTargetField value={target} floor={4} minWage={23.95} pieceRate={6.5} onChange={setTarget} /><output>{target}</output></>;
+        };
+        render(<Field />);
+        const input = screen.getByLabelText('Target Buckets / Hour');
+        const type = (value: string) => fireEvent.change(input, { target: { value } });
+        return { input, type, target: () => screen.getByRole('status').textContent };
+    };
+
+    // El 1 se volvía 4 (el mínimo) y al escribir el 2 quedaba 42
+    it('writes 12 key by key without the minimum getting in between', () => {
+        const { input, type, target } = setup();
+        type('1');
+        expect(input).toHaveValue(1);
+        type('12');
+        expect([(input as HTMLInputElement).value, target()]).toEqual(['12', '12']);
+        fireEvent.blur(input);
+        expect(target()).toBe('12');
+    });
+
+    it('below the minimum goes up to it on leaving; emptied, back to what it was', () => {
+        const { input, type, target } = setup();
+        type('5');
+        type('');
+        expect(input).toHaveValue(null);
+        fireEvent.blur(input);
+        expect([(input as HTMLInputElement).value, target()]).toEqual(['8', '8']);
+        type('2');
+        fireEvent.blur(input);
+        expect([(input as HTMLInputElement).value, target()]).toEqual(['4', '4']);
     });
 });
 
