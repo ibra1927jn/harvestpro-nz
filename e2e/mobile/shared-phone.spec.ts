@@ -4,33 +4,13 @@
  * esa cuenta no puede enviarla (otro huerto), espera a que vuelva su dueño.
  */
 import { test, expect } from './fixtures';
-import type { Page } from '@playwright/test';
-import { PASSWORD, ROLES, loginAs, waitForAppIdle } from './helpers';
+import { ROLES, loginAs } from './helpers';
 import { bucketCount, createCheckedInPicker, createOrchard, moveAccount, removeOrchard, removePicker, sql } from './db';
 import { scanBucketManually, waitForBuckets } from './support/scan';
+import { loseSession, signIn } from './support/session';
 
 const FIRST = ROLES.runner.email;
 const SECOND = 'runner2@harvestpro.nz';
-
-async function signIn(page: Page, email: string) {
-  await page.locator('input[type="email"]').fill(email);
-  await page.locator('input[type="password"]').fill(PASSWORD);
-  await page.locator('button[type="submit"]').click();
-  await page.waitForURL(ROLES.runner.home, { timeout: 30_000 });
-  await waitForAppIdle(page);
-}
-
-/** Horas en el bolsillo: el servidor ha cerrado esta sesión y el pase del móvil ha caducado */
-async function loseSession(page: Page) {
-  const token = await page.evaluate(() => {
-    const key = `sb-harvestpro-auth-${sessionStorage.getItem('harvestpro_tab_id')}`;
-    const session = JSON.parse(localStorage.getItem(key) ?? '{}') as { access_token: string; expires_at: number };
-    localStorage.setItem(key, JSON.stringify({ ...session, expires_at: Math.floor(Date.now() / 1000) - 60 }));
-    return session.access_token;
-  });
-  const { session_id } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()) as { session_id: string };
-  expect(sql(`delete from auth.sessions where id = '${session_id}' returning id`)[0]).toBe(session_id);
-}
 
 /** Quién escaneó, quién envió y en qué huerto quedó la cubeta de esa persona */
 const recorded = (pickerId: string) =>

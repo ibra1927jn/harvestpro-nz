@@ -36,22 +36,21 @@ export const FINDINGS_FILE = resolve(
 
 /** Login por UI y espera a la ruta de inicio del rol. Los roles con 2FA
  * obligatorio pasan por la pantalla de código con un TOTP real. */
-export async function loginAs(page: Page, role: RoleKey): Promise<void> {
-  const r = ROLES[role];
+export async function loginAs(page: Page, role: RoleKey, email: string = ROLES[role].email): Promise<void> {
   const mfa = MFA_ROLES.has(role);
-  if (mfa) await ensureTotp(r.email, PASSWORD);
+  if (mfa) await ensureTotp(email, PASSWORD);
   await page.goto('/login');
-  await page.locator('input[type="email"]').fill(r.email);
+  await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(PASSWORD);
   await page.locator('button[type="submit"]').click();
   if (mfa) {
     const first = page.getByLabel('OTP digit 1');
     await first.waitFor({ timeout: 45_000 });
     await first.click();
-    await page.keyboard.type(await nextCode(r.email));
+    await page.keyboard.type(await nextCode(email));
     await expect(first).toHaveCount(0, { timeout: 20_000 });
   }
-  await page.waitForURL(r.home, { timeout: 45_000 });
+  await page.waitForURL(ROLES[role].home, { timeout: 45_000 });
   await waitForAppIdle(page);
 }
 

@@ -37,7 +37,9 @@
   },
   "playwright": {
     "config": [
-      "playwright.config.ts"
+      "playwright.config.ts",
+      "playwright.mobile.config.ts",
+      "playwright.fresh.config.ts"
     ]
   },
   "storybook": {

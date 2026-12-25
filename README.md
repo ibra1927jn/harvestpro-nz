@@ -136,7 +136,7 @@ npm test                       # unit and component tests (no .env needed)
 npm run test:integration       # tests against the local Supabase (needs `supabase start`)
 npm run lint                   # ESLint, zero warnings allowed
 npm run build                  # type-check + production build
-npm run test:e2e               # Playwright
+npm run test:e2e               # Playwright, on a phone and on a computer (needs the local stack)
 scripts/test-db-security.sh    # SQL security suite against the local database
 npm run test:functions         # Edge Function tests (Deno, needs .env.local)
 npm run i18n:check             # every key translated in every language

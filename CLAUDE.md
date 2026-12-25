@@ -14,7 +14,7 @@ Version: 9.9.0
 - `npm run lint` — ESLint (0 warnings max)
 - `npm run lint:fix` — ESLint autofix
 - `npm run format` — Prettier
-- `npm run test:e2e` — Playwright
+- `npm run test:e2e` — Playwright (móvil Pixel 7 y ordenador; necesita `supabase start`)
 - `npm run test:coverage` — Coverage (thresholds: 70/70/60/70)
 - `npx cap sync && npx cap run android` — Build nativo Android
 
@@ -117,8 +117,9 @@ Version: 9.9.0
 - Edge Functions: `npm run test:functions` (Deno, supabase/functions/tests/, necesita .env.local).
 - BD: `scripts/test-db-security.sh` (RLS, SECURITY DEFINER; supabase/tests/security/*.sql con ROLLBACK).
   Tabla nueva en `public`: añadirla a `99_rls_matrix.sql` (quién lee/crea/cambia/borra, rol por rol) o falla.
-- E2E Playwright: ~31 specs en e2e/ (`npm run test:e2e`) y 9 móviles en e2e/mobile
-  (`npm run test:e2e:mobile`, puerto 3000 o `MOBILE_PORT`; reutiliza un servidor ya levantado).
+- E2E Playwright: e2e/mobile, con la app compilada y el servidor de verdad (`npm run test:e2e`: móvil y
+  ordenador; `npm run test:e2e:mobile`: además iPhone, 360 px y apaisado). Puerto 3000 o `MOBILE_PORT`;
+  reutiliza un servidor ya levantado. Crea y borra sus propios datos; las cuentas de demostración quedan como estaban.
 - «Empresa desde cero»: `npm run test:e2e:fresh` (playwright.fresh.config.ts, e2e/fresh-company.spec.ts):
   alta del primer admin → temporada, bloques y filas → invitaciones → registro de manager/TL/runner →
   fichaje → cubeta → el manager la ve. Base vacía (CI): alta real por /signup. Base con la demo: crea un
@@ -162,7 +163,7 @@ Version: 9.9.0
 - VITE_SENTRY_DSN, VITE_POSTHOG_KEY, VITE_POSTHOG_HOST
 - VITE_VAPID_PUBLIC_KEY, VITE_MFA_ENFORCE (solo dev)
 - VITE_APP_VERSION, VITE_ENABLE_ANALYTICS, VITE_LOG_LEVEL
-- TEST_DEMO_PASSWORD, TEST_MANAGER_PASSWORD, TEST_ACID_PASSWORD, TEST_STRESS_PASSWORD (solo E2E)
+- TEST_DEMO_PASSWORD (solo E2E)
 
 ## Roles del sistema
 8 roles: admin, manager, team_leader, runner, qc_inspector, hr_admin, payroll_admin, logistics
