@@ -82,7 +82,7 @@ const payroll: TranslationDict = {
     'pay.exp.draft_body': 'Las cifras aún pueden cambiar. Cierra la semana de pago (Panel) antes de exportar para pagar; los borradores se llaman "-DRAFT".',
     'pay.exp.estimated_one': '{n} recolector con horas estimadas',
     'pay.exp.estimated_other': '{n} recolectores con horas estimadas',
-    'pay.exp.estimated_body': 'Sus horas son estimadas: un turno sin salida, o cubetas sin turno. Antes de pagar las corrige el encargado en {tab}, o el jefe de equipo en {tl_tab}: {names}',
+    'pay.exp.estimated_body': 'Sus horas son estimadas: un turno sin salida, o cubetas sin turno. Si las cubetas son de otra persona, las pasa el encargado en {fix_tab}. Antes de pagar corrige las horas el encargado en {tab}, o el jefe de equipo en {tl_tab}: {names}',
     'pay.exp.codes_failed': 'No se han podido cargar los códigos de empleado; el archivo los necesita.',
     'pay.exp.no_code': 'Personas sin código de empleado: {n}',
     'pay.exp.no_code_body': 'El programa de nómina no las reconocerá: el archivo pone "NO EMPLOYEE CODE". Revisa la conexión y su ficha en RRHH antes de pagar: {names}',
@@ -122,7 +122,7 @@ const payroll: TranslationDict = {
     'pay.close.ready': 'Semana terminada y sin cerrar. Al cerrarla se guarda lo que se paga y se bloquean las hojas de horas y cubetas de la semana.',
     'pay.close.close': 'Cerrar semana de pago',
     'pay.close.yes': 'Sí, cerrar la semana hasta el {date}',
-    'pay.close.pending': 'Aún no se puede cerrar: las horas de estos días son estimadas. El encargado pone la salida o añade el turno que falta en {tab}, o el jefe de equipo en {tl_tab}.',
+    'pay.close.pending': 'Aún no se puede cerrar: las horas de estos días son estimadas. El encargado pone la salida o añade el turno que falta en {tab}, o el jefe de equipo en {tl_tab}. Si las cubetas son de otra persona, las pasa el encargado en {fix_tab}.',
     'pay.close.unreviewed': 'Aún no se puede cerrar: ninguna hora se paga sin revisar. Aprueba estos turnos en {tab}. Los rechazados y los de más de 14 h los corrige antes el encargado en {tab}, o el jefe de equipo en {tl_tab}.',
     'pay.again.title': 'Ya se cerró el {date}, con {total} en total. Personas a las que les ha cambiado la paga desde entonces: {n}',
     'pay.again.reopened': 'Reabierta: {reason}',
@@ -147,12 +147,12 @@ const payroll: TranslationDict = {
     'pay.ts.rejected_hint': 'Las corrige el encargado en {tab}, o el jefe de equipo en {tl_tab}. Si al final las horas están bien, apruébalas aquí.',
     'pay.ts.no_shift_one': '{n} día con cubetas y sin turno',
     'pay.ts.no_shift_other': '{n} días con cubetas y sin turno',
-    'pay.ts.no_shift_who': 'Sus horas son estimadas y así la semana no se puede cerrar. Añade el turno el encargado de ese huerto en {tab}, o el jefe de equipo en {tl_tab}: ese día, «{button}».',
+    'pay.ts.no_shift_who': 'Sus horas son estimadas y así la semana no se puede cerrar. Añade el turno el encargado de ese huerto en {tab}, o el jefe de equipo en {tl_tab}: ese día, «{button}». Si las cubetas son de otra persona, las pasa el encargado en {fix_tab}.',
     'pay.ts.check_again': 'Volver a comprobar',
     'pay.ts.day': 'Día',
     'pay.ts.whole_week': 'Toda la semana',
     'pay.hourly': 'Pago por horas',
-    'pay.detail_line_hourly': '{buckets} cubetas · {hours} h · {piece} por pieza + {hourly} por horas + {topup} complemento',
+    'pay.detail_line_hourly': '{buckets} cubetas · {hours} h · {piece} por cubetas + {hourly} por horas + {topup} complemento',
 };
 
 export default payroll;

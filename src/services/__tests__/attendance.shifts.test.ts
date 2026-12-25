@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
+import { queryClient, queryKeys } from '@/config/queryClient';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { attendanceService } from '../attendance.service';
 
@@ -59,5 +60,30 @@ describe('removeShift', () => {
         answer({ success: true, attendance_id: 'a1' });
         await attendanceService.removeShift('a1', 'Wrong name tapped', { withBuckets: true });
         expect(invoke.mock.calls[1][1]).toMatchObject({ with_buckets: true });
+    });
+});
+
+// Cada pantalla que corrige turnos pasa por aquí: el manager, el team leader y el admin
+describe('the figures of the week kept in the memory of this phone (payInputs.ts)', () => {
+    const WEEK = [...queryKeys.attendance.payInputs('o1'), '2026-12-03', '2026-12-09'];
+    const areOld = () => queryClient.getQueryState(WEEK)?.isInvalidated;
+    beforeEach(() => { queryClient.clear(); queryClient.setQueryData(WEEK, {}); });
+
+    it.each<[string, unknown, () => Promise<unknown>]>([
+        ['a shift corrected', { success: true }, () => attendanceService.correctAttendance('a1', { check_out: SHIFT.check_out }, 'Left at two', 'm1')],
+        ['several corrected at once', { success: true, total: 1, succeeded: 1, failed: 0, results: [{ index: 0, attendance_id: SHIFT.clientId, success: true }] },
+            () => attendanceService.correctAttendanceBatch([{ attendance_id: SHIFT.clientId, check_out: SHIFT.check_out }], 'Left at two', 'm1')],
+        ['a shift added', { success: true, id: SHIFT.clientId, already_added: false, hours_worked: 8 }, () => attendanceService.addShift(SHIFT, 'Missed')],
+        ['a shift removed', { success: true, attendance_id: 'a1' }, () => attendanceService.removeShift('a1', 'Wrong name tapped')],
+    ])('%s: they are read again', async (_what, data, change) => {
+        answer(data);
+        await change();
+        expect(areOld()).toBe(true);
+    });
+
+    it('refused by the server: nothing changed, they stay', async () => {
+        invoke.mockRejectedValue(new Error('PAY_WEEK_CLOSED'));
+        await expect(attendanceService.addShift(SHIFT, 'Missed')).rejects.toThrow('PAY_WEEK_CLOSED');
+        expect(areOld()).toBe(false);
     });
 });

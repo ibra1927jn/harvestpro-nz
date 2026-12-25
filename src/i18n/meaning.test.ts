@@ -22,6 +22,8 @@ describe('what a text says is true', () => {
         ['pwa.storage_warning', /persist|offline|hors ligne/i, 'plain words, and what to do'],
         ['settings.danger.subtitle', /irrevers|irrévers/i, 'an admin can reopen a closed day'],
         ['broadcast.urgent_warning', /audio|sonor|all devices|todos los dispositivos|tous les appareils/i, 'no sound of its own, and a phone without signal or with alerts off gets nothing'],
+        ['sync.reason.badge_taken', /payroll|nómina|la paie/i, 'the manager moves them: payroll would pay them a second time'],
+        ['pay.detail_line_hourly', /por pieza/, 'the days below say «por cubetas»'],
         ['account.language.saved_locally', /saved to your account|se guardará|(enregistrée|passera) dans votre compte/i, 'nothing sends it to the account later'],
     ] as const)('%s', (key, wrong, _why) => {
         for (const text of say(key).filter(s => !(key === 'dashboard.wage.min_wage_rate' && s.startsWith('en')))) expect(text).not.toMatch(wrong);
@@ -37,6 +39,7 @@ describe('what a text says is true', () => {
         ['tl.attendance.break_missing_hint', 'tl.attendance.break_start'],
         ['srverr.clock', 'nav.timesheet'],
         ['sync.reason.badge_taken', 'nav.timesheet'],
+        ['sync.reason.badge_taken', 'nav.buckets'],
         ['sync.reason.shift_not_found', 'nav.timesheet'],
         ['runner.warehouse.no_requests', 'runner.warehouse.request_transport'],
         ['msetup.teams_note', 'nav.teams'],
@@ -47,6 +50,7 @@ describe('what a text says is true', () => {
         ['owiz.rates_intro', 'nav.settings'],
         ['owiz.teams_note', 'nav.users'],
         ['pay.exp.draft_body', 'nav.dashboard'],
+        ['tse.remove.body', 'audit.title'],
     ])('%s sends to %s by the name it has on screen', (key, target) => {
         for (const [lang, dict] of Object.entries(allTranslations)) {
             expect(`${lang}: ${dict[key]}`.toLowerCase()).toContain(dict[target].toLowerCase());

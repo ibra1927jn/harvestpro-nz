@@ -57,6 +57,7 @@ vi.mock('@/utils/logger', () => ({
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
+import Dexie from 'dexie';
 import { useRunnerData } from './useRunnerData';
 import { offlineService } from '@/services/offline.service';
 
@@ -97,6 +98,19 @@ describe('useRunnerData', () => {
         expect(result.current.rejectedScans).toEqual([
             { id: 's1', picker_id: 'LOC-018', timestamp: '2026-10-12T10:01:00+13:00', reason: 'PAY_WEEK_CLOSED: closed' },
         ]);
+    });
+
+    // Con buena señal el segundo «no» llega antes de volver a leer la lista: es la misma cubeta, con otro motivo
+    it('a bucket sent again and refused for something else shows the new reason', async () => {
+        const refusedFor = (failure_reason: string) => vi.mocked(offlineService.getErrorItems).mockResolvedValueOnce([
+            { id: 's1', picker_id: 'LOC-018', orchard_id: 'o1', quality_grade: 'A', timestamp: '2026-10-12T10:01:00+13:00', synced: -1, scanned_by: 'r1', failure_reason },
+        ]);
+        refusedFor('UNKNOWN_BADGE: "LOC-018"');
+        const { result } = renderHook(() => useRunnerData());
+        await vi.waitFor(() => expect(result.current.rejectedScans[0]?.reason).toBe('UNKNOWN_BADGE: "LOC-018"'));
+        refusedFor('PAY_WEEK_CLOSED: closed');
+        Dexie.on.storagemutated.fire({}); // el envío ha escrito en la base del móvil
+        await vi.waitFor(() => expect(result.current.rejectedScans[0]?.reason).toBe('PAY_WEEK_CLOSED: closed'));
     });
 
     it('says "Saved" only after the bucket is stored on the phone; "Saving…" until then', async () => {

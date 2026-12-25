@@ -26,7 +26,7 @@ const bucketFix: TranslationDict = {
     'bfix.price_hint': 'La fila, la hora y el precio de la fila no cambian.',
     'bfix.reassign_n': 'Pasar ({n})',
     'bfix.done': 'Hecho. Cubetas cambiadas: {n}',
-    'bfix.day_closed': 'Este día está cerrado. Un admin tiene que reabrirlo antes de cambiar sus cubetas.',
+    'bfix.day_closed': 'Este día está cerrado. Antes de cambiar sus cubetas, un admin tiene que reabrirlo: {tab}, ese día, «{button}».',
     'bfix.week_closed': 'La semana de pago de estas cubetas está cerrada. Nómina tiene que reabrirla primero.',
     'bfix.changed': 'Alguien cambió estas cubetas mientras tanto. Cierra esto y mira otra vez la lista.',
 };

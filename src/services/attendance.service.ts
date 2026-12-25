@@ -4,6 +4,7 @@ import type { SupabasePicker } from '../types/database.types';
 import { attendanceRepository } from '@/repositories/attendance.repository';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { analytics } from '@/config/analytics';
+import { queryClient, queryKeys } from '@/config/queryClient';
 import type { GatewayOptions } from '@/services/gateway.service';
 import type { AddShiftResponse, CorrectBatchResponse } from '@/schemas/api.schemas';
 
@@ -82,6 +83,9 @@ export interface MissingShift {
 
 /** Máximo de fichajes por lote (el mismo que la Edge Function) */
 export const ATTENDANCE_BATCH_MAX = 200;
+
+/** Lo que este móvil tiene en memoria de los fichajes (hoy, y la semana de payInputs.ts) es ya lo de antes */
+const readAgain = () => void queryClient.invalidateQueries({ queryKey: queryKeys.attendance.all });
 
 export const attendanceService = {
   // --- DAILY ATTENDANCE (LIVE OPERATIONS) ---
@@ -227,6 +231,7 @@ export const attendanceService = {
       });
 
       if (error) throw new Error(error.message);
+      readAgain();
     } catch (err) {
       logger.error('[Attendance] Correction via Edge Function failed:', err);
       throw err;
@@ -267,6 +272,7 @@ export const attendanceService = {
       }, { timeoutMs: 60_000, maxRetries: 1 });
 
       if (error) throw new Error(error.message);
+      readAgain();
       const { CorrectBatchResponseSchema, validateResponse } = await import('@/schemas/api.schemas');
       return validateResponse(CorrectBatchResponseSchema, data, 'correctAttendanceBatch');
     } catch (err) {
@@ -293,6 +299,7 @@ export const attendanceService = {
         reason,
       });
       if (error) throw new Error(error.message);
+      readAgain();
       const { AddShiftResponseSchema, validateResponse } = await import('@/schemas/api.schemas');
       return validateResponse(AddShiftResponseSchema, data, 'addShift');
     } catch (err) {
@@ -319,6 +326,7 @@ export const attendanceService = {
         ...(opts.withBuckets ? { with_buckets: true } : {}),
       });
       if (error) throw new Error(error.message);
+      readAgain();
       const { RemoveShiftResponseSchema, validateResponse } = await import('@/schemas/api.schemas');
       const result = validateResponse(RemoveShiftResponseSchema, data, 'removeShift');
       return { removed: result.success, buckets: result.buckets ?? 0 };

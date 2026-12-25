@@ -61,7 +61,7 @@ const RemoveShiftModal: React.FC<RemoveShiftModalProps> = ({ record, onClose, on
                 />
                 {(error || buckets > 0) && (
                     <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
-                        {error ?? t('tse.remove.buckets', { n: buckets })}
+                        {error ?? t('tse.remove.buckets', { n: buckets, fix_tab: t('nav.buckets') })}
                     </p>
                 )}
                 <div className="flex gap-2">

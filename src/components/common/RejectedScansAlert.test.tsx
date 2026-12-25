@@ -45,7 +45,7 @@ describe('RejectedScansAlert', () => {
         expect(screen.getByText('Not counted: Ana — scanned 13 Oct, 10:05 by Rui Runner — the pay week was already closed when it was sent')).toBeInTheDocument();
         expect(screen.getByText(/^Not counted: LOC-999 — scanned — by Rui Runner — nobody has this ID\. Ask whoever scanned it/)).toBeInTheDocument();
         expect(screen.getByText('Counted: Bo — scanned 13 Oct, 11:00 — the phone’s clock was 90 min wrong. Check what day this bucket is from')).toBeInTheDocument();
-        expect(screen.getByText(/can send it again\. If that is not possible, give payroll/)).toBeInTheDocument();
+        expect(screen.getByText(/can send it again if nobody has signed out on it since\. If not, give payroll/)).toBeInTheDocument();
         expect(listRecent).toHaveBeenLastCalledWith('o1', 7);
     });
 

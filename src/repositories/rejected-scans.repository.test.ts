@@ -24,6 +24,19 @@ it('a bucket refused first and saved later (day reopened) is no longer called re
     expect((await rejectedScansRepository.listRecent('o1')).map(r => r.id)).toEqual(['lost', 'odd']);
 });
 
+// El aviso dice «Counted: Ana»: al volver de corregirla tiene que seguir siendo verdad
+it('one with a doubtful time, corrected since: gone if it was taken out of the pay, with its new name if it was moved', async () => {
+    from({
+        rejected_scans: { data: ['kept', 'out', 'moved'].map(id => ({ ...row(id, 'flagged'), pickers: { name: 'Ana' } })), error: null },
+        bucket_records: { data: [
+            { id: 'kept', deleted_at: null, pickers: { name: 'Ana' } },
+            { id: 'out', deleted_at: '2026-12-25T02:00:00Z', pickers: { name: 'Ana' } },
+            { id: 'moved', deleted_at: null, pickers: { name: 'Ben' } },
+        ], error: null },
+    });
+    expect((await rejectedScansRepository.listRecent('o1')).map(r => [r.id, r.pickerName])).toEqual([['kept', 'Ana'], ['moved', 'Ben']]);
+});
+
 it('if that cannot be checked, all of them are shown', async () => {
     from({ rejected_scans: { data: [row('late', 'rejected')], error: null }, bucket_records: { data: null, error: { message: '500' } } });
     expect((await rejectedScansRepository.listRecent('o1')).map(r => r.id)).toEqual(['late']);

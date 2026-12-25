@@ -111,9 +111,12 @@ En «Logística»:
 | Motivo | Quién lo arregla |
 |---|---|
 | El día ya estaba cerrado | Un administrador reabre el día y se vuelve a enviar |
-| Nadie tiene ese ID | El encargado o el jefe de equipo dan de alta a esa persona con su ID y se vuelve a enviar |
+| Nadie tiene ese ID | Si ya está en la app con otro ID, RRHH lo corrige en su ficha. Si es nueva, el jefe de equipo la da de alta con su ID. Después se vuelve a enviar |
 | La semana de pago ya estaba cerrada | Nómina reabre la semana. Si no puede, dale la persona, el día y cuántas cubetas |
 | El reloj del móvil estaba mal | Pon la hora en automático y avisa al encargado |
+
+No cierres sesión en ese móvil hasta que se arregle: al salir se borran las rechazadas, y ya no se pueden volver a
+enviar. Si alguien ya la cerró, da a nómina la persona, el día y cuántas.
 
 **Me he equivocado de persona, o la he contado dos veces.** No la vuelvas a escanear: el encargado la pasa a la persona
 buena o la quita de la paga en **Corregir cubetas**. Dile la hora y los dos nombres.

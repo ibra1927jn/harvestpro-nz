@@ -26,7 +26,7 @@ const bucketFix: TranslationDict = {
     'bfix.price_hint': 'The row, the time and the price of the row stay the same.',
     'bfix.reassign_n': 'Move ({n})',
     'bfix.done': 'Done. Buckets changed: {n}',
-    'bfix.day_closed': 'This day is closed. An admin has to reopen it before its buckets can change.',
+    'bfix.day_closed': 'This day is closed. Before its buckets can change, an admin has to reopen it: {tab}, that day, "{button}".',
     'bfix.week_closed': 'The pay week of these buckets is closed. Payroll has to reopen it first.',
     'bfix.changed': 'Someone changed these buckets meanwhile. Close this and check the list again.',
 };

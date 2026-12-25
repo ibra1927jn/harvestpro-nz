@@ -164,7 +164,7 @@ describe('OrchardStructureView', () => {
         };
 
         it('one row: says how many keep it, next to the row', async () => {
-            repo.bucketsKeepingVariety.mockResolvedValueOnce([{ variety: 'Lapins', buckets: 42 }, { variety: null, buckets: 3 }]);
+            repo.bucketsKeepingVariety.mockResolvedValueOnce([{ variety: 'Lapins', buckets: 42 }, { variety: 'Unknown', buckets: 3 }]);
             await open();
             await saveRow1('Sweetheart');
             const note = await screen.findByText(/already picked here keep their old variety and price/);

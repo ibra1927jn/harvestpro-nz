@@ -6,8 +6,8 @@
 import type { TFunction } from '@/i18n';
 import type { WeekTimesheet } from '@/services/payroll.service';
 
-/** Pestañas donde el manager y el jefe de equipo corrigen horas, para los textos que mandan allí */
-export const correctionTabs = (t: TFunction) => ({ tab: t('nav.timesheets'), tl_tab: t('nav.timesheet') });
+/** Pestañas donde el manager y el jefe de equipo corrigen horas, y el manager cubetas, para los textos que mandan allí */
+export const correctionTabs = (t: TFunction) => ({ tab: t('nav.timesheets'), tl_tab: t('nav.timesheet'), fix_tab: t('nav.buckets') });
 
 /** Abierto, o de más de 14 h sin corregir: no se aprueba (el servidor tampoco lo deja) */
 export const canApprove = (ts: Pick<WeekTimesheet, 'check_out' | 'long_shift'>): boolean => !!ts.check_out && !ts.long_shift;

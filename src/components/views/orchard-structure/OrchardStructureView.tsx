@@ -17,6 +17,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from '@/i18n';
+import { isKnownVariety } from '@/i18n/varietyLabel';
 import LoadFailedNotice from '@/components/ui/LoadFailedNotice';
 import { todayNZST } from '@/utils/nzst';
 import {
@@ -485,7 +486,7 @@ function RowsSection({ block, rows, busy, run, onClose }: {
     const keptText = async (rowFrom: number, rowTo: number, v: string | null): Promise<string> => {
         const kept = await repo.bucketsKeepingVariety(block.id, rowFrom, rowTo, v).catch(() => null);
         if (kept?.length === 0) return '';
-        const list = kept?.map(k => `${k.buckets} ${k.variety ?? t('ostruct.no_variety')}`).join(', ');
+        const list = kept?.map(k => `${k.buckets} ${isKnownVariety(k.variety) ? k.variety : t('ostruct.no_variety')}`).join(', ');
         return t('ostruct.kept_variety') + (list ? ` (${list})` : '');
     };
 

@@ -26,7 +26,7 @@ const bucketFix: TranslationDict = {
     'bfix.price_hint': 'Le rang, l’heure et le prix du rang ne changent pas.',
     'bfix.reassign_n': 'Déplacer ({n})',
     'bfix.done': 'C’est fait. Seaux modifiés : {n}',
-    'bfix.day_closed': 'Ce jour est clôturé. Un admin doit le rouvrir avant de modifier ses seaux.',
+    'bfix.day_closed': 'Ce jour est clôturé. Avant de modifier ses seaux, un admin doit le rouvrir : {tab}, ce jour-là, « {button} ».',
     'bfix.week_closed': 'La semaine de paie de ces seaux est clôturée. La paie doit d’abord la rouvrir.',
     'bfix.changed': 'Quelqu’un a modifié ces seaux entre-temps. Fermez ceci et vérifiez la liste.',
 };

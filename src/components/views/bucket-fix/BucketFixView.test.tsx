@@ -14,6 +14,7 @@ const store = vi.hoisted(() => ({ orchard: { id: 'o1' } as { id: string } | null
 vi.mock('@/stores/useHarvestStore', () => ({ useHarvestStore: { getState: () => store } }));
 vi.mock('@/utils/nzst', async importOriginal => ({ ...(await importOriginal<typeof import('@/utils/nzst')>()), todayNZST: () => '2026-12-24' }));
 
+import { queryClient, queryKeys } from '@/config/queryClient';
 import BucketFixView from './BucketFixView';
 
 const ana = { picker_id: 'ana', name: 'Ana Silva', code: 'P-001', buckets: 3, taken_out: 1 };
@@ -66,7 +67,16 @@ describe('BucketFixView', () => {
         expect(row('10:50:00')).toHaveTextContent(/Taken out of the pay.*Scanned twice/);
     });
 
+    it('a row nobody gave a variety to does not show the word of the database', async () => {
+        repo.bucketsOf.mockResolvedValue([bucket('b1', '08:00:01', { variety: 'Unknown' })]);
+        await openAna();
+        expect(row('08:00:01')).toHaveTextContent(/Row 7/);
+        expect(row('08:00:01')).not.toHaveTextContent(/Unknown/);
+    });
+
     it('moves the chosen ones to who picked them, with a reason', async () => {
+        const week = [...queryKeys.attendance.payInputs('o1'), '2026-12-18', '2026-12-24'];
+        queryClient.setQueryData(week, {});
         const user = await openAna();
         await user.click(within(row('08:00:01')).getByRole('checkbox'));
         await user.click(screen.getByRole('button', { name: 'Move to another person' }));
@@ -85,6 +95,8 @@ describe('BucketFixView', () => {
         // Se vuelve a leer la lista y los números de hoy de la app
         expect(repo.bucketsOf).toHaveBeenCalledTimes(2);
         expect(store.fetchGlobalData).toHaveBeenCalled();
+        // Las cifras de la semana que este móvil tiene en memoria son ya las de antes
+        expect(queryClient.getQueryState(week)?.isInvalidated).toBe(true);
     });
 
     it('«Select all» leaves out what is already out or was moved here, and follows the times', async () => {
@@ -119,7 +131,7 @@ describe('BucketFixView', () => {
     it('on a closed day it says who reopens it, and changes nothing', async () => {
         getForDate.mockResolvedValue({ status: 'closed' });
         await openAna();
-        expect(screen.getByRole('status')).toHaveTextContent(/day is closed.*admin/i);
+        expect(screen.getByRole('status')).toHaveTextContent(/day is closed.*admin.*Timesheets.*Reopen day/i);
         expect(screen.queryByRole('checkbox')).toBeNull();
         expect(screen.queryByRole('button', { name: /Put back|Select all/ })).toBeNull();
     });

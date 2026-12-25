@@ -142,7 +142,7 @@ export function useRunnerData(): UseRunnerDataResult {
         // Rechazados: siguen en el móvil (también tras reabrir la app) y se enseñan
         const errors = await offlineService.getErrorItems().catch(() => null);
         if (!errors) return;
-        setRefused(prev => (prev.length === errors.length && prev.every((p, i) => p.id === errors[i].id) ? prev : errors));
+        setRefused(prev => (prev.length === errors.length && prev.every((p, i) => p.id === errors[i].id && p.failure_reason === errors[i].failure_reason) ? prev : errors));
       }
     };
     poll();

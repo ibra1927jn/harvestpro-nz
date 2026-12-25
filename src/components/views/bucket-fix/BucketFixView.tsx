@@ -12,9 +12,11 @@ import { createPortal } from 'react-dom';
 import Toast from '@/components/ui/Toast';
 import { NotReadYet, SavedCopyNotice } from '@/components/common/LoadState';
 import { useToast } from '@/hooks/useToast';
+import { queryClient, queryKeys } from '@/config/queryClient';
 import { useTranslation } from '@/i18n';
 import type { TFunction } from '@/i18n';
 import { serverErrorText } from '@/i18n/serverErrorText';
+import { isKnownVariety } from '@/i18n/varietyLabel';
 import {
     bucketCorrectionsRepository as repo,
     type BucketPerson,
@@ -55,11 +57,14 @@ function useRead<T>(key: string, read: () => Promise<T>) {
     return { data: own?.data, failed: !!own?.failed, reload };
 }
 
+/** Día cerrado: quién lo reabre y dónde */
+const dayClosedText = (t: TFunction) => t('bfix.day_closed', { tab: t('nav.timesheets'), button: t('day.reopen') });
+
 /** Por qué no se cambió: los textos de siempre hablan de cubetas que llegan tarde, no de corregirlas */
 function whyNot(t: TFunction, error: unknown): string {
     const message = (error as { message?: string } | null)?.message ?? '';
     if (/PAY_WEEK_CLOSED/.test(message)) return t('bfix.week_closed');
-    if (/DAY_CLOSED/.test(message)) return t('bfix.day_closed');
+    if (/DAY_CLOSED/.test(message)) return dayClosedText(t);
     if (/BUCKET_CHANGED/.test(message)) return t('bfix.changed');
     return serverErrorText(t, error);
 }
@@ -101,6 +106,8 @@ export default function BucketFixView({ orchardId }: { orchardId: string }) {
             setPending(null);
             setPicked(new Set());
             showToast(t('bfix.done', { n }), 'success');
+            // Las cifras de la semana que hay en memoria (payInputs.ts) son ya las de antes
+            void queryClient.invalidateQueries({ queryKey: queryKeys.attendance.all });
             // Los números de hoy de la app, sin esperar al canal en vivo
             const { orchard, fetchGlobalData } = useHarvestStore.getState();
             if (day === todayNZST() && orchard?.id === orchardId) void fetchGlobalData();
@@ -137,7 +144,7 @@ export default function BucketFixView({ orchardId }: { orchardId: string }) {
             <span className="min-w-0 flex-1 py-2 text-sm">
                 <span className={`font-bold tabular-nums ${b.taken_out ? 'text-text-muted line-through' : 'text-text-main'}`}>{clock(b.scanned_at)}</span>
                 <span className="text-text-sub">
-                    {b.row_number !== null && ` · ${t('panel.picker.row', { n: b.row_number })}`}{b.variety && ` · ${b.variety}`}
+                    {b.row_number !== null && ` · ${t('panel.picker.row', { n: b.row_number })}`}{isKnownVariety(b.variety) && ` · ${b.variety}`}
                 </span>
                 {b.scanned_by_name && <span className="block text-xs text-text-muted">{t('bfix.scanned_by', { name: b.scanned_by_name })}</span>}
                 {b.quality_grade === 'reject' && <span className="block text-xs font-bold text-red-700">{t('bfix.not_paid')}</span>}
@@ -197,7 +204,7 @@ export default function BucketFixView({ orchardId }: { orchardId: string }) {
             </div>
 
             {closed && (
-                <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900">{t('bfix.day_closed')}</p>
+                <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900">{dayClosedText(t)}</p>
             )}
 
             {!person && listOf(!people.data, people.failed, people.reload, () => shownPeople.length === 0

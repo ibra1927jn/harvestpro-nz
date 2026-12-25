@@ -122,6 +122,8 @@ describe('Payroll > Timesheets follows the pay week', () => {
         expect(missing).toHaveTextContent(/Fri, 16 Oct/);
         expect(missing).toHaveTextContent('Hill Block');
         expect(missing).toHaveTextContent(/manager/);
+        // Puede faltar el turno o sobrar la cubeta: apuntarle horas a quien no vino sería pagarlas
+        expect(missing).toHaveTextContent(/somebody else’s.*Fix buckets/);
         await waitFor(() => expect(screen.queryByText('Loading timesheets...')).toBeNull());
         expect(screen.queryByText('All timesheets approved')).toBeNull();
     });

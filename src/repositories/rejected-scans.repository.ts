@@ -17,16 +17,18 @@ export interface RejectedScanRow {
     createdAt: string;
 }
 
-/** De estas cubetas rechazadas, las que ya están guardadas. Sin poder mirarlo, ninguna */
-async function savedAfterwards(ids: string[]): Promise<Set<string>> {
-    if (ids.length === 0) return new Set();
+interface SavedBucket { id: string; deleted_at: string | null; pickers: { name: string | null } | null }
+
+/** Cómo están ahora las que se guardaron: de quién son y si se quitaron de la paga. Sin poder mirarlo, ninguna */
+async function savedNow(ids: string[]): Promise<Map<string, SavedBucket>> {
+    if (ids.length === 0) return new Map();
     try {
-        const saved = await fetchInChunks<{ id: string }>(ids, (chunk, from, to) =>
-            supabase.from('bucket_records').select('id').in('id', chunk).order('id').range(from, to));
-        return new Set(saved.map(b => b.id));
+        const saved = await fetchInChunks(ids, (chunk, from, to) =>
+            supabase.from('bucket_records').select('id, deleted_at, pickers(name)').in('id', chunk).order('id').range(from, to));
+        return new Map((saved as unknown as SavedBucket[]).map(b => [b.id, b]));
     } catch (e) {
-        logger.warn('[RejectedScans] Could not check which ones were saved afterwards:', e);
-        return new Set();
+        logger.warn('[RejectedScans] Could not check how those buckets are now:', e);
+        return new Map();
     }
 }
 
@@ -47,14 +49,15 @@ export const rejectedScansRepository = {
             scanned_at: string | null; created_at: string;
             pickers: { name: string | null } | null; users: { full_name: string | null } | null;
         }[];
-        // Enviada otra vez y guardada (día reabierto): ya cuenta. Diciendo que no, se pagaría dos veces
-        const saved = await savedAfterwards(rows.filter(r => r.kind === 'rejected').map(r => r.id));
-        return rows.filter(r => r.kind !== 'rejected' || !saved.has(r.id)).map(r => ({
+        const now = await savedNow(rows.map(r => r.id));
+        // Rechazada, enviada otra vez y guardada (día reabierto): ya cuenta. Diciendo que no, se pagaría dos veces.
+        // Con la hora dudosa y quitada de la paga (Corregir cubetas): ya no cuenta
+        return rows.filter(r => (r.kind === 'rejected' ? !now.has(r.id) : !now.get(r.id)?.deleted_at)).map(r => ({
             id: r.id,
             kind: r.kind,
             reason: r.reason,
             pickerCode: r.picker_code,
-            pickerName: r.pickers?.name ?? null,
+            pickerName: now.get(r.id)?.pickers?.name ?? r.pickers?.name ?? null,
             reportedBy: r.users?.full_name ?? null,
             scannedAt: r.scanned_at,
             createdAt: r.created_at,
