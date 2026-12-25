@@ -152,6 +152,7 @@ const Runner = () => {
             onScan={runner.handleScan}
             onAddOne={runner.addOne}
             batch={runner.batch}
+            notice={runner.binFilled}
             scanType={runner.scanType || 'BUCKET'}
           />
         </Suspense>

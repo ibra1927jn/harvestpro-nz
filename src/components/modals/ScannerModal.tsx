@@ -20,6 +20,8 @@ interface ScannerModalProps {
   scanType: 'BIN' | 'BUCKET';
   /** Pegatinas del lote en curso, la última primero */
   batch?: BatchRow[];
+  /** Algo que vale para lo que se lea a partir de ahora: se queda a la vista */
+  notice?: string | null;
   /** Otra cubeta de alguien que ya está en el lote */
   onAddOne?: (code: string) => void;
 }
@@ -74,7 +76,7 @@ const PROBLEM_TEXT: Record<CameraProblem, string | null> = {
   other: null,
 };
 
-const ScannerModal: React.FC<ScannerModalProps> = ({ onClose, onScan, scanType, batch = NO_ROWS, onAddOne }) => {
+const ScannerModal: React.FC<ScannerModalProps> = ({ onClose, onScan, scanType, batch = NO_ROWS, notice, onAddOne }) => {
   const { t } = useTranslation();
   const isBin = scanType === 'BIN';
   const [manualCode, setManualCode] = useState('');
@@ -266,6 +268,8 @@ const ScannerModal: React.FC<ScannerModalProps> = ({ onClose, onScan, scanType, 
           </div>
         </div>
       )}
+
+      {notice && <p className="shrink-0 mx-4 mt-2 bg-amber-100 text-amber-950 px-4 py-3 rounded-xl text-sm font-bold">{notice}</p>}
 
       {/* Un código que no se ha apuntado: se queda hasta la siguiente lectura */}
       {refused && (

@@ -28,7 +28,7 @@ import Runner, { preloadRunnerModules } from './Runner';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { offlineService } from '@/services/offline.service';
 import { db } from '@/services/db';
-import type { Bin, Picker } from '@/types';
+import { MAX_BUCKETS_PER_BIN, type Bin, type Picker } from '@/types';
 
 const person = (id: string, picker_id: string, name: string) => ({ id, picker_id, name, role: 'picker', status: 'active', checked_in_today: true, current_row: 7 }) as unknown as Picker;
 const T0 = new Date('2026-12-25T09:00:00+13:00');
@@ -187,6 +187,31 @@ describe('a team with two rows of different varieties', () => {
     await queued(2);
     const saved = await offlineService.getPendingBuckets();
     expect(saved.map(b => [b.picker_id, b.row_number]).sort()).toEqual([['P101001', 30], ['P101002', 10]]);
+  });
+});
+
+describe('the bin fills up in the middle of a batch', () => {
+  // El aviso duraba 3 s: el resto del lote se guardaba sin bin y nadie se enteraba
+  it('keeps saying so while the scanner is open: what is read now goes without a bin', async () => {
+    const inBin = Array.from({ length: MAX_BUCKETS_PER_BIN - 1 }, (_, i) => ({ id: `b${i}`, bin_id: 'bin1', picker_id: 'P101009', scanned_at: T0.toISOString() }));
+    useHarvestStore.setState({ inventory: [{ id: 'bin1', bin_code: 'BIN-7', status: 'in-progress', fillPercentage: 0, type: 'Standard' } as Bin], bucketRecords: inBin as never });
+    await open('Scan Bin');
+    await read('BIN-7');
+    fireEvent.click(await screen.findByRole('button', { name: 'Scan Sticker' }));
+    await screen.findByRole('dialog');
+    const notice = () => within(screen.getByRole('dialog')).queryByText(/BIN-7 full/);
+    expect(notice()).toBeNull();
+    await read('P101001', 10_000);
+    expect(notice()).toBeInTheDocument();
+    await read('P101002', 10_000);
+    expect(notice()).toBeInTheDocument();
+    await queued(2);
+    expect((await offlineService.getPendingBuckets()).map(b => [b.picker_id, b.bin_id ?? 'no bin']).sort()).toEqual([['P101001', 'bin1'], ['P101002', 'no bin']]);
+    // Otro lote empieza limpio
+    fireEvent.click(screen.getByRole('button', { name: 'Close scanner' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Scan Sticker' }));
+    await screen.findByRole('dialog');
+    expect(notice()).toBeNull();
   });
 });
 

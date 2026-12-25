@@ -51,6 +51,8 @@ export interface UseRunnerDataResult {
   unknownScans: { id: string; picker_id: string; timestamp: string }[];
   /** Pegatinas del lote en curso, la última primero */
   batch: BatchRow[];
+  /** El bin se llenó con el escáner abierto: lo que se lee desde entonces va sin bin */
+  binFilled: string | null;
   showScanner: boolean;
   scanType: 'BIN' | 'BUCKET';
   toast: { message: string; type: 'success' | 'error' | 'info' | 'warning'; announcement?: string } | null;
@@ -155,11 +157,13 @@ export function useRunnerData(): UseRunnerDataResult {
   // Lote en curso. En un ref: la cámara lee varias pegatinas entre dos renders
   const session = useRef<BatchSession>(newSession());
   const [batch, setBatch] = useState<BatchRow[]>([]);
+  const [binFilled, setBinFilled] = useState<string | null>(null);
   const paintBatch = useCallback(() => setBatch([...session.current.rows.values()].reverse()), []);
 
   const handleScanClick = useCallback((type: 'BIN' | 'BUCKET' = 'BUCKET') => {
     feedbackService.vibrate(50);
     session.current = newSession();
+    setBinFilled(null);
     paintBatch();
     setScanType(type);
     setShowScanner(true);
@@ -405,7 +409,9 @@ export function useRunnerData(): UseRunnerDataResult {
     setBinStatus(selectedBinId, 'full');
     setSelectedBinId(undefined);
     feedbackService.triggerSuccess();
-    setToast({ message: t('runner.toast.bin_now_full', { code: bin?.bin_code || '', max: MAX_BUCKETS_PER_BIN }), type: 'info' });
+    const message = t('runner.toast.bin_now_full', { code: bin?.bin_code || '', max: MAX_BUCKETS_PER_BIN });
+    setBinFilled(message);
+    setToast({ message, type: 'info' });
   }, [selectedBinId, bucketsInActiveBin, setBinStatus, t]);
 
   const inventory = useMemo<DisplayInventory>(() => {
@@ -431,6 +437,7 @@ export function useRunnerData(): UseRunnerDataResult {
     rejectedScans,
     unknownScans,
     batch,
+    binFilled,
     showScanner,
     scanType,
     toast,
