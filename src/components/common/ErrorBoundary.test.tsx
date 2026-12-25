@@ -64,9 +64,9 @@ describe('ErrorBoundary', () => {
         expect(screen.getByText('Reload Application')).toBeTruthy();
     });
 
-    it('renders Clear Cache button', () => {
+    it('renders the button that downloads the data again', () => {
         render(<ErrorBoundary><Bomb shouldThrow={true} /></ErrorBoundary>);
-        expect(screen.getByText('Clear Cache & Reload')).toBeTruthy();
+        expect(screen.getByText('Download the data again')).toBeTruthy();
     });
 
     it('clearing the cache keeps the installed app (it has to open without signal) and what only this phone knows', async () => {
@@ -84,7 +84,7 @@ describe('ErrorBoundary', () => {
         sessionStorage.setItem('harvestpro_tab_id', 'tab_1');
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response())); // hay señal
         render(<ErrorBoundary><Bomb shouldThrow={true} /></ErrorBoundary>);
-        fireEvent.click(screen.getByText('Clear Cache & Reload'));
+        fireEvent.click(screen.getByText('Download the data again'));
         await waitFor(() => expect(window.location.reload).toHaveBeenCalled());
         expect(deleted).toEqual(['supabase-field-data']);
         expect({ ...localStorage }).toEqual(kept);

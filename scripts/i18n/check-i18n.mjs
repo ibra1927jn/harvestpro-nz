@@ -144,6 +144,7 @@ export const RETIRED = {
         [word('wage shield|wage bleeding|bleed'), 'top-up'],
         [word('bucket rate'), 'price per bucket'],
         [word('bucket runners?'), 'runner'],
+        [word('cache|hardware|immutable'), 'plain words'],
     ],
     es: [
         BRACKET_PLURAL,
@@ -161,6 +162,8 @@ export const RETIRED = {
         [word('forklifts?|carretillas?'), 'montacargas'],
         [word('corredor(?:es)? de cubetas'), 'corredor'],
         [/RR\. ?HH\./, 'RRHH'],
+        [word('cach[eé]|hardware|inmutables?'), 'palabras sencillas'],
+        [/(?<!\p{L})este teléfono/iu, 'este móvil'],
         [word('(?:autenticación|verificación) de dos factores'), 'verificación en dos pasos'],
         [word('(?:solicitar|solicitud(?:es)? de) (?:transporte|recogida)'), 'pedido'],
     ],
@@ -171,6 +174,7 @@ export const RETIRED = {
         // Los del teléfono y el navegador sí son «réglages»
         [/(?<!\p{L})réglages(?! du (?:téléphone|navigateur))/iu, 'Paramètres'],
         [word('bacs?'), 'bin'],
+        [word('cache|matérielle|inaltérables?'), 'mots simples'],
         [word('conducteurs?'), 'chauffeur'],
         [word('runners? de seaux'), 'runner'],
         [word('ton|ta|tes'), 'votre'],

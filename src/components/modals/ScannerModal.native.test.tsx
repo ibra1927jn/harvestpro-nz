@@ -36,7 +36,7 @@ describe('ScannerModal in the Android app', () => {
     show();
     await waitFor(() => expect(cam.started).toBe(1));
     expect(document.querySelector('video')).not.toBeNull();
-    expect(screen.queryByText(/hardware-accelerated/)).toBeNull();
+    expect(screen.queryByText(/phone's own scanner/)).toBeNull();
   });
 
   it('permission denied is said once, and it does not ask again by itself', async () => {

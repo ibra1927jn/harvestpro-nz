@@ -34,7 +34,7 @@ describe('ErrorBoundary', () => {
         expect(screen.getByText('Something went wrong')).toBeInTheDocument();
         expect(screen.getByText(/Test crash/)).toBeInTheDocument();
         expect(screen.getByText('Reload Application')).toBeInTheDocument();
-        expect(screen.getByText('Clear Cache & Reload')).toBeInTheDocument();
+        expect(screen.getByText('Download the data again')).toBeInTheDocument();
     });
 
     it('shows the Reload Application button that triggers reload', () => {

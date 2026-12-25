@@ -63,7 +63,7 @@ const runner: TranslationDict = {
     'runner.scanner.enter_code_bin': 'Enter bin code',
     'runner.scanner.enter_code_bucket': 'Enter bucket code',
     'runner.scanner.code_example': 'e.g. {code}',
-    'runner.scanner.native_active': 'Native scanner active…',
+    'runner.scanner.native_active': 'The phone\'s scanner is open…',
     'runner.scanner.point_camera': 'Point camera at QR code',
     'runner.scanner.batch_count': '{n} scanned in batch',
     'runner.scanner.complete_batch': 'Complete Batch ({n})',

@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { I18nProvider, loadLocale, setCurrentLocale } from '@/i18n';
 
 const setupMFA = vi.fn();
-vi.mock('../hooks/useMFA', () => ({ useMFA: () => ({ qrCode: null, secret: null, factorId: null, isLoading: false, setupMFA, verifySetupCode: vi.fn() }) }));
+vi.mock('../hooks/useMFA', () => ({ useMFA: () => ({ qrCode: null, secret: null, factorId: null, isLoading: false, setupMFA, verifySetupCode: vi.fn(), findUnfinishedSetup: () => Promise.resolve(null) }) }));
 
 import { MFASetup } from './MFASetup';
 

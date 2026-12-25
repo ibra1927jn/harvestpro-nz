@@ -116,7 +116,7 @@ describe('TimesheetEditor', () => {
 
     it('renders audit compliance info box', () => {
         render(<TimesheetEditor orchardId="o1" />);
-        expect(screen.getByText('Audit Compliance')).toBeTruthy();
+        expect(screen.getByText('Every correction is recorded')).toBeTruthy();
     });
 
     it('loads attendance records on mount', async () => {
