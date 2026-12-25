@@ -48,7 +48,6 @@ vi.mock('@/repositories/auth-context.repository', () => ({
     getAllOrchards: mocks.getAllOrchards,
     getFirstOrchardId: mocks.getFirstOrchardId,
     assignOrchard: mocks.assignOrchard,
-    getUserById: vi.fn().mockResolvedValue({ data: null, error: null }),
   },
 }));
 vi.mock('@/utils/logger', () => ({

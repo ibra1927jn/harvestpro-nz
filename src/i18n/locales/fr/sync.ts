@@ -59,6 +59,8 @@ const sync: TranslationDict = {
     'sync.reason.other_orchard_now': 'déjà pointé dans un autre verger à cette heure-là',
     'sync.reason.person_left': 'ne travaille plus ici. Demandez d’abord aux RH de réintégrer la personne',
     'sync.held_other_user': '{n} modification(s) de {name} attendent sur ce téléphone. Elles partiront quand {name} se reconnectera ici.',
+    'sync.held_other_people': 'Pas encore envoyé : {n}. Fait par d’autres personnes sur ce téléphone ; chaque modification partira quand cette personne se reconnectera ici.',
+    'sync.waiting_sign_in': 'Pas encore envoyé : {n}. Cela reste sur ce téléphone et partira après la connexion.',
     'sync.reason.other_orchard': 'il a été enregistré pour votre ancien verger. Demandez au responsable de ce verger de l’ajouter',
     'sync.reason.other_team': 'cette personne est maintenant dans une autre équipe. Demandez au chef de cette équipe ou au responsable de l’ajouter',
     'srverr.yourself': 'Vous ne pouvez pas pointer votre propre arrivée. Demandez au responsable.',

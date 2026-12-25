@@ -43,10 +43,10 @@ export const createIntelligenceSlice: StateCreator<
         // 1. Pago estimado de hoy — MISMO cálculo que Análisis/Payroll (pay.ts):
         //    horas del fichaje (descanso no pagado), plus de festivo y complemento
         //    al mínimo (o a la tarifa de su contrato) por día.
-        //    Cubetas: las del servidor + las escaneadas aquí que aún no se sincronizaron.
+        //    Cubetas: las del servidor + las escaneadas aquí que aún no han subido (las rechazadas no cuentan).
         const activeCrew = crew.filter(p => p.status !== 'archived');
         const pendingLocal: BucketRecord[] = state.buckets
-            .filter(b => !b.synced)
+            .filter(b => !b.synced && !b.failed)
             .map(b => ({
                 id: b.id, picker_id: b.picker_id, bin_id: '', timestamp: b.timestamp,
                 scanned_at: b.timestamp, quality_grade: b.quality_grade, orchard_id: b.orchard_id,

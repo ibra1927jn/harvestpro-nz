@@ -5,7 +5,7 @@
  * captura, chequeos de layout, axe y errores de consola.
  *
  * Aserciones duras: sin overflow horizontal, sin errores de consola, sin
- * botones de la navegación tapados, inputs >= 16px (zoom iOS).
+ * botones de la navegación tapados, inputs >= 16px en pantallas táctiles (zoom iOS).
  * Lo demás (tap targets pequeños, axe) se registra como hallazgo.
  */
 import { test, expect } from './fixtures';
@@ -90,7 +90,8 @@ for (const role of ROLE_ORDER) {
       if (layout.overflowX)
         failures.push(`${screen}: horizontal overflow ${JSON.stringify(layout.overflowX)}`);
       if (errs.errors.length) failures.push(`${screen}: console errors ${errs.errors.join(' | ')}`);
-      if (layout.smallInputs.length)
+      // El iPhone amplía la página al tocar un campo de menos de 16 px; con ratón no pasa
+      if (info.project.use.hasTouch && layout.smallInputs.length)
         failures.push(`${screen}: inputs < 16px ${JSON.stringify(layout.smallInputs)}`);
       if (layout.covered.length)
         failures.push(`${screen}: controls covered by other elements ${JSON.stringify(layout.covered)}`);

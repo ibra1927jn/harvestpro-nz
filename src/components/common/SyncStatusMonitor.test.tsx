@@ -9,17 +9,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act, fireEvent, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
-    buckets: [] as Array<{ synced: boolean; failed?: boolean }>,
+    buckets: [] as Array<{ synced: boolean; failed?: boolean; scanned_by?: string; owner_name?: string; orchard_id?: string }>,
     isOnline: true,
     wasOffline: false,
     clearWasOffline: vi.fn(),
     getPendingCount: vi.fn().mockResolvedValue(0),
+    waitingChanges: vi.fn(),
     getScansOfOtherOrchard: vi.fn(),
     role: 'team_leader',
-    getMaxRetryCount: vi.fn().mockResolvedValue(0),
     getLastSyncTime: vi.fn().mockResolvedValue(null),
     processQueue: vi.fn(),
-    getHeldForOthers: vi.fn(),
     getDeadLetters: vi.fn().mockResolvedValue([]),
     retryDeadLetters: vi.fn(),
     userId: 'u-lead',
@@ -31,7 +30,7 @@ vi.mock('@/services/config.service', () => ({
     getConfig: () => ({ SUPABASE_URL: 'x', SUPABASE_ANON_KEY: 'k' }),
 }));
 vi.mock('../../stores/useHarvestStore', () => ({
-    useHarvestStore: (selector: (s: any) => any) => selector({ buckets: mocks.buckets, crew: [{ id: 'ana', name: 'Ana Tui' }], currentUser: { id: mocks.userId, role: mocks.role } }),
+    useHarvestStore: (selector: (s: any) => any) => selector({ buckets: mocks.buckets, crew: [{ id: 'ana', name: 'Ana Tui' }], currentUser: { id: mocks.userId, role: mocks.role, orchard_id: 'o1' } }),
 }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: mocks.signedIn }) }));
 vi.mock('../../services/offline.service', () => ({
@@ -40,12 +39,14 @@ vi.mock('../../services/offline.service', () => ({
 vi.mock('../../services/sync.service', () => ({
     syncService: {
         processQueue: mocks.processQueue,
-        getMaxRetryCount: mocks.getMaxRetryCount,
         getLastSyncTime: mocks.getLastSyncTime,
         getDeadLetters: mocks.getDeadLetters,
         retryDeadLetters: mocks.retryDeadLetters,
-        getHeldForOthers: mocks.getHeldForOthers,
     },
+}));
+vi.mock('../../services/pendingWork.service', async original => ({
+    ...(await original<typeof import('../../services/pendingWork.service')>()),
+    waitingChanges: mocks.waitingChanges,
 }));
 vi.mock('../../hooks/useNetworkStatus', () => ({
     useNetworkStatus: () => ({
@@ -58,6 +59,10 @@ vi.mock('../../hooks/useNetworkStatus', () => ({
 import SyncStatusMonitor from './SyncStatusMonitor';
 import { subscribeAnnouncer, resetAnnouncerForTests } from '../../services/announcer';
 
+/** Lo que contesta waitingChanges sin nada en espera */
+const NOTHING = { sending: 0, fresh: 0, retries: 0, held: [] as (string | undefined)[] };
+const LEADER = '11111111-1111-4111-8111-111111111111';
+
 describe('SyncStatusMonitor', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -66,8 +71,8 @@ describe('SyncStatusMonitor', () => {
         mocks.signedIn = true;
         mocks.buckets = [];
         mocks.getPendingCount.mockResolvedValue(0);
+        mocks.waitingChanges.mockResolvedValue(NOTHING);
         mocks.getDeadLetters.mockResolvedValue([]);
-        mocks.getHeldForOthers.mockResolvedValue(null);
         mocks.getScansOfOtherOrchard.mockResolvedValue([]);
         mocks.role = 'team_leader';
     });
@@ -243,12 +248,149 @@ describe('SyncStatusMonitor', () => {
         }
     });
 
-    it('says whose changes are waiting on this phone instead of "syncing" for ever', async () => {
-        mocks.getPendingCount.mockResolvedValue(2);
-        mocks.getHeldForOthers.mockResolvedValue({ count: 2, name: 'TEST Leader' });
-        render(<SyncStatusMonitor />);
-        const banner = await screen.findByTestId('held-banner');
-        expect(banner.textContent).toContain('2 change(s) made by TEST Leader');
-        expect(screen.queryByText(/syncing/i)).toBeNull();
+    // Solo contaba cubetas: quien ficha, inspecciona o mueve bins sin señal no veía nada pendiente
+    describe('check-ins, inspections and bins waiting to be sent', () => {
+        beforeEach(() => mocks.waitingChanges.mockResolvedValue({ ...NOTHING, sending: 2 }));
+
+        it('are counted without signal', async () => {
+            mocks.isOnline = false;
+            render(<SyncStatusMonitor />);
+            expect(await screen.findByText('2 queued')).toBeInTheDocument();
+        });
+
+        it('are shown while they are being sent, together with the buckets', async () => {
+            mocks.getPendingCount.mockResolvedValue(3);
+            render(<SyncStatusMonitor />);
+            expect(await screen.findByText(/Syncing 5 items/)).toBeInTheDocument();
+        });
+
+        it('the phone says so when they keep failing', async () => {
+            mocks.waitingChanges.mockResolvedValue({ ...NOTHING, sending: 2, retries: 12 });
+            render(<SyncStatusMonitor />);
+            expect(await screen.findByText('Sync Error')).toBeInTheDocument();
+        });
+
+        it('one that is taking long to go out shows up although nothing else changes on the phone', async () => {
+            vi.useFakeTimers();
+            try {
+                mocks.waitingChanges.mockResolvedValue({ ...NOTHING, fresh: 1 });
+                render(<SyncStatusMonitor />);
+                await act(() => vi.advanceTimersByTimeAsync(1_000));
+                expect(screen.queryByText(/syncing/i)).toBeNull();
+                mocks.waitingChanges.mockResolvedValue({ ...NOTHING, sending: 1 });
+                await act(() => vi.advanceTimersByTimeAsync(10_000));
+                expect(screen.getByText(/Syncing 1 items/)).toBeInTheDocument();
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+    });
+
+    describe('on the sign-in screen', () => {
+        beforeEach(() => {
+            mocks.signedIn = false;
+            mocks.getPendingCount.mockResolvedValue(1);
+        });
+
+        it('it does not say that it is sending: nothing goes out until somebody signs in', async () => {
+            render(<SyncStatusMonitor />);
+            expect(await screen.findByText('Not sent yet: 1. It stays on this phone and is sent after signing in.')).toBeInTheDocument();
+            expect(screen.queryByText(/syncing/i)).toBeNull();
+            expect(screen.queryByRole('button')).toBeNull();
+        });
+
+        it('the screen reader does not hear of a sync error that the screen does not show', async () => {
+            resetAnnouncerForTests();
+            const heard: string[] = [];
+            const off = subscribeAnnouncer(m => heard.push(m));
+            mocks.waitingChanges.mockResolvedValue({ ...NOTHING, sending: 1, retries: 12 });
+            render(<SyncStatusMonitor />);
+            expect(await screen.findByText(/Not sent yet: 2/)).toBeInTheDocument();
+            off();
+            expect(heard).toEqual([]);
+        });
+
+        it('no «Sync Now» that cannot do anything, however old the last sync is', async () => {
+            mocks.getPendingCount.mockResolvedValue(0);
+            mocks.getLastSyncTime.mockResolvedValue(Date.now() - 3 * 3_600_000);
+            const { container } = render(<SyncStatusMonitor />);
+            await waitFor(() => expect(mocks.getLastSyncTime).toHaveBeenCalled());
+            await act(() => new Promise(resolve => setTimeout(resolve, 50)));
+            expect(container).toBeEmptyDOMElement();
+        });
+    });
+
+    describe('what another person left on this phone', () => {
+        const bucketOfLeader = { synced: false, scanned_by: LEADER, owner_name: 'TEST Leader', orchard_id: 'o1' };
+
+        it('says whose it is instead of "syncing" for ever', async () => {
+            mocks.waitingChanges.mockResolvedValue({ ...NOTHING, held: ['TEST Leader', 'TEST Leader'] });
+            render(<SyncStatusMonitor />);
+            const banner = await screen.findByTestId('held-banner');
+            expect(banner.textContent).toContain('2 change(s) made by TEST Leader');
+            expect(screen.queryByText(/syncing/i)).toBeNull();
+        });
+
+        it('counts the buckets too, if this account cannot send them', async () => {
+            // Control de calidad no escanea: el servidor no se las acepta
+            mocks.role = 'qc_inspector';
+            mocks.buckets = [bucketOfLeader];
+            mocks.getPendingCount.mockResolvedValue(1);
+            mocks.waitingChanges.mockResolvedValue({ ...NOTHING, held: ['TEST Leader'] });
+            render(<SyncStatusMonitor />);
+            await waitFor(() => expect(screen.getByTestId('held-banner').textContent).toContain('2 change(s) made by TEST Leader'));
+        });
+
+        it('buckets that this account can send are just being sent', async () => {
+            mocks.buckets = [bucketOfLeader];
+            mocks.getPendingCount.mockResolvedValue(1);
+            render(<SyncStatusMonitor />);
+            expect(await screen.findByText(/Syncing 1 items/)).toBeInTheDocument();
+        });
+
+        it('several people, or a message without a name: says so without inventing one', async () => {
+            mocks.waitingChanges.mockResolvedValue({ ...NOTHING, held: ['TEST Leader', undefined] });
+            render(<SyncStatusMonitor />);
+            const banner = await screen.findByTestId('held-banner');
+            expect(banner.textContent).toContain('Not sent yet: 2. Other people made them on this phone');
+            expect(banner.textContent).not.toContain('TEST Leader');
+        });
+
+        it('does not hide what the person in use has waiting', async () => {
+            mocks.waitingChanges.mockResolvedValue({ ...NOTHING, sending: 1, held: ['TEST Leader'] });
+            render(<SyncStatusMonitor />);
+            expect(await screen.findByText(/Syncing 1 items/)).toBeInTheDocument();
+        });
+
+        it('is said even if the last sync is old', async () => {
+            mocks.getLastSyncTime.mockResolvedValue(Date.now() - 3 * 3_600_000);
+            mocks.waitingChanges.mockResolvedValue({ ...NOTHING, held: ['TEST Leader'] });
+            render(<SyncStatusMonitor />);
+            expect(await screen.findByTestId('held-banner')).toBeInTheDocument();
+            await act(() => new Promise(resolve => setTimeout(resolve, 50)));
+            expect(screen.queryByText('Sync Stale')).toBeNull();
+        });
+
+        it('starting to wait for its owner is not «all synced»', async () => {
+            mocks.buckets = [bucketOfLeader];
+            const { rerender } = render(<SyncStatusMonitor />);
+            expect(await screen.findByText(/Syncing 1 items/)).toBeInTheDocument();
+            mocks.role = 'qc_inspector';
+            rerender(<SyncStatusMonitor />);
+            expect(screen.getByTestId('held-banner')).toBeInTheDocument();
+            expect(screen.queryByText('All Synced')).toBeNull();
+        });
+    });
+
+    it('a bucket scanned while «all synced» is on screen: it is not all synced any more', async () => {
+        mocks.buckets = [{ synced: false, orchard_id: 'o1' }];
+        const { rerender } = render(<SyncStatusMonitor />);
+        mocks.buckets = [{ synced: true, orchard_id: 'o1' }];
+        rerender(<SyncStatusMonitor />);
+        expect(screen.getByText('All Synced')).toBeInTheDocument();
+        mocks.buckets = [{ synced: true, orchard_id: 'o1' }, { synced: false, orchard_id: 'o1' }];
+        rerender(<SyncStatusMonitor />);
+        expect(screen.queryByText('All Synced')).toBeNull();
+        expect(screen.getByText(/Syncing 1 items/)).toBeInTheDocument();
     });
 });

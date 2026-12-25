@@ -124,14 +124,25 @@ BEGIN
   v_runner1_id := gen_random_uuid();
   v_runner2_id := gen_random_uuid();
 
-  -- Auth users para staff (via insert directo — solo local)
-  INSERT INTO auth.users (id, email, encrypted_password, email_confirmed_at, role, aud)
-  VALUES
-    (v_tl1_id,    'tl1@harvestpro.nz',     crypt('111111',gen_salt('bf')), NOW(), 'authenticated', 'authenticated'),
-    (v_tl2_id,    'tl2@harvestpro.nz',     crypt('111111',gen_salt('bf')), NOW(), 'authenticated', 'authenticated'),
-    (v_runner1_id,'runner1@harvestpro.nz', crypt('111111',gen_salt('bf')), NOW(), 'authenticated', 'authenticated'),
-    (v_runner2_id,'runner2@harvestpro.nz', crypt('111111',gen_salt('bf')), NOW(), 'authenticated', 'authenticated')
+  -- Auth users para staff (via insert directo — solo local). Sin instance_id, sin identidad
+  -- o con esos campos a NULL, GoTrue contesta «contraseña incorrecta» aunque sea la buena.
+  INSERT INTO auth.users (id, instance_id, email, encrypted_password, email_confirmed_at, role, aud,
+                          raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+                          confirmation_token, recovery_token, email_change, email_change_token_new)
+  SELECT s.id, '00000000-0000-0000-0000-000000000000', s.email, crypt('111111',gen_salt('bf')), NOW(), 'authenticated', 'authenticated',
+         '{"provider":"email","providers":["email"]}', '{}', NOW(), NOW(), '', '', '', ''
+  FROM (VALUES
+    (v_tl1_id,    'tl1@harvestpro.nz'),
+    (v_tl2_id,    'tl2@harvestpro.nz'),
+    (v_runner1_id,'runner1@harvestpro.nz'),
+    (v_runner2_id,'runner2@harvestpro.nz')
+  ) AS s(id, email)
   ON CONFLICT (id) DO NOTHING;
+
+  INSERT INTO auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
+  SELECT gen_random_uuid(), u.id, u.id::text, 'email',
+         jsonb_build_object('sub',u.id::text,'email',u.email,'email_verified',true), NOW(), NOW(), NOW()
+  FROM auth.users u WHERE u.id IN (v_tl1_id, v_tl2_id, v_runner1_id, v_runner2_id);
 
   INSERT INTO public.users (id, email, full_name, role, orchard_id, is_active)
   VALUES

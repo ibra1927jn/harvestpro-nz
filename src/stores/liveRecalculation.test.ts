@@ -67,6 +67,17 @@ describe('live events', () => {
     expect(store().stats.totalBuckets).toBe(40);
   });
 
+  it('a bucket of this phone counts while it waits, and no longer once the server refuses it', () => {
+    const scanned = { id: 'b1', picker_id: 'p1', orchard_id: 'o1', quality_grade: 'A' as const, timestamp: new Date().toISOString(), synced: false };
+    useHarvestStore.setState({ buckets: [scanned] });
+    store().recalculateIntelligence();
+    expect(store().stats.totalBuckets).toBe(1);
+    store().markAsFailed('b1', 'DAY_CLOSED');
+    store().recalculateIntelligence();
+    expect(store().stats.totalBuckets).toBe(0);
+    expect(store().payroll.totalPiece).toBe(0);
+  });
+
   it('clock-ins change the person at once and share the same recalculation', () => {
     const shift = { id: 's1', picker_id: 'p1', orchard_id: 'o1', date: todayNZST(), check_in: '2026-04-14T20:00:00.000Z', check_out: null };
     live('daily_attendance', { eventType: 'UPDATE', new: shift });

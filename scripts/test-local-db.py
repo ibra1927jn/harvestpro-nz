@@ -5,6 +5,7 @@ Functions. Cada ejecución crea su propio proyecto y lo elimina al terminar.
 """
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -13,6 +14,8 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import urllib.error
+import urllib.request
 import uuid
 
 CLI_VERSION = '2.120.0'
@@ -23,6 +26,7 @@ SEEDS = (
     'seed_role_users.sql',
     'seed_today_local.sql',
 )
+API_PORT = 61321
 EXCLUDED = 'realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor'
 
 
@@ -52,6 +56,20 @@ def config_value(text, section, key, value):
     if not count:
         body = body.rstrip() + f'\n{key} = {value}\n\n'
     return text[:match.start()] + match[1] + body + text[match.end():]
+
+
+def sign_in(anon_key, email):
+    """Entra como en la app, con la contraseña de las cuentas de ejemplo. Devuelve el estado HTTP."""
+    request = urllib.request.Request(
+        f'http://127.0.0.1:{API_PORT}/auth/v1/token?grant_type=password',
+        data=json.dumps({'email': email, 'password': '111111'}).encode(),
+        headers={'apikey': anon_key, 'Content-Type': 'application/json'})
+    try:
+        # Sin proxy: es este mismo ordenador
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=30) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
 
 
 def main():
@@ -84,7 +102,7 @@ def main():
         else:
             config = f'project_id = "{project}"\n' + config
         # Puertos distintos de los del entorno local habitual (54321/54322).
-        config = config_value(config, 'api', 'port', 61321)
+        config = config_value(config, 'api', 'port', API_PORT)
         config = config_value(config, 'db', 'port', 61322)
         config = config_value(config, 'db', 'shadow_port', 61320)
         (supabase / 'config.toml').write_text(config, encoding='utf-8', newline='\n')
@@ -113,9 +131,17 @@ def main():
             for seed in SEEDS:
                 run(['docker', 'exec', container, 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1',
                      '-U', 'postgres', '-d', 'postgres', '-f', '/tmp/harvestpro-validation/seeds/' + seed], seed)
+            psql = ['docker', 'exec', container, 'psql', '-X', '-q', '-At', '-U', 'postgres', '-d', 'postgres']
+            # Todas las cuentas de ejemplo entran de verdad (a cuatro les faltaban datos y el
+            # servidor contestaba «contraseña incorrecta»)
+            keys = run(cli + ['status', '-o', 'json', '--workdir', str(workdir)], 'Local keys', quiet=True).stdout
+            anon_key = json.loads(keys[keys.index('{'):keys.rindex('}') + 1])['ANON_KEY']
+            emails = run(psql + ['-c', 'SELECT email FROM public.users ORDER BY email'], 'Demo accounts').stdout.split()
+            refused = [email for email in emails if sign_in(anon_key, email) != 200]
+            if refused or not emails:
+                raise RuntimeError(f'Demo accounts that cannot sign in: {refused or "there are none"}')
             # Con una cuenta de verdad dentro ningún seed escribe nada, ni como lo lanza el
             # README (psql -f, que sigue después de un error)
-            psql = ['docker', 'exec', container, 'psql', '-X', '-q', '-At', '-U', 'postgres', '-d', 'postgres']
             rows = "SELECT (SELECT count(*) FROM auth.users), (SELECT count(*) FROM users), (SELECT count(*) FROM pickers), " \
                    "(SELECT count(*) FROM bucket_records), (SELECT count(*) FROM daily_attendance), (SELECT count(*) FROM orchards)"
             run(psql + ['-c', "INSERT INTO auth.users (id, email) VALUES (gen_random_uuid(), 'owner@example.nz')"], 'Real account')

@@ -34,6 +34,9 @@ export interface ScannedBucket {
     failure_reason?: string;
     /** Corrección (ms) ya sumada a timestamp por el desfase del reloj del móvil */
     clock_skew_ms?: number;
+    /** Quién la escaneó: en un móvil compartido puede subirla otra cuenta (ownerRules.ts) */
+    scanned_by?: string;
+    owner_name?: string;
 }
 
 export interface HarvestStats {
@@ -61,8 +64,8 @@ export interface CrewSlice {
     unassignUser: (id: string) => Promise<void>;
 }
 
-/** Lo que aporta quien escanea; el id y el estado los pone el store */
-export type NewScan = Omit<ScannedBucket, 'id' | 'synced' | 'failed' | 'failure_reason' | 'clock_skew_ms'>;
+/** Lo que aporta quien escanea; el id, el autor y el estado los pone el store */
+export type NewScan = Omit<ScannedBucket, 'id' | 'synced' | 'failed' | 'failure_reason' | 'clock_skew_ms' | 'scanned_by' | 'owner_name'>;
 
 export interface BucketSlice {
     buckets: ScannedBucket[];

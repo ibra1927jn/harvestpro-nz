@@ -4,16 +4,14 @@
  * Mejoras §5:
  * - OtpInput: 6 cajas con auto-avance y backspace
  * - Botón "← Back to login"
- * - Countdown de 30s antes de poder reenviar
  * - Todas las cadenas via useTranslation()
  * - Estilo consistente con Login (no modal genérico)
  */
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from '@/i18n';
+import { knownAuthError } from '@/i18n/authErrorText';
 import { useMFA } from '../hooks/useMFA';
 import OtpInput from './auth/OtpInput';
-
-const RESEND_COOLDOWN_S = 30;
 
 interface MFAVerifyProps {
     factorId: string;
@@ -26,14 +24,6 @@ export function MFAVerify({ factorId, onSuccess, onCancel }: MFAVerifyProps) {
     const { verifyLoginCode, isLoading } = useMFA();
     const [code, setCode] = useState('');
     const [error, setError] = useState<string | null>(null);
-    const [resendCountdown, setResendCountdown] = useState(RESEND_COOLDOWN_S);
-
-    // Contador de reenvío: decrementa cada segundo
-    useEffect(() => {
-        if (resendCountdown <= 0) return;
-        const id = setTimeout(() => setResendCountdown(s => s - 1), 1000);
-        return () => clearTimeout(id);
-    }, [resendCountdown]);
 
     const handleVerify = useCallback(async () => {
         if (code.length !== 6) {
@@ -44,8 +34,8 @@ export function MFAVerify({ factorId, onSuccess, onCancel }: MFAVerifyProps) {
         try {
             await verifyLoginCode(code, factorId);
             onSuccess?.();
-        } catch {
-            setError(t('auth.twoFactor.error_invalid'));
+        } catch (err) {
+            setError(knownAuthError(t, err) ?? t('auth.twoFactor.error_invalid'));
             setCode('');
         }
     }, [code, factorId, onSuccess, t, verifyLoginCode]);
@@ -57,18 +47,6 @@ export function MFAVerify({ factorId, onSuccess, onCancel }: MFAVerifyProps) {
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [code]);
-
-    const handleResend = useCallback(() => {
-        if (resendCountdown > 0) return;
-        setResendCountdown(RESEND_COOLDOWN_S);
-        setCode('');
-        setError(null);
-        // El canal de reenvío depende del factor type; aquí sólo reseteamos el estado.
-        // Si el integrador necesita reenviar por SMS/email, debe pasar un onResend prop.
-    }, [resendCountdown]);
-
-    const mm = String(Math.floor(resendCountdown / 60)).padStart(2, '0');
-    const ss = String(resendCountdown % 60).padStart(2, '0');
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-indigo-50 p-4">
@@ -112,17 +90,8 @@ export function MFAVerify({ factorId, onSuccess, onCancel }: MFAVerifyProps) {
 
                     {/* Error */}
                     {error && (
-                        <p className="mt-3 text-center text-sm text-red-600 font-medium animate-fade-in">
+                        <p role="alert" className="mt-3 text-center text-sm text-red-600 font-medium animate-fade-in">
                             {error}
-                        </p>
-                    )}
-
-                    {/* Expiry hint */}
-                    {!error && resendCountdown > 0 && (
-                        <p className="mt-3 text-center text-xs text-text-muted">
-                            {t('auth.twoFactor.expires_in')
-                                .replace('{mm}', mm)
-                                .replace('{ss}', ss)}
                         </p>
                     )}
 
@@ -141,22 +110,6 @@ export function MFAVerify({ factorId, onSuccess, onCancel }: MFAVerifyProps) {
                             t('auth.twoFactor.verify')
                         )}
                     </button>
-
-                    {/* Resend */}
-                    <div className="mt-4 text-center">
-                        {resendCountdown > 0 ? (
-                            <p className="text-xs text-text-muted">
-                                {t('auth.twoFactor.resend_in').replace('{n}', String(resendCountdown))}
-                            </p>
-                        ) : (
-                            <button
-                                onClick={handleResend}
-                                className="text-xs text-indigo-600 hover:text-indigo-700 font-semibold underline underline-offset-2"
-                            >
-                                {t('auth.twoFactor.resend')}
-                            </button>
-                        )}
-                    </div>
 
                     {/* Help */}
                     <div className="mt-5 pt-4 border-t border-slate-100 text-center">

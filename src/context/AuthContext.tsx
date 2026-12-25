@@ -167,8 +167,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return { user: null, profile: null };
       }
       const { userData } = await loadUserData(data.user.id);
-      // BUG-2: guardar el User completo de la sesión
-      updateAuthState({ user: data.user, isAuthenticated: true });
+      // BUG-2: guardar el User completo de la sesión. Sin ficha aún no está dentro: el
+      // próximo token la vuelve a pedir (decideAuthChange)
+      if (userData) updateAuthState({ user: data.user, isAuthenticated: true });
       analytics.trackLogin(userData?.role || 'unknown', userData?.orchard_id);
       return { user: data.user, profile: userData };
     } catch (error) {

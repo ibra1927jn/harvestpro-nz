@@ -61,7 +61,7 @@ const ReAuthModal: React.FC<ReAuthModalProps> = ({ email, userId, onReAuthentica
             logger.info('[ReAuthModal] Re-authentication successful. Resuming sync.');
             onReAuthenticated();
         } catch (err) {
-            setError(err instanceof Error ? err.message : t('common.unknown_error'));
+            setError(authErrorText(t, err instanceof Error ? err.message : ''));
         } finally {
             setIsLoading(false);
         }

@@ -3,6 +3,7 @@ import { db, QueuedBucket } from './db';
 import { toNZST } from '@/utils/nzst';
 import { encryptRecord, decryptRecord } from './dbCrypto';
 import { OTHER_ORCHARD } from './sync-queue/failureReasons';
+import { isHeldForOwner, scannerOf } from './sync-queue/ownerRules';
 
 const DAYS_TO_KEEP_SYNCED = 7;
 
@@ -20,6 +21,10 @@ export interface QueueStats {
  * para siempre (contador de pendientes atascado hasta reabrir la app).
  */
 const inflightWrites = new Map<string, Promise<void>>();
+
+/** Con los campos sensibles descifrados */
+const decrypted = (rows: QueuedBucket[]): Promise<QueuedBucket[]> =>
+  Promise.all(rows.map(b => decryptRecord('bucket_queue', b as unknown as Record<string, unknown>) as unknown as Promise<QueuedBucket>));
 
 export const offlineService = {
   /**
@@ -91,9 +96,7 @@ export const offlineService = {
   },
 
   async getPendingBuckets(): Promise<QueuedBucket[]> {
-    const rows = await db.bucket_queue.where('synced').equals(0).toArray();
-    // Decrypt sensitive fields after read
-    return Promise.all(rows.map(b => decryptRecord('bucket_queue', b as unknown as Record<string, unknown>) as unknown as Promise<QueuedBucket>));
+    return decrypted(await db.bucket_queue.where('synced').equals(0).toArray());
   },
 
   async markAsSynced(id: string) {
@@ -185,16 +188,16 @@ export const offlineService = {
     return errors.length;
   },
 
-  /**
-   * ERROR ITEMS: List all failed items for debugging
-   */
+  /** Rechazadas por el servidor, la más antigua primero */
   async getErrorItems(): Promise<QueuedBucket[]> {
-    return await db.bucket_queue.where('synced').equals(-1).sortBy('timestamp');
+    return decrypted(await db.bucket_queue.where('synced').equals(-1).sortBy('timestamp'));
   },
 
-  /** Rechazadas por ser del huerto que la persona tenía antes de que la cambiaran */
-  async getScansOfOtherOrchard(): Promise<QueuedBucket[]> {
-    return (await this.getErrorItems()).filter(b => b.failure_reason === OTHER_ORCHARD);
+  /** Las que escaneó esta persona en el huerto que tenía antes de que la cambiaran */
+  async getScansOfOtherOrchard(userId?: string): Promise<QueuedBucket[]> {
+    return (await this.getErrorItems()).filter(
+      b => b.failure_reason === OTHER_ORCHARD && !isHeldForOwner({ owner_id: scannerOf(b) }, userId)
+    );
   },
 
   /**

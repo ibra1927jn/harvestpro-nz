@@ -39,6 +39,7 @@ export const createBucketSlice: StateCreator<
             logger.warn(`[Store] Phone clock off by ${Math.round(clockSkew / 1000)}s — correcting scan time`);
         }
         const crewById = new Map(get().crew.map(p => [p.id, p]));
+        const me = get().currentUser;
 
         /** En el orden del lote; null = rechazada */
         const accepted = batch.map((bucketData): ScannedBucket | null => {
@@ -62,6 +63,7 @@ export const createBucketSlice: StateCreator<
                 ...(correct && !Number.isNaN(scannedMs)
                     ? { timestamp: toNZST(new Date(scannedMs + clockSkew)), clock_skew_ms: clockSkew }
                     : {}),
+                ...(me?.id ? { scanned_by: me.id, owner_name: me.name } : {}),
                 id: crypto.randomUUID(),
                 synced: false,
             };
@@ -94,7 +96,8 @@ export const createBucketSlice: StateCreator<
             quality_grade: b.quality_grade,
             timestamp: b.timestamp,
             orchard_id: b.orchard_id,
-            scanned_by: get().currentUser?.id || 'unknown',
+            scanned_by: b.scanned_by ?? 'unknown',
+            ...(b.owner_name ? { owner_name: b.owner_name } : {}),
             ...(b.row_number ? { row_number: b.row_number } : {}),
             ...(b.bin_id ? { bin_id: b.bin_id } : {}),
             ...(b.clock_skew_ms ? { clock_skew_ms: b.clock_skew_ms } : {}),

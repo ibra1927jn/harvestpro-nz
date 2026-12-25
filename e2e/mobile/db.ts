@@ -25,9 +25,9 @@ export interface TestPicker {
   orchardId: string;
 }
 
-/** Picker de prueba con fichaje de hoy (hora NZ) en el huerto del usuario dado. */
-export function createCheckedInPicker(ownerEmail = 'runner@harvestpro.nz'): TestPicker {
-  const [orchardId] = sql(`select orchard_id from public.users where email = ${lit(ownerEmail)}`);
+/** Picker de prueba con fichaje de hoy (hora NZ) en el huerto del usuario dado (o en el que se diga). */
+export function createCheckedInPicker(ownerEmail = 'runner@harvestpro.nz', inOrchard?: string): TestPicker {
+  const [orchardId] = inOrchard ? [inOrchard] : sql(`select orchard_id from public.users where email = ${lit(ownerEmail)}`);
   if (!orchardId) throw new Error(`No orchard for ${ownerEmail}`);
   const code = `E2EM${Date.now().toString(36).toUpperCase()}`;
   // psql -c con varias sentencias devuelve solo la salida de la última
@@ -41,6 +41,29 @@ export function createCheckedInPicker(ownerEmail = 'runner@harvestpro.nz'): Test
      values (${lit(id)}, ${lit(orchardId)}, (now() at time zone 'Pacific/Auckland')::date, now(), 'present')`
   );
   return { id, code, orchardId };
+}
+
+/** Un segundo huerto de prueba. Al terminar, `removeOrchard` lo borra. */
+export function createOrchard(): { id: string; name: string } {
+  const code = `E2EO${Date.now().toString(36).toUpperCase()}`;
+  const name = `E2E Orchard ${code}`;
+  const [id] = sql(
+    `insert into public.orchards (code, name, total_rows) values (${lit(code)}, ${lit(name)}, 10) returning id`
+  );
+  return { id, name };
+}
+
+/** Pone a una cuenta en otro huerto y devuelve el que tenía */
+export function moveAccount(email: string, orchardId: string): string {
+  const [before] = sql(`select orchard_id from public.users where email = ${lit(email)}`);
+  sql(`update public.users set orchard_id = ${lit(orchardId)} where email = ${lit(email)}`);
+  return before;
+}
+
+/** Borra un huerto de prueba (sus cuentas tienen que haber vuelto ya al suyo) y a su gente */
+export function removeOrchard(id: string): void {
+  for (const picker of sql(`select id from public.pickers where orchard_id = ${lit(id)}`)) removePicker(picker);
+  sql(`delete from public.orchards where id = ${lit(id)}`);
 }
 
 export function bucketCount(pickerId: string): number {

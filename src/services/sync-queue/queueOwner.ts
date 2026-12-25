@@ -10,6 +10,7 @@ import { authContextRepository } from '@/repositories/auth-context.repository';
 import type { QueuedSyncItem } from '../db';
 
 export { OTHER_ORCHARD } from './failureReasons';
+export { isHeldForOwner } from './ownerRules';
 
 /** Quien está usando la app (del store: también sin red). Import diferido: el store importa la cola */
 export async function currentOwner(): Promise<Pick<QueuedSyncItem, 'owner_id' | 'owner_name'>> {
@@ -43,11 +44,6 @@ export async function sessionUserId(): Promise<string | null | undefined> {
 export async function isWaitingForToken(): Promise<boolean> {
   const stored = readStoredSession();
   return !!stored && isTokenExpired(stored) && !(await sessionUserId());
-}
-
-/** ¿Es de otra persona? Espera en el móvil hasta que vuelva a entrar */
-export function isHeldForOwner(item: Pick<QueuedSyncItem, 'owner_id'>, userId: string | null | undefined): boolean {
-  return userId !== undefined && !!item.owner_id && item.owner_id !== userId;
 }
 
 /**

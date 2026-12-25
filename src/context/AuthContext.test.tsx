@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   onAuthStateChange: vi.fn().mockReturnValue({
     data: { subscription: { unsubscribe: vi.fn() } },
   }),
-  getUserById: vi.fn().mockResolvedValue({ data: null, error: null }),
+  getUserProfile: vi.fn().mockResolvedValue({ data: null, error: null }),
   getPendingCount: vi.fn().mockResolvedValue(0),
   processQueue: vi.fn(),
   stopChecking: vi.fn(),
@@ -78,7 +78,8 @@ vi.mock('@/config/analytics', () => ({
 }));
 vi.mock('@/repositories/auth-context.repository', () => ({
   authContextRepository: {
-    getUserById: mocks.getUserById,
+    getUserProfile: mocks.getUserProfile,
+    getAllOrchards: vi.fn().mockResolvedValue([]),
   },
 }));
 vi.mock('@/utils/logger', () => ({
@@ -117,7 +118,7 @@ describe('AuthContext', () => {
     });
     mocks.refreshSession.mockResolvedValue({ data: { session: null }, error: null });
     mocks.getPendingCount.mockResolvedValue(0);
-    mocks.getUserById.mockResolvedValue({ data: null, error: null });
+    mocks.getUserProfile.mockResolvedValue({ data: null, error: null });
   });
 
   // ── Provider & Hook ──────────────────────────────
@@ -215,7 +216,7 @@ describe('AuthContext', () => {
         data: { user: { id: 'u1', email: 't@h.nz' }, session: {} },
         error: null,
       });
-      mocks.getUserById.mockResolvedValue({
+      mocks.getUserProfile.mockResolvedValue({
         data: { id: 'u1', name: 'Test', role: 'manager', orchard_id: 'o1', is_active: true },
         error: null,
       });
@@ -230,6 +231,7 @@ describe('AuthContext', () => {
         email: 't@h.nz',
         password: 'pass123',
       });
+      expect(result.current).toMatchObject({ isAuthenticated: true, currentRole: 'manager', user: { id: 'u1' } });
     });
 
     it('throws on invalid credentials', async () => {
@@ -371,7 +373,7 @@ describe('AuthContext', () => {
         data: { user: { id: 'u-lost', email: 't@h.nz' }, session: {} },
         error: null,
       });
-      mocks.getUserById.mockResolvedValue({
+      mocks.getUserProfile.mockResolvedValue({
         data: { id: 'u-lost', name: 'Test', role: 'manager', orchard_id: 'o1', is_active: true },
         error: null,
       });

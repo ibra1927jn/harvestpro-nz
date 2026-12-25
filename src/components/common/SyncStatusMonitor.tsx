@@ -3,24 +3,36 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useHarvestStore } from '../../stores/useHarvestStore';
 import { offlineService } from '../../services/offline.service';
 import { syncService } from '../../services/sync.service';
+import { JUST_SAVED_MS, waitingChanges, type WaitingChanges } from '../../services/pendingWork.service';
+import { useAuth } from '@/context/AuthContext';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { announce } from '../../services/announcer';
 import { useTranslation } from '@/i18n';
 import type { FailedChange } from './FailedChangesBanner';
 import { onLocalDbChange } from '../../services/dbChanges';
 import { OTHER_ORCHARD } from '../../services/sync-queue/failureReasons';
+import { heldScans } from '../../services/sync-queue/ownerRules';
 
 /** Casi nunca hace falta: no va con la primera pantalla (está en el precache, abre sin señal) */
 const FailedChangesBanner = React.lazy(() => import('./FailedChangesBanner'));
 
 const SyncStatusMonitor: React.FC = () => {
     const { t } = useTranslation();
+    const { isAuthenticated, isLoading } = useAuth();
+    const signedOut = !isAuthenticated && !isLoading;
     const buckets = useHarvestStore((state) => state.buckets);
+    const currentUser = useHarvestStore(s => s.currentUser);
+    const userId = currentUser?.id;
+    const role = currentUser?.role;
     // Los rechazados no están "pendientes": antes dejaban el aviso de sincronizando para siempre
     const storePending = buckets.filter(b => !b.synced && !b.failed).length;
     const [vaultPending, setVaultPending] = useState<number>(0);
+    // Fichajes, inspecciones, bins, mensajes…
+    const [changes, setChanges] = useState<WaitingChanges>({ sending: 0, fresh: 0, retries: 0, held: [] });
+    const maxRetries = changes.retries;
+    // Lo de otra persona del mismo móvil que esta cuenta no puede enviar
+    const heldNames = [...heldScans(buckets, currentUser).map(b => b.owner_name), ...changes.held];
     const [lastSyncAgoSec, setLastSyncAgoSec] = useState<number | null>(null);
-    const [maxRetries, setMaxRetries] = useState(0);
     const [showSuccess, setShowSuccess] = useState(false);
     const [isSyncing, setIsSyncing] = useState(false);
     // Cambios que no se pudieron enviar (dead letter queue de este móvil)
@@ -29,9 +41,6 @@ const SyncStatusMonitor: React.FC = () => {
     const [refusedAgain, setRefusedAgain] = useState(false);
     // Mientras se reintentan siguen en pantalla: salen de la lista y pueden volver enseguida
     const retryingRef = useRef(false);
-    const userId = useHarvestStore(s => s.currentUser?.id);
-    const role = useHarvestStore(s => s.currentUser?.role);
-    const [held, setHeld] = useState<Awaited<ReturnType<typeof syncService.getHeldForOthers>>>(null);
 
     const { isOnline, wasOffline, clearWasOffline } = useNetworkStatus();
 
@@ -50,7 +59,7 @@ const SyncStatusMonitor: React.FC = () => {
     const loadDeadLetters = useCallback(async (): Promise<FailedChange[]> => {
         // El runner ve sus cubetas rechazadas en Logística; a quien además del huerto
         // le cambiaron el rol, aquí: si no, no las veía en ninguna pantalla
-        const scans = role === 'runner' ? [] : await offlineService.getScansOfOtherOrchard();
+        const scans = role === 'runner' ? [] : await offlineService.getScansOfOtherOrchard(userId);
         const dead: FailedChange[] = [
             ...(await syncService.getDeadLetters(Infinity, userId)),
             ...scans.map(b => {
@@ -69,16 +78,18 @@ const SyncStatusMonitor: React.FC = () => {
 
     // Pendientes reales en Dexie + metadatos: se relee cuando cambia la BD local (no cada 5 s)
     useEffect(() => {
+        let again: ReturnType<typeof setTimeout> | undefined;
         const checkStatus = async () => {
             try {
                 const count = await offlineService.getPendingCount();
                 setVaultPending(count);
 
-                // Update retry count from sync queue (now async — Dexie)
-                setMaxRetries(await syncService.getMaxRetryCount());
+                const waiting = await waitingChanges(userId, isOnline);
+                setChanges(waiting);
+                // Uno recién guardado que no acaba de salir no avisa: se vuelve a mirar
+                clearTimeout(again);
+                if (waiting.fresh > 0) again = setTimeout(checkStatus, JUST_SAVED_MS);
                 await loadDeadLetters();
-
-                setHeld(await syncService.getHeldForOthers(userId));
 
                 // Update "last synced" relative time (now async — Dexie)
                 const lastSync = await syncService.getLastSyncTime();
@@ -90,21 +101,27 @@ const SyncStatusMonitor: React.FC = () => {
         };
 
         checkStatus();
-        return onLocalDbChange(checkStatus);
-    }, [userId, loadDeadLetters]);
+        const stop = onLocalDbChange(checkStatus);
+        return () => { stop(); clearTimeout(again); };
+    }, [userId, isOnline, loadDeadLetters]);
 
-    // Show success toast when items finish syncing
-    const displayCount = Math.max(storePending, vaultPending);
-    const prevCountRef = React.useRef(displayCount);
+    const heldBuckets = heldNames.length - changes.held.length;
+    const displayCount = Math.max(storePending, vaultPending) - heldBuckets + changes.sending;
 
+    // Aviso verde cuando sale lo que esperaba, no cuando pasa a esperar a otra persona
+    const before = useRef({ waiting: displayCount, held: heldNames.length });
+    const heldCount = heldNames.length;
     useEffect(() => {
-        if (prevCountRef.current > 0 && displayCount === 0 && isOnline) {
-            setShowSuccess(true);
-            const timer = setTimeout(() => setShowSuccess(false), 3000);
-            return () => clearTimeout(timer);
-        }
-        prevCountRef.current = displayCount;
-    }, [displayCount, isOnline]);
+        const { waiting, held } = before.current;
+        before.current = { waiting: displayCount, held: heldCount };
+        if (displayCount > 0) setShowSuccess(false);
+        else if (waiting > 0 && heldCount <= held && isOnline) setShowSuccess(true);
+    }, [displayCount, heldCount, isOnline]);
+    useEffect(() => {
+        if (!showSuccess) return;
+        const timer = setTimeout(() => setShowSuccess(false), 3000);
+        return () => clearTimeout(timer);
+    }, [showSuccess]);
 
     // Manual sync trigger
     const handleManualSync = useCallback(async () => {
@@ -172,7 +189,7 @@ const SyncStatusMonitor: React.FC = () => {
         // Solo cuando cambia la conexión
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOnline]);
-    const syncErrorShown = hasSyncError && displayCount > 0;
+    const syncErrorShown = hasSyncError && displayCount > 0 && !signedOut;
     useEffect(() => {
         if (syncErrorShown) announce(t('sync.sr_error', { n: displayCount }), 'assertive');
         // Solo al entrar en error, no en cada cambio del contador
@@ -210,8 +227,33 @@ const SyncStatusMonitor: React.FC = () => {
         );
     }
 
+    const refusedNotice = deadLetters.length > 0 && (
+        <React.Suspense fallback={null}>
+            <FailedChangesBanner
+                items={deadLetters}
+                retrying={retryingFailed}
+                refusedAgain={refusedAgain}
+                onRetry={ids => { void handleRetryFailed(ids); }}
+            />
+        </React.Suspense>
+    );
+    const waitingNotice = (text: string) => (
+        <div className="bg-amber-50 border-b border-amber-100 px-4 py-2 shrink-0 z-50" role="status" data-testid="held-banner">
+            <p className="flex items-center gap-2 text-amber-800 text-xs font-bold">
+                <span className="material-symbols-outlined text-amber-600 text-lg" aria-hidden="true">lock_clock</span>
+                {text}
+            </p>
+        </div>
+    );
+
+    // 1b. Sin nadie dentro no sale nada: ni «enviando» ni botones que no harían nada
+    if (signedOut) {
+        const waiting = displayCount + heldCount;
+        return refusedNotice || (waiting > 0 ? waitingNotice(t('sync.waiting_sign_in', { n: waiting })) : null);
+    }
+
     // 2. Sync error: demasiados reintentos — boton de retry visible
-    if (hasSyncError && displayCount > 0) {
+    if (syncErrorShown) {
         return (
             <div
                 className="bg-red-50 border-b border-red-200 px-4 py-2 flex items-center justify-between shrink-0 z-50 animate-in slide-in-from-top"
@@ -237,18 +279,7 @@ const SyncStatusMonitor: React.FC = () => {
     }
 
     // 2b. Cambios que no se enviaron (no se reintentan solos): visibles, con motivo
-    if (deadLetters.length > 0) {
-        return (
-            <React.Suspense fallback={null}>
-                <FailedChangesBanner
-                    items={deadLetters}
-                    retrying={retryingFailed}
-                    refusedAgain={refusedAgain}
-                    onRetry={ids => { void handleRetryFailed(ids); }}
-                />
-            </React.Suspense>
-        );
-    }
+    if (refusedNotice) return refusedNotice;
 
     // 3. Success Toast (auto-dismiss)
     if (showSuccess) {
@@ -266,6 +297,16 @@ const SyncStatusMonitor: React.FC = () => {
                     </span>
                 )}
             </div>
+        );
+    }
+
+    // 3b. Lo que dejó otra persona en este móvil y no se envía con esta cuenta
+    if (heldCount > 0 && displayCount === 0) {
+        const [name, ...others] = new Set(heldNames);
+        return waitingNotice(
+            name && others.length === 0
+                ? t('sync.held_other_user', { n: heldCount, name })
+                : t('sync.held_other_people', { n: heldCount })
         );
     }
 
@@ -291,18 +332,6 @@ const SyncStatusMonitor: React.FC = () => {
                     <span aria-hidden="true" className="material-symbols-outlined text-xs">sync</span>
                     {isSyncing ? t('sync.syncing') : t('sync.sync_now')}
                 </button>
-            </div>
-        );
-    }
-
-    // 4b. Cambios que dejó otra persona en este móvil: no se envían con esta cuenta
-    if (held && held.count >= displayCount) {
-        return (
-            <div className="bg-amber-50 border-b border-amber-100 px-4 py-2 shrink-0 z-50" role="status" data-testid="held-banner">
-                <p className="flex items-center gap-2 text-amber-800 text-xs font-bold">
-                    <span className="material-symbols-outlined text-amber-600 text-lg" aria-hidden="true">lock_clock</span>
-                    {t('sync.held_other_user', { n: held.count, name: held.name })}
-                </p>
             </div>
         );
     }

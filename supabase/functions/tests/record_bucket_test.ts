@@ -79,6 +79,21 @@ Deno.test({ name: 'record-bucket', ...testOpts, fn: async t => {
             for (const x of res) assert(!/violates|_fkey|"code"/.test(x.reason ?? ''), x.reason)
         })
 
+        await t.step('shared phone: the bucket keeps who scanned it; if that account no longer exists it is still paid', async () => {
+            const scanner = await makeUser('runner', { orchardId: orchard, login: false })
+            const scan = (scanned_by: string, i: number) =>
+                ({ id: crypto.randomUUID(), picker_id: picker.id, orchard_id: orchard, scanned_at: at(i), scanned_by })
+            const scans = [scan(scanner.id, 12), scan(crypto.randomUUID(), 13)]
+            const r = await call('record-bucket', { token: runner.token, body: { scans } })
+            assertEquals((r.json.results as Result[]).map(x => x.status), ['saved', 'saved'], show(r))
+            const { data } = must(await service.from('bucket_records').select('scanned_by, uploaded_by')
+                .in('id', scans.map(s => s.id)).order('scanned_at'), 'who scanned')
+            assertEquals(data, [
+                { scanned_by: scanner.id, uploaded_by: runner.id },
+                { scanned_by: runner.id, uploaded_by: runner.id },
+            ])
+        })
+
         await t.step('batch: a scan into another orchard is a permanent rejection, not retry', async () => {
             const id = crypto.randomUUID()
             const r = await call('record-bucket', {

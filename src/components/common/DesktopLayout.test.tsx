@@ -2,18 +2,20 @@
  * DesktopLayout — Sidebar Layout tests
  */
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
 vi.mock('react-router-dom', () => ({
     useNavigate: () => vi.fn(),
 }));
 
+const auth = vi.hoisted(() => ({ extra: {} as Record<string, unknown> }));
 vi.mock('@/context/AuthContext', () => ({
     useAuth: () => ({
         user: { email: 'test@example.com' },
         profile: { role: 'admin', name: 'Admin User' },
         signOut: vi.fn(),
+        ...auth.extra,
     }),
 }));
 
@@ -38,6 +40,7 @@ const navItems = [
 
 describe('DesktopLayout', () => {
     const onTabChange = vi.fn();
+    afterEach(() => { auth.extra = {}; });
 
     it('renders layout title', () => {
         render(
@@ -77,6 +80,25 @@ describe('DesktopLayout', () => {
             </DesktopLayout>
         );
         expect(screen.getByTestId('child-content')).toBeTruthy();
+    });
+
+    // Solo estaba en la cabecera del móvil: en el ordenador nadie podía cambiar de huerto
+    it.each(['manager', 'hr_admin', 'payroll_admin', 'admin'])('%s with two orchards sees which one is open and can change it', role => {
+        const switchOrchard = vi.fn().mockResolvedValue(undefined);
+        auth.extra = {
+            orchardId: 'o1', orchardName: 'North Block', currentRole: role, switchOrchard,
+            availableOrchards: [{ id: 'o1', name: 'North Block' }, { id: 'o2', name: 'South Block' }],
+        };
+        render(
+            <DesktopLayout navItems={navItems} activeTab="dashboard" onTabChange={onTabChange} title="Office">
+                <div />
+            </DesktopLayout>
+        );
+        const button = screen.getByRole('button', { name: 'Switch orchard' });
+        expect(button).toHaveTextContent('North Block');
+        fireEvent.click(button);
+        fireEvent.click(screen.getByRole('option', { name: /South Block/ }));
+        expect(switchOrchard).toHaveBeenCalledWith('o2');
     });
 
     it('header stacks above the page content so the notification panel is not covered', () => {

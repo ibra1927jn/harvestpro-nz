@@ -46,10 +46,11 @@ export const ProtectedRoute: React.FC<{ allowedRoles?: Role[] }> = ({ allowedRol
 
   if (isLoading) return <PageLoader />;
 
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  // Sin rol no hay pantalla que enseñar: la de entrar dice por qué
+  if (!isAuthenticated || !currentRole) return <Navigate to="/login" replace />;
 
   // Si tiene rol pero intenta entrar donde no debe (Seguridad entre departamentos)
-  if (allowedRoles && currentRole && !allowedRoles.includes(currentRole)) {
+  if (allowedRoles && !allowedRoles.includes(currentRole)) {
     const roleRoutes: Record<string, string> = {
       [Role.MANAGER]: '/manager',
       [Role.TEAM_LEADER]: '/team-leader',

@@ -13,6 +13,7 @@ import { LazyAccountSheet as AccountSheet } from './account/lazyAccountSheet';
 import { useNotificationBadge } from '@/hooks/useNotificationBadge';
 import { useNavigate } from 'react-router-dom';
 import NotificationPanel from './lazyNotificationPanel';
+import OrchardSwitcher from './OrchardSwitcher';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import { useTranslation } from '@/i18n';
 
@@ -221,6 +222,10 @@ const DesktopLayout: React.FC<DesktopLayoutProps> = ({
 
                     {/* Right actions */}
                     <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                        {/* Qué huerto se está viendo, y cambiarlo (en el móvil lo lleva Header) */}
+                        <div className="hidden md:block">
+                            <OrchardSwitcher />
+                        </div>
                         <ThemeToggle />
                         <div className="sm:relative">
                             <button

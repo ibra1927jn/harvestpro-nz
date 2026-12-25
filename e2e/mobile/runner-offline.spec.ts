@@ -4,7 +4,8 @@
  */
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
-import { loginAs, collectErrors, notice, snap, layoutReport } from './helpers';
+import { loginAs, collectErrors, snap, layoutReport } from './helpers';
+import { scanBucketManually, waitForBuckets } from './support/scan';
 import { createCheckedInPicker, bucketCount, removePicker, type TestPicker } from './db';
 
 let picker: TestPicker;
@@ -17,33 +18,14 @@ test.afterEach(() => {
   if (picker) removePicker(picker.id);
 });
 
-/** Abre el escáner de cubetas, mete el código a mano y cierra el lote. */
-async function scanBucketManually(page: Page, code: string, shotName?: string) {
-  const info = test.info();
-  await page.getByRole('button', { name: /Scan Sticker/i }).click();
-  await page.getByRole('button', { name: /Enter code manually/i }).click();
-  const input = page.getByRole('textbox', { name: 'Enter bucket code' });
-  await input.fill(code);
-  await page.getByRole('button', { name: 'Submit Code' }).click();
-  const done = page.getByRole('button', { name: /Complete Batch \(1\)/ });
-  await expect(done).toBeVisible();
-  if (shotName) {
-    await snap(page, info, shotName);
-    // En el modal, el botón de cerrar lote no puede quedar tapado ni fuera de pantalla
-    const box = await done.boundingBox();
-    const vp = page.viewportSize();
-    expect(box && vp && box.y + box.height <= vp.height).toBeTruthy();
-    const layout = await layoutReport(page);
-    expect(layout.covered, JSON.stringify(layout.covered)).toEqual([]);
-  }
-  await done.click();
-  await expect(notice(page, /Saved 1 Bucket/i)).toBeVisible();
-}
-
-async function waitForCount(pickerId: string, expected: number, timeoutMs = 45_000) {
-  await expect
-    .poll(() => bucketCount(pickerId), { timeout: timeoutMs, intervals: [1_000] })
-    .toBe(expected);
+/** En el escáner, el botón de cerrar lote no puede quedar tapado ni fuera de pantalla */
+async function checkScannerLayout(page: Page) {
+  await snap(page, test.info(), 'runner-scanner-manual-entry');
+  const box = await page.getByRole('button', { name: /Complete Batch \(1\)/ }).boundingBox();
+  const vp = page.viewportSize();
+  expect(box && vp && box.y + box.height <= vp.height).toBeTruthy();
+  const layout = await layoutReport(page);
+  expect(layout.covered, JSON.stringify(layout.covered)).toEqual([]);
 }
 
 test('runner records buckets online and offline; each syncs exactly once', async ({
@@ -54,12 +36,13 @@ test('runner records buckets online and offline; each syncs exactly once', async
   await loginAs(page, 'runner');
 
   // 1. Con red: se guarda en el servidor
-  await scanBucketManually(page, picker.code, 'runner-scanner-manual-entry');
-  await waitForCount(picker.id, 1);
+  await scanBucketManually(page, picker.code, () => checkScannerLayout(page));
+  await waitForBuckets(picker.id, 1);
 
   // 2. Sin cobertura: dos cubetas quedan en el móvil
   await context.setOffline(true);
-  await expect(page.getByText(/offline/i).first()).toBeVisible({ timeout: 15_000 });
+  // El aviso, una sola vez (salía dos en la pantalla del runner)
+  await expect(page.getByText('You are Offline', { exact: true })).toHaveCount(1, { timeout: 15_000 });
   await snap(page, test.info(), 'runner-offline-banner');
   await scanBucketManually(page, picker.code);
   await page.waitForTimeout(3_500); // el escáner bloquea el mismo código 3 s
@@ -70,7 +53,7 @@ test('runner records buckets online and offline; each syncs exactly once', async
 
   // 3. Vuelve la red: suben las dos, y solo una vez
   await context.setOffline(false);
-  await waitForCount(picker.id, 3);
+  await waitForBuckets(picker.id, 3);
   // Margen para reintentos / ciclos del bridge: no debe duplicar
   await page.waitForTimeout(12_000);
   expect(bucketCount(picker.id)).toBe(3);
@@ -99,14 +82,14 @@ async function lockAndUnlock(page: Page) {
 test('without signal, buckets can still be recorded after locking and unlocking the phone', async ({ page, context }) => {
   await loginAs(page, 'runner');
   await scanBucketManually(page, picker.code);
-  await waitForCount(picker.id, 1);
+  await waitForBuckets(picker.id, 1);
 
   await context.setOffline(true);
   await lockAndUnlock(page);
   await scanBucketManually(page, picker.code);
 
   await context.setOffline(false);
-  await waitForCount(picker.id, 2);
+  await waitForBuckets(picker.id, 2);
 });
 
 test('signing out from My account with unsent buckets asks first and does not lose them', async ({ page, context }) => {
@@ -133,5 +116,5 @@ test('signing out from My account with unsent buckets asks first and does not lo
   await expect(page).toHaveURL(/\/runner/);
 
   await context.setOffline(false);
-  await waitForCount(picker.id, 1);
+  await waitForBuckets(picker.id, 1);
 });

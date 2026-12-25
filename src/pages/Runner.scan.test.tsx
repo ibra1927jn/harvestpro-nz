@@ -19,7 +19,6 @@ vi.mock('@/context/AuthContext', () => ({
 }));
 vi.mock('@/context/MessagingContext', () => ({ useMessaging: () => ({ unreadCount: 0 }) }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
-vi.mock('@/components/common/SyncStatusMonitor', () => ({ default: () => null }));
 vi.mock('@/components/common/NotificationPanel', () => ({ default: () => null }));
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 vi.mock('@/services/feedback.service', () => ({ feedbackService: { vibrate: vi.fn(), triggerSuccess: vi.fn(), triggerError: vi.fn() } }));

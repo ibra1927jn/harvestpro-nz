@@ -259,7 +259,7 @@ export async function decryptBytes(enc: EncryptedBytes): Promise<ArrayBuffer> {
 const SENSITIVE_FIELDS: Record<string, string[]> = {
   user_cache: ['profile', 'roster'],
   settings_cache: ['settings'],
-  bucket_queue: ['scanned_by'],
+  bucket_queue: ['scanned_by', 'owner_name'],
   // upload: adjunto (nombre del archivo y ruta; los bytes van cifrados en pending_files)
   message_queue: ['content', 'upload'],
 };

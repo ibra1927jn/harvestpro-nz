@@ -168,7 +168,8 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
               <ul className="mt-2 space-y-1 max-h-40 overflow-y-auto">
                 {rejectedScans.map(r => (
                   <li key={r.id} className="text-xs text-red-800">
-                    <span className="font-bold">{r.picker_id}</span> · {scannedAt(r.timestamp)} · {syncFailureReason(t, r.reason)}
+                    <span className="font-bold">{r.picker_id}</span> · {scannedAt(r.timestamp)}
+                    {r.scannedBy && ` · ${t('rejected.by', { name: r.scannedBy })}`} · {syncFailureReason(t, r.reason)}
                   </li>
                 ))}
               </ul>

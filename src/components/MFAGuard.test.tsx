@@ -159,6 +159,16 @@ describe('MFAGuard', () => {
     expect(screen.queryByTestId('protected-content')).toBeNull();
   });
 
+  // Móvil compartido o cuenta equivocada: la pantalla no tenía salida, ni recargando
+  it('the setup screen lets the person sign out', async () => {
+    setAal('aal1', 'aal1');
+    setup('manager');
+    renderGuard();
+    await screen.findByTestId('mfa-setup-modal');
+    fireEvent.click(screen.getByRole('button', { name: /sign out/i }));
+    expect(signOut).toHaveBeenCalled();
+  });
+
   it('fails closed when the check errors, and can retry', async () => {
     const aal = vi
       .spyOn(supabase.auth.mfa, 'getAuthenticatorAssuranceLevel')

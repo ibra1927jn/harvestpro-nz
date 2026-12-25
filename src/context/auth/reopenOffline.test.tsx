@@ -103,8 +103,9 @@ describe('reopening the app with an expired token', () => {
     expect(await screen.findByRole('alert', {}, { timeout: 2500 })).toBeInTheDocument();
     expect(screen.queryByTestId('app')).toBeNull();
     await act(goOnline);
-    expect(await screen.findByLabelText('OTP digit 1', {}, { timeout: 3000 })).toBeInTheDocument();
-  });
+    // La pantalla del código se descarga aparte: con la máquina cargada tarda más de 3 s
+    expect(await screen.findByLabelText('OTP digit 1', {}, { timeout: 10_000 })).toBeInTheDocument();
+  }, 20_000);
 
   it('a signal that never answers: opens in a few seconds', async () => {
     await profileOnPhone(runner);

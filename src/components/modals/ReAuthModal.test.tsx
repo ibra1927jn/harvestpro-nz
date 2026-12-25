@@ -114,14 +114,21 @@ describe('ReAuthModal', () => {
     });
 
     it('shows error on auth failure', async () => {
-        mocks.signInWithPassword.mockResolvedValue({ error: { message: 'Invalid password' } });
+        mocks.signInWithPassword.mockResolvedValue({ error: { message: 'Database error querying schema' } });
 
         render(<ReAuthModal email="user@test.com" onReAuthenticated={onReAuthenticated} />);
         fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'wrongpass' } });
         fireEvent.submit(screen.getByLabelText('Contraseña').closest('form')!);
 
-        await vi.waitFor(() => {
-            expect(screen.getByText(/Invalid password/)).toBeTruthy();
-        });
+        expect(await screen.findByText(/El servidor no lo ha aceptado/)).toBeTruthy();
+        expect(screen.queryByText(/Database/)).toBeNull();
+    });
+
+    it('no signal: says so in the language of the app', async () => {
+        mocks.signInWithPassword.mockRejectedValue(new TypeError('Failed to fetch'));
+        render(<ReAuthModal email="user@test.com" onReAuthenticated={onReAuthenticated} />);
+        fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'pass123' } });
+        fireEvent.submit(screen.getByLabelText('Contraseña').closest('form')!);
+        expect(await screen.findByText(/Sin conexión/)).toBeTruthy();
     });
 });

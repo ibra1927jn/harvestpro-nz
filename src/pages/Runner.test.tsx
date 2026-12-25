@@ -13,6 +13,7 @@ vi.mock('@/stores/useHarvestStore', () => {
     fetchGlobalData: vi.fn(),
     orchard: { id: 'orch-1', name: 'Test Orchard', bucket_rate: 3.5 },
     crew: [],
+    buckets: [],
     todayBuckets: [],
     collections: [],
     inventory: [],
@@ -110,6 +111,12 @@ describe('Runner Page', () => {
   it('shows Logistics view by default', async () => {
     render(<Runner />);
     expect(await screen.findByTestId('logistics-view')).toBeTruthy();
+  });
+
+  it('does not paint the notice of what waits again: index.tsx has it above every page', async () => {
+    render(<Runner />);
+    await screen.findByTestId('logistics-view');
+    expect(screen.queryByText('Sync Monitor')).toBeNull();
   });
 
   it('loads the scanner up front, so it opens without signal later', async () => {

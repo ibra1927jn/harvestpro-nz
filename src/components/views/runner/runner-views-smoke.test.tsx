@@ -31,7 +31,7 @@ vi.mock('@/hooks/useToast', () => ({
 describe('runner LogisticsView', () => {
   let LogisticsView: React.ComponentType<{
     pendingUploads?: number;
-    rejectedScans?: { id: string; picker_id: string; timestamp: string; reason: string }[];
+    rejectedScans?: { id: string; picker_id: string; timestamp: string; reason: string; scannedBy?: string }[];
     inventory?: { empty_bins?: number; raw?: { status: string }[] };
   }>;
 
@@ -87,6 +87,20 @@ describe('runner LogisticsView', () => {
     expect(notice).not.toHaveTextContent('UNKNOWN_BADGE');
     fireEvent.click(screen.getByRole('button', { name: /2 scans not accepted/ }));
     expect(notice).not.toHaveTextContent('LOC-018');
+  });
+
+  it('on a shared phone it says who scanned the ones of another person', () => {
+    render(
+      <LogisticsView
+        rejectedScans={[
+          { id: 's1', picker_id: 'LOC-018', timestamp: '2026-10-12T10:01:00+13:00', reason: 'UNKNOWN_BADGE: "LOC-018"', scannedBy: 'TEST Ana' },
+          { id: 's2', picker_id: 'LOC-020', timestamp: '2026-10-12T10:02:00+13:00', reason: 'UNKNOWN_BADGE: "LOC-020"' },
+        ]}
+      />
+    );
+    const [ofAna, own] = screen.getAllByRole('listitem').map(li => li.textContent);
+    expect(ofAna).toMatch(/^LOC-018 · 2026-10-12 10:01 · by TEST Ana · nobody has this ID/);
+    expect(own).toMatch(/^LOC-020 · 2026-10-12 10:02 · nobody has this ID/);
   });
 });
 

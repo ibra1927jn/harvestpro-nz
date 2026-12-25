@@ -9,6 +9,9 @@ import { useHarvestStore } from '@/stores/useHarvestStore';
 import { isDayClosed } from '@/stores/dayClosed';
 import { useAuth } from '@/context/AuthContext';
 import { offlineService } from '@/services/offline.service';
+import type { QueuedBucket } from '@/services/db';
+import { OTHER_ORCHARD } from '@/services/sync-queue/failureReasons';
+import { heldScans, isHeldForOwner, scannerOf } from '@/services/sync-queue/ownerRules';
 import { onLocalDbChange } from '@/services/dbChanges';
 import { feedbackService } from '@/services/feedback.service';
 import { nowNZST } from '@/utils/nzst';
@@ -36,6 +39,8 @@ export interface RejectedScan {
   picker_id: string;
   timestamp: string;
   reason: string;
+  /** Quién la escaneó, si fue otra persona en este mismo móvil */
+  scannedBy?: string;
 }
 
 export interface UseRunnerDataResult {
@@ -115,7 +120,7 @@ export function useRunnerData(): UseRunnerDataResult {
 
   const [selectedBinId, setSelectedBinId] = useState<string | undefined>(undefined);
   const [pendingUploads, setPendingUploads] = useState<number>(0);
-  const [rejectedScans, setRejectedScans] = useState<RejectedScan[]>([]);
+  const [refused, setRefused] = useState<QueuedBucket[]>([]);
   const [showScanner, setShowScanner] = useState<boolean>(false);
   const [scanType, setScanType] = useState<'BIN' | 'BUCKET'>('BUCKET');
   const [toast, setToast] = useState<{
@@ -134,22 +139,29 @@ export function useRunnerData(): UseRunnerDataResult {
         // Rechazados: siguen en el móvil (también tras reabrir la app) y se enseñan
         const errors = await offlineService.getErrorItems().catch(() => null);
         if (!errors) return;
-        setRejectedScans(prev =>
-          prev.length === errors.length && prev.every((p, i) => p.id === errors[i].id)
-            ? prev
-            : errors.map(e => ({
-                id: e.id,
-                picker_id: e.picker_id,
-                timestamp: e.timestamp,
-                reason: e.failure_reason || 'Rejected',
-              }))
-        );
+        setRefused(prev => (prev.length === errors.length && prev.every((p, i) => p.id === errors[i].id) ? prev : errors));
       }
     };
     poll();
     // Se relee cuando cambia la BD local (escaneo, sincronización), no cada 5 s
     return onLocalDbChange(poll);
   }, []);
+
+  // Móvil compartido: también hay cubetas de otras personas
+  const me = useHarvestStore(state => state.currentUser);
+  const waitingForOthers = useHarvestStore(state => heldScans(state.buckets, state.currentUser).length);
+  const rejectedScans = useMemo<RejectedScan[]>(() => refused.flatMap(b => {
+    const byAnother = isHeldForOwner({ owner_id: scannerOf(b) }, me?.id);
+    // La del huerto anterior de otra persona solo la arregla ella: la ve cuando vuelve a entrar
+    if (byAnother && b.failure_reason === OTHER_ORCHARD) return [];
+    return [{
+      id: b.id,
+      picker_id: b.picker_id,
+      timestamp: b.timestamp,
+      reason: b.failure_reason || 'Rejected',
+      ...(byAnother ? { scannedBy: b.owner_name } : {}),
+    }];
+  }), [refused, me?.id]);
 
   // Lote en curso. En un ref: la cámara lee varias pegatinas entre dos renders
   const session = useRef<BatchSession>(newSession());
@@ -435,7 +447,7 @@ export function useRunnerData(): UseRunnerDataResult {
     orchard,
     crew,
     selectedBinId,
-    pendingUploads,
+    pendingUploads: Math.max(0, pendingUploads - waitingForOthers),
     rejectedScans,
     unknownScans,
     batch,

@@ -54,6 +54,7 @@ vi.mock('@/services/supabase', () => ({
 import { FunctionsFetchError } from '@supabase/supabase-js';
 import { db } from '@/services/db';
 import { syncService } from '@/services/sync.service';
+import { waitingChanges } from '@/services/pendingWork.service';
 import { rollCallService } from '@/services/rollCall.service';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 
@@ -151,7 +152,7 @@ describe('changes left by another person on the phone', () => {
     await syncService._doProcessQueue();
     expect(server.calls).toHaveLength(0);
     expect(await db.dead_letter_queue.count()).toBe(0);
-    expect(await syncService.getHeldForOthers(OTHER.id)).toEqual({ count: 1, name: TL.name });
+    expect(await waitingChanges(OTHER.id, true)).toMatchObject({ sending: 0, held: [TL.name] });
 
     signIn(TL);
     await syncService._doProcessQueue();

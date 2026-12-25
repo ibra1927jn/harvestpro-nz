@@ -91,7 +91,7 @@ type InsertOutcome = { status: 'saved' | 'duplicate' | 'rejected' | 'retry'; rea
  * paga sin aviso. Ahora se guarda desplazando la hora unos milisegundos.
  */
 // deno-lint-ignore no-explicit-any
-async function insertScan(supabase: any, row: Record<string, unknown> & { scanned_at: string }): Promise<InsertOutcome> {
+async function insertScan(supabase: any, row: Record<string, unknown> & { scanned_at: string }, senderId: string): Promise<InsertOutcome> {
     const base = Date.parse(row.scanned_at)
     let conflicts = 0
     for (let shift = 0; shift < 50; shift++) {
@@ -105,6 +105,13 @@ async function insertScan(supabase: any, row: Record<string, unknown> & { scanne
             conflicts++
             shift--
             await sleep(20 + Math.random() * 80)
+            continue
+        }
+        // Móvil compartido y la cuenta de quien la escaneó ya no existe: la cubeta se
+        // paga igual, a nombre de quien la envía
+        if (code === '23503' && error.message?.includes('scanned_by') && row.scanned_by !== senderId) {
+            row = { ...row, scanned_by: senderId }
+            shift--
             continue
         }
         if (code === '23505') {
@@ -246,7 +253,7 @@ serve(async (req) => {
                     ? { status: 'duplicate' }
                     : bulkSaved
                         ? { status: bulkSaved.has(row.id) ? 'saved' : 'duplicate' }
-                        : await insertScan(supabase, row)
+                        : await insertScan(supabase, row, user.id)
                 if (outcome.status !== 'saved') {
                     if (outcome.status === 'rejected') {
                         const r = (scans.find(x => (x as { id?: string })?.id === row.id) ?? {}) as Record<string, unknown>

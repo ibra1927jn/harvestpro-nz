@@ -59,6 +59,8 @@ const sync: TranslationDict = {
     'sync.reason.other_orchard_now': 'a esa hora estaba fichado en otro huerto',
     'sync.reason.person_left': 'ya no trabaja aquí. Pide antes a RR. HH. que le dé de alta otra vez',
     'sync.held_other_user': '{n} cambio(s) de {name} esperan en este móvil. Se envían cuando {name} vuelva a entrar aquí.',
+    'sync.held_other_people': 'Sin enviar: {n}. Son de otras personas que usaron este móvil; cada cambio se envía cuando esa persona vuelva a entrar aquí.',
+    'sync.waiting_sign_in': 'Sin enviar: {n}. Sigue en este móvil y se envía al iniciar sesión.',
     'sync.reason.other_orchard': 'se apuntó en tu huerto anterior. Pide al manager de ese huerto que lo añada',
     'sync.reason.other_team': 'esta persona ahora está en otro equipo. Pide al líder de ese equipo o al manager que lo añada',
     'srverr.yourself': 'No puedes fichar tu propia entrada. Pídeselo al manager.',

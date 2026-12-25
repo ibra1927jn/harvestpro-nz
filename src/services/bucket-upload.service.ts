@@ -7,13 +7,15 @@
  *   repite, el servidor lo reconoce y no se duplica.
  * - Un rechazo definitivo (semana cerrada, tarjeta desconocida) se aparta con
  *   su motivo en vez de reintentarlo para siempre.
+ * - Cada una dice quién la escaneó: en un móvil compartido la sube quien esté dentro.
  *
  * HarvestSyncBridge decide cuándo llamarla (temporizador, vuelta de la red).
  */
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { offlineService } from './offline.service';
-import { isRefusedForOrchard, isWaitingForToken, OTHER_ORCHARD } from './sync-queue/queueOwner';
+import { isRefusedForOrchard, isWaitingForToken, OTHER_ORCHARD, sessionUserId } from './sync-queue/queueOwner';
+import { isHeldForOwner, isScanHeld, scannerOf } from './sync-queue/ownerRules';
 import { logger } from '@/utils/logger';
 
 export const BUCKET_BATCH_SIZE = 50;
@@ -52,13 +54,19 @@ export type UploadOutcome = 'idle' | 'offline' | 'done' | 'retry';
  * Lanza si la petición falla (sin red, 5xx, timeout): lo pendiente sigue pendiente.
  */
 export async function uploadPendingBuckets(): Promise<UploadOutcome> {
-    const { buckets, markAsSynced, markAsFailed } = useHarvestStore.getState();
-    const pending = buckets.filter(b => !b.synced && !b.failed);
+    const { buckets, currentUser, markAsSynced, markAsFailed } = useHarvestStore.getState();
+    const waiting = buckets.filter(b => !b.synced && !b.failed);
 
-    if (pending.length === 0) return 'idle';
+    if (waiting.length === 0) return 'idle';
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
     // Reabierta sin señal con el token caducado: es como no tener red hasta renovarlo
     if (await isWaitingForToken()) return 'offline';
+
+    // Al entrar otra persona el store tarda un momento en cambiar: su rol y su huerto aún no se saben
+    const sessionId = await sessionUserId();
+    const me = sessionId && sessionId !== currentUser?.id ? { id: sessionId } : currentUser;
+    const pending = waiting.filter(b => !isScanHeld(b, me));
+    if (pending.length === 0) return 'idle';
 
     // Los más antiguos primero
     const ordered = [...pending].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
@@ -72,6 +80,7 @@ export async function uploadPendingBuckets(): Promise<UploadOutcome> {
             orchard_id: b.orchard_id,
             quality_grade: b.quality_grade,
             scanned_at: b.timestamp,
+            ...(scannerOf(b) ? { scanned_by: scannerOf(b) } : {}),
             ...(b.row_number ? { row_number: b.row_number } : {}),
             ...(b.bin_id ? { bin_id: b.bin_id } : {}),
             ...(b.clock_skew_ms ? { clock_skew_ms: b.clock_skew_ms } : {}),
@@ -98,7 +107,10 @@ export async function uploadPendingBuckets(): Promise<UploadOutcome> {
             } else {
                 logger.warn(`[Upload] Bucket ${b.id} rejected: ${r.reason}`);
                 const reason = r.reason || 'Rejected';
-                markAsFailed(b.id, (await isRefusedForOrchard(b.orchard_id, reason)) ? OTHER_ORCHARD : reason);
+                if (!(await isRefusedForOrchard(b.orchard_id, reason))) markAsFailed(b.id, reason);
+                // A quien envía lo cambiaron de huerto; quien la escaneó sí puede: le espera
+                else if (isHeldForOwner({ owner_id: scannerOf(b) }, me?.id)) anyRetry = true;
+                else markAsFailed(b.id, OTHER_ORCHARD);
             }
         }
     }

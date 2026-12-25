@@ -36,7 +36,7 @@
     "icons:build": "node scripts/icons/build-icon-font.mjs",
     "icons:check": "node scripts/icons/check-icons.mjs",
     "perf:budget": "node scripts/perf-budget.mjs",
-    "test:e2e:smoke": "playwright test -c playwright.mobile.config.ts --project=pixel-7 e2e/mobile/smoke-roles.spec.ts e2e/mobile/runner-offline.spec.ts e2e/mobile/field-roles.spec.ts e2e/mobile/payroll-review.spec.ts"
+    "test:e2e:smoke": "playwright test -c playwright.mobile.config.ts --project=pixel-7 e2e/mobile/smoke-roles.spec.ts e2e/mobile/two-step-setup.spec.ts e2e/mobile/runner-offline.spec.ts e2e/mobile/shared-phone.spec.ts e2e/mobile/field-roles.spec.ts e2e/mobile/payroll-review.spec.ts && playwright test -c playwright.mobile.config.ts --project=desktop e2e/mobile/office.spec.ts"
   },
   "dependencies": {
     "@capacitor/android": "^8.2.0",

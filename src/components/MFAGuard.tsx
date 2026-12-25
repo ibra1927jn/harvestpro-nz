@@ -156,6 +156,13 @@ export function MFAGuard({ children }: MFAGuardProps) {
           <Suspense fallback={checking}>
             <MFASetup onComplete={onVerified} requireSetup={true} />
           </Suspense>
+          {/* Cuenta equivocada o sin la app de códigos a mano: sin esto no había forma de salir */}
+          <button
+            onClick={() => void signOut()}
+            className="mt-4 w-full min-h-[44px] text-sm font-semibold text-text-secondary underline"
+          >
+            {t('common.sign_out')}
+          </button>
         </div>
       </div>
     );

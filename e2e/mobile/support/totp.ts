@@ -60,13 +60,13 @@ export function assertLocalSupabase(url: string): void {
 const secrets = new Map<string, string>();
 const lastStep = new Map<string, number>();
 
-/** Factor TOTP verificado con secreto conocido (borra los anteriores). */
-export async function ensureTotp(email: string, password: string): Promise<string> {
-  const cached = secrets.get(email);
-  if (cached) return cached;
+/** Deja la cuenta sin autenticador, como la de quien entra por primera vez, y devuelve su sesión */
+export async function removeTotp(email: string, password: string): Promise<string> {
   if (!SERVICE) throw new Error('SUPABASE_SERVICE_ROLE_KEY needed in .env.local for MFA roles');
   // Borra los factores 2FA del usuario: nunca contra un Supabase que no sea local
   assertLocalSupabase(URL_);
+  secrets.delete(email);
+  lastStep.delete(email);
   const session = await api('/token?grant_type=password', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
@@ -78,21 +78,29 @@ export async function ensureTotp(email: string, password: string): Promise<strin
   for (const f of existing ?? []) {
     await api(`/admin/users/${uid}/factors/${f.id}`, { method: 'DELETE', service: true });
   }
+  return session.access_token;
+}
+
+/** Factor TOTP verificado con secreto conocido (borra los anteriores). */
+export async function ensureTotp(email: string, password: string): Promise<string> {
+  const cached = secrets.get(email);
+  if (cached) return cached;
+  const token = await removeTotp(email, password);
   const factor = await api('/factors', {
     method: 'POST',
-    token: session.access_token,
+    token,
     body: JSON.stringify({ factor_type: 'totp', friendly_name: `e2e-${Date.now()}` }),
   });
   const secret: string = factor.totp.secret;
   const challenge = await api(`/factors/${factor.id}/challenge`, {
     method: 'POST',
-    token: session.access_token,
+    token,
     body: '{}',
   });
   const step = currentStep();
   await api(`/factors/${factor.id}/verify`, {
     method: 'POST',
-    token: session.access_token,
+    token,
     body: JSON.stringify({ challenge_id: challenge.id, code: totpAt(secret, step) }),
   });
   lastStep.set(email, step);

@@ -113,6 +113,25 @@ describe('ProtectedRoute', () => {
         expect(screen.getByTestId('child-page')).toBeDefined();
     });
 
+    // La contraseña vale pero la ficha no se leyó: sin rol no hay pantalla que enseñar
+    it('sin rol va a /login, no a una pantalla vacía', () => {
+        mockAuth({ isAuthenticated: true, appUser: null });
+
+        render(
+            <MemoryRouter initialEntries={['/manager']}>
+                <Routes>
+                    <Route element={<ProtectedRoute allowedRoles={[Role.MANAGER]} />}>
+                        <Route path="/manager" element={<ChildPage />} />
+                    </Route>
+                    <Route path="/login" element={<div data-testid="login-page">Login</div>} />
+                </Routes>
+            </MemoryRouter>
+        );
+
+        expect(screen.getByTestId('login-page')).toBeDefined();
+        expect(screen.queryByTestId('child-page')).toBeNull();
+    });
+
     it('renderiza children si no se especifican allowedRoles (ruta sin restricción)', () => {
         mockAuth({ isAuthenticated: true, appUser: { role: Role.RUNNER } });
 

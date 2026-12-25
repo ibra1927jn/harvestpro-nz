@@ -59,6 +59,8 @@ const sync: TranslationDict = {
     'sync.reason.other_orchard_now': 'checked in at another orchard at that time',
     'sync.reason.person_left': 'no longer works here. Ask HR to bring them back first',
     'sync.held_other_user': '{n} change(s) made by {name} are waiting on this phone. They are sent when {name} signs in here again.',
+    'sync.held_other_people': 'Not sent yet: {n}. Other people made them on this phone; each one is sent when that person signs in here again.',
+    'sync.waiting_sign_in': 'Not sent yet: {n}. It stays on this phone and is sent after signing in.',
     'sync.reason.other_orchard': 'it was recorded for your previous orchard. Ask the manager of that orchard to add it',
     'sync.reason.other_team': 'this person is now in another team. Ask the leader of that team or the manager to add it',
     'srverr.yourself': 'You cannot check yourself in. Ask the manager.',

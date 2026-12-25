@@ -113,7 +113,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     const metadata = {
       generated_at: formatNZDateTime(new Date()),
       last_sync: lastSyncAt ? formatNZDateTime(lastSyncAt) : 'never',
-      pending_queue_count: (localScans ?? []).filter(b => !b.synced).length,
+      pending_queue_count: (localScans ?? []).filter(b => !b.synced && !b.failed).length,
       orchard_name: orchard?.name || 'Orchard',
       is_offline_data: !navigator.onLine,
     };

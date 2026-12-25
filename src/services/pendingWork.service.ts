@@ -6,6 +6,7 @@
 import { db, type QueuedBucket } from './db';
 import { decryptRecord } from './dbCrypto';
 import { OTHER_ORCHARD } from './sync-queue/failureReasons';
+import { isHeldForOwner, scannerOf } from './sync-queue/ownerRules';
 import { logger } from '@/utils/logger';
 
 /** Una tabla que no se puede leer no impide contar las demás ni cerrar sesión */
@@ -71,8 +72,46 @@ export async function bucketsOf(userId: string, rows: PromiseLike<QueuedBucket[]
   const owned = await Promise.all(
     (await rows).map(async b => {
       const { scanned_by } = await decryptRecord('bucket_queue', { ...b });
-      return mine(scanned_by) ? [b.id] : [];
+      return mine(scannerOf({ scanned_by })) ? [b.id] : [];
     })
   );
   return owned.flat();
+}
+
+/** Recién guardado: con señal casi siempre sale en el acto */
+export const JUST_SAVED_MS = 10_000;
+
+export interface WaitingChanges {
+  /** Los que salen con la cuenta de quien está dentro */
+  sending: number;
+  /** Recién guardados, que con señal aún no cuentan */
+  fresh: number;
+  /** El que más veces ha fallado de esos */
+  retries: number;
+  /** Los que esperan a que vuelva quien los hizo: su nombre, si se sabe */
+  held: (string | undefined)[];
+}
+
+/**
+ * Cambios y mensajes que esperan, para el aviso de arriba (las cubetas las cuenta el store).
+ * Con señal, uno recién guardado no cuenta hasta que falla o tarda: el aviso aparecería y se
+ * iría con cada toque, y movería la pantalla justo bajo el dedo.
+ */
+export async function waitingChanges(userId: string | undefined, online: boolean): Promise<WaitingChanges> {
+  const [changes, messages] = await Promise.all([
+    db.sync_queue.toArray(),
+    db.message_queue.where('synced').equals(0).toArray(),
+  ]);
+  const all = [
+    ...changes.map(c => ({ owner_id: c.owner_id, name: c.owner_name, at: c.timestamp, tries: c.retryCount })),
+    ...messages.map(m => ({ owner_id: m.sender_id, name: undefined, at: Date.parse(m.timestamp), tries: m.attempts ?? 0 })),
+  ];
+  const own = all.filter(c => !isHeldForOwner(c, userId));
+  const fresh = online ? own.filter(c => c.tries === 0 && Date.now() - c.at < JUST_SAVED_MS).length : 0;
+  return {
+    sending: own.length - fresh,
+    fresh,
+    retries: Math.max(0, ...own.map(c => c.tries)),
+    held: all.filter(c => isHeldForOwner(c, userId)).map(c => c.name),
+  };
 }

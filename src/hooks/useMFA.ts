@@ -39,6 +39,15 @@ async function challengeAndVerify(factorId: string, code: string) {
     return verifyData;
 }
 
+/** Altas empezadas y sin código: `totp` solo trae las terminadas */
+async function unfinishedSetups() {
+    const { data } = await supabase.auth.mfa.listFactors();
+    return (data?.all ?? []).filter(f => f.factor_type === 'totp' && f.status === 'unverified');
+}
+
+/** Ir a la app de códigos, añadir la clave y volver */
+const RESUME_SETUP_MS = 15 * 60_000;
+
 export function useMFA() {
     const [qrCode, setQrCode] = useState<string | null>(null);
     const [secret, setSecret] = useState<string | null>(null);
@@ -54,6 +63,9 @@ export function useMFA() {
         setError(null);
 
         try {
+            // Lo que se quedó a medias ya no sirve, y el servidor no deja otra alta con el mismo nombre
+            for (const half of await unfinishedSetups()) await supabase.auth.mfa.unenroll({ factorId: half.id });
+
             const { data, error: enrollError } = await supabase.auth.mfa.enroll({
                 factorType: 'totp',
                 friendlyName,
@@ -84,6 +96,12 @@ export function useMFA() {
             setIsLoading(false);
         }
     };
+
+    /** Alta empezada hace un momento a la que solo le falta el código (la página se recargó), o null */
+    const findUnfinishedSetup = useCallback(async (): Promise<string | null> => {
+        const half = await unfinishedSetups().catch(() => []);
+        return half.find(f => Date.now() - Date.parse(f.created_at) < RESUME_SETUP_MS)?.id ?? null;
+    }, []);
 
     /**
      * Verify MFA code during setup
@@ -244,6 +262,7 @@ export function useMFA() {
 
         // Actions
         setupMFA,
+        findUnfinishedSetup,
         verifySetupCode,
         verifyLoginCode,
         checkMFAStatus,

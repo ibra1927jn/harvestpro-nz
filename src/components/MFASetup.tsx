@@ -7,9 +7,11 @@
  * 3. Verifying with a test code
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMFA } from '../hooks/useMFA';
 import { useTranslation } from '@/i18n';
+import { knownAuthError } from '@/i18n/authErrorText';
+import { logger } from '@/utils/logger';
 
 interface MFASetupProps {
   onComplete?: () => void;
@@ -21,20 +23,32 @@ interface MFASetupProps {
 
 export function MFASetup({ onComplete, onCancel, requireSetup = false, friendlyName = 'HarvestPro Authenticator' }: MFASetupProps) {
   const { t } = useTranslation();
-  const { qrCode, secret, factorId, isLoading, setupMFA, verifySetupCode } = useMFA();
+  const { qrCode, secret, factorId, isLoading, setupMFA, findUnfinishedSetup, verifySetupCode } = useMFA();
   const [step, setStep] = useState<'generate' | 'scan' | 'verify'>('generate');
   const [verificationCode, setVerificationCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  // En el móvil hay que salir a la app de códigos y al volver la página se recarga:
+  // si la clave ya está allí, solo falta su código
+  const [resumedId, setResumedId] = useState<string | null>(null);
+  const startedRef = useRef(false);
+  useEffect(() => {
+    void findUnfinishedSetup().then(id => {
+      if (!id || startedRef.current) return;
+      setResumedId(id);
+      setStep('verify');
+    });
+  }, [findUnfinishedSetup]);
+
   const handleGenerateQR = async () => {
+    startedRef.current = true;
     setError(null);
     try {
       await setupMFA(friendlyName);
       setStep('scan');
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : t('mfa.qr_failed');
-      setError(errorMessage);
+      setError(knownAuthError(t, err) ?? t('mfa.qr_failed'));
     }
   };
 
@@ -46,18 +60,29 @@ export function MFASetup({ onComplete, onCancel, requireSetup = false, friendlyN
 
     setError(null);
     try {
-      await verifySetupCode(verificationCode, factorId!);
+      await verifySetupCode(verificationCode, resumedId ?? factorId!);
       onComplete?.();
-    } catch (_err: unknown) {
-      setError(t('auth.twoFactor.error_invalid'));
+    } catch (err: unknown) {
+      setError(knownAuthError(t, err) ?? t('auth.twoFactor.error_invalid'));
     }
   };
 
-  const handleCopySecret = () => {
-    if (secret) {
-      navigator.clipboard.writeText(secret);
+  /** Con el alta recuperada no hay QR que enseñar: atrás es generar una clave nueva */
+  const handleBack = () => {
+    setError(null);
+    setStep(resumedId ? 'generate' : 'scan');
+    setResumedId(null);
+  };
+
+  const handleCopySecret = async () => {
+    if (!secret) return;
+    try {
+      await navigator.clipboard.writeText(secret);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      // Sin https no hay portapapeles: un toque en la clave la selecciona entera
+      logger.warn('[MFASetup] Key not copied:', err);
     }
   };
 
@@ -122,11 +147,12 @@ export function MFASetup({ onComplete, onCancel, requireSetup = false, friendlyN
               <div className="mt-2 p-3 bg-background-light rounded">
                 <p className="text-text-primary mb-2">{t('mfa.secret_key')}</p>
                 <div className="flex items-center gap-2">
-                  <code className="flex-1 p-2 bg-white border rounded text-xs break-all">
+                  <code className="flex-1 p-2 bg-white border rounded text-xs break-all select-all">
                     {secret}
                   </code>
                   <button aria-label={t('mfa.copy_secret')}
-                    onClick={handleCopySecret}
+                    type="button"
+                    onClick={() => void handleCopySecret()}
                     className="p-2 bg-surface-secondary hover:bg-surface-tertiary rounded"
                     title={t('mfa.copy_secret')}
                   >
@@ -154,9 +180,10 @@ export function MFASetup({ onComplete, onCancel, requireSetup = false, friendlyN
 
       {/* Step 3: Verify */}
       {step === 'verify' && (
-        <div>
+        <form onSubmit={e => { e.preventDefault(); void handleVerify(); }}>
           <div className="mb-4">
             <h3 className="font-semibold mb-2">{t('mfa.step2')}</h3>
+            {resumedId && <p className="text-sm text-text-primary mb-3">{t('mfa.resume_hint')}</p>}
             <p className="text-sm text-text-secondary mb-3">
               {t('auth.twoFactor.subtitle')}:
             </p>
@@ -169,38 +196,41 @@ export function MFASetup({ onComplete, onCancel, requireSetup = false, friendlyN
               value={verificationCode}
               onChange={e => setVerificationCode(e.target.value.replace(/\D/g, ''))}
               placeholder="000000"
+              aria-label={t('auth.twoFactor.subtitle')}
+              autoComplete="one-time-code"
               className="w-full px-4 py-3 text-center text-2xl font-mono border-2 border-border-medium rounded focus:border-blue-500 focus:outline-none"
               autoFocus
             />
           </div>
 
           {error && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm">
+            <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm">
               {error}
             </div>
           )}
 
           <div className="flex gap-2">
             <button
-              onClick={() => setStep('scan')}
+              type="button"
+              onClick={handleBack}
               className="flex-1 px-4 py-3 bg-surface-secondary hover:bg-surface-tertiary rounded"
             >
               ← {t('common.back')}
             </button>
             <button
-              onClick={handleVerify}
+              type="submit"
               disabled={verificationCode.length !== 6 || isLoading}
               className="flex-1 px-4 py-3 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-surface-tertiary"
             >
               {isLoading ? t('auth.twoFactor.verifying') : t('mfa.verify_activate')}
             </button>
           </div>
-        </div>
+        </form>
       )}
 
       {/* Error Display */}
       {error && step !== 'verify' && (
-        <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm">
+        <div role="alert" className="mt-4 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm">
           {error}
         </div>
       )}

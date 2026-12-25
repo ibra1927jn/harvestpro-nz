@@ -1,5 +1,6 @@
 /**
- * Playwright — suite móvil (Android / iPhone emulados en Chromium).
+ * Playwright — la app de verdad, en móviles (Android / iPhone emulados en Chromium) y en el
+ * ordenador de la oficina (proyecto «desktop»).
  *
  * WebKit no está instalado en este entorno: los perfiles iPhone usan el
  * viewport, DPR, touch y user-agent de iPhone sobre Chromium.
@@ -97,6 +98,11 @@ export default defineConfig({
     {
       name: 'pixel-7-landscape',
       use: { ...devices['Pixel 7 landscape'] },
+    },
+    {
+      // La oficina: un portátil corriente, con ratón y teclado
+      name: 'desktop',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } },
     },
   ],
   webServer: {

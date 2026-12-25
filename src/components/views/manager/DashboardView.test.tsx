@@ -277,7 +277,8 @@ describe('DashboardView', () => {
 
     it('the exported report says when the data was last read and what is still on this device', () => {
       live.lastSyncAt = Date.parse('2026-03-04T21:15:00Z');
-      live.buckets = [{ synced: false }, { synced: true }, { synced: false }];
+      // La rechazada no va a subir: no está pendiente
+      live.buckets = [{ synced: false }, { synced: true }, { synced: false }, { synced: false, failed: true }];
       render(<DashboardView {...defaultProps} />);
       expect(screen.getByText(/Updated/).textContent).toContain('Updated 10:15');
       fireEvent.click(screen.getByText('Export'));
