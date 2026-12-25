@@ -367,9 +367,9 @@ const MissingShifts: React.FC<{ items: MissingShift[]; orchardName: (id: string 
     const { t, locale } = useTranslation();
     return (
         <div data-testid="ts-no-shift" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
-            <p className="text-sm font-extrabold">{t(items.length === 1 ? 'pay.ts.no_shift_one' : 'pay.ts.no_shift_other', { n: items.length })}</p>
+            <p id="ts-no-shift-title" className="text-sm font-extrabold">{t(items.length === 1 ? 'pay.ts.no_shift_one' : 'pay.ts.no_shift_other', { n: items.length })}</p>
             <p className="mt-1 text-xs">{t('pay.ts.no_shift_who', { ...correctionTabs(t), button: t('tse.add_missing') })}</p>
-            <ul className="mt-2 max-h-60 overflow-y-auto space-y-1 text-sm">
+            <ul tabIndex={0} aria-labelledby="ts-no-shift-title" className="mt-2 max-h-60 overflow-y-auto space-y-1 text-sm">
                 {items.map(m => (
                     <li key={`${m.picker_id}|${m.date}`}>
                         <b>{m.picker_name}</b> · {[formatNZDate(m.date, 'weekdayShort', locale), orchardName(m.orchard_id)].filter(Boolean).join(' · ')}

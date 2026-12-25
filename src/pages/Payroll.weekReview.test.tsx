@@ -116,6 +116,8 @@ describe('Payroll > Timesheets follows the pay week', () => {
         server.tables.bucket_records.push(...Array.from({ length: 10 }, (_, i) => bucket('p3', '2026-10-16', i)));
         await openLastWeek();
         const missing = await screen.findByTestId('ts-no-shift');
+        // Con muchos la lista tiene su propio desplazamiento: también se llega con el teclado, y dice qué es
+        expect(within(missing).getByRole('list', { name: /no shift/ })).toHaveAttribute('tabindex', '0');
         expect(missing).toHaveTextContent(/Caro/);
         expect(missing).toHaveTextContent(/Fri, 16 Oct/);
         expect(missing).toHaveTextContent('Hill Block');

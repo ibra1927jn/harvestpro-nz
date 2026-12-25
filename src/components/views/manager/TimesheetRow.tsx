@@ -95,6 +95,7 @@ export default function TimesheetRow({
             value={form.checkIn}
             onChange={e => onChangeForm({ checkIn: e.target.value })}
             title={t('tse.check_in_time')}
+            aria-label={t('tse.check_in_time')}
             className={timeInput}
           />
         ) : (
@@ -110,6 +111,7 @@ export default function TimesheetRow({
             value={form.checkOut}
             onChange={e => onChangeForm({ checkOut: e.target.value })}
             title={t('tse.check_out_time')}
+            aria-label={t('tse.check_out_time')}
             className={timeInput}
           />
         ) : (
@@ -138,6 +140,7 @@ export default function TimesheetRow({
               value={form.breakStart}
               onChange={e => onChangeForm({ breakStart: e.target.value })}
               title={t('tse.break_start')}
+              aria-label={t('tse.break_start')}
               className={timeInput}
             />
             <input
