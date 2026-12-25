@@ -13,6 +13,8 @@ const common: TranslationDict = {
     'common.cancel': 'Cancel',
     'common.save': 'Save',
     'common.close': 'Close',
+    'common.skip_to_content': 'Skip to content',
+    'common.done': 'Done',
     'common.search': 'Search',
     'common.today': 'Today',
     'common.yesterday': 'Yesterday',

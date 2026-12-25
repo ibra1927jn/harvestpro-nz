@@ -37,7 +37,7 @@ const SettingsView: React.FC = () => {
 
     return (
         <div className="p-4 md:p-6 max-w-[1200px] mx-auto pb-24 animate-fade-in">
-            <PageHeader icon="settings" title={t('settings.header')} subtitle={t('settings.subtitle').replace('{orchard}', s.orchard?.name || 'Orchard')} />
+            <PageHeader icon="settings" title={t('settings.header')} subtitle={t('settings.subtitle').replace('{orchard}', s.orchard?.name || t('runner.orchard'))} />
 
             <OrchardReadNotice className="mb-5" />
 

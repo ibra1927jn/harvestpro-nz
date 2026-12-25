@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
     extractDictFromSource, compareLocales, extractUsedKeys, findHardcoded, isUserText,
-    loadAllowlist, runChecks, failures, BASELINE_FILE,
+    loadAllowlist, runChecks, failures, hasText, retiredWords, BASELINE_FILE,
 } from '../../scripts/i18n/check-i18n.mjs';
 
 const allow = { exact: new Set<string>(['N/A']), words: ['HarvestPro', 'NZD', 'kg'], ignoreFiles: [] };
@@ -30,6 +30,29 @@ describe('locale comparison', () => {
     });
 });
 
+describe('one word for each thing', () => {
+    it('reports a retired word or a plural in brackets, with the one to use', () => {
+        const say = (lang: string, texts: Record<string, string>) => retiredWords({ [lang]: texts }).map(w => `${w.key}: ${w.word} -> ${w.use}`);
+        expect(say('es', { 'a.a': 'Hileras de tu equipo', 'a.b': 'Mensaje al TL', 'a.c': 'Filas: {runners}', 'a.d': 'El título' }))
+            .toEqual(['a.a: Hileras -> fila', 'a.b: TL -> jefe de equipo']);
+        expect(say('fr', { 'a.a': 'Modifiable dans Réglages', 'a.b': 'dans les réglages du téléphone', 'a.c': 'de ton équipe', 'a.d': 'bâton' }))
+            .toEqual(['a.a: Réglages -> Paramètres', 'a.c: ton -> votre']);
+        expect(say('en', { 'a.a': '{n} bucket(s)', 'a.b': 'Wage Shield' }))
+            .toEqual(['a.a: t(s) -> x_one + x_other', 'a.b: Wage Shield -> top-up']);
+    });
+
+    it('the code on the phone has one name, there is one word for signal, and no long dashes', () => {
+        const words = (lang: string, ...texts: string[]) => retiredWords({ [lang]: Object.fromEntries(texts.map((text, i) => [`a.${i}`, text])) }).map(w => w.word);
+        expect(words('fr', 'Double authentification requise', 'Vérification en deux étapes (2FA)')).toEqual(['Double authentification']);
+        expect(words('es', 'Restablecer el 2FA', 'Cuando haya cobertura', 'Restablecer la 2FA', 'Cuando haya señal')).toEqual(['el 2FA', 'cobertura']);
+        expect(['en', 'es', 'fr'].flatMap(lang => words(lang, 'Bin 7 — 3'))).toEqual(['—', '—', '—']);
+    });
+
+    it('leaves the privacy notice to the lawyer', () => {
+        expect(retiredWords({ es: { 'privacy.section4.body': 'Su gerente de huerto' } })).toEqual([]);
+    });
+});
+
 describe('keys used in code', () => {
     it('finds t("…") keys and dynamic t(`prefix.${x}`) prefixes, ignoring non-key strings', () => {
         const r = extractUsedKeys(`
@@ -39,6 +62,20 @@ describe('keys used in code', () => {
             const d = translate('sync.banner.offline', { n: 2 });`, 'x.tsx');
         expect(r.keys.map((k) => k.key)).toEqual(['runner.scan.title', 'sync.banner.offline']);
         expect(r.dynamic.map((d) => d.prefix)).toEqual(['nav.']);
+    });
+
+    it('finds both keys of t(ready ? "…" : "…")', () => {
+        const r = extractUsedKeys(`t(busy ? 'common.loading' : ok ? 'common.save' : \`status.\${s}\`)`, 'x.tsx');
+        expect(r.keys.map((k) => k.key)).toEqual(['common.loading', 'common.save']);
+        expect(r.dynamic.map((d) => d.prefix)).toEqual(['status.']);
+    });
+
+    it('a count asks for the pair: t("a.people", { n }) needs a.people_one and a.people_other', () => {
+        const both = { 'a.people_one': '{n} person', 'a.people_other': '{n} people' };
+        expect(hasText(both, 'a.people')).toBe(true);
+        expect(hasText({ 'a.people_one': '{n} person' }, 'a.people')).toBe(false);
+        expect(hasText(both, 'a.people_one')).toBe(true);
+        expect(hasText(both, 'a.other')).toBe(false);
     });
 });
 
@@ -85,6 +122,28 @@ describe('hard-coded user-visible strings', () => {
                 { id: 'a', label: 'Dashboard', labelKey: 'nav.dashboard' },
                 { id: 'b', label: 'History' },
             ];`)).toEqual(['prop:label:History']);
+    });
+
+    // «Sin conexión a internet» salía del gateway en español, y una fila sin variedad era «Desconocida» en los tres idiomas
+    it('flags the sentences of a service and the words for what is missing, not what goes to the log or to an error', () => {
+        const inService = (src: string) => findHardcoded(src, 'src/services/x.service.ts', allow).map((f) => `${f.kind}:${f.text}`);
+        expect(inService(`
+            export function stateOf(week: Week, who = 'Somebody') {
+                if (!week.closed) return 'Draft, the figures may change';
+                logger.warn(\`[Pay] Week \${week.id} not read\`, { reason: 'No answer yet' });
+                if (!week.id) throw new Error('No week to close');
+                return { title: \`Contract of \${who}\`, reason: week.why || 'Rejected', status: 'in_progress', zone: \`Row \${week.row}\` };
+            }
+            const pending = () => 'Not paid yet';
+            const variety = row.variety ?? 'Unknown';`)).toEqual([
+            'default:Somebody',
+            'return:Draft, the figures may change',
+            'prop:title:Contract of',
+            'fallback:Rejected',
+            'return:Not paid yet',
+            'fallback:Unknown',
+        ]);
+        expect(find(`const X = ({ label = 'Target' }) => <p>{label}{name || 'Orchard'}</p>;`)).toEqual(['jsx-expr:Orchard', 'default:Target']);
     });
 
     it('treats words, not punctuation or numbers, as user text', () => {

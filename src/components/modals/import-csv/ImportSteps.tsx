@@ -5,6 +5,7 @@
 import React, { useRef } from 'react';
 import type { CSVPickerRow, ParseResult } from '@/utils/csvParser';
 import { splitVisible, type ImportResult } from './importCsvLogic';
+import { useTranslation } from '@/i18n';
 import { canSaveFiles } from '@/utils/saveFile';
 import { buttonLike } from '@/utils/pressable';
 
@@ -15,6 +16,7 @@ export function UploadStep({ dragActive, onDragActiveChange, onDrop, onFileSelec
     onFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onDownloadTemplate: () => void;
 }) {
+    const { t } = useTranslation();
     const fileInputRef = useRef<HTMLInputElement>(null);
     return (
         <div className="space-y-4">
@@ -31,10 +33,10 @@ export function UploadStep({ dragActive, onDragActiveChange, onDrop, onFileSelec
             >
                 <span aria-hidden="true" className="material-symbols-outlined text-5xl mx-auto text-text-muted mb-4">upload</span>
                 <p className="text-text-sub font-medium">
-                    Drag & drop your CSV file here
+                    {t('import.drop')}
                 </p>
                 <p className="text-sm text-text-muted mt-1">
-                    or click to browse
+                    {t('import.browse')}
                 </p>
                 <input
                     ref={fileInputRef}
@@ -42,7 +44,7 @@ export function UploadStep({ dragActive, onDragActiveChange, onDrop, onFileSelec
                     accept=".csv"
                     onChange={onFileSelect}
                     className="hidden"
-                    title="Select CSV file"
+                    title={t('import.choose')}
                 />
             </div>
 
@@ -53,14 +55,15 @@ export function UploadStep({ dragActive, onDragActiveChange, onDrop, onFileSelec
                     className="flex items-center gap-2 text-primary hover:text-primary/80 text-sm font-medium"
                 >
                     <span aria-hidden="true" className="material-symbols-outlined text-base">download</span>
-                    Download CSV Template
+                    {t('import.template')}
                 </button>
             )}
 
             {/* Format Help */}
             <div className="bg-slate-50 rounded-xl p-4">
-                <p className="text-sm font-medium text-text-sub mb-2">Expected columns:</p>
+                <p className="text-sm font-medium text-text-sub mb-2">{t('import.columns')}</p>
                 <div className="flex flex-wrap gap-2">
+                    {/* Los nombres que se esperan en el archivo: no se traducen */}
                     {['Name *', 'Email', 'Phone', 'PickerID'].map(col => (
                         <span key={col} className={`px-3 py-1 rounded-full text-xs font-medium ${col.includes('*') ? 'bg-primary/10 text-primary' : 'bg-slate-200 text-text-sub'
                             }`}>
@@ -69,7 +72,7 @@ export function UploadStep({ dragActive, onDragActiveChange, onDrop, onFileSelec
                     ))}
                 </div>
                 <p className="text-xs text-text-muted mt-2">
-                    Column headers are flexible — &quot;Nombre&quot;, &quot;Worker Name&quot;, &quot;Full Name&quot; all work.
+                    {t('import.columns_hint')}
                 </p>
             </div>
         </div>
@@ -77,6 +80,7 @@ export function UploadStep({ dragActive, onDragActiveChange, onDrop, onFileSelec
 }
 
 export function PreviewStep({ parseResult }: { parseResult: ParseResult }) {
+    const { t } = useTranslation();
     const { shown: shownErrors, hidden: hiddenErrors } = splitVisible(parseResult.errors);
     return (
         <div className="space-y-4">
@@ -84,19 +88,19 @@ export function PreviewStep({ parseResult }: { parseResult: ParseResult }) {
             <div className="grid grid-cols-3 gap-3">
                 <SummaryCard
                     icon={<span aria-hidden="true" className="material-symbols-outlined text-xl text-success">check_circle</span>}
-                    label="Ready to import"
+                    label={t('import.ready')}
                     value={parseResult.valid.length}
                     color="green"
                 />
                 <SummaryCard
                     icon={<span aria-hidden="true" className="material-symbols-outlined text-xl text-warning">warning</span>}
-                    label="Duplicates"
+                    label={t('import.duplicates')}
                     value={parseResult.duplicates.length}
                     color="yellow"
                 />
                 <SummaryCard
                     icon={<span aria-hidden="true" className="material-symbols-outlined text-xl text-danger">cancel</span>}
-                    label="Errors"
+                    label={t('import.errors')}
                     value={parseResult.errors.length}
                     color="red"
                 />
@@ -106,16 +110,16 @@ export function PreviewStep({ parseResult }: { parseResult: ParseResult }) {
             {parseResult.valid.length > 0 && (
                 <div>
                     <h3 className="text-sm font-semibold text-text-sub mb-2">
-                        Pickers to Import ({parseResult.valid.length})
+                        {t('import.list', { n: parseResult.valid.length })}
                     </h3>
                     <div className="border border-border-light rounded-xl overflow-hidden max-h-60 overflow-y-auto">
                         <table className="w-full text-sm">
                             <thead className="bg-slate-50 sticky top-0">
                                 <tr>
                                     <th className="text-left px-4 py-2 text-text-sub">#</th>
-                                    <th className="text-left px-4 py-2 text-text-sub">Name</th>
-                                    <th className="text-left px-4 py-2 text-text-sub">ID</th>
-                                    <th className="text-left px-4 py-2 text-text-sub">Email</th>
+                                    <th className="text-left px-4 py-2 text-text-sub">{t('logi.fleet.name')}</th>
+                                    <th className="text-left px-4 py-2 text-text-sub">{t('orchardMap.list.col.id')}</th>
+                                    <th className="text-left px-4 py-2 text-text-sub">{t('auth.email')}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -137,17 +141,18 @@ export function PreviewStep({ parseResult }: { parseResult: ParseResult }) {
             {parseResult.errors.length > 0 && (
                 <div className="bg-red-50 border border-red-200 rounded-xl p-4">
                     <h3 className="text-sm font-semibold text-danger mb-2">
-                        Validation Errors ({parseResult.errors.length})
+                        {t('import.invalid', { n: parseResult.errors.length })}
                     </h3>
                     <ul className="space-y-1">
                         {shownErrors.map((err, i) => (
                             <li key={i} className="text-sm text-danger">
-                                Row {err.row}: {err.message}
+                                {/* La línea 1 del archivo es la cabecera */}
+                                {t('import.row_error', { row: err.row + 1, why: t(err.key, { value: err.value ?? '' }) })}
                             </li>
                         ))}
                         {hiddenErrors > 0 && (
                             <li className="text-sm text-red-500 italic">
-                                ...and {hiddenErrors} more
+                                {t('import.more', { n: hiddenErrors })}
                             </li>
                         )}
                     </ul>
@@ -158,12 +163,12 @@ export function PreviewStep({ parseResult }: { parseResult: ParseResult }) {
             {parseResult.duplicates.length > 0 && (
                 <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
                     <h3 className="text-sm font-semibold text-warning mb-2">
-                        Skipped Duplicates ({parseResult.duplicates.length})
+                        {t('import.skipped', { n: parseResult.duplicates.length })}
                     </h3>
                     <ul className="space-y-1">
                         {parseResult.duplicates.map((dup, i) => (
                             <li key={i} className="text-sm text-yellow-600">
-                                ID &quot;{dup.picker_id}&quot; already assigned to {dup.existingName}
+                                {t(dup.inFile ? 'import.id_repeated' : 'import.id_taken', { id: dup.picker_id, name: dup.existingName })}
                             </li>
                         ))}
                     </ul>
@@ -174,16 +179,18 @@ export function PreviewStep({ parseResult }: { parseResult: ParseResult }) {
 }
 
 export function ImportingStep({ count }: { count: number }) {
+    const { t } = useTranslation();
     return (
         <div className="flex flex-col items-center justify-center py-16">
             <span aria-hidden="true" className="material-symbols-outlined text-5xl text-primary animate-spin mb-4">progress_activity</span>
-            <p className="text-text-sub font-medium">Importing {count} pickers...</p>
-            <p className="text-sm text-text-muted mt-1">This may take a moment</p>
+            <p className="text-text-sub font-medium">{t('import.importing', { n: count })}</p>
+            <p className="text-sm text-text-muted mt-1">{t('import.wait')}</p>
         </div>
     );
 }
 
 export function DoneStep({ importResult }: { importResult: ImportResult }) {
+    const { t } = useTranslation();
     return (
         <div className="space-y-4">
             <div className="flex flex-col items-center py-8">
@@ -193,16 +200,16 @@ export function DoneStep({ importResult }: { importResult: ImportResult }) {
                     <span aria-hidden="true" className="material-symbols-outlined text-6xl text-danger mb-4">cancel</span>
                 )}
                 <h3 className="text-xl font-bold text-text-main">
-                    {importResult.created > 0 ? 'Import Successful!' : 'Import Failed'}
+                    {t(importResult.created > 0 ? 'import.success' : 'import.failed')}
                 </h3>
                 <p className="text-text-muted mt-1">
-                    {importResult.created} created, {importResult.skipped} skipped
+                    {t('import.result', { created: importResult.created, skipped: importResult.skipped })}
                 </p>
             </div>
 
             {importResult.errors.length > 0 && (
                 <div className="bg-red-50 border border-red-200 rounded-xl p-4">
-                    <h3 className="text-sm font-semibold text-danger mb-2">Errors</h3>
+                    <h3 className="text-sm font-semibold text-danger mb-2">{t('import.errors')}</h3>
                     <ul className="space-y-1">
                         {importResult.errors.map((err, i) => (
                             <li key={i} className="text-sm text-danger">{err}</li>

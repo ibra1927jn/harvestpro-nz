@@ -11,29 +11,29 @@ describe('onboardingService.validateOrgStep', () => {
     });
 
     it('rejects empty name', () => {
-        expect(onboardingService.validateOrgStep({ orchardName: '', totalRows: 50 })).toMatch(/required/i);
+        expect(onboardingService.validateOrgStep({ orchardName: '', totalRows: 50 })).toBe('signup.err.orchard_required');
     });
 
     it('rejects whitespace-only name', () => {
-        expect(onboardingService.validateOrgStep({ orchardName: '   ', totalRows: 50 })).toMatch(/required/i);
+        expect(onboardingService.validateOrgStep({ orchardName: '   ', totalRows: 50 })).toBe('signup.err.orchard_required');
     });
 
     it('rejects name < 2 chars', () => {
-        expect(onboardingService.validateOrgStep({ orchardName: 'A', totalRows: 50 })).toMatch(/at least 2/);
+        expect(onboardingService.validateOrgStep({ orchardName: 'A', totalRows: 50 })).toBe('signup.err.orchard_length');
     });
 
     it('rejects name > 100 chars', () => {
         expect(
             onboardingService.validateOrgStep({ orchardName: 'x'.repeat(101), totalRows: 50 }),
-        ).toMatch(/under 100/);
+        ).toBe('signup.err.orchard_length');
     });
 
     it('rejects rows 0', () => {
-        expect(onboardingService.validateOrgStep({ orchardName: 'Farm', totalRows: 0 })).toMatch(/between 1 and 500/);
+        expect(onboardingService.validateOrgStep({ orchardName: 'Farm', totalRows: 0 })).toBe('signup.err.rows');
     });
 
     it('rejects rows > 500', () => {
-        expect(onboardingService.validateOrgStep({ orchardName: 'Farm', totalRows: 501 })).toMatch(/between 1 and 500/);
+        expect(onboardingService.validateOrgStep({ orchardName: 'Farm', totalRows: 501 })).toBe('signup.err.rows');
     });
 
     it('OK en extremos 1 y 500', () => {
@@ -50,27 +50,27 @@ describe('onboardingService.validateAdminStep', () => {
     });
 
     it('rejects empty name', () => {
-        expect(onboardingService.validateAdminStep({ ...valid, adminName: '' })).toMatch(/name is required/i);
+        expect(onboardingService.validateAdminStep({ ...valid, adminName: '' })).toBe('signup.err.name_required');
     });
 
     it('rejects email sin @', () => {
-        expect(onboardingService.validateAdminStep({ ...valid, adminEmail: 'alice.com' })).toMatch(/email/i);
+        expect(onboardingService.validateAdminStep({ ...valid, adminEmail: 'alice.com' })).toBe('signup.err.email');
     });
 
     it('rejects email sin .', () => {
-        expect(onboardingService.validateAdminStep({ ...valid, adminEmail: 'alice@farm' })).toMatch(/email/i);
+        expect(onboardingService.validateAdminStep({ ...valid, adminEmail: 'alice@farm' })).toBe('signup.err.email');
     });
 
     it('rejects password < 8', () => {
-        expect(onboardingService.validateAdminStep({ ...valid, adminPassword: 'Ab1' })).toMatch(/at least 8/);
+        expect(onboardingService.validateAdminStep({ ...valid, adminPassword: 'Ab1' })).toBe('signup.err.password');
     });
 
     it('rejects password sin mayúscula', () => {
-        expect(onboardingService.validateAdminStep({ ...valid, adminPassword: 'nomayus1' })).toMatch(/uppercase/);
+        expect(onboardingService.validateAdminStep({ ...valid, adminPassword: 'nomayus1' })).toBe('signup.err.password');
     });
 
     it('rejects password sin número', () => {
-        expect(onboardingService.validateAdminStep({ ...valid, adminPassword: 'NoNumber' })).toMatch(/number/);
+        expect(onboardingService.validateAdminStep({ ...valid, adminPassword: 'NoNumber' })).toBe('signup.err.password');
     });
 });
 
@@ -84,13 +84,13 @@ describe('onboardingService.validateTermsStep', () => {
     it('rejects sin acceptedTerms', () => {
         expect(
             onboardingService.validateTermsStep({ acceptedTerms: false, acceptedPrivacy: true }),
-        ).toMatch(/Terms/);
+        ).toBe('signup.err.terms');
     });
 
     it('rejects sin acceptedPrivacy', () => {
         expect(
             onboardingService.validateTermsStep({ acceptedTerms: true, acceptedPrivacy: false }),
-        ).toMatch(/Privacy/);
+        ).toBe('signup.err.privacy');
     });
 });
 

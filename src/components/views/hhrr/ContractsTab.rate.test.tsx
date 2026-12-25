@@ -19,6 +19,7 @@ vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ appUser: { id: 'hr-1
 
 import ContractsTab from './ContractsTab';
 import { todayNZST } from '@/utils/nzst';
+import { loadLocale, setCurrentLocale } from '@/i18n';
 
 const employee = {
     id: 'e1', full_name: 'Alice', orchard_id: 'o1', contract_id: 'c-e1', role: 'picker', contract_type: 'seasonal',
@@ -97,6 +98,21 @@ describe('ContractsTab — hourly rate typed by hand', () => {
         expect(await screen.findByText(/Alice.*25\.50.*\$200/)).toBeInTheDocument();
     });
 
+    // Salía «Hourly rate cannot be below the NZ minimum wage» con la app en español
+    it('a rate below the legal minimum: says so in the language of the app, with the amount', async () => {
+        await loadLocale('es');
+        setCurrentLocale('es');
+        const { changeContract } = await vi.importActual<typeof import('@/services/hhrr.service')>('@/services/hhrr.service');
+        mockChangeContract.mockImplementation(changeContract);
+        try {
+            render(<ContractsTab employees={[employee]} summary={summary} />);
+            typeRate('20');
+            expect(await screen.findByText(/Alice.*salario mínimo.*\$23\.95/)).toBeInTheDocument();
+        } finally {
+            setCurrentLocale('en');
+        }
+    });
+
     it.each(['2550', 'abc', '1e9', '25.505'])('%s is refused with the reason and nothing is sent', (typed) => {
         render(<ContractsTab employees={[employee]} summary={summary} />);
         typeRate(typed);
@@ -105,7 +121,7 @@ describe('ContractsTab — hourly rate typed by hand', () => {
     });
 
     it('0 reaches the legal minimum check instead of saying it was saved', async () => {
-        mockChangeContract.mockRejectedValue(new Error('Hourly rate cannot be below the NZ minimum wage'));
+        mockChangeContract.mockRejectedValue(new Error('Hourly rate cannot be below the NZ minimum wage ($23.95/h)'));
         render(<ContractsTab employees={[employee]} summary={summary} />);
         typeRate('0');
         await waitFor(() => expect(mockChangeContract).toHaveBeenCalledWith('c-e1', { hourly_rate: 0 }, 'v1'));

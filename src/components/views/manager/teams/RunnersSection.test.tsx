@@ -43,7 +43,7 @@ describe('RunnersSection', () => {
 
     it('shows empty state when no runners', () => {
         render(<RunnersSection runners={[]} onSelectUser={onSelectUser} />);
-        expect(screen.getByText('No Bucket Runners Assigned')).toBeTruthy();
+        expect(screen.getByText('No Runners Assigned')).toBeTruthy();
     });
 
     it('renders unlink button when onRemoveUser provided', () => {

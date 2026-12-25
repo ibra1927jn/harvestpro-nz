@@ -30,8 +30,9 @@ const orchardMap: TranslationDict = {
     'orchardMap.row.role.picker': 'Recolector',
     'orchardMap.row.role.runner': 'Corredor',
     // Conteo de variedades (pluralización)
-    'orchardMap.one_variety': '{n} variedad',
-    'orchardMap.n_varieties': '{n} variedades',
+    'orchardMap.varieties_one': '{n} variedad',
+    'orchardMap.varieties_other': '{n} variedades',
+    'orchardMap.no_variety': 'Sin variedad',
     // Vista Lista (terminal)
     'orchardMap.list.pickers_online': 'Recolectores en Línea',
     'orchardMap.list.row_count': 'Conteo de Filas',
@@ -44,7 +45,7 @@ const orchardMap: TranslationDict = {
     'orchardMap.list.status.active': 'Activo',
     'orchardMap.list.status.idle': 'Inactivo',
     // Título de tarjeta de bloque con letra y variedad
-    'orchardMap.blockTitle': 'Bloque {letter} — {variety}',
+    'orchardMap.blockTitle': 'Bloque {letter}: {variety}',
     // Vista del team leader: equipo de cada fila (OrchardMapView / RowCard)
     'orchardMap.team.mine': 'Mi equipo',
     'orchardMap.team.other': 'Equipo de {name}',

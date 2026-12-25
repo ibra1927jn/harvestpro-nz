@@ -2,8 +2,8 @@ import type { TranslationDict } from '../../types';
 
 /** Registro de cambios (Admin > Audit) */
 const audit: TranslationDict = {
-    'audit.title': 'Journal des modifications',
-    'audit.subtitle': 'Modifications enregistrées, les plus récentes d’abord. Choisissez des dates pour remonter plus loin. Heure de Nouvelle-Zélande.',
+    'audit.title': 'Journal d’audit',
+    'audit.subtitle': 'Modifications, les plus récentes d’abord. Choisissez des dates pour remonter plus loin. Heure de Nouvelle-Zélande.',
     'audit.table': 'Données',
     'audit.all_tables': 'Toutes les données',
     'audit.action': 'Action',
@@ -15,7 +15,7 @@ const audit: TranslationDict = {
     'audit.exporting': 'Exportation… {n}',
     'audit.export_truncated': 'Le fichier contient les {n} dernières modifications de ces filtres. Pour les plus anciennes, exportez une période plus courte.',
     'audit.export_failed': 'Le fichier n’a pas pu être créé. Vérifiez la connexion et réessayez.',
-    'audit.load_failed': 'Les modifications n’ont pas pu être chargées. Vérifiez la connexion et appuyez sur Actualiser.',
+    'audit.load_failed': 'Modifications non chargées. Vérifiez la connexion et touchez Actualiser.',
     'audit.loading': 'Chargement des modifications…',
     'audit.empty': 'Aucune modification pour ces filtres',
     'audit.col.date': 'Date et heure',
@@ -36,8 +36,9 @@ const audit: TranslationDict = {
     'audit.table.daily_attendance': 'Présences',
     'audit.table.bucket_records': 'Seaux',
     'audit.table.pickers': 'Personnel',
+    'audit.table.pay_weeks': 'Semaines de paie',
     'audit.table.piece_rates': 'Tarifs au seau',
-    'audit.table.harvest_settings': 'Réglages',
+    'audit.table.harvest_settings': 'Paramètres',
     'audit.table.day_closures': 'Clôtures de journée',
     'audit.table.users': 'Utilisateurs',
     'audit.table.orchards': 'Vergers',

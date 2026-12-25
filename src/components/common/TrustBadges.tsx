@@ -19,7 +19,7 @@ export const TrustBadges: React.FC = () => {
     return (
         <div className="mb-4 inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold border rounded-full bg-sky-50 text-sky-700 border-sky-200">
             <span aria-hidden="true" className="material-symbols-outlined text-sm">database</span>
-            <span>{t('dashboard.trust.records').replace('{n}', formatNZNumber(recordCount))}</span>
+            <span>{t('dashboard.trust.records', { n: formatNZNumber(recordCount) })}</span>
         </div>
     );
 };

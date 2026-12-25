@@ -216,8 +216,9 @@ describe('exportPDF', () => {
 
         it('a top-up is a top-up: nobody was paid below the minimum', () => {
             const t = text({});
-            expect(t).not.toMatch(/below min|BELOW/i);
+            expect(t).not.toMatch(/below min|BELOW|bleed/i);
             expect(t).toContain('1 needed a top-up');
+            expect(t).toContain('Minimum wage top-up: $');
         });
 
         it('the team table finds its people by id, also with two people of the same name', () => {
@@ -231,7 +232,9 @@ describe('exportPDF', () => {
                 ],
                 teamRankings: [makeTeam({ name: 'Team Leader B', leaderId: 'leader-2' })],
             });
-            expect(t).toContain("Team Leader B's Team 1 pickers");
+            expect(t).toContain("Team Leader B's Team 1 picker ");
+            expect(t).toContain('Team Rankings 1 team ');
+            expect(t).not.toMatch(/\b1 (pickers|teams|buckets)\b/);
             expect(t).toContain('P-009');
         });
     });

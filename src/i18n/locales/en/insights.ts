@@ -3,7 +3,8 @@ import type { TranslationDict } from '../../types';
 const insights: TranslationDict = {
     'insights.header': 'Insights & Analytics',
     'insights.subtitle': 'Cost analysis & performance reports · {orchard}',
-    'insights.pickers_badge': '{n} pickers',
+    'insights.pickers_badge_one': '{n} picker',
+    'insights.pickers_badge_other': '{n} pickers',
     // Tabs
     'insights.tabs.analytics': 'Analytics',
     'insights.tabs.report': 'Weekly Report',
@@ -22,7 +23,7 @@ const insights: TranslationDict = {
     'insights.holiday.title': 'Public holiday premium',
     'insights.holiday.subtitle': 'Extra half on piece rate',
     'insights.min_wage.title': 'Minimum Wage Top-Up',
-    'insights.min_wage.subtitle': 'Legal compliance cost',
+    'insights.min_wage.subtitle': 'Added when the buckets do not reach the minimum',
     // 7-day trend
     'insights.trend.title': 'Cost Per Bucket: 7 Day Trend',
     'insights.trend.subtitle': 'Red dots = above break-even threshold',
@@ -31,7 +32,7 @@ const insights: TranslationDict = {
     'insights.team_cost.title': 'Cost Per Team',
     'insights.team_cost.subtitle': 'Lower cost/bucket = more efficient',
     'insights.team_cost.empty': 'No team data yet',
-    'insights.team_cost.empty_desc': 'Data appears as pickers submit scans',
+    'insights.team_cost.empty_desc': 'Shown once there are bucket scans',
     // Efficiency
     'insights.efficient.most.title': 'Most Efficient',
     'insights.efficient.most.subtitle': 'Lowest cost per bucket (NZD)',
@@ -44,6 +45,21 @@ const insights: TranslationDict = {
     // Weekly Report
     'insights.weekly.title': 'Weekly Report',
     'insights.weekly.export': 'Export Report',
+    'insights.export.subtitle': 'Choose sections and format',
+    'insights.export.format': 'Format',
+    'insights.export.pdf': 'PDF Report',
+    'insights.export.sections': 'Sections to include',
+    'insights.export.summary': 'Summary',
+    'insights.export.summary_desc': 'Total buckets, hours, cost and top-up',
+    'insights.export.charts': 'Charts',
+    'insights.export.charts_desc': 'Buckets and pickers per day, 7 days',
+    'insights.export.teams_desc': 'Buckets, buckets per hour and pay of each team',
+    'insights.export.pickers': 'Every picker',
+    'insights.export.pickers_desc': 'ID, buckets, hours, pay and top-up',
+    'insights.export.csv_title': 'CSV file',
+    'insights.export.csv_desc': 'One line per picker: buckets, hours, pay by the bucket, top-up, holiday premium and total. Opens in Excel.',
+    'insights.export.make_pdf': 'Generate PDF',
+    'insights.export.get_csv': 'Download CSV',
     'insights.weekly.team_rankings': 'Team Rankings',
     'insights.weekly.top10': 'Top 10 Pickers',
     'insights.weekly.no_teams': 'No team data',
@@ -64,8 +80,10 @@ const insights: TranslationDict = {
     'insights.weekly.pickers_suffix': 'pickers',
     'insights.weekly.bins_suffix': 'buckets',
     'insights.weekly.bins_hr_suffix': 'buckets/hr',
-    'insights.weekly.pickers_count': '{n} pickers',
-    'insights.weekly.bins_count': '{n} buckets',
+    'insights.weekly.pickers_count_one': '{n} picker',
+    'insights.weekly.pickers_count_other': '{n} pickers',
+    'insights.weekly.bins_count_one': '{n} bucket',
+    'insights.weekly.bins_count_other': '{n} buckets',
 };
 
 export default insights;

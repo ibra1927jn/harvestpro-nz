@@ -90,7 +90,7 @@ describe('CalendarTab (Agenda)', () => {
         // Lo viejo ya no está
         expect(screen.queryByText("Today's Schedule")).toBeNull();
         expect(screen.queryByText('17:00')).toBeNull();
-        expect(screen.getByTestId('breaks-reminder').textContent).toMatch(/10-min rest every 2 h.*30-min meal break at 4 h/);
+        expect(screen.getByTestId('breaks-reminder').textContent).toMatch(/10-min rest every 2 h.*30-min meal break \(unpaid\) after 4 h of work/);
     });
 
     // Quien viene a trabajar un día de permiso se puede fichar: RR. HH. tiene que enterarse

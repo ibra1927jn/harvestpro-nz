@@ -153,7 +153,7 @@ describe('DayClosureButton', () => {
         const line = async (label: string) => (await screen.findByText(label)).parentElement!;
         // 1.600 de cubetas + 150 por horas + 100 de complemento = 1.850
         expect(await line('Paid hourly')).toHaveTextContent('$150.00');
-        expect(await line('Wage Top-Up')).toHaveTextContent('$100.00');
+        expect(await line('Minimum wage top-up')).toHaveTextContent('$100.00');
         expect(screen.getByText('$1,850.00 NZD')).toBeInTheDocument();
         expect(screen.queryByText('Public holiday premium')).toBeNull();
     });
@@ -211,7 +211,7 @@ describe('DayClosureButton', () => {
         render(<DayClosureButton />);
         await user.click(screen.getByRole('button'));
         await confirmClosure();
-        await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent('Error closing day'));
+        await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent('The day was not closed'));
         expect(mockSetDayClosed).not.toHaveBeenCalledWith(true);
         expect(mockLogAudit).not.toHaveBeenCalled();
     });
@@ -222,7 +222,7 @@ describe('DayClosureButton', () => {
         await user.click(screen.getByRole('button'));
         await confirmClosure();
         const toast = await screen.findByTestId('toast');
-        expect(toast.textContent).toMatch(/Error closing day.*permission/);
+        expect(toast.textContent).toMatch(/The day was not closed.*permission/);
         expect(toast.textContent).not.toMatch(/row-level|day_closures/);
     });
 

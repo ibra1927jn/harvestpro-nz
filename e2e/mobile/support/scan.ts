@@ -20,7 +20,7 @@ export async function scanBucketManually(
   await expect(done).toBeVisible();
   await beforeClosingBatch?.();
   await done.click();
-  await expect(notice(page, /Saved 1 Bucket/i)).toBeVisible();
+  await expect(notice(page, /1 bucket saved on this phone/)).toBeVisible();
 }
 
 /** Espera a que lleguen al servidor justo esas cubetas de la persona */

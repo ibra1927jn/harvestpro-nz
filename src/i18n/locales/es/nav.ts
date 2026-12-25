@@ -8,9 +8,8 @@ const nav: TranslationDict = {
     'nav.logistics': 'Logística',
     'nav.insights': 'Análisis',
     'nav.messaging': 'Mensajes',
-    'nav.timesheet': 'Planilla',
+    'nav.timesheet': 'Hoja de horas',
     'nav.settings': 'Ajustes',
-    'nav.sync_errors': 'Errores de Sync',
     'nav.more': 'Más',
 };
 

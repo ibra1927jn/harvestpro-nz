@@ -54,13 +54,25 @@ export interface PayrollEntry {
   period_end: string;
 }
 
+/** Qué termina y cuándo. La frase la escribe la pantalla (alertText), en el idioma de quien mira */
+export type AlertSubject =
+  | { kind: 'contract_over' }
+  | {
+      kind: 'contract' | 'document';
+      /** Tipo de contrato o de documento */
+      subtype: string;
+      date: string;
+      /** Días de NZ que quedan: 0 = hoy, negativo = ya pasó */
+      days: number;
+    };
+
 export interface ComplianceAlert {
   id: string;
   type: 'visa_expiry' | 'wage_violation' | 'missing_document' | 'contract_expiry';
   severity: 'low' | 'medium' | 'high' | 'critical';
   employee_id: string;
   employee_name: string;
-  message: string;
+  about: AlertSubject;
   created_at: string;
   resolved: boolean;
 }

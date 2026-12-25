@@ -31,13 +31,13 @@ describe('TrustBadges', () => {
     it('shows the buckets read today', () => {
         mocks.bucketRecords = records(3);
         render(<TrustBadges />);
-        expect(screen.getByText('3 records synced')).toBeTruthy();
+        expect(screen.getByText('Records synced: 3')).toBeTruthy();
     });
 
     it('with no buckets says 0, not the number of people', () => {
         mocks.crew = records(2);
         render(<TrustBadges />);
-        expect(screen.getByText('0 records synced')).toBeTruthy();
+        expect(screen.getByText('Records synced: 0')).toBeTruthy();
     });
 
     it.each(['loading', 'failed'])('says no figure while the buckets are not read (%s)', status => {

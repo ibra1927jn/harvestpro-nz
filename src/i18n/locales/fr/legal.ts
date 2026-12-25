@@ -2,10 +2,10 @@ import type { TranslationDict } from '../../types';
 
 const legal: TranslationDict = {
     'error.title': 'Une erreur s’est produite',
-    'error.description': 'L’application a rencontré une erreur inattendue.',
-    'error.reload': 'Recharger l’application',
-    'error.clearCache': 'Vider le cache et recharger',
-    'error.clearNeedsSignal': 'Pas de réseau : rien n’a été effacé, car ce téléphone a besoin de sa copie pour fonctionner. Réessayez avec du réseau.',
+    'error.description': 'L’app a rencontré une erreur inattendue.',
+    'error.reload': 'Recharger l’app',
+    'error.clearCache': 'Télécharger à nouveau les données',
+    'error.clearNeedsSignal': 'Pas de réseau : rien n’a été effacé, car ce téléphone a besoin de sa copie. Réessayez avec du réseau.',
     'privacy.title': 'Avis de confidentialité et de collecte des données',
     'privacy.subtitle': 'Conformément au Privacy Act 2020 de Nouvelle-Zélande, nous devons vous informer de la manière dont vos informations personnelles sont collectées, utilisées et protégées avant que vous utilisiez ce système. Veuillez lire attentivement ce qui suit.',
     'privacy.section1.title': '1. Informations collectées (IPP 1–3)',

@@ -103,9 +103,9 @@ describe('TasksView (team leader map)', () => {
         expect(screen.getByText('Active Rows')).toBeTruthy();
         // Fila 3 (mi equipo, 2 pickers) sí; fila 7 (equipo de Hemi) no
         expect(screen.getByText('3')).toBeTruthy();
-        expect(screen.getByText('2 Pickers')).toBeTruthy();
+        expect(screen.getByText('2 pickers')).toBeTruthy();
         expect(screen.queryByText('7')).toBeNull();
-        expect(screen.queryByText('1 Pickers')).toBeNull();
+        expect(screen.queryByText('1 picker')).toBeNull();
     });
 
     it('the target of a row is the one of the row, not the buckets per hour of a picker', () => {

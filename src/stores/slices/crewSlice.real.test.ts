@@ -123,7 +123,12 @@ describe('crewSlice', () => {
         );
 
         insert.mockRejectedValueOnce({ code: '23505', message: 'duplicate key value' });
-        await expect(slice.addPicker({ name: 'Bob', picker_id: 'LOC-900' })).rejects.toThrow(/already used/);
+        await expect(slice.addPicker({ name: 'Bob', picker_id: 'LOC-900' })).rejects.toMatchObject({ name: 'BadgeTakenError', badge: 'LOC-900' });
+
+        // Lo demás llega tal cual a la pantalla, que lo dice en su idioma; el nombre no va en el error (acaba en Sentry)
+        insert.mockRejectedValueOnce({ code: '42501', message: 'new row violates row-level security policy for table "pickers"' });
+        const error = await slice.addPicker({ name: 'Bob', picker_id: 'LOC-901' }).catch((e: Error) => e);
+        expect((error as Error).message).toBe('new row violates row-level security policy for table "pickers"');
     });
 
     it('addPicker refuses an ID that differs from another only in capitals or spaces, also offline', async () => {

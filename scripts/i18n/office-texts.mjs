@@ -45,14 +45,17 @@ function reachable(graph, start, stop = []) {
   return [...seen].filter(f => f.startsWith('src/') && !f.startsWith('src/i18n/locales/'));
 }
 
+/** Las formas de un recuento las pone t(): en el código está la clave sin ellas */
+const PLURAL = /_(one|other)$/;
+
 /** ¿Puede este código pedir esa clave? */
 function usedBy(root, files) {
   const code = files.map(f => readFileSync(join(root, f), 'utf8')).join('\n');
   const words = new Set(code.match(/[\w.-]+/g));
   const starts = [...code.matchAll(/[`'"]([\w-]+\.[\w.-]*)(?:\$\{|['"`]\s*\+|['"`])/g)].map(m => m[1])
     .filter(s => /[._-]$/.test(s) || code.includes(`${s}\${`));
-  const ends = [...code.matchAll(/\}([._][\w.-]+)`/g)].map(m => m[1]);
-  return key => words.has(key) || starts.some(s => key.startsWith(s)) || ends.some(e => key.endsWith(e));
+  const ends = [...code.matchAll(/\}([._][\w.-]+)`/g)].map(m => m[1]).filter(e => !PLURAL.test(e));
+  return key => words.has(key) || words.has(key.replace(PLURAL, '')) || starts.some(s => key.startsWith(s)) || ends.some(e => key.endsWith(e));
 }
 
 export function officeKeys(root, keys) {

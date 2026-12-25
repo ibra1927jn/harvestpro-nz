@@ -34,17 +34,17 @@ const settings: TranslationDict = {
     'settings.compliance.title': 'Paramètres de conformité',
     'settings.compliance.subtitle': 'Réglementation du travail NZ',
     'settings.compliance.audit_trail': 'Journal d’audit',
-    'settings.compliance.audit_trail_desc': 'Les changements de personnes, présences, prix, réglages et clôtures de journée sont enregistrés',
+    'settings.compliance.audit_trail_desc': 'Les changements de personnes, présences, prix, paramètres et clôtures de journée sont enregistrés',
     'settings.compliance.always_on': 'Toujours actif',
     // Danger Zone
     'settings.danger.title': 'Zone de danger',
-    'settings.danger.subtitle': 'Actions irréversibles',
+    'settings.danger.subtitle': 'Seul un administrateur peut l’annuler',
     'settings.danger.day_closure': 'Clôture de la journée',
     'settings.danger.day_closure_desc': 'Clôturer la journée de récolte et verrouiller ses enregistrements. La paie se clôture à part, par semaine.',
     // Misc
-    'settings.saved_banner': 'Toutes les modifications sont enregistrées',
+    'settings.saved_banner': 'Modifications enregistrées',
     'settings.locked_by_hr': 'Le minimum légal s’applique tout seul. Un taux plus élevé se met dans le contrat de chaque personne (RH).',
-    'settings.harvest.shift_end_by_person': 'Il n’y a pas d’heure de fin de poste : chaque équipe et chaque runner termine en pointant son départ.',
+    'settings.harvest.shift_end_by_person': 'Pas d’heure de fin de poste : chaque équipe et chaque runner termine en pointant son départ.',
 };
 
 export default settings;

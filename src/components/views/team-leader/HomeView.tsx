@@ -122,7 +122,7 @@ const HomeView = ({ onNavigate }: { onNavigate?: (tab: string) => void }) => {
                         <p className={`text-xs font-semibold mt-1 ${safetyStatus === 'issue' ? 'text-red-600' : 'text-slate-500'}`}>
                             {safetyStatus === 'issue'
                                 ? t('tl.home.check_picker', { name: safetyIssuePicker?.name ?? '', status: safetyIssuePicker?.status === 'suspended' ? t('tl.status.suspended') : t('tl.status.issue') })
-                                : t('tl.home.all_verified')
+                                : t('tl.home.huddle_hint')
                             }
                         </p>
                     </div>

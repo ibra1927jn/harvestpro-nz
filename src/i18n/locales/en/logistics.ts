@@ -3,8 +3,8 @@ import type { TranslationDict } from '../../types';
 const logistics: TranslationDict = {
   // Health banner
   'logistics.health.headline.green': 'Logistics keeping up with harvest',
-  'logistics.health.headline.amber': 'Logistics slightly behind — monitor closely',
-  'logistics.health.headline.red': 'Logistics falling behind — escalate now',
+  'logistics.health.headline.amber': 'Logistics slightly behind: keep an eye on it',
+  'logistics.health.headline.red': 'Logistics is behind: act now',
     'logistics.health.headline.none': 'No pickup requests today',
   'logistics.health.status.green': 'On Track',
   'logistics.health.status.amber': 'Behind',

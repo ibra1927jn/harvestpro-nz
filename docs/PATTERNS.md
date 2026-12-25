@@ -25,8 +25,6 @@ useEffect(() => {
 }, [loadConversations]); // Safe - won't cause infinite loop
 ```
 
-**Example**: [SimpleChat.tsx](file:///c:/Users/ibrab/Downloads/app/harvestpro-nz%20%281%29/src/components/SimpleChat.tsx#L28-L35)
-
 ---
 
 ### 2. useRef Pattern for Circular Dependencies
@@ -67,7 +65,7 @@ useEffect(() => {
 - Ref updates automatically keep latest version
 - No circular dependency in hooks
 
-**Example**: [HarvestSyncBridge.tsx](file:///c:/Users/ibrab/Downloads/app/harvestpro-nz%20%281%29/src/components/common/HarvestSyncBridge.tsx#L96-L120)
+**Example**: [HarvestSyncBridge.tsx](../src/components/common/HarvestSyncBridge.tsx)
 
 ---
 
@@ -89,8 +87,6 @@ useEffect(() => {
 }, [activeConversation?.id]); // Track only ID, not whole object
 ```
 
-**Example**: [SimpleChat.tsx](file:///c:/Users/ibrab/Downloads/app/harvestpro-nz%20%281%29/src/components/SimpleChat.tsx#L63)
-
 ---
 
 ## TypeScript Patterns
@@ -108,7 +104,7 @@ useEffect(() => {
 const data: unknown = await supabase.from('table').select();
 
 // Step 2: Cast to flexible Record
-const items = (data as any[]).map((item: unknown) => {
+const items = (data as unknown[]).map((item: unknown) => {
     const row = item as Record<string, unknown>;
     
     // Step 3: Safe access with explicit casting
@@ -126,7 +122,7 @@ const items = (data as any[]).map((item: unknown) => {
 - Handles schema drift gracefully
 - Better autocomplete than `any`
 
-**Example**: [simple-messaging.service.ts](file:///c:/Users/ibrab/Downloads/app/harvestpro-nz%20%281%29/src/services/simple-messaging.service.ts#L103-L110)
+**Example**: [simple-messaging.service.ts](../src/services/simple-messaging.service.ts)
 
 ---
 
@@ -169,7 +165,7 @@ if (isSupabasePicker(data)) {
 - TypeScript narrows types automatically
 - Self-documenting validation
 
-**Example**: [database.types.ts](file:///c:/Users/ibrab/Downloads/app/harvestpro-nz%20%281%29/src/types/database.types.ts#L66-L77)
+**Example**: [database.types.ts](../src/types/database.types.ts)
 
 ---
 
@@ -201,7 +197,7 @@ getUser(timestamp); // ❌ Type error - prevents mixing
 - Zero runtime overhead
 - Documents intent clearly
 
-**Example**: [database.types.ts](file:///c:/Users/ibrab/Downloads/app/harvestpro-nz%20%281%29/src/types/database.types.ts#L13-L16)
+**Example**: [database.types.ts](../src/types/database.types.ts)
 
 ---
 

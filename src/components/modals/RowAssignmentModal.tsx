@@ -60,7 +60,7 @@ const RowAssignmentModal: React.FC<RowAssignmentModalProps> = ({ onClose, onAssi
   const activePickers = pickers.filter(p => p.status !== 'Off Duty');
 
   return (
-    <ModalOverlay onClose={onClose}>
+    <ModalOverlay onClose={onClose} ariaLabel={t('pd.assign_row')}>
       {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
       <div className="p-6 max-h-[85vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-6">

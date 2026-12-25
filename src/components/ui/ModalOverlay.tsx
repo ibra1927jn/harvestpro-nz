@@ -20,8 +20,8 @@ interface ModalOverlayProps {
     isStatic?: boolean;
     /** Max width class (default: max-w-lg) */
     maxWidth?: string;
-    /** Accessible label for the dialog */
-    ariaLabel?: string;
+    /** Lo que anuncia el lector de pantalla al abrirla: su título, en el idioma de la persona */
+    ariaLabel: string;
 }
 
 const ModalOverlay: React.FC<ModalOverlayProps> = ({
@@ -29,7 +29,7 @@ const ModalOverlay: React.FC<ModalOverlayProps> = ({
     onClose,
     isStatic = false,
     maxWidth = 'max-w-lg',
-    ariaLabel = 'Dialog',
+    ariaLabel,
 }) => {
     const dialogRef = useRef<HTMLDivElement>(null);
 

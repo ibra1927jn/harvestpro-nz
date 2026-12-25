@@ -1,313 +1,199 @@
-# 📘 Manual de Operaciones - HarvestPro NZ
+# Manual de campo de HarvestPro NZ
 
-**Para Team Leaders y Personal de Campo**  
-**Versión 1.0** | Febrero 2026
+Para jefes de equipo y corredores.
 
----
+Lo que va entre «» está escrito así en la pantalla, con la app en español. El idioma se cambia en «Mi cuenta»: toca
+tu foto o tus iniciales, arriba.
 
-## 🎯 Introducción
+Los recolectores no tienen cuenta en la app: su jefe de equipo ficha sus horas y un corredor escanea sus cubetas.
 
-Este manual explica cómo usar las nuevas funciones de HarvestPro NZ para garantizar:
-- ✅ **Protección legal** (auditoría automática)
-- ✅ **Continuidad operativa** (trabajo sin conexión)
+## 1. Antes de salir al huerto
 
----
+- Carga el móvil y deja su **hora en automático**: la hora de cada fichaje y de cada cubeta sale del móvil.
+- Abre la app donde haya señal, para que traiga tu equipo, las filas y los ID de hoy.
+- Si la usas en el navegador, instálala. Algunos móviles borran lo que guarda una web que no está instalada; si el tuyo
+  es de esos, lo avisa: «Este dispositivo puede borrar lo que aún no se ha enviado. Instala la app desde el menú del
+  navegador.»
 
-## 1️⃣ Monitor de Sincronización (Trabajo Offline)
+## 2. Sin señal
 
-### ¿Qué es?
-Cuando no hay señal de internet en el huerto, HarvestPro **guarda todos los datos localmente** y los sincroniza automáticamente cuando vuelve la conexión.
+Sin señal se puede fichar, marcar el descanso, asignar filas, añadir recolectores, escanear bins y cubetas y pedir
+transporte. Todo se guarda en el móvil y sale solo cuando vuelve la conexión, normalmente en menos de un minuto. Para
+corregir horas y para entrar en la app sí hace falta conexión.
 
-### ¿Cómo saber si mis datos están seguros?
+| Arriba pone | Qué pasa | Qué haces |
+|---|---|---|
+| «Sin conexión», «3 en cola» | No hay señal. Hay 3 cambios guardados en este móvil | Sigue trabajando |
+| «Enviando (3)…» | Ha vuelto la señal y se están enviando | Nada. Si tienes prisa, «Enviar ahora» |
+| «Todo enviado» | Ya está en el servidor. El aviso se quita solo | Nada |
+| «Error de sincronización» | El servidor falla y la app lo vuelve a intentar sola | «Reintentar». Si sigue, avisa al encargado |
+| «3 cambios no se pudieron enviar…» | El servidor no los ha aceptado. Debajo está el motivo de cada uno | Arregla el motivo y toca «Reintentar» |
 
-#### En la Pantalla del Runner (Recolector)
-Busca el **banner naranja** en la parte superior:
+Si no hay ningún aviso arriba, no queda nada por enviar.
 
-```
-🔄 Syncing 15 items...
-```
+### Qué se puede perder
 
-**Esto significa:**
-- ✅ Tienes **15 cubetas** esperando sincronización
-- ✅ Están **guardadas de forma segura** en tu dispositivo
-- ✅ Se subirán automáticamente cuando haya internet
+Las cubetas y los fichajes guardados siguen en el móvil aunque se apague o se quede sin batería. Se pierden si, **antes
+de enviarlos**:
 
-#### En el Dashboard del Manager
-Mira la sección **"Sync Monitor"**:
+- Cierras sesión. La app avisa con «Trabajo sin enviar…» y dice cuántos quedan: contesta que no, busca señal y espera
+  a «Todo enviado».
+- Borras la app o los datos del navegador.
+- El móvil se pierde o se rompe. Lo que no se había enviado solo estaba ahí: díselo al encargado con las personas, las
+  horas y las cubetas que recuerdes.
 
-- **🟢 Verde** = Todo sincronizado
-- **🟡 Amarillo** = Sincronizando (normal)
-- **🔴 Rojo** = Muchos datos pendientes (>50 cubetas)
+## 3. Jefe de equipo: fichar
 
-### ¿Qué hacer si hay muchos datos pendientes?
+En «Asistencia» está la «Lista del día», con «Presentes», «Ausentes» y «De permiso».
 
-**Opción 1 - Esperar**:
-- El sistema sincroniza **automáticamente** cada 30 segundos
-- No hagas nada, solo espera
+1. Al llegar cada persona, «Fichar entrada».
+2. Cuando pare a comer, «Descanso»; cuando vuelva, «Fin descanso».
+3. Al terminar, «Fichar salida».
 
-**Opción 2 - Forzar sincronización**:
-1. Lleva el dispositivo a una zona con WiFi
-2. El sistema sincronizará en menos de 1 minuto
+- «Descanso» es solo la pausa de comida, que no se paga. Los turnos de más de 4 h necesitan una. Las paradas cortas
+  de 10 minutos se pagan y no se marcan.
+- Si marcas el comienzo y no el final, se descuentan 30 minutos. Si no marcas nada, no se descuenta nada, pero queda el
+  aviso «Descanso de comida sin anotar».
+- Si tocas «Fichar salida» por error justo después de la entrada, la app pregunta antes.
+- «Pendiente de enviar» quiere decir que ese fichaje está en el móvil y saldrá solo.
+- Tú no puedes fichar tu entrada: la ficha el encargado, igual que la de los corredores.
+- Si alguien va a faltar, usa el icono del calendario que hay junto a su nombre: la petición llega a RRHH.
 
-### ⚠️ IMPORTANTE: ¿Puedo perder datos?
+**Ficha la salida de todos antes de irte.** Un turno sin salida lleva horas estimadas, deja de contar a las 14 h y
+retrasa la paga de esa persona hasta que se corrige.
 
-**NO** ❌  
-- Los datos están **100% seguros** aunque el dispositivo se apague
-- Se guardan en el almacenamiento interno del dispositivo
-- Solo se borran **después de confirmarse** en el servidor
+## 4. Jefe de equipo: corregir horas
 
-### Ejemplo Práctico
+Las horas se corrigen en «Hoja de horas», con conexión, y solo las de tu equipo.
 
-```
-ESCENARIO: Estás en una fila del huerto sin señal
+1. Elige el día.
+2. Toca el lápiz de la persona y cambia la entrada, la salida o el descanso.
+3. Escribe el motivo y guarda.
 
-1. Escaneas 10 cubetas → ✅ Guardadas localmente
-2. Sales del huerto → 🔄 Aparece "Syncing 10 items..."
-3. Después de 30 segundos → ✅ "All synced"
-```
+- La corrección queda a tu nombre, con la hora y el motivo.
+- Los turnos sin salida salen en «Inicio». Ponles la hora real, no la de ahora.
+- Si alguien trabajó y nadie lo fichó, usa **Añadir un turno que falta** en ese día. Nómina lo aprueba después.
+- No se puede cambiar una semana de pago cerrada ni guardar un turno de más de 14 h o una hora que aún no ha llegado.
+- El turno de alguien que no vino solo lo quita un administrador.
 
----
+## 5. Jefe de equipo: filas y personas
 
-## 2️⃣ Alertas de Riesgo de Salario Mínimo
+**Filas.** El encargado decide en qué filas trabaja tu equipo; tú decides quién va a cada una. En «Mapa», toca
+«Asignar» o una fila, elígela en «Filas que el encargado asignó a tu equipo», marca a las personas y toca «Asignar
+fila 12». Hazlo cada vez que cambien: la cubeta se apunta en la fila donde está la persona, y el precio depende de la
+variedad de esa fila.
 
-### ¿Qué es?
-El **Wage Shield** detecta automáticamente cuando un recolector está en riesgo de ganar menos del salario mínimo legal.
+**Una persona nueva.** En «Inicio», «Ver todo» abre «Configurar equipo». Toca «Añadir recolector» y pon su nombre
+completo, el ID de su pegatina y su arnés. Marca «Inducción de seguridad completada» solo si ya la ha hecho: hasta
+entonces no se puede añadir. Si el ID ya es de otra persona, la app lo dice: pon otro. Para pasar a alguien a otro
+equipo o darle de baja, habla con RRHH.
 
-### ¿Dónde lo veo?
+**Cómo va cada uno.** Toca su nombre en «Inicio»: «Hoy» enseña sus cubetas y su ritmo, y al lado están «Historial» y
+«Calidad».
 
-#### En el Dashboard (Manager)
-Panel **"Wage Shield"** muestra:
+## 6. Corredor: bins y cubetas
 
-```
-⚠ 2 workers at risk
-└─ María G. → $21.8/hr (below $23.50 minimum)
-└─ Carlos M. → $22.1/hr (below $23.50 minimum)
-```
+En «Logística»:
 
-#### En el HeatMap
-Los recolectores en riesgo aparecen con **borde rojo** alrededor de su nombre.
+1. «Escanear bin» elige el bin que estás llenando. Sin bin, la cubeta cuenta igual para la persona, pero no suma en
+   ningún bin.
+2. «Escanear etiqueta» lee la pegatina de cada persona, una lectura por cubeta y varias personas seguidas.
+3. «Terminar lote (3)» cierra el escáner. Cada cubeta ya se había guardado al leerla.
 
-### ¿Qué hacer ante una alerta?
+- Si la misma persona trae otra cubeta, sale «Ya está en este lote»: toca «+1 cubeta».
+- Si la cámara no lee la pegatina, escribe el código a mano.
+- «En este móvil nadie tiene este ID. Guardada para revisar»: la cubeta está guardada, pero no se sabe de quién es.
+  Apunta el nombre y díselo al encargado.
+- «Pedir bins» trae bins vacíos. En «Almacén», «Pedir transporte» es para recoger los llenos.
 
-#### Paso 1: Verificar Velocidad
-Revisa si el recolector está trabajando **lento** comparado con su promedio:
-- Ve a la vista **"Teams"**
-- Busca su nombre
-- Verifica **"Velocity (buckets/hr)"**
+**Cubetas rechazadas.** Salen en «Logística» con el motivo y no cuentan para la paga hasta que se arregla:
 
-#### Paso 2: Actuar
+| Motivo | Quién lo arregla |
+|---|---|
+| El día ya estaba cerrado | Un administrador reabre el día y se vuelve a enviar |
+| Nadie tiene ese ID | El encargado o el jefe de equipo dan de alta a esa persona con su ID y se vuelve a enviar |
+| La semana de pago ya estaba cerrada | Nómina reabre la semana. Si no puede, dale la persona, el día y cuántas cubetas |
+| El reloj del móvil estaba mal | Pon la hora en automático y avisa al encargado |
 
-**Si es lento por experiencia**:
-- Asígnalo a **filas más fáciles** (Row 1-5)
-- Dale más **entrenamiento**
-- Considera **pago garantizado** por el día
+**Me he equivocado de persona, o la he contado dos veces.** No la vuelvas a escanear: el encargado la pasa a la persona
+buena o la quita de la paga en **Corregir cubetas**. Dile la hora y los dos nombres.
 
-**Si es lento por cansancio**:
-- Recomienda un **descanso de 15 min**
-- Ofrece **agua y sombra**
-- Verifica **horas trabajadas** (no exceder límites)
+## 7. Corredor: tus horas
 
-**Si es lento porque la fruta está escasa**:
-- **Mueve todo el equipo** a otra sección
-- Reporta al Manager para **ajuste de bucket rate**
-
-### Ejemplo Práctico
-
-```
-ESCENARIO: Alerta en Wage Shield
-
-Dashboard muestra:
-⚠ Juan P. → $22.5/hr (below $23.50)
+En «Mis horas» están tus turnos de la semana de pago. Si algo está mal, «Pedir corrección», escribe qué es y «Enviar al
+encargado». Hace falta conexión.
 
-ACCIÓN:
-1. Verificas: Juan lleva 4 hrs, solo 18 buckets
-2. Hablas con Juan → Dice que Row 12 está vacía
-3. Mueves a Juan a Row 3 (más fruta)
-4. Después de 1 hr → Juan sube a $24.8/hr ✅
-```
-
----
-
-## 3️⃣ Entrenamiento
-
-⚠️ **La app no tiene modo de prácticas.** Todo lo que se toca es de verdad: las filas que se asignan, los fichajes y
-las cubetas cuentan para la paga.
-
-Para enseñar a alguien, que practique en la **base de demostración** (la que se crea con los datos de ejemplo del
-README, en otro ordenador o antes de meter a la gente real), nunca con la cuenta ni los datos de la temporada.
-
----
-
-## 4️⃣ Sistema de Auditoría Legal (Wage Shield)
-
-### ¿Qué es?
-Cada vez que cambias **configuraciones críticas** (precio de bucket, salario mínimo), el sistema **guarda un registro automático** con:
-- 📅 Fecha y hora exacta
-- 👤 Quién hizo el cambio
-- 📊 Valor anterior y nuevo
+## 8. La paga
 
-### ¿Qué cambios se registran?
+- Cada cubeta tiene un precio, que pone el encargado. El de hoy está en «Inicio» para el jefe de equipo y en
+  «Logística» para el corredor.
+- Si el encargado cambia el precio, vale para todo el día, también para las cubetas ya recogidas. Los días anteriores
+  conservan el suyo.
+- **Nadie cobra menos del salario mínimo por sus horas.** Si con las cubetas no llega, la app añade la diferencia: el
+  «Complemento hasta el mínimo». El mínimo por hora está en «Mi cuenta», en «Mi trabajo».
+- Para eso las horas tienen que estar bien fichadas: una hora que falta no cuenta hasta que alguien la añade.
+- Cada cambio de precio y de horas queda guardado con la fecha y quién lo hizo. Un administrador lo ve en «Registro de
+  auditoría» y puede sacarlo en un archivo si lo pide la Inspección de Trabajo.
 
-✅ **Bucket Rate** ($6.50 → $7.00)  
-✅ **Salario Mínimo** ($23.15 → $23.50)  
-✅ **Daily Target** (40 → 45 toneladas)  
+Si alguien va mucho más lento que los demás, no es un problema de su paga, pero mira por qué: poca fruta en esa fila,
+es nuevo, no se encuentra bien o hace demasiado calor. Cambiarlo de fila o darle agua, sombra y un descanso suele
+arreglarlo. Si toda la fila va igual, díselo al encargado.
 
-### ¿Dónde se guardan los registros?
+## 9. Cuando se cierra el día
 
-**En Supabase** → Tabla `harvest_logs` o `audit_logs`
+Al final de la jornada el encargado cierra el día. Desde entonces no entran cambios de horas de ese día, tampoco los
+que estuvieran esperando en un móvil, ni cubetas escaneadas después. Las escaneadas antes sí entran, aunque lleguen más
+tarde. Por eso, antes de que cierre:
 
-### ¿Cómo verificar que funciona?
+- Que todos los móviles enseñen «Todo enviado» o ningún aviso.
+- Que todo el mundo tenga la salida fichada.
 
-#### Paso 1: Hacer un cambio
-1. Ir a **Manager Dashboard**
-2. Abrir **Settings Modal** (ícono lápiz)
-3. Cambiar **Bucket Rate** (ejemplo: $7.00 → $7.50)
-4. Click **"Save Settings"**
+Si falta algo, un administrador puede corregirlo o **reabrir el día**. Una semana de pago cerrada la reabre nómina.
 
-#### Paso 2: Verificar en consola
-1. Abrir **consola del navegador** (F12)
-2. Buscar mensaje:
-```
-🟢 [Audit] settings.day_setup_modified
-Old: { bucketRate: 7.00 }
-New: { bucketRate: 7.50 }
-```
+## 10. Enseñar a alguien
 
-#### Paso 3: Verificar en Supabase
-Ejecutar query:
-```sql
-SELECT 
-  event_type,
-  old_value,
-  new_value,
-  user_id,
-  created_at
-FROM audit_logs
-WHERE event_type = 'settings.day_setup_modified'
-ORDER BY created_at DESC
-LIMIT 5;
-```
+La app no tiene modo de prácticas. Todo lo que se toca es de verdad: las filas que se asignan, los fichajes y las
+cubetas cuentan para la paga.
 
-### ¿Por qué es importante?
+Para enseñar a alguien, que practique en la base de demostración (la que se crea con los datos de ejemplo del README,
+en otro ordenador o antes de meter a la gente real), nunca con la cuenta ni los datos de la temporada.
 
-En caso de **inspección laboral**, puedes demostrar:
-- ✅ **Cuándo** se cambió el bucket rate
-- ✅ **Quién** autorizó el cambio
-- ✅ **Historial completo** de ajustes salariales
+## 11. Preguntas frecuentes
 
-### Ejemplo Práctico
+**¿Cómo sé si una cubeta se guardó?** El móvil pita y la persona sale en la lista del lote. Si una no se guardó, la app
+lo dice y hay que volver a escanearla.
 
-```
-ESCENARIO: Inspección del Ministerio de Trabajo
+**He cerrado la app con cambios sin enviar.** Vuelve a abrirla y entra con tu cuenta: se envían solos.
 
-Inspector pregunta:
-"¿Desde cuándo pagan $7.50 por bucket?"
+**Dice que hay cambios de otra persona.** Alguien usó este móvil antes que tú. Sus cambios siguen guardados y se envían
+cuando esa persona vuelva a entrar aquí. Avísala.
 
-RESPUESTA (con audit logs):
-1. Abres Supabase
-2. Ejecutas query de audit_logs
-3. Muestras registro:
-   └─ Fecha: 2026-02-08 14:30:00
-   └─ Usuario: manager@harvestpro.nz
-   └─ Cambio: $6.50 → $7.50
-4. Inspector confirma cumplimiento ✅
-```
+**He olvidado la contraseña.** Usa «¿Olvidaste tu contraseña?» en la pantalla de entrada.
 
----
+**He perdido el móvil del código de acceso (2FA).** Un administrador abre «Usuarios» y pulsa el escudo que hay junto a
+tu nombre. Antes comprueba en persona que eres tú, porque después basta tu contraseña para configurar un móvil nuevo.
+Se cierran tus sesiones y, al entrar, la app te pide configurarlo otra vez. Un administrador no puede hacérselo a sí
+mismo: conviene tener siempre dos.
 
-## 5️⃣ Indicadores del Dashboard
+## 12. Si algo falla
 
-### 🔍 Qué Significan
+1. Haz una captura de la pantalla.
+2. Apunta la hora y qué estabas haciendo.
+3. Enséñaselo al encargado.
 
-| Indicador | Qué significa | Acción requerida |
-|-----------|---------------|------------------|
-| **Production: 10 buckets** | Total escaneado hoy | Ninguna (informativo) |
-| **Est. Cost: $376 NZD** | Costo estimado del día | Ninguna (informativo) |
-| **Active Crew: 0 pickers** | Recolectores activos HOY | Si es 0 → Asignar equipo |
-| **Daily Target: 0% Complete** | Progreso hacia meta | Si bajo → Motivar equipo |
-| **⚠ 2 workers at risk** | Bajo salario mínimo | **Revisar y actuar** |
-| **🔄 Syncing 15 items** | Datos pendientes | Esperar o buscar WiFi |
+No cierres sesión ni borres la app para arreglarlo: es lo único que puede borrar el trabajo que aún no se ha enviado.
 
-### 🚨 Alertas Críticas
+## Lista del jefe de equipo
 
-**ROJO**: Requiere acción inmediata
-- ⚠️ **Wage risk** → Asignar mejores filas
-- 🔴 **>50 pending** → Buscar conexión WiFi
+**Al empezar**
+- [ ] Todos los presentes tienen la entrada fichada, también los que llegaron tarde
+- [ ] Cada persona está en su fila
 
-**AMARILLO**: Monitorear
-- 🟡 **Syncing data** → Normal (esperar)
-- 🟡 **Low velocity** → Verificar si es nuevo
+**Durante el día**
+- [ ] Cada turno de más de 4 h tiene su descanso de comida marcado, con el principio y el final
+- [ ] Las filas se cambian en la app cuando cambia la gente
 
-**VERDE**: Todo bien
-- ✅ **All synced** → Datos guardados
-- ✅ **Above minimum** → Cumplimiento OK
-
----
-
-## 6️⃣ Preguntas Frecuentes (FAQ)
-
-### P: ¿Qué pasa si se va la luz del dispositivo?
-**R**: ✅ Los datos están seguros. Se guardan inmediatamente después de cada escaneo.
-
-### P: ¿Puedo usar el sistema sin internet?
-**R**: ✅ Sí. El sistema funciona 100% offline. Sincroniza cuando vuelva la señal.
-
-### P: ¿Cómo sé si un dato se guardó?
-**R**: Si escaneaste el código QR y apareció en pantalla, está guardado.
-
-### P: ¿Cada cuánto sincroniza automáticamente?
-**R**: Cada **30 segundos** cuando hay conexión.
-
-### P: ¿Puedo borrar datos pendientes de sincronización?
-**R**: ❌ No se recomienda. Espera a que sincronicen automáticamente.
-
-### P: ¿Qué hago si un recolector está bajo el mínimo?
-**R**: Ver **Sección 2: Alertas de Riesgo**. Resumen: Mejor fila o pago garantizado.
-
-### P: ¿Qué hago si alguien perdió el móvil del código de acceso (2FA)?
-**R**: Un admin abre **Admin → Usuarios** y pulsa el escudo junto a la persona. Antes comprueba en persona que es ella: después basta su contraseña para configurar un móvil nuevo. Se cierran sus sesiones, queda en la auditoría y, al entrar, la app le pide configurar el 2FA otra vez. Un admin no puede hacérselo a sí mismo: conviene tener siempre dos admins.
-
-### P: ¿Cómo entreno a nuevos Team Leaders?
-**R**: En la base de demostración, no con los datos de la temporada (Sección 3).
-
----
-
-## 7️⃣ Contacto y Soporte
-
-### Problemas Técnicos
-- **Email**: support@harvestpro.nz
-- **Teléfono**: +64 XX XXX XXXX
-
-### Reportar Bug
-1. Captura **screenshot** del error
-2. Anota **qué estabas haciendo** cuando ocurrió
-3. Envía a support con asunto: `[BUG] Descripción breve`
-
-### Solicitar Nueva Función
-- Email: features@harvestpro.nz
-- Describe **qué necesitas** y **por qué**
-
----
-
-## 📝 Checklist Diario (Team Leader)
-
-**Al inicio del día**:
-- [ ] Verificar que todos los dispositivos están cargados
-- [ ] Confirmar conexión WiFi en zona de salida
-- [ ] Revisar equipo asignado en Dashboard
-
-**Durante el día**:
-- [ ] Monitorear Wage Shield cada 2 horas
-- [ ] Verificar sync status si hay problemas de señal
-- [ ] Actuar ante alertas rojas inmediatamente
-
-**Al final del día**:
-- [ ] Confirmar que "Syncing status" = ✅ "All synced"
-- [ ] Revisar total de producción vs. meta
-- [ ] Reportar incidencias al Manager
-
----
-
-**¡Listo!** Ahora tienes todo lo necesario para operar HarvestPro NZ con confianza. 🚀
-
-_Para más detalles técnicos, consulta los reportes de validación en la carpeta `evidencias/`._
+**Antes de irte**
+- [ ] Todos tienen la salida fichada
+- [ ] En «Hoja de horas» no hay ningún aviso
+- [ ] Arriba no queda nada por enviar. Si queda, no cierres sesión

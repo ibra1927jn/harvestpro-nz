@@ -201,7 +201,7 @@ describe('pickerService — deep branch tests', () => {
       mockInsertSingle.mockRejectedValueOnce(new Error('connection lost'));
       const result = await pickerService.addPickersBulk([{ name: 'Alice' }], 'o1');
       expect(result.skipped).toBe(1);
-      expect(result.errors[0]).toContain('connection lost');
+      expect(result.errors[0]).toMatchObject({ name: 'Alice', error: { message: 'connection lost' } });
     });
   });
 

@@ -81,9 +81,9 @@ describe('SyncStatusMonitor', () => {
     it('moved to another orchard and role: the buckets of the previous orchard are shown, not "all synced"', async () => {
         mocks.getScansOfOtherOrchard.mockResolvedValue([{ id: 'b1', timestamp: '2026-10-13T14:00:00+13:00' }]);
         const { unmount } = render(<SyncStatusMonitor />);
-        expect(await screen.findByText(/1 change could not be sent — kept on this device/)).toBeInTheDocument();
+        expect(await screen.findByText(/1 change could not be sent and stays on this phone/)).toBeInTheDocument();
         act(() => { screen.getByRole('button').click(); });
-        expect(screen.getByText(/Bucket scan — it was recorded for your previous orchard/)).toBeInTheDocument();
+        expect(screen.getByText(/Bucket scan — it is from your previous orchard/)).toBeInTheDocument();
         // Se ven, pero no se vuelven a enviar: el manager de aquel huerto pudo apuntarlas a mano
         expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
         unmount();
@@ -101,10 +101,30 @@ describe('SyncStatusMonitor', () => {
             { id: 'q2', type: 'BREAK_LOG', failureReason: 'unknown_type: BREAK_LOG', movedAt: Date.parse('2026-10-13T00:00:00Z') },
         ]);
         render(<SyncStatusMonitor />);
-        expect(await screen.findByText(/2 changes could not be sent — kept on this device/)).toBeInTheDocument();
+        expect(await screen.findByText(/2 changes could not be sent and stay on this phone/)).toBeInTheDocument();
         act(() => { screen.getByRole('button').click(); });
-        expect(screen.getByText(/Team unlink — validation: max retries exceeded/)).toBeInTheDocument();
-        expect(screen.getByText(/BREAK_LOG — unknown_type: BREAK_LOG/)).toBeInTheDocument();
+        expect(screen.getByText(/Team unlink — the server did not accept it/)).toBeInTheDocument();
+        expect(screen.getByText(/^Change — the server did not accept it/)).toBeInTheDocument();
+    });
+
+    it('many failed attempts: says the work is still on the phone, on screen and to a screen reader', async () => {
+        mocks.waitingChanges.mockResolvedValue({ ...NOTHING, sending: 3, retries: 12 });
+        resetAnnouncerForTests();
+        const heard: string[] = [];
+        const off = subscribeAnnouncer(m => heard.push(m));
+        render(<SyncStatusMonitor />);
+        expect(await screen.findByText('Changes not sent yet: 3. They stay on this phone')).toBeInTheDocument();
+        await waitFor(() => expect(heard).toContain('Changes not sent yet: 3. They stay on this phone'));
+        off();
+    });
+
+    // «Sync Stale» sale cuando no hay nada por enviar: sonaba a avería
+    it('nothing sent for a while: says that nothing is waiting', async () => {
+        mocks.getLastSyncTime.mockResolvedValue(Date.now() - 45 * 60_000);
+        render(<SyncStatusMonitor />);
+        expect(await screen.findByText('No changes waiting')).toBeInTheDocument();
+        expect(screen.getByText('Last synced 45m ago')).toBeInTheDocument();
+        mocks.getLastSyncTime.mockResolvedValue(null);
     });
 
     it('a roll call queued before the day was closed and sent after says so clearly', async () => {
@@ -117,13 +137,14 @@ describe('SyncStatusMonitor', () => {
         expect(screen.getByText(/the day was already closed when it was sent/)).toBeInTheDocument();
     });
 
-    it('a person who could not be added: says that what was recorded for them must be entered by hand', async () => {
+    // No existe pantalla para «apuntar a mano las cubetas»: la hoja de horas y nómina sí
+    it('a person who could not be added: says where to put their shift and who takes their buckets', async () => {
         mocks.getDeadLetters.mockResolvedValue([
             { id: 'p1', type: 'PICKER', failureReason: 'BADGE_TAKEN: ID P001 is already used by another person (TEST was not added)', movedAt: 1, personName: 'TEST New' },
         ]);
         render(<SyncStatusMonitor />);
         fireEvent.click(await screen.findByRole('button', { name: /could not be sent/ }));
-        expect(screen.getByRole('listitem')).toHaveTextContent(/by hand the hours and buckets/);
+        expect(screen.getByRole('listitem')).toHaveTextContent(/add their shift in Timesheet and give the manager the day and how many buckets, for payroll/);
     });
 
     describe('try again (nothing else on screen could send them again)', () => {
@@ -191,7 +212,7 @@ describe('SyncStatusMonitor', () => {
         mocks.buckets = [{ synced: true }, { synced: false, failed: true }];
         const { container } = render(<SyncStatusMonitor />);
         await act(async () => { await Promise.resolve(); });
-        expect(container.textContent).not.toMatch(/pending|syncing|queued/i);
+        expect(container.textContent).not.toMatch(/pending|sending|syncing|queued/i);
     });
 
     it('shows offline warning when not online', () => {
@@ -262,7 +283,7 @@ describe('SyncStatusMonitor', () => {
         it('are shown while they are being sent, together with the buckets', async () => {
             mocks.getPendingCount.mockResolvedValue(3);
             render(<SyncStatusMonitor />);
-            expect(await screen.findByText(/Syncing 5 items/)).toBeInTheDocument();
+            expect(await screen.findByText(/Sending \(5\)/)).toBeInTheDocument();
         });
 
         it('the phone says so when they keep failing', async () => {
@@ -277,10 +298,10 @@ describe('SyncStatusMonitor', () => {
                 mocks.waitingChanges.mockResolvedValue({ ...NOTHING, fresh: 1 });
                 render(<SyncStatusMonitor />);
                 await act(() => vi.advanceTimersByTimeAsync(1_000));
-                expect(screen.queryByText(/syncing/i)).toBeNull();
+                expect(screen.queryByText(/sending|syncing/i)).toBeNull();
                 mocks.waitingChanges.mockResolvedValue({ ...NOTHING, sending: 1 });
                 await act(() => vi.advanceTimersByTimeAsync(10_000));
-                expect(screen.getByText(/Syncing 1 items/)).toBeInTheDocument();
+                expect(screen.getByText(/Sending \(1\)/)).toBeInTheDocument();
             } finally {
                 vi.useRealTimers();
             }
@@ -296,7 +317,7 @@ describe('SyncStatusMonitor', () => {
         it('it does not say that it is sending: nothing goes out until somebody signs in', async () => {
             render(<SyncStatusMonitor />);
             expect(await screen.findByText('Not sent yet: 1. It stays on this phone and is sent after signing in.')).toBeInTheDocument();
-            expect(screen.queryByText(/syncing/i)).toBeNull();
+            expect(screen.queryByText(/sending|syncing/i)).toBeNull();
             expect(screen.queryByRole('button')).toBeNull();
         });
 
@@ -328,8 +349,8 @@ describe('SyncStatusMonitor', () => {
             mocks.waitingChanges.mockResolvedValue({ ...NOTHING, held: ['TEST Leader', 'TEST Leader'] });
             render(<SyncStatusMonitor />);
             const banner = await screen.findByTestId('held-banner');
-            expect(banner.textContent).toContain('2 change(s) made by TEST Leader');
-            expect(screen.queryByText(/syncing/i)).toBeNull();
+            expect(banner.textContent).toContain('Changes made by TEST Leader waiting on this phone: 2');
+            expect(screen.queryByText(/sending|syncing/i)).toBeNull();
         });
 
         it('counts the buckets too, if this account cannot send them', async () => {
@@ -339,14 +360,14 @@ describe('SyncStatusMonitor', () => {
             mocks.getPendingCount.mockResolvedValue(1);
             mocks.waitingChanges.mockResolvedValue({ ...NOTHING, held: ['TEST Leader'] });
             render(<SyncStatusMonitor />);
-            await waitFor(() => expect(screen.getByTestId('held-banner').textContent).toContain('2 change(s) made by TEST Leader'));
+            await waitFor(() => expect(screen.getByTestId('held-banner').textContent).toContain('Changes made by TEST Leader waiting on this phone: 2'));
         });
 
         it('buckets that this account can send are just being sent', async () => {
             mocks.buckets = [bucketOfLeader];
             mocks.getPendingCount.mockResolvedValue(1);
             render(<SyncStatusMonitor />);
-            expect(await screen.findByText(/Syncing 1 items/)).toBeInTheDocument();
+            expect(await screen.findByText(/Sending \(1\)/)).toBeInTheDocument();
         });
 
         it('several people, or a message without a name: says so without inventing one', async () => {
@@ -360,7 +381,7 @@ describe('SyncStatusMonitor', () => {
         it('does not hide what the person in use has waiting', async () => {
             mocks.waitingChanges.mockResolvedValue({ ...NOTHING, sending: 1, held: ['TEST Leader'] });
             render(<SyncStatusMonitor />);
-            expect(await screen.findByText(/Syncing 1 items/)).toBeInTheDocument();
+            expect(await screen.findByText(/Sending \(1\)/)).toBeInTheDocument();
         });
 
         it('is said even if the last sync is old', async () => {
@@ -369,13 +390,13 @@ describe('SyncStatusMonitor', () => {
             render(<SyncStatusMonitor />);
             expect(await screen.findByTestId('held-banner')).toBeInTheDocument();
             await act(() => new Promise(resolve => setTimeout(resolve, 50)));
-            expect(screen.queryByText('Sync Stale')).toBeNull();
+            expect(screen.queryByText('No changes waiting')).toBeNull();
         });
 
         it('starting to wait for its owner is not «all synced»', async () => {
             mocks.buckets = [bucketOfLeader];
             const { rerender } = render(<SyncStatusMonitor />);
-            expect(await screen.findByText(/Syncing 1 items/)).toBeInTheDocument();
+            expect(await screen.findByText(/Sending \(1\)/)).toBeInTheDocument();
             mocks.role = 'qc_inspector';
             rerender(<SyncStatusMonitor />);
             expect(screen.getByTestId('held-banner')).toBeInTheDocument();
@@ -392,6 +413,6 @@ describe('SyncStatusMonitor', () => {
         mocks.buckets = [{ synced: true, orchard_id: 'o1' }, { synced: false, orchard_id: 'o1' }];
         rerender(<SyncStatusMonitor />);
         expect(screen.queryByText('All Synced')).toBeNull();
-        expect(screen.getByText(/Syncing 1 items/)).toBeInTheDocument();
+        expect(screen.getByText(/Sending \(1\)/)).toBeInTheDocument();
     });
 });

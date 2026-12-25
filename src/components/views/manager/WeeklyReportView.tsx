@@ -159,11 +159,11 @@ const WeeklyReportView: React.FC = () => {
                                 </span>
                                 <div className="flex-1">
                                     <span className="text-sm font-bold text-text-main">{team.name}</span>
-                                    <span className="text-xs text-text-muted ml-2">({t('insights.weekly.pickers_count').replace('{n}', String(team.count))})</span>
+                                    <span className="text-xs text-text-muted ml-2">({t('insights.weekly.pickers_count', { n: team.count })})</span>
                                 </div>
                                 <div className="text-right">
                                     <p className="text-sm font-bold text-text-main">{team.bpa.toFixed(1)} {t('insights.weekly.bins_hr_suffix')}</p>
-                                    <p className="text-[10px] text-text-muted">{t('insights.weekly.bins_count').replace('{n}', String(team.buckets))} • {formatNZD(team.earnings, 0)}</p>
+                                    <p className="text-[10px] text-text-muted">{t('insights.weekly.bins_count', { n: team.buckets })} • {formatNZD(team.earnings, 0)}</p>
                                 </div>
                             </ClickableRow>
                         ))}
@@ -194,7 +194,7 @@ const WeeklyReportView: React.FC = () => {
                             >
                                 <span className={`w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-black shadow-sm ${i === 0 ? 'bg-amber-500 text-white' : i === 1 ? 'bg-slate-400 text-white' : i === 2 ? 'bg-orange-500 text-white' : 'bg-slate-100 text-text-muted'}`}>{i + 1}</span>
                                 <span className="flex-1 text-sm font-medium text-text-main">{p.picker_name}</span>
-                                <span className="text-xs text-sky-600 font-bold bg-sky-50 px-2 py-0.5 rounded-full">{t('insights.weekly.bins_count').replace('{n}', String(p.buckets))}</span>
+                                <span className="text-xs text-sky-600 font-bold bg-sky-50 px-2 py-0.5 rounded-full">{t('insights.weekly.bins_count', { n: p.buckets })}</span>
                                 <span className="text-xs text-text-muted">{p.hours_worked.toFixed(1)}h</span>
                                 <span className="text-xs text-emerald-600 font-bold">{formatNZD(p.total_earnings, 0)}</span>
                             </ClickableRow>

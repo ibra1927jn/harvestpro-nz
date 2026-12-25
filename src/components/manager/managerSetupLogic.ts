@@ -4,13 +4,14 @@
  */
 
 import { MAX_PIECE_RATE, parseMoney } from '@/utils/money';
+import { isKnownVariety } from '@/i18n/varietyLabel';
 
 /** Variedad más repetida de las filas de un bloque ('' si no hay ninguna conocida) */
 export function dominantVariety(rowVarieties: Record<number, string>): string {
     const counts = new Map<string, number>();
     for (const v of Object.values(rowVarieties)) {
         const name = (v ?? '').trim();
-        if (!name || name === 'Unknown' || name === 'Desconocida') continue;
+        if (!isKnownVariety(name)) continue;
         counts.set(name, (counts.get(name) ?? 0) + 1);
     }
     let best = '';

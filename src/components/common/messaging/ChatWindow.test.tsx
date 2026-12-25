@@ -148,7 +148,7 @@ describe('ChatWindow', () => {
     expect(screen.getByLabelText('Waiting to send')).toBeTruthy();
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain('Not sent');
-    expect(alert.getAttribute('title')).toBe('row-level security');
+    expect(alert.getAttribute('title')).toBe('You do not have permission for this, or it no longer exists.');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledWith('bad');
   });

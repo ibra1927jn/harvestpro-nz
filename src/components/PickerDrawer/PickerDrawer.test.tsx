@@ -40,7 +40,7 @@ const picker = { id: 'p1', picker_id: 'LOC-7', name: 'Ana', status: 'on_break' }
 const history = {
     profile: { name: 'Ana H', picker_id: 'LOC-7H', status: 'active' },
     quality: { total: 4, gradeA: 4, gradeB: 0, gradeC: 0, reject: 0, score: 100 },
-    riskBadges: [{ type: 'fatigue', severity: 'warning', label: 'x', detail: 'y' }],
+    riskBadges: [{ type: 'fatigue', severity: 'warning', facts: { n: 10 } }],
 } as unknown as PickerHistory;
 
 function setData(over: Partial<PickerDrawerData>): void {
@@ -107,7 +107,7 @@ describe('PickerDrawer', () => {
         setData({ today: { ...TODAY_EMPTY, bins: 3, empty: false } });
         render(<PickerDrawer />);
         expect(screen.queryByText('panel.not_found')).toBeNull();
-        expect(screen.getByRole('heading', { name: 'Unknown' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'common.unknown' })).toBeInTheDocument();
         expect(screen.getByText('ID: p1')).toBeInTheDocument();
     });
 

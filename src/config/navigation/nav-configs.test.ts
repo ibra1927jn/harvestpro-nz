@@ -11,6 +11,7 @@ import { RUNNER_NAV_TABS } from './runner.nav';
 import { TEAM_LEADER_NAV_TABS } from './team-leader.nav';
 import { LOG_NAV_ITEMS } from './logistics.nav';
 import { MOBILE_TABS, DESKTOP_NAV } from './manager.nav';
+import { translations } from '@/i18n/locales';
 
 type NavLike = { id: string; label: string; icon: string };
 
@@ -34,6 +35,11 @@ describe('navigation configs — well-formed', () => {
     it('logistics nav', () => assertWellFormed(LOG_NAV_ITEMS, 'logistics'));
     it('manager mobile nav', () => assertWellFormed(MOBILE_TABS, 'manager-mobile'));
     it('manager desktop nav', () => assertWellFormed(DESKTOP_NAV, 'manager-desktop'));
+});
+
+// Manager.tsx pone t(`nav.${id}`): sin esa clave saldría el nombre en inglés. Los demás menús llevan labelKey
+it('every tab of the manager has its name in the translations', () => {
+    for (const { id } of [...MOBILE_TABS, ...DESKTOP_NAV]) expect(Object.keys(translations.en)).toContain(`nav.${id}`);
 });
 
 describe('admin summary cards', () => {

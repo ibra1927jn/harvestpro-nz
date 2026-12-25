@@ -14,6 +14,7 @@ import FilterBar from '@/components/ui/FilterBar';
 import InlineSelect from '@/components/ui/InlineSelect';
 import InlineEdit from '@/components/ui/InlineEdit';
 import { useTranslation } from '@/i18n';
+import { zoneLabel } from '@/i18n/zoneLabel';
 import { serverErrorText } from '@/i18n/serverErrorText';
 import { statusLabel } from '@/i18n/statusLabel';
 import { bringIntoView } from '@/utils/bringIntoView';
@@ -230,11 +231,11 @@ const FleetTab: React.FC<FleetTabProps> = ({ tractors, onUpdateTractor, onAddVeh
                                             <InlineEdit
                                                 value={tractor.driver_name}
                                                 onSave={(val) => save(tractor.id, { driver_name: val })}
-                                                placeholder={t('logi.assign_driver')}
+                                                placeholder={t(canEdit ? 'logi.assign_driver' : 'logi.no_driver')}
                                                 disabled={!canEdit}
                                             />
                                             <span className="text-text-disabled">•</span>
-                                            {t('logi.zone', { zone: tractor.zone })}
+                                            {zoneLabel(t, tractor.zone)}
                                         </p>
                                     </div>
                                 </div>

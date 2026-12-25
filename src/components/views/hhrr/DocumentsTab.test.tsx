@@ -5,7 +5,8 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import DocumentsTab from './DocumentsTab';
-import { hrDocumentsRepository, type HRDocumentRow } from '@/repositories/hr-documents.repository';
+import { HR_DOCUMENT_MAX_BYTES, hrDocumentsRepository, type HRDocumentRow } from '@/repositories/hr-documents.repository';
+import { I18nProvider, loadLocale, setCurrentLocale, type Locale } from '@/i18n';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { userRepository2 } from '@/repositories/user.repository';
 
@@ -140,7 +141,8 @@ describe('DocumentsTab', () => {
     it('muestra error inline cuando list falla', async () => {
         vi.spyOn(hrDocumentsRepository, 'listAll').mockRejectedValue(new Error('rls denied'));
         render(<DocumentsTab />);
-        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/rls denied/));
+        expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load documents");
+        expect(screen.getByRole('alert')).not.toHaveTextContent(/rls denied/);
         // No haber podido leer no es «no hay documentos»
         expect(screen.queryByTestId('hr-docs-empty')).toBeNull();
         vi.spyOn(hrDocumentsRepository, 'listAll').mockResolvedValue([]);
@@ -205,6 +207,57 @@ describe('DocumentsTab', () => {
         expect(upload).not.toHaveBeenCalled();
     });
 
+    // El contrato firmado se guarda con un título en inglés que pone la app
+    it('the signed contract has its title in the language of the app, and is found by it', async () => {
+        await loadLocale('es');
+        setCurrentLocale('es');
+        const doc = { picker_id: 'p1', user_id: null, storage_path: 'x', file_size_bytes: 5, expires_at: null };
+        vi.spyOn(hrDocumentsRepository, 'listAll').mockResolvedValue([
+            { ...doc, id: 'd1', document_type: 'employment_agreement', title: 'Employment agreement — Juan Pérez' } as HRDocumentRow,
+            { ...doc, id: 'd2', document_type: 'work_visa', title: 'Visa' } as HRDocumentRow,
+        ]);
+        const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        render(<I18nProvider><DocumentsTab /></I18nProvider>);
+        expect(await screen.findByText('Contrato de trabajo — Juan Pérez')).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId('hr-doc-delete-d1'));
+        expect(ask).toHaveBeenCalledWith('¿Eliminar «Contrato de trabajo — Juan Pérez»?');
+        fireEvent.change(screen.getByPlaceholderText('Buscar por persona o título'), { target: { value: 'contrato' } });
+        expect(screen.getByTestId('hr-doc-d1')).toBeInTheDocument();
+        expect(screen.queryByTestId('hr-doc-d2')).toBeNull();
+        setCurrentLocale('en');
+    });
+
+    describe('a document that is not uploaded', () => {
+        afterEach(() => setCurrentLocale('en'));
+        const uploadIt = async (file: File) => {
+            vi.spyOn(hrDocumentsRepository, 'listAll').mockResolvedValue([]);
+            render(<I18nProvider><DocumentsTab /></I18nProvider>);
+            fireEvent.click(await screen.findByTestId('hr-docs-upload-btn'));
+            fireEvent.change(await screen.findByTestId('upload-person'), { target: { value: 'p1' } });
+            fireEvent.change(screen.getByTestId('upload-file'), { target: { files: [file] } });
+            fireEvent.change(screen.getByTestId('upload-title'), { target: { value: 'Visa Juan' } });
+            fireEvent.click(screen.getByTestId('upload-submit'));
+        };
+        const big = Object.defineProperty(new File(['x'], 'visa.jpg'), 'size', { value: HR_DOCUMENT_MAX_BYTES + 1 });
+
+        // Con la app en inglés salía «Archivo demasiado grande (max 10 MB)»
+        it.each<[Locale, RegExp]>([['en', /too big.*10 MB/], ['es', /demasiado grande.*10 MB/], ['fr', /trop volumineux.*10 Mo/]])('too big, in %s', async (locale, text) => {
+            await loadLocale(locale);
+            setCurrentLocale(locale);
+            const upload = vi.spyOn(hrDocumentsRepository, 'upload').mockResolvedValue({} as never);
+            await uploadIt(big);
+            expect(await screen.findByText(text)).toBeInTheDocument();
+            expect(upload).not.toHaveBeenCalled();
+        });
+
+        it('refused by the server: why, without its codes', async () => {
+            vi.spyOn(hrDocumentsRepository, 'upload').mockRejectedValue(new Error('new row violates row-level security policy for table "hr_documents"'));
+            await uploadIt(new File(['x'], 'visa.pdf'));
+            expect(await screen.findByText(/Couldn't upload the document. You do not have permission/)).toBeInTheDocument();
+            expect(screen.queryByText(/row-level/)).toBeNull();
+        });
+    });
+
     describe('opening a document with slow signal', () => {
         const openIt = async () => {
             vi.spyOn(hrDocumentsRepository, 'listAll').mockResolvedValue([
@@ -225,6 +278,13 @@ describe('DocumentsTab', () => {
             answer('https://signed.example/visa.pdf');
             await waitFor(() => expect(tab.location.href).toBe('https://signed.example/visa.pdf'));
             expect(screen.queryByRole('alert')).toBeNull();
+        });
+
+        it('no link: says the document did not open, without the text of the server', async () => {
+            vi.spyOn(window, 'open').mockReturnValue({ opener: window, location: { href: '' }, close: vi.fn() } as never);
+            vi.spyOn(hrDocumentsRepository, 'getSignedUrl').mockRejectedValue(new Error('Object not found'));
+            await openIt();
+            expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't download the document");
         });
 
         it('blocked by the browser: it says so', async () => {

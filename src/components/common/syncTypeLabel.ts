@@ -5,15 +5,30 @@ import { knownServerError } from '@/i18n/serverErrorText';
 const TYPES = ['SCAN', 'MESSAGE', 'ATTENDANCE', 'ASSIGNMENT', 'CONTRACT', 'TRANSPORT', 'TIMESHEET', 'PICKER', 'QC_INSPECTION', 'UNLINK', 'BIN', 'LEAVE_REQUEST', 'CHAT_REACTION'];
 
 export function syncTypeLabel(t: TFunction, type: string): string {
-    return TYPES.includes(type) ? t(`sync.type.${type.toLowerCase()}`) : type;
+    return t(`sync.type.${TYPES.includes(type) ? type.toLowerCase() : 'other'}`);
 }
 
 /**
- * Motivo legible de un cambio que el servidor rechazó (p. ej. un pase de lista
- * guardado sin red antes de cerrar el día y enviado después); si no se conoce,
- * tal cual llegó.
+ * Por qué no se aceptó una cubeta: la causa, no a quién pedirlo. Las de la hora:
+ * _shared/scan-time.ts.
  */
-export function syncFailureReason(t: TFunction, reason: string | undefined): string {
+const SCAN_REASONS: [RegExp, string][] = [
+    // Las de antes del cierre se aceptan aunque lleguen después (trg_enforce_closed_day)
+    [/INSERT_BLOCKED|DAY_CLOSED/, 'sync.scan.after_close'],
+    [/PAY_WEEK_CLOS/, 'sync.scan.week_closed'],
+    [/archived pickers/, 'sync.scan.person_left'],
+    [/SCAN_(TIME_)?IN_FUTURE|INVALID_SCAN_TIME/, 'sync.scan.phone_clock'],
+    [/TOO_MANY_SCANS/, 'sync.scan.same_second'],
+    [/^OTHER_ORCHARD$/, 'sync.scan.other_orchard'],
+];
+
+/**
+ * Motivo legible de un cambio que el servidor rechazó (p. ej. un pase de lista
+ * guardado sin red antes de cerrar el día y enviado después). Si no se conoce, una
+ * frase sencilla: el texto del servidor ya está en el registro.
+ */
+export function syncFailureReason(t: TFunction, reason: string | undefined, type?: string): string {
     const r = reason ?? '';
-    return knownServerError(t, r) ?? r;
+    const scan = type === 'SCAN' && SCAN_REASONS.find(([re]) => re.test(r));
+    return scan ? t(scan[1]) : knownServerError(t, r) ?? t('sync.reason.unknown');
 }

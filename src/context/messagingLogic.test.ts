@@ -75,7 +75,7 @@ describe('chat list building', () => {
       ['dm', 'Aroha', false, 0],
       ['g', 'Block A crew', true, 3],
       ['g2', 'Aroha, Unknown', true, 0],
-      ['solo', 'Direct Chat', false, 0],
+      ['solo', 'Unknown', false, 0],
     ]);
   });
 

@@ -56,6 +56,18 @@ export interface UserRecord {
 /** done = quitado; none = no tenía 2FA; failed = no se pudo (sin red, sin permiso…) */
 export type Reset2faResult = 'done' | 'none' | 'failed';
 
+async function manageAccount(action: string, userId: string, extra: Record<string, string> = {}): Promise<string | null> {
+    try {
+        const { error } = await edgeFunctionsRepository.invoke('manage-admin', { action, user_id: userId, ...extra });
+        if (error) throw new Error(error.message);
+        return null;
+    } catch (error) {
+        const reason = (error as Error).message;
+        logger.error(`[AdminService] ${action} failed:`, reason);
+        return reason || 'unknown';
+    }
+}
+
 export const adminService = {
     /** Huertos en uso con lo de hoy. Lanza si no se pueden leer los huertos */
     async getAllOrchards(): Promise<OrchardOverview[]> {
@@ -114,56 +126,12 @@ export const adminService = {
     },
 
     /**
-     * Update a user's role — via Edge Function (server-side, owner-only)
+     * Cambios de una cuenta por la función del servidor (comprueba que quien llama es
+     * admin). null si se guardó; si no, el motivo que dio el servidor.
      */
-    async updateUserRole(userId: string, newRole: string): Promise<boolean> {
-        try {
-            const { error } = await edgeFunctionsRepository.invoke('manage-admin', {
-                action: 'update_role',
-                user_id: userId,
-                new_role: newRole,
-            });
-            if (error) throw new Error(error.message);
-            return true;
-        } catch (error) {
-            logger.error('[AdminService] Failed to update user role:', (error as Error).message);
-            return false;
-        }
-    },
-
-    /**
-     * Deactivate a user (soft-delete) — via Edge Function (server-side, owner-only)
-     */
-    async deactivateUser(userId: string): Promise<boolean> {
-        try {
-            const { error } = await edgeFunctionsRepository.invoke('manage-admin', {
-                action: 'deactivate',
-                user_id: userId,
-            });
-            if (error) throw new Error(error.message);
-            return true;
-        } catch (error) {
-            logger.error('[AdminService] Failed to deactivate user:', (error as Error).message);
-            return false;
-        }
-    },
-
-    /**
-     * Reactivate a user — via Edge Function (server-side, owner-only)
-     */
-    async reactivateUser(userId: string): Promise<boolean> {
-        try {
-            const { error } = await edgeFunctionsRepository.invoke('manage-admin', {
-                action: 'reactivate',
-                user_id: userId,
-            });
-            if (error) throw new Error(error.message);
-            return true;
-        } catch (error) {
-            logger.error('[AdminService] Failed to reactivate user:', (error as Error).message);
-            return false;
-        }
-    },
+    updateUserRole: (userId: string, newRole: string) => manageAccount('update_role', userId, { new_role: newRole }),
+    deactivateUser: (userId: string) => manageAccount('deactivate', userId),
+    reactivateUser: (userId: string) => manageAccount('reactivate', userId),
 
     /**
      * Quitar el 2FA a quien perdió el móvil del autenticador: el servidor cierra

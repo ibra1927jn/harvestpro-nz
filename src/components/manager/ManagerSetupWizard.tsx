@@ -17,6 +17,7 @@ import { settingsService } from '@/services/settings.service';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { orchardMapRepository } from '@/repositories/orchard-map.repository';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 import { logger } from '@/utils/logger';
 import { MAX_PIECE_RATE, parseMoney } from '@/utils/money';
 import { isPayWeekClosing } from '@/utils/payWeekClosing';
@@ -66,7 +67,7 @@ const ManagerSetupWizard: React.FC<ManagerSetupWizardProps> = ({ onComplete, onC
             const target = Number(form.targetTons);
             const rate = parseMoney(form.pieceRate) as number; // validateSetup ya lo leyó
             const res = await settingsService.updateHarvestSettings(orchard.id, { target_tons: target });
-            if (!res.ok) throw new Error(res.reason);
+            if (!res.ok) { setError(t('msetup.err.save', { error: res.reason })); return; }
             await pieceRatesRepository.setForDay(orchard.id, null, rate);
             for (const { blockId, variety } of changedVarieties(form.varieties, originalVarieties)) {
                 await orchardMapRepository.setBlockVariety(blockId, variety);
@@ -77,7 +78,7 @@ const ManagerSetupWizard: React.FC<ManagerSetupWizardProps> = ({ onComplete, onC
             onComplete();
         } catch (err) {
             logger.error('[ManagerSetup] Save failed:', err);
-            setError(isPayWeekClosing(err) ? t('pay.week_closing') : t('msetup.err.save', { error: err instanceof Error ? err.message : String(err) }));
+            setError(isPayWeekClosing(err) ? t('pay.week_closing') : t('msetup.err.save', { error: serverErrorText(t, err) }));
         } finally {
             setSaving(false);
         }

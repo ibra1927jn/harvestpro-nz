@@ -4,7 +4,7 @@
 import React from 'react';
 import { useTypewriter, useCounter, useParallax } from '@/hooks/useLoginAnimations';
 import { VineLeaf, GrapeCluster, ParticleDots } from './Decorations';
-import { useTranslation } from '@/i18n';
+import { SUPPORTED_LOCALES, useTranslation } from '@/i18n';
 
 const HeroPanel: React.FC = () => {
     const { ref: heroRef, offset } = useParallax();
@@ -12,7 +12,7 @@ const HeroPanel: React.FC = () => {
     const highlight = t('login.hero_highlight');
     const { displayed: typedTitle, done: titleDone } = useTypewriter(t('login.hero_title'), 50, 600);
     const roleCount = useCounter(8, 1500, 1400);
-    const complianceCount = useCounter(100, 2000, 1600);
+    const languageCount = useCounter(SUPPORTED_LOCALES.length, 1500, 1600);
 
     return (
         <div ref={heroRef} className="hidden lg:flex lg:w-[55%] relative overflow-hidden">
@@ -84,18 +84,18 @@ const HeroPanel: React.FC = () => {
                         </div>
                         <div className="w-px bg-lilac/20" />
                         <div className="animate-slide-up stagger-3">
-                            <p className="text-3xl font-black text-white tabular-nums">{complianceCount}%</p>
-                            <p className="text-lilac-glow/60 text-xs font-medium uppercase tracking-wider">{t('login.nz_compliant')}</p>
+                            <p className="text-3xl font-black text-white tabular-nums">{languageCount}</p>
+                            <p className="text-lilac-glow/60 text-xs font-medium uppercase tracking-wider">{t('login.languages')}</p>
                         </div>
                     </div>
                 </div>
 
-                {/* Trust badges */}
+                {/* Lo que hace la app: nada de «cumple la normativa», que nadie lo comprueba */}
                 <div className="flex items-center gap-6">
                     {[
-                        { icon: 'shield', label: t('login.rls_secured'), color: 'text-lilac-light', delay: '0.1s' },
+                        { icon: 'shield', label: t('login.by_role'), color: 'text-lilac-light', delay: '0.1s' },
                         { icon: 'cloud_sync', label: t('login.realtime_sync'), color: 'text-lilac-glow', delay: '0.2s' },
-                        { icon: 'verified', label: t('login.nz_compliant'), color: 'text-lilac-light', delay: '0.3s' },
+                        { icon: 'payments', label: t('login.top_up'), color: 'text-lilac-light', delay: '0.3s' },
                     ].map((badge) => (
                         <div key={badge.icon} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/5 border border-lilac/20 backdrop-blur-sm hover:bg-white/10 hover:border-lilac/40 transition-all duration-300 animate-slide-up" style={{ animationDelay: badge.delay, animationFillMode: 'both' }}>
                             <span aria-hidden="true" className={`material-symbols-outlined ${badge.color} text-sm`}>{badge.icon}</span>

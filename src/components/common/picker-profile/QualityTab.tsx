@@ -46,7 +46,7 @@ const QualityTab: React.FC<QualityTabProps> = ({ quality }) => {
                     <div className="text-left">
                         <p className="text-2xl font-black text-text-main">{quality.score}/100</p>
                         <p className="text-xs text-text-muted">
-                            {t('panel.quality.from').replace('{n}', String(quality.total))}
+                            {t('panel.quality.from', { n: quality.total })}
                         </p>
                     </div>
                 </div>

@@ -142,7 +142,8 @@ describe('ContractsTab', () => {
         render(<ContractsTab {...defaultProps} />);
         fireEvent.click(screen.getAllByText('Renew')[0]);
         fireEvent.click(screen.getByText('Confirm renewal'));
-        await waitFor(() => expect(screen.getByText(/permission denied/)).toBeTruthy());
+        expect(await screen.findByText(/You do not have permission for this/)).toBeTruthy();
+        expect(screen.queryByText(/permission denied/)).toBeNull();
         expect(defaultProps.onRefresh).not.toHaveBeenCalled();
     });
 
@@ -235,7 +236,7 @@ describe('ContractsTab', () => {
             const fileInput = container.querySelector('[data-testid="create-contract-form"] input[type="file"]') as HTMLInputElement;
             fireEvent.change(fileInput, { target: { files: [pdf()] } });
             fireEvent.click(screen.getByText('Save contract'));
-            await waitFor(() => expect(screen.getByText(/Contract created for Dana — storage down$/)).toBeInTheDocument());
+            await waitFor(() => expect(screen.getByText(/Contract created for Dana. The server did not accept it/)).toBeInTheDocument());
             expect(mockSaveNewContract).toHaveBeenCalledTimes(1);
             expect(defaultProps.onRefresh).toHaveBeenCalled();
         });
@@ -265,6 +266,13 @@ describe('ContractsTab', () => {
             ));
             await waitFor(() => expect(screen.getByText(/Signed contract uploaded for Bob$/)).toBeInTheDocument());
             expect(defaultProps.onRefresh).toHaveBeenCalled();
+        });
+
+        it('a signed copy that was not uploaded says why, in words', async () => {
+            mockUploadSignedContract.mockRejectedValue(new TypeError('Failed to fetch'));
+            render(<ContractsTab {...defaultProps} employees={[makeEmployee('e2', 'Bob', 'seasonal', '2026-04-30')]} />);
+            fireEvent.change(screen.getByLabelText('Upload signed'), { target: { files: [pdf()] } });
+            expect(await screen.findByText(/Bob: No connection/)).toBeInTheDocument();
         });
 
         it('company documents not read: does not say the signed copy is missing', () => {
@@ -308,7 +316,7 @@ describe('ContractsTab', () => {
 
     it('banner counts pending contracts (renewal or signed copy missing)', () => {
         render(<ContractsTab {...defaultProps} summary={makeSummary(4)} />);
-        expect(screen.getByText('4 contracts pending: renewal due or signed copy missing')).toBeTruthy();
+        expect(screen.getByText('Contracts pending: 4 (renewal due or signed copy missing)')).toBeTruthy();
     });
 
     it('shows contract end dates', () => {

@@ -41,6 +41,18 @@ describe('AuditLogViewer', () => {
     expect(screen.queryByRole('button', { name: /more/ })).toBeNull();
   });
 
+  // Se leía «pay_weeks» y «picker» tal cual, y los cierres de semana no se podían filtrar
+  it('names what the database and the app write under another name', async () => {
+    page.mockResolvedValue([row(1, { table_name: 'pay_weeks' }), row(2, { table_name: 'picker' })]);
+    show();
+    await screen.findAllByText('admin@test.com');
+    const table = within(screen.getByRole('table'));
+    expect(table.getByText('Pay weeks')).toBeInTheDocument();
+    expect(table.getByText('Pickers')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Table'), { target: { value: 'pay_weeks' } });
+    await waitFor(() => expect(page.mock.calls.at(-1)?.[0]).toMatchObject({ tableName: 'pay_weeks' }));
+  });
+
   it('says there are more, and loads them', async () => {
     page.mockImplementation(async (_f, { after }) => (after ? [row(500)] : Array.from({ length: 101 }, (_, i) => row(i))));
     show();

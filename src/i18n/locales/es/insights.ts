@@ -3,7 +3,8 @@ import type { TranslationDict } from '../../types';
 const insights: TranslationDict = {
     'insights.header': 'Análisis e Informes',
     'insights.subtitle': 'Análisis de costos e informes de rendimiento · {orchard}',
-    'insights.pickers_badge': '{n} recolectores',
+    'insights.pickers_badge_one': '{n} recolector',
+    'insights.pickers_badge_other': '{n} recolectores',
     // Tabs
     'insights.tabs.analytics': 'Análisis',
     'insights.tabs.report': 'Informe Semanal',
@@ -15,14 +16,14 @@ const insights: TranslationDict = {
     'insights.kpi.min_wage_topup': 'COMPLEMENTO SALARIO MÍN.',
     // Cost breakdown
     'insights.cost_breakdown.title': 'Desglose de Costos',
-    'insights.cost_breakdown.subtitle': 'Tarifa por pieza vs complemento de salario mínimo',
+    'insights.cost_breakdown.subtitle': 'Pago por cubetas y complemento hasta el mínimo',
     'insights.cost_breakdown.empty': 'Esperando datos de escaneo',
-    'insights.piece_rate.title': 'Ganancias por Tarifa',
+    'insights.piece_rate.title': 'Pago por cubetas',
     'insights.piece_rate.subtitle': 'Pago basado en rendimiento',
     'insights.holiday.title': 'Plus de festivo',
-    'insights.holiday.subtitle': 'La mitad extra de las cubetas',
-    'insights.min_wage.title': 'Complemento Salario Mínimo',
-    'insights.min_wage.subtitle': 'Costo de cumplimiento legal',
+    'insights.holiday.subtitle': 'La mitad más sobre lo pagado por cubetas',
+    'insights.min_wage.title': 'Complemento hasta el mínimo',
+    'insights.min_wage.subtitle': 'Se suma cuando las cubetas no llegan al mínimo',
     // Trend
     'insights.trend.title': 'Costo por Cubeta: Tendencia 7 Días',
     'insights.trend.subtitle': 'Puntos rojos = por encima del umbral de equilibrio',
@@ -31,7 +32,7 @@ const insights: TranslationDict = {
     'insights.team_cost.title': 'Costo por Equipo',
     'insights.team_cost.subtitle': 'Menor costo/cubeta = más eficiente',
     'insights.team_cost.empty': 'Aún sin datos de equipo',
-    'insights.team_cost.empty_desc': 'Los datos aparecen cuando los recolectores envían escaneos',
+    'insights.team_cost.empty_desc': 'Aparece cuando hay cubetas escaneadas',
     // Efficiency
     'insights.efficient.most.title': 'Más Eficiente',
     'insights.efficient.most.subtitle': 'Menor costo por cubeta (NZD)',
@@ -44,6 +45,21 @@ const insights: TranslationDict = {
     // Weekly Report
     'insights.weekly.title': 'Informe Semanal',
     'insights.weekly.export': 'Exportar Informe',
+    'insights.export.subtitle': 'Elige secciones y formato. El archivo sale en inglés.',
+    'insights.export.format': 'Formato',
+    'insights.export.pdf': 'Informe PDF',
+    'insights.export.sections': 'Secciones que incluir',
+    'insights.export.summary': 'Resumen',
+    'insights.export.summary_desc': 'Total de cubetas, horas, costo y complemento',
+    'insights.export.charts': 'Gráficos',
+    'insights.export.charts_desc': 'Cubetas y recolectores por día, 7 días',
+    'insights.export.teams_desc': 'Cubetas, cubetas por hora y pago de cada equipo',
+    'insights.export.pickers': 'Cada recolector',
+    'insights.export.pickers_desc': 'ID, cubetas, horas, pago y complemento',
+    'insights.export.csv_title': 'Archivo CSV',
+    'insights.export.csv_desc': 'Una línea por recolector: cubetas, horas, pago por cubetas, complemento, plus de festivo y total. Se abre con Excel.',
+    'insights.export.make_pdf': 'Generar PDF',
+    'insights.export.get_csv': 'Descargar CSV',
     'insights.weekly.team_rankings': 'Clasificación de Equipos',
     'insights.weekly.top10': 'Top 10 Recolectores',
     'insights.weekly.no_teams': 'Sin datos de equipo',
@@ -63,9 +79,11 @@ const insights: TranslationDict = {
     // Sufijos y conteos
     'insights.weekly.pickers_suffix': 'recolectores',
     'insights.weekly.bins_suffix': 'cubetas',
-    'insights.weekly.bins_hr_suffix': 'cubetas/hr',
-    'insights.weekly.pickers_count': '{n} recolectores',
-    'insights.weekly.bins_count': '{n} cubetas',
+    'insights.weekly.bins_hr_suffix': 'cubetas/h',
+    'insights.weekly.pickers_count_one': '{n} recolector',
+    'insights.weekly.pickers_count_other': '{n} recolectores',
+    'insights.weekly.bins_count_one': '{n} cubeta',
+    'insights.weekly.bins_count_other': '{n} cubetas',
 };
 
 export default insights;

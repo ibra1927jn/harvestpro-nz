@@ -2,6 +2,7 @@
  * anomaly.constants — tests estructurales de las 5 anomaly types + styles.
  */
 import { describe, it, expect } from 'vitest';
+import { translations } from '@/i18n';
 import {
     ANOMALY_CONFIG,
     SEVERITY_STYLES,
@@ -24,12 +25,11 @@ describe('ANOMALY_CONFIG', () => {
         expect(keys).toHaveLength(5);
     });
 
-    it('cada entry expone icon/color/bg/label no vacíos', () => {
+    it('cada entry expone icon/color/bg no vacíos', () => {
         for (const entry of Object.values(ANOMALY_CONFIG)) {
             expect(entry.icon).toBeTruthy();
             expect(entry.color).toMatch(/^text-/);
             expect(entry.bg).toMatch(/^bg-/);
-            expect(entry.label).toBeTruthy();
         }
     });
 });
@@ -76,9 +76,9 @@ describe('RULE_BADGE', () => {
         );
     });
 
-    it('cada badge tiene label + color', () => {
+    it('cada badge tiene label (clave i18n) + color', () => {
         for (const b of Object.values(RULE_BADGE)) {
-            expect(b.label.length).toBeGreaterThan(0);
+            expect(translations.en[b.label]).toBeTruthy();
             expect(b.color).toMatch(/text-/);
         }
     });

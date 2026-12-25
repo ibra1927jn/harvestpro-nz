@@ -60,7 +60,7 @@ const CostAnalyticsView: React.FC = () => {
                 </h3>
                 <p className="text-xs text-text-muted mb-4">{t('insights.cost_breakdown.subtitle')}</p>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
-                    <div className="md:col-span-1"><DonutChart pieceRate={ca.totalPieceRate} topUp={ca.totalTopUp} other={ca.totalHolidayPremium} pieceRateLabel={t('insights.piece_rate.title')} /></div>
+                    <div className="md:col-span-1"><DonutChart pieceRate={ca.totalPieceRate} topUp={ca.totalTopUp} other={ca.totalHolidayPremium} /></div>
                     <div className="md:col-span-2 space-y-4">
                         {[
                             { label: t('insights.piece_rate.title'), desc: t('insights.piece_rate.subtitle'), value: ca.totalPieceRate, color: 'emerald' },

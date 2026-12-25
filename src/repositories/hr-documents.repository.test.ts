@@ -59,7 +59,7 @@ describe('hrDocumentsRepository.upload', () => {
                 documentType: 'work_visa',
                 title: 'X',
             }),
-        ).rejects.toThrow(/demasiado grande/);
+        ).rejects.toThrow(/FILE_TOO_BIG/);
     });
 
     it('an empty file (failed scan, still downloading) is not a document', async () => {

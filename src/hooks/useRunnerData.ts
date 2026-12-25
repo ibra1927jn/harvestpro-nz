@@ -161,7 +161,7 @@ export function useRunnerData(): UseRunnerDataResult {
       id: b.id,
       picker_id: b.picker_id,
       timestamp: b.timestamp,
-      reason: b.failure_reason || 'Rejected',
+      reason: b.failure_reason ?? '',
       ...(byAnother ? { scannedBy: b.owner_name } : {}),
     }];
   }), [refused, me?.id]);

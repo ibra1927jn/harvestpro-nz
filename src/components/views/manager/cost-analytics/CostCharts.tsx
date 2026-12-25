@@ -6,7 +6,7 @@ import { useTranslation } from '@/i18n';
 
 /* ── Donut Chart ─────────────────────────── */
 
-export const DonutChart: React.FC<{ pieceRate: number; topUp: number; /** Plus de festivo: parte del total sin color propio */ other?: number; pieceRateLabel?: string }> = ({ pieceRate, topUp, other = 0, pieceRateLabel = 'Piece Rate' }) => {
+export const DonutChart: React.FC<{ pieceRate: number; topUp: number; /** Plus de festivo: parte del total sin color propio */ other?: number }> = ({ pieceRate, topUp, other = 0 }) => {
     const { t } = useTranslation();
     const total = pieceRate + topUp + other;
     if (total === 0) {
@@ -44,7 +44,7 @@ export const DonutChart: React.FC<{ pieceRate: number; topUp: number; /** Plus d
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-lg font-black text-text-main">{pieceRatePct.toFixed(0)}%</span>
-                <span className="text-[9px] text-text-muted">{pieceRateLabel}</span>
+                <span className="text-[9px] text-text-muted">{t('insights.piece_rate.title')}</span>
             </div>
         </div>
     );

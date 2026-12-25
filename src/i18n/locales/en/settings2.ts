@@ -21,7 +21,7 @@ const settings2: TranslationDict = {
     'settings.wage_range': 'The minimum wage must be between ${min} (the law) and ${max} an hour',
     'settings.copyright': '© 2026 HarvestPro. Built for NZ Orchards.',
     'settings.override': '(override: {value})',
-    'pieceRates.title': 'Price per bucket — today ({date})',
+    'pieceRates.title': 'Price per bucket today ({date})',
     'pieceRates.hint': 'The price is for the whole day, also for buckets already picked today. Earlier days keep their price.',
     'pieceRates.confirm_picked': '{name}, today: from {from} to {to}.\n\nBuckets already picked today: {n}. Their pay changes too.\n\nChange the price?',
     'pieceRates.general': 'General price (orchard)',

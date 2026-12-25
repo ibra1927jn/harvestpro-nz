@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { classifyGatewayError } from './classifyGatewayError';
+import { categorizeError } from '../sync-queue/categorizeError';
 
 const c = (e: unknown, online = true) => classifyGatewayError(e, online);
 
@@ -33,8 +34,12 @@ describe('classifyGatewayError', () => {
         expect(c(new Error('timeout: invalid response'))).toMatchObject({ type: 'network' });
     });
 
-    it('rate limit usa mensaje fijo para el usuario', () => {
-        expect(c(new Error('429')).message).toBe('Límite de solicitudes excedido');
+    // «Request timed out» no llevaba «timeout»: la cola lo daba por error desconocido (50 intentos en vez de 200)
+    it('la cola reconoce sus mensajes', () => {
+        const inQueue = (e: unknown, online = true) => categorizeError(new Error(c(e, online).message), true);
+        expect(inQueue(new DOMException('x', 'AbortError'))).toBe('network');
+        expect(inQueue(new Error('x'), false)).toBe('network');
+        expect(inQueue(new Error('rate limit hit'))).toBe('server');
     });
 
     it('AbortError es timeout aunque no haya red', () => {

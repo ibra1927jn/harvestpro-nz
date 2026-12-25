@@ -95,3 +95,6 @@ export function formatNZNumber(value: number, maxDecimals = 0): string {
     if (!Number.isFinite(value)) return '';
     return nf({ maximumFractionDigits: maxDecimals }).format(value);
 }
+
+/** «1 picker», «2 pickers»: para los archivos, que salen siempre en inglés. En pantalla, t() con {n} */
+export const countOf = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;

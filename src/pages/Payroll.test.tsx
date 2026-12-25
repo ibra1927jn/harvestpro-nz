@@ -113,10 +113,10 @@ describe('Payroll Page', () => {
         expect(screen.getByText(/Total Payroll/)).toBeTruthy();
     });
 
-    it('shows Wage Shield compliance banner when workers below minimum', () => {
+    it('says how many people needed the top-up', () => {
         render(<Payroll />);
-        expect(screen.getByText(/Wage Shield Active/)).toBeTruthy();
-        expect(screen.getByText(/2 of 15 workers/)).toBeTruthy();
+        expect(screen.getByText('Minimum wage top-up')).toBeTruthy();
+        expect(screen.getByText(/2 of 15 people needed it/)).toBeTruthy();
     });
 
     // flex-9: con 420 $ de «complemento», 300 eran el jornal de la team leader
@@ -151,7 +151,7 @@ describe('Payroll Page', () => {
     it('on a phone the totals and notices are only on the first tab: the others open on what was tapped', () => {
         render(<Payroll />);
         const cards = screen.getByTestId('summary-Total Payroll').parentElement!;
-        const shield = screen.getByText(/Wage Shield Active/).closest('.rounded-2xl')!;
+        const shield = screen.getByText('Minimum wage top-up').closest('.rounded-2xl')!;
         expect(cards).toHaveClass('grid');
         expect(shield).toHaveClass('flex');
         fireEvent.click(screen.getAllByText('Timesheets')[0]);

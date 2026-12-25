@@ -30,24 +30,15 @@ describe('ComponentErrorBoundary', () => {
         expect(getByText('Normal content')).toBeInTheDocument();
     });
 
-    it('captura error + renderiza fallback con componentName', () => {
+    it.each(['My Widget', undefined])('captura error + renderiza fallback sin el nombre interno (%s)', (componentName) => {
         vi.spyOn(logger, 'error').mockImplementation(() => {});
-        const { getByText } = render(
-            <ComponentErrorBoundary componentName="My Widget">
+        const { getByText, queryByText } = render(
+            <ComponentErrorBoundary componentName={componentName}>
                 <ThrowOnRender message="boom" />
             </ComponentErrorBoundary>,
         );
-        expect(getByText(/My Widget/)).toBeInTheDocument();
-    });
-
-    it('sin componentName usa fallback "This section"', () => {
-        vi.spyOn(logger, 'error').mockImplementation(() => {});
-        const { getByText } = render(
-            <ComponentErrorBoundary>
-                <ThrowOnRender message="x" />
-            </ComponentErrorBoundary>,
-        );
-        expect(getByText(/This section/)).toBeInTheDocument();
+        expect(getByText('This section failed to load')).toBeInTheDocument();
+        expect(queryByText(/My Widget/)).toBeNull();
     });
 
     it('loguea error via logger.error', () => {

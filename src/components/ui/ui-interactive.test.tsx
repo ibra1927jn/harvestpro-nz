@@ -91,7 +91,7 @@ describe('ComponentErrorBoundary', () => {
 
     it('renders fallback when child throws', () => {
         render(<ComponentErrorBoundary componentName="Analytics"><ThrowingWidget /></ComponentErrorBoundary>);
-        expect(screen.getByText('Analytics failed to load')).toBeTruthy();
+        expect(screen.getByText('This section failed to load')).toBeTruthy();
     });
 
     it('shows retry button in fallback', () => {
@@ -99,8 +99,4 @@ describe('ComponentErrorBoundary', () => {
         expect(screen.getByText('Retry')).toBeTruthy();
     });
 
-    it('shows generic name when componentName not provided', () => {
-        render(<ComponentErrorBoundary><ThrowingWidget /></ComponentErrorBoundary>);
-        expect(screen.getByText('This section failed to load')).toBeTruthy();
-    });
 });

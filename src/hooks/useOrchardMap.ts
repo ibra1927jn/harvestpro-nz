@@ -9,6 +9,8 @@ import { binsPerHourForRow } from '@/services/harvestMetrics/perRow';
 import { bucketsByRow, countsAsBucket } from '@/services/harvestMetrics/buckets';
 import { selectPresentPickers } from '@/services/harvestMetrics/roster';
 import { blockRowNumbers } from '@/utils/blockRows';
+import { translate } from '@/i18n';
+import { UNKNOWN_VARIETY } from '@/i18n/varietyLabel';
 
 export interface RowData {
     rowNum: number;
@@ -149,7 +151,7 @@ export function useOrchardMap(
         blockRowNumbers(block).map((rowNum): RowData => {
             const buckets = rowCounts.get(rowNum) ?? 0;
             const pickers = pickersByRow[rowNum] || [];
-            const variety = block.rowVarieties[rowNum] || 'Unknown';
+            const variety = block.rowVarieties[rowNum] || UNKNOWN_VARIETY;
             const rowTarget = rowTargets[rowNum] ?? targetBucketsPerRow;
             const bph = binsPerHourForRow(rowNum, validBuckets);
             return {
@@ -174,7 +176,7 @@ export function useOrchardMap(
     return {
         orchardBlocks, selectedBlock, selectedBlockId, selectedVariety,
         setSelectedBlock, setSelectedVariety,
-        orchardName: orchard?.name || 'Orchard',
+        orchardName: orchard?.name || translate('runner.orchard'),
         rowAssignments,
         blockStats, blockVarietySummaries, blockVarieties,
         rowData, allRows, pickersByRow,

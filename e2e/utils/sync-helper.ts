@@ -131,13 +131,13 @@ export async function goOnline(
 /* ── Sync Polling ───────────────────────────────────── */
 
 /**
- * Wait until the "Syncing X items..." banner disappears from the UI,
+ * Wait until the "Sending (X)…" banner disappears from the UI,
  * indicating that the queue has been fully processed.
  *
  * @param timeout  Max time to wait in milliseconds (default 30 s)
  */
 export async function waitForSyncComplete(page: Page, timeout = 30_000): Promise<void> {
-    const syncBanner = page.getByText(/Syncing \d+ items/i);
+    const syncBanner = page.getByText(/Sending \(\d+\)/i);
     // The banner may not be visible yet if sync is instant; guard with a short wait
     await page.waitForTimeout(500);
     // If visible, wait for it to disappear (sync finished)
@@ -158,10 +158,10 @@ export async function assertAllSynced(page: Page, timeout = 15_000): Promise<voi
  */
 export async function assertPendingCount(page: Page, expected: number, timeout = 5_000): Promise<void> {
     if (expected === 0) {
-        const badge = page.getByText(/Syncing \d+ items/i);
+        const badge = page.getByText(/Sending \(\d+\)/i);
         await expect(badge).not.toBeVisible({ timeout });
     } else {
-        await expect(page.getByText(new RegExp(`Syncing ${expected} items`, 'i'))).toBeVisible({ timeout });
+        await expect(page.getByText(`Sending (${expected})`)).toBeVisible({ timeout });
     }
 }
 

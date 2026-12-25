@@ -51,7 +51,8 @@ export function statusLabelKey(status: string): 'panel.status.active' | 'panel.s
 
 /** Lo que el panel muestra de la persona, con sus valores de reserva */
 export interface DrawerProfile {
-    displayName: string;
+    /** Vacío si aún no se sabe el nombre */
+    displayName?: string;
     displayPickerId: string;
     currentStatus: string;
     /** Ni en la cuadrilla, ni historial, ni escaneos hoy: "no encontrado" */
@@ -67,7 +68,7 @@ export function drawerProfileOf(
 ): DrawerProfile {
     return {
         // Nombre: preferir crew (en memoria) sobre history (backend)
-        displayName: picker?.name ?? history?.profile.name ?? 'Unknown',
+        displayName: picker?.name ?? history?.profile.name,
         displayPickerId: picker?.picker_id ?? history?.profile.picker_id ?? pickerId,
         currentStatus: picker?.status ?? history?.profile.status ?? 'active',
         notFound: !picker && !history && !isHistoryLoading && todayEmpty,

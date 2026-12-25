@@ -252,7 +252,8 @@ describe('alerts', () => {
     expect([-1, 0, 6, 7].map(documentExpirySeverity)).toEqual(['critical', 'high', 'high', 'medium']);
   });
 
-  it('contract expiry: days left, name fallback', () => {
+  // La frase la escribe la pantalla en su idioma (alertText): aquí solo van los datos
+  it('contract expiry: days left, and no invented name', () => {
     const [a] = contractExpiryAlerts(
       [{ id: 'c1', employee_id: 'p1', type: 'seasonal', end_date: '2026-10-23' }],
       {},
@@ -262,8 +263,8 @@ describe('alerts', () => {
     expect(a).toMatchObject({
       id: 'contract-c1',
       severity: 'high',
-      employee_name: 'Unknown',
-      message: 'seasonal contract expires in 10 days (2026-10-23)',
+      employee_name: '',
+      about: { kind: 'contract', subtype: 'seasonal', date: '2026-10-23', days: 10 },
       resolved: false,
     });
   });
@@ -282,11 +283,10 @@ describe('alerts', () => {
       ],
       { p1: 'Aroha', u1: 'Ben' },
       '2026-10-13',
-      { work_visa: 'Work Visa', first_aid: 'First Aid' },
       NOW
     );
     expect(out).toHaveLength(2);
-    expect(out[0]).toMatchObject({ type: 'visa_expiry', severity: 'critical', message: 'Work Visa expired 3 days ago (2026-10-10)' });
-    expect(out[1]).toMatchObject({ type: 'missing_document', severity: 'medium', employee_name: 'Ben', message: 'First Aid expires in 7 days (2026-10-20)' });
+    expect(out[0]).toMatchObject({ type: 'visa_expiry', severity: 'critical', about: { kind: 'document', subtype: 'work_visa', date: '2026-10-10', days: -3 }, created_at: NOW });
+    expect(out[1]).toMatchObject({ type: 'missing_document', severity: 'medium', employee_name: 'Ben', about: { kind: 'document', subtype: 'first_aid', date: '2026-10-20', days: 7 } });
   });
 });

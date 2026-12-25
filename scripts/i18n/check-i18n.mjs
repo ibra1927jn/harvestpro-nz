@@ -3,12 +3,17 @@
 /**
  * check-i18n — guardia barata de traducciones (solo lee el AST con TypeScript).
  *
- *  (a) toda clave usada en código (t('...')) existe en todos los locales
+ *  (a) toda clave usada en código (t('...')) existe en todos los locales (en un
+ *      recuento, t('x', { n }), sus dos formas: x_one y x_other)
  *  (b) ningún locale tiene claves que falten respecto a EN (ni claves sobrantes)
  *  (c) los placeholders ({n}, {mm}…) coinciden en todos los locales
  *  (d) textos visibles escritos a mano en JSX / toasts / aria-label / announce()
- *      que no pasan por t(). Heurística + allowlist (marcas, unidades) +
- *      baseline por archivo (trinquete: el número por archivo solo puede bajar).
+ *      que no pasan por t(); en cualquier archivo, las frases que devuelve una función o
+ *      pone en un objeto y las palabras de respaldo (x || 'Unknown'). Heurística +
+ *      allowlist (marcas, unidades) + baseline por archivo (trinquete: el número por
+ *      archivo solo puede bajar). En el baseline quedan los ficheros que se exportan en
+ *      inglés, lo que se guarda en la base y lo que solo leen otros programas.
+ *  (e) una palabra por cosa: las retiradas (RETIRED) y los plurales «cubeta(s)» no vuelven
  *
  * Uso:
  *   node scripts/i18n/check-i18n.mjs                 → falla (exit 1) si algo no cuadra
@@ -126,9 +131,84 @@ export function compareLocales(locales, base = 'en') {
     return { missing, extra, placeholderMismatch, empty };
 }
 
+// ─── Palabras retiradas ──────────────────────────────────────────────
+
+const word = (list) => new RegExp(`(?<!\\p{L})(?:${list})(?!\\p{L})`, 'iu');
+// «{n} cubeta(s)»: van en dos claves, x_one y x_other
+const BRACKET_PLURAL = [/\p{L}\((?:s|es|x|e|a|n)\)/u, 'x_one + x_other'];
+const LONG_DASH = [/—/u, '. : ,'];
+
+/** [palabra que ya no se usa, la que se usa]. La misma cosa se llama igual en todas las pantallas */
+export const RETIRED = {
+    en: [
+        BRACKET_PLURAL,
+        LONG_DASH,
+        [word('wage shield|wage bleeding|bleed'), 'top-up'],
+        [word('bucket rate'), 'price per bucket'],
+        [word('bucket runners?'), 'runner'],
+        [word('cache|hardware|immutable'), 'plain words'],
+    ],
+    es: [
+        BRACKET_PLURAL,
+        LONG_DASH,
+        [word('hileras?'), 'fila'],
+        [word('l[ií]der(?:es)?|team leaders?|TL'), 'jefe de equipo'],
+        [word('managers?|gerentes?'), 'encargado'],
+        [word('runners?'), 'corredor'],
+        [word('pickers?'), 'recolector'],
+        [word('planillas?'), 'hoja de horas'],
+        [word('tramos?'), 'turno'],
+        [word('ficheros?'), 'archivo'],
+        [word('costes?'), 'costo'],
+        [word('sangrado'), 'complemento'],
+        [word('cuadrillas?'), 'equipo'],
+        [word('forklifts?|carretillas?'), 'montacargas'],
+        [word('corredor(?:es)? de cubetas'), 'corredor'],
+        [/RR\. ?HH\./, 'RRHH'],
+        [word('cach[eé]|hardware|inmutables?'), 'palabras sencillas'],
+        [/(?<!\p{L})este teléfono/iu, 'este móvil'],
+        [word('(?:autenticación|verificación) de dos factores|el 2FA'), 'verificación en dos pasos (la 2FA)'],
+        [word('cobertura'), 'señal'],
+        [word('(?:solicitar|solicitud(?:es)? de) (?:transporte|recogida)'), 'pedido'],
+    ],
+    fr: [
+        BRACKET_PLURAL,
+        LONG_DASH,
+        [word('rangées?'), 'rang'],
+        [word('managers?'), 'responsable'],
+        // Los del teléfono y el navegador sí son «réglages»
+        [/(?<!\p{L})réglages(?! du (?:téléphone|navigateur))/iu, 'Paramètres'],
+        [word('bacs?'), 'bin'],
+        [word('cache|matérielle|inaltérables?'), 'mots simples'],
+        [word('conducteurs?'), 'chauffeur'],
+        [word('runners? de seaux'), 'runner'],
+        [word('ton|ta|tes'), 'votre'],
+        [word('double authentification|(?:authentification|identification|vérification) à deux facteurs'), 'vérification en deux étapes (la 2FA)'],
+    ],
+};
+
+/** (e) textos con una palabra retirada; los legales (privacy.*) los redacta un abogado */
+export function retiredWords(locales) {
+    const out = [];
+    for (const [lang, dict] of Object.entries(locales)) {
+        for (const [key, value] of Object.entries(dict)) {
+            if (key.startsWith('privacy.section')) continue;
+            const text = value.replace(/\{\w+\}/g, '');
+            for (const [re, use] of RETIRED[lang] ?? []) {
+                const hit = re.exec(text);
+                if (hit) out.push({ lang, key, word: hit[0], use });
+            }
+        }
+    }
+    return out;
+}
+
 // ─── Código ──────────────────────────────────────────────────────────
 
 const T_NAMES = new Set(['t', 'translate', 'tr']);
+
+/** ¿Tiene texto la clave? La de un recuento se pide sin decir la forma (ver lookup en src/i18n/index.ts) */
+export const hasText = (dict, key) => key in dict || (`${key}_one` in dict && `${key}_other` in dict);
 
 /** (a) claves t('…') y prefijos dinámicos t(`x.${y}`) usados en un archivo. */
 export function extractUsedKeys(text, file = 'file.tsx') {
@@ -141,13 +221,15 @@ export function extractUsedKeys(text, file = 'file.tsx') {
             const name = ts.isIdentifier(c) ? c.text : ts.isPropertyAccessExpression(c) ? c.name.text : undefined;
             const isI18nService = ts.isPropertyAccessExpression(c) && ts.isIdentifier(c.expression) && c.expression.text === 'i18n';
             if (name && T_NAMES.has(name) && !isI18nService) {
-                const a = n.arguments[0];
                 const line = sf.getLineAndCharacterOfPosition(n.getStart()).line + 1;
-                if (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a)) {
-                    if (/^[a-z][\w-]*(\.[\w-]+)+$/i.test(a.text)) keys.push({ key: a.text, line });
-                } else if (ts.isTemplateExpression(a)) {
-                    dynamic.push({ prefix: a.head.text, line });
-                }
+                const add = (a) => {
+                    if (ts.isParenthesizedExpression(a)) add(a.expression);
+                    else if (ts.isConditionalExpression(a)) { add(a.whenTrue); add(a.whenFalse); }
+                    else if (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a)) {
+                        if (/^[a-z][\w-]*(\.[\w-]+)+$/i.test(a.text)) keys.push({ key: a.text, line });
+                    } else if (ts.isTemplateExpression(a)) dynamic.push({ prefix: a.head.text, line });
+                };
+                add(n.arguments[0]);
             }
         }
         ts.forEachChild(n, visit);
@@ -174,6 +256,11 @@ const SETTER = /^set(Error|Success|Message|Warning|Notice|Info|Toast|StatusMessa
 const TOAST_METHODS = new Set(['success', 'error', 'info', 'warning', 'warn']);
 // Funciones cuyo texto (nombre accesible) va en otro argumento
 const LABEL_ARG = { buttonLike: 1 };
+// Fuera de JSX hay muchas cadenas que no son para nadie: cuentan las frases y, de respaldo, también una palabra
+const SENTENCE = /^[\p{Lu}¿¡][\p{L}’'-]*[ ,:].*\p{L}{2,}/su;
+const WORD = /^\p{Lu}\p{Ll}+$/u;
+// Va al registro, no a la pantalla. Tampoco lo que se lanza: los errores pasan por serverErrorText
+const LOG_CALL = /^(logger|console|Sentry|analytics|posthog)\b/;
 
 /** Textos literales que un expression aporta a la UI (sin entrar en args de llamadas ni condiciones). */
 function collectText(expr, out) {
@@ -194,6 +281,11 @@ function collectText(expr, out) {
         } else if (k === ts.SyntaxKind.AmpersandAmpersandToken) collectText(expr.right, out);
     }
 }
+
+/** Con labelKey al lado, label es solo el respaldo */
+const hasLabelKey = (n) => propName(n.name) === 'label' && ts.isObjectLiteralExpression(n.parent)
+    && n.parent.properties.some((p) => p.name && propName(p.name) === 'labelKey');
+const FALLBACK = new Set([ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken]);
 
 const HAS_WORD = /\p{L}{2,}/u;
 // Identificadores / claves / clases: no son texto para personas
@@ -235,8 +327,10 @@ export function findHardcoded(text, file, allow) {
         for (let l = Math.max(0, from); l <= to; l++) if (/i18n-ignore/.test(lines[l] ?? '')) return true;
         return false;
     };
+    const seen = new Set();
     const add = (node, raw, kind) => {
-        if (!isUserText(raw, allow) || ignored(node)) return;
+        if (seen.has(node) || !isUserText(raw, allow) || ignored(node)) return;
+        seen.add(node);
         const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
         findings.push({ file, line, kind, text: raw.replace(/\s+/g, ' ').trim().slice(0, 80) });
     };
@@ -253,6 +347,21 @@ export function findHardcoded(text, file, allow) {
         if (/material-(symbols|icons)/.test(clsText)) return true;
         const hidden = get('aria-hidden');
         return !!hidden && /^[a-z_]+$/.test(n.getText(sf).trim());
+    };
+    const notShown = (node) => {
+        for (let p = node.parent; p && !ts.isBlock(p); p = p.parent) {
+            if (ts.isThrowStatement(p) || ts.isNewExpression(p)) return true;
+            if (ts.isCallExpression(p) && LOG_CALL.test(p.expression.getText(sf))) return true;
+        }
+        return false;
+    };
+    const addSentences = (expr, kind, wordToo = false) => {
+        const o = [];
+        collectText(expr, o);
+        for (const x of o) {
+            const text = x.text.trim();
+            if ((SENTENCE.test(text) || (wordToo && WORD.test(text))) && !notShown(x.node)) add(x.node, x.text, kind);
+        }
     };
     const visit = (n) => {
         if (ts.isJsxText(n)) { if (!isIconText(n)) add(n, n.text, 'jsx-text'); }
@@ -281,14 +390,23 @@ export function findHardcoded(text, file, allow) {
                 }
             }
         } else if (isTsx && ts.isPropertyAssignment(n) && TEXT_PROPS.has(propName(n.name) ?? '')) {
-            // { label: 'Texto' } en configs de UI (solo .tsx). Con labelKey al lado, label es solo el respaldo.
-            const hasKey = propName(n.name) === 'label' && ts.isObjectLiteralExpression(n.parent)
-                && n.parent.properties.some(p => p.name && propName(p.name) === 'labelKey');
-            if (!hasKey) addExpr(n.initializer, `prop:${propName(n.name)}`);
+            // { label: 'Texto' } en configs de UI (solo .tsx)
+            if (!hasLabelKey(n)) addExpr(n.initializer, `prop:${propName(n.name)}`);
         }
         ts.forEachChild(n, visit);
     };
+    const visitOutsideJsx = (n) => {
+        if (ts.isBinaryExpression(n) && FALLBACK.has(n.operatorToken.kind)) addSentences(n.right, 'fallback', true);
+        else if ((ts.isParameter(n) || ts.isBindingElement(n)) && n.initializer) addSentences(n.initializer, 'default', true);
+        else if (!isTsx) {
+            if (ts.isReturnStatement(n)) addSentences(n.expression, 'return');
+            else if (ts.isArrowFunction(n) && !ts.isBlock(n.body)) addSentences(n.body, 'return');
+            else if (ts.isPropertyAssignment(n) && TEXT_PROPS.has(propName(n.name) ?? '') && !hasLabelKey(n)) addSentences(n.initializer, `prop:${propName(n.name)}`);
+        }
+        ts.forEachChild(n, visitOutsideJsx);
+    };
     visit(sf);
+    visitOutsideJsx(sf);
     return findings;
 }
 
@@ -298,8 +416,6 @@ export function sourceFiles(root = ROOT) {
     return walk(join(root, 'src'), (p) => /\.tsx?$/.test(p) && !SKIP_FILE.test(p))
         .filter((p) => !toPosix(p).includes('/src/i18n/') && !toPosix(p).includes('/src/services/translations/'));
 }
-
-const UI_DIRS = /^src\/(components|pages|hooks|context|App\.tsx|routes\.tsx|index\.tsx)/;
 
 export function runChecks({ root = ROOT, allow = loadAllowlist(), baseline } = {}) {
     const { locales, spreads } = loadLocales(join(root, 'src/i18n/locales'));
@@ -313,12 +429,12 @@ export function runChecks({ root = ROOT, allow = loadAllowlist(), baseline } = {
         const u = extractUsedKeys(text, rel);
         for (const k of u.keys) { if (!used.has(k.key)) used.set(k.key, []); used.get(k.key).push(`${rel}:${k.line}`); }
         for (const d of u.dynamic) dynamic.push({ ...d, file: rel });
-        if (UI_DIRS.test(rel) && !allow.ignoreFiles.some((f) => rel.startsWith(f))) hardcoded.push(...findHardcoded(text, rel, allow));
+        if (!allow.ignoreFiles.some((f) => rel.startsWith(f))) hardcoded.push(...findHardcoded(text, rel, allow));
     }
     const langs = Object.keys(locales);
     const unknownKeys = [];
     for (const [key, where] of used) {
-        const missingIn = langs.filter((l) => !(key in locales[l]));
+        const missingIn = langs.filter((l) => !hasText(locales[l], key));
         if (missingIn.length) unknownKeys.push({ key, missingIn, where: where.slice(0, 3) });
     }
     const enKeys = Object.keys(locales.en ?? {});
@@ -332,8 +448,8 @@ export function runChecks({ root = ROOT, allow = loadAllowlist(), baseline } = {
     return {
         languages: langs,
         keyCount: Object.fromEntries(langs.map((l) => [l, Object.keys(locales[l]).length])),
-        spreads, ...cmp, unknownKeys, badDynamic, dynamic, hardcoded, perFile, regressions,
-        unusedEnKeys: enKeys.filter((k) => !used.has(k) && !dynamic.some((d) => d.prefix && k.startsWith(d.prefix))),
+        spreads, ...cmp, retired: retiredWords(locales), unknownKeys, badDynamic, dynamic, hardcoded, perFile, regressions,
+        unusedEnKeys: enKeys.filter((k) => !used.has(k) && !used.has(k.replace(/_(one|other)$/, '')) && !dynamic.some((d) => d.prefix && k.startsWith(d.prefix))),
     };
 }
 
@@ -344,6 +460,7 @@ export function failures(r) {
     for (const [l, ks] of Object.entries(r.extra)) for (const k of ks) f.push(`locale ${l}: clave que no existe en en: ${k}`);
     for (const p of r.placeholderMismatch) f.push(`locale ${p.lang}: placeholders de ${p.key} = [${p.actual}] (en: [${p.expected}])`);
     for (const e of r.empty) f.push(`locale ${e.lang}: valor vacío en ${e.key}`);
+    for (const w of r.retired) f.push(`locale ${w.lang}: ${w.key} dice «${w.word}»; aquí se usa «${w.use}»`);
     for (const d of r.badDynamic) f.push(`t(\`${d.prefix}\${…}\`) sin ninguna clave con ese prefijo (${d.file}:${d.line})`);
     for (const g of r.regressions) f.push(`${g.file}: ${g.count} textos sin t() (máximo permitido ${g.allowed}); usa t() o i18n-ignore`);
     return f;

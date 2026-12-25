@@ -57,7 +57,7 @@ describe('AdminComplianceTab', () => {
         expect(screen.getByTestId('compliance-topped-up').textContent).toMatch(/\$312\.50/);
         // Caduca hoy = aún vale hoy: no está caducado
         expect(screen.getByTestId('compliance-documents').textContent).toMatch(/^2\D/);
-        expect(screen.getByTestId('compliance-documents').textContent).toMatch(/2 more/);
+        expect(screen.getByTestId('compliance-documents').textContent).toMatch(/30 days: 2/);
         expect(screen.getByTestId('compliance-shifts').textContent).toMatch(/^2\D/);
         expect(screen.getByTestId('days-not-closed-o1').textContent).toBe('2');
         expect(screen.getByTestId('days-not-closed-o2').textContent).toBe('0');

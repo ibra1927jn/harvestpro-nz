@@ -129,7 +129,7 @@ test.describe('Manager Modals — Mobile', () => {
             await page.waitForTimeout(500);
 
             await expect(page.locator('text=/Day Settings/i').first()).toBeVisible({ timeout: 5_000 });
-            await expect(page.locator('[aria-label="Bucket Rate in dollars"]').first()).toBeVisible();
+            await expect(page.locator('[aria-label="Price per bucket in dollars"]').first()).toBeVisible();
             await expect(page.locator('[aria-label="Daily Target in tons"]').first()).toBeVisible();
             await expect(page.locator('text=/Calculated Minimums/i').first()).toBeVisible();
             await expect(page.locator('text=/Min Wage/i').first()).toBeVisible();
@@ -144,11 +144,11 @@ test.describe('Manager Modals — Mobile', () => {
             await profileBtn.click();
             await page.waitForTimeout(500);
 
-            const rateInput = page.locator('[aria-label="Bucket Rate in dollars"]');
+            const rateInput = page.locator('[aria-label="Price per bucket in dollars"]');
             await rateInput.fill('8.00');
             await page.waitForTimeout(300);
 
-            // Min Rate should recalculate
+            // Min pace should recalculate
             await expect(page.locator('text=/bkt\\/hr/i').first()).toBeVisible();
 
             // Save Settings button

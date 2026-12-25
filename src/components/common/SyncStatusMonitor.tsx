@@ -192,7 +192,7 @@ const SyncStatusMonitor: React.FC = () => {
     }, [isOnline]);
     const syncErrorShown = hasSyncError && displayCount > 0 && !signedOut;
     useEffect(() => {
-        if (syncErrorShown) announce(t('sync.sr_error', { n: displayCount }), 'assertive');
+        if (syncErrorShown) announce(t('sync.items_failed', { n: displayCount }), 'assertive');
         // Solo al entrar en error, no en cada cambio del contador
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [syncErrorShown]);
@@ -263,7 +263,7 @@ const SyncStatusMonitor: React.FC = () => {
                     <span className="material-symbols-outlined text-red-600 text-lg" aria-hidden="true">sync_problem</span>
                     <div>
                         <p className="text-red-800 text-xs font-bold uppercase tracking-wide">{t('sync.error')}</p>
-                        <p className="text-[10px] text-red-600">{t('sync.items_failed', { n: displayCount, retries: maxRetries })}</p>
+                        <p className="text-[10px] text-red-600">{t('sync.items_failed', { n: displayCount })}</p>
                     </div>
                 </div>
                 <button

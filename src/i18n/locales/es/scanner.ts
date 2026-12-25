@@ -3,8 +3,8 @@ import type { TranslationDict } from '../../types';
 const scanner: TranslationDict = {
     'scanner.scan': 'Escanear',
     'scanner.camera_unavailable': 'Cámara no disponible',
-    'scanner.native': 'NATIVO',
-    'scanner.hardware_accelerated': 'Usando escáner acelerado por hardware',
+    'scanner.native': 'MÓVIL',
+    'scanner.hardware_accelerated': 'Con el escáner del móvil',
     'scanner.align_qr': 'Alinea el código QR en el marco',
     'scanner.submit_code': 'Enviar Código',
     'scanner.scanned': 'Escaneado ✓',

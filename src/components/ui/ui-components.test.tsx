@@ -221,12 +221,12 @@ import ModalOverlay from './ModalOverlay';
 
 describe('ModalOverlay', () => {
     it('renders children inside dialog', () => {
-        render(<ModalOverlay onClose={vi.fn()}><p>Modal Content</p></ModalOverlay>);
+        render(<ModalOverlay onClose={vi.fn()} ariaLabel="Test"><p>Modal Content</p></ModalOverlay>);
         expect(screen.getByText('Modal Content')).toBeTruthy();
     });
 
     it('has role dialog and aria-modal', () => {
-        render(<ModalOverlay onClose={vi.fn()}><p>Test</p></ModalOverlay>);
+        render(<ModalOverlay onClose={vi.fn()} ariaLabel="Test"><p>Test</p></ModalOverlay>);
         const dialog = screen.getByRole('dialog');
         expect(dialog).toBeTruthy();
         expect(dialog.getAttribute('aria-modal')).toBe('true');
@@ -234,14 +234,14 @@ describe('ModalOverlay', () => {
 
     it('calls onClose on Escape key', () => {
         const onClose = vi.fn();
-        render(<ModalOverlay onClose={onClose}><p>Test</p></ModalOverlay>);
+        render(<ModalOverlay onClose={onClose} ariaLabel="Test"><p>Test</p></ModalOverlay>);
         fireEvent.keyDown(document, { key: 'Escape' });
         expect(onClose).toHaveBeenCalledOnce();
     });
 
     it('does NOT call onClose on Escape when static', () => {
         const onClose = vi.fn();
-        render(<ModalOverlay onClose={onClose} isStatic><p>Test</p></ModalOverlay>);
+        render(<ModalOverlay onClose={onClose} ariaLabel="Test" isStatic><p>Test</p></ModalOverlay>);
         fireEvent.keyDown(document, { key: 'Escape' });
         expect(onClose).not.toHaveBeenCalled();
     });
@@ -252,7 +252,7 @@ describe('ModalOverlay', () => {
     });
 
     it('locks body scroll on mount', () => {
-        render(<ModalOverlay onClose={vi.fn()}><p>X</p></ModalOverlay>);
+        render(<ModalOverlay onClose={vi.fn()} ariaLabel="Test"><p>X</p></ModalOverlay>);
         expect(document.body.style.overflow).toBe('hidden');
     });
 });

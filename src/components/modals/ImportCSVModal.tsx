@@ -14,7 +14,7 @@ import ModalOverlay from '@/components/ui/ModalOverlay';
 import Toast from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n';
 import { logger } from '@/utils/logger';
-import { failedImport, isCsvFileName, stepSubtitle, type ImportResult, type ImportStep } from './import-csv/importCsvLogic';
+import { failedImport, importResult as toImportResult, isCsvFileName, stepSubtitle, type ImportResult, type ImportStep } from './import-csv/importCsvLogic';
 import { DoneStep, ImportingStep, PreviewStep, UploadStep } from './import-csv/ImportSteps';
 import { saveFile } from '@/utils/saveFile';
 
@@ -103,14 +103,14 @@ export default function ImportCSVModal({
 
         try {
             const result = await pickerService.addPickersBulk(parseResult.valid, orchardId);
-            setImportResult(result);
+            setImportResult(toImportResult(t, result));
             setStep('done');
             onImportComplete(result.created);
         } catch (err) {
-            setImportResult(failedImport(parseResult.valid.length, err));
+            setImportResult(failedImport(t, parseResult.valid.length, err));
             setStep('done');
         }
-    }, [parseResult, orchardId, onImportComplete, step]);
+    }, [parseResult, orchardId, onImportComplete, step, t]);
 
     // ========================================
     // TEMPLATE DOWNLOAD
@@ -123,7 +123,7 @@ export default function ImportCSVModal({
     if (!isOpen) return null;
 
     return (
-        <ModalOverlay onClose={handleClose} maxWidth="max-w-2xl">
+        <ModalOverlay onClose={handleClose} maxWidth="max-w-2xl" ariaLabel={t('import.title')}>
             {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
             {/* Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-border-light">
@@ -132,13 +132,13 @@ export default function ImportCSVModal({
                         <span aria-hidden="true" className="material-symbols-outlined text-xl text-primary">group</span>
                     </div>
                     <div>
-                        <h2 className="text-lg font-bold text-text-main">Import Pickers</h2>
+                        <h2 className="text-lg font-bold text-text-main">{t('import.title')}</h2>
                         <p className="text-sm text-text-muted">
-                            {stepSubtitle(step, fileName)}
+                            {stepSubtitle(t, step, fileName)}
                         </p>
                     </div>
                 </div>
-                <button onClick={handleClose} className="p-2 hover:bg-slate-100 rounded-lg transition-colors" aria-label="Close import modal">
+                <button onClick={handleClose} className="p-2 hover:bg-slate-100 rounded-lg transition-colors" aria-label={t('common.close')}>
                     <span aria-hidden="true" className="material-symbols-outlined text-xl text-text-muted">close</span>
                 </button>
             </div>
@@ -165,7 +165,7 @@ export default function ImportCSVModal({
                     onClick={step === 'done' ? handleClose : reset}
                     className="px-4 py-2 text-text-sub hover:text-text-main font-medium text-sm transition-colors"
                 >
-                    {step === 'done' ? 'Close' : 'Cancel'}
+                    {t(step === 'done' ? 'common.close' : 'common.cancel')}
                 </button>
 
                 {step === 'preview' && parseResult && parseResult.valid.length > 0 && (
@@ -174,7 +174,7 @@ export default function ImportCSVModal({
                         className="px-6 py-2.5 gradient-primary glow-primary text-white rounded-xl font-medium text-sm transition-all flex items-center gap-2 active:scale-95"
                     >
                         <span aria-hidden="true" className="material-symbols-outlined text-base">description</span>
-                        Import {parseResult.valid.length} Pickers
+                        {t('import.go', { n: parseResult.valid.length })}
                     </button>
                 )}
 
@@ -183,7 +183,7 @@ export default function ImportCSVModal({
                         onClick={handleClose}
                         className="px-6 py-2.5 bg-success text-white rounded-xl font-medium text-sm hover:bg-success/90 transition-colors"
                     >
-                        Done
+                        {t('common.done')}
                     </button>
                 )}
             </div>

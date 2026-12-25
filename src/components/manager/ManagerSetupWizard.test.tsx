@@ -77,6 +77,16 @@ describe('ManagerSetupWizard', () => {
         expect(alert).not.toHaveTextContent('PAY_WEEK_CLOSING');
     });
 
+    it('refused by the database: says why in words', async () => {
+        setForDay.mockRejectedValue(new Error('new row violates row-level security policy for table "piece_rates"'));
+        render(<ManagerSetupWizard onComplete={vi.fn()} onCancel={vi.fn()} />);
+        fireEvent.change(screen.getByLabelText(/Today's price per bucket/), { target: { value: '7' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save and start' }));
+        const alert = await screen.findByRole('alert');
+        expect(alert).toHaveTextContent('Not saved: You do not have permission for this');
+        expect(alert).not.toHaveTextContent('row-level');
+    });
+
     it('without blocks links to the orchard setup screen', () => {
         act(() => useHarvestStore.setState({ orchardBlocks: [] }));
         const onOpenStructure = vi.fn();

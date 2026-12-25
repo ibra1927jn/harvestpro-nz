@@ -51,7 +51,8 @@ describe('structureErrorView', () => {
         expect(structureErrorView({ code: '42501', message: 'new row violates row-level security policy' }).key).toBe('ostruct.err.not_allowed');
         expect(structureErrorView({ code: '22023', message: 'Invalid row range' }).key).toBe('ostruct.err.invalid');
         expect(structureErrorView(new TypeError('Failed to fetch')).key).toBe('ostruct.err.offline');
-        expect(structureErrorView(new Error('boom'))).toEqual({ key: 'ostruct.err.generic', params: { error: 'boom' } });
+        // El texto de la base se queda en el registro, no va a la pantalla
+        expect(structureErrorView(new Error('boom'))).toEqual({ key: 'ostruct.err.generic' });
     });
 });
 

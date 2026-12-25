@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
+import { I18nProvider, loadLocale, setCurrentLocale } from '@/i18n';
 
 const retryRefused = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('@/stores/useHarvestStore', () => ({
@@ -113,6 +114,22 @@ describe('runner LogisticsView', () => {
     rerender(<LogisticsView rejectedScans={[{ ...scan, reason: 'OTHER_ORCHARD' }]} />);
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
+
+  it('says why in the language of the runner, without server codes', async () => {
+    await loadLocale('fr');
+    setCurrentLocale('fr');
+    try {
+      render(<I18nProvider><LogisticsView rejectedScans={[
+        { id: 's1', picker_id: 'P1', timestamp: '2026-10-12T10:01:00+13:00', reason: 'SCAN_TIME_IN_FUTURE: scanned_at is 90 min ahead of server time (phone clock wrong?)' },
+        { id: 's2', picker_id: 'P2', timestamp: '2026-10-12T10:02:00+13:00', reason: 'TOO_MANY_SCANS_SAME_SECOND' },
+      ]} /></I18nProvider>);
+      const notice = screen.getByTestId('rejected-scans');
+      expect(notice).toHaveTextContent(/P1 · .*horloge de ce téléphone.*automatique/);
+      expect(notice).not.toHaveTextContent(/[A-Z]{2,}_[A-Z]|server|scanned/);
+    } finally {
+      setCurrentLocale('en');
+    }
+  });
 });
 
 const warehouseHook = vi.hoisted(() => ({
@@ -185,6 +202,20 @@ describe('WarehouseView', () => {
     expect(warehouseHook.cancelMine).toHaveBeenCalledWith(expect.objectContaining({ id: 'q1' }));
   });
 
+  it('mis solicitudes dicen el sitio en el idioma del runner', async () => {
+    const mine = { requested_by: 'me', requester_name: 'Me', bins_count: 2, priority: 'normal', status: 'pending', created_at: '2026-10-12T09:00:00+13:00' };
+    warehouseHook.myRequests = [{ ...mine, id: 'q1', zone: 'Row 4' }, { ...mine, id: 'q2', zone: 'Warehouse' }];
+    await loadLocale('es');
+    setCurrentLocale('es');
+    try {
+      render(<I18nProvider><WarehouseView /></I18nProvider>);
+      expect(screen.getByText('2 bins · Fila 4')).toBeDefined();
+      expect(screen.getByText('2 bins · Almacén')).toBeDefined();
+    } finally {
+      setCurrentLocale('en');
+    }
+  });
+
   it('bins agrupados por zona con su estado', () => {
     warehouseHook.zones = [
       { zone: 'B2', full: 2, empty: 1, bins: [
@@ -195,7 +226,7 @@ describe('WarehouseView', () => {
     ];
     render(<WarehouseView inventory={{ full_bins: 2, empty_bins: 1, in_progress: 0, total: 3 }} />);
     expect(screen.getByText('Zone B2')).toBeDefined();
-    expect(screen.getByText('2 full · 1 empty')).toBeDefined();
+    expect(screen.getByText('Full: 2 · Empty: 1')).toBeDefined();
     expect(screen.getByText('B2-01')).toBeDefined();
     expect(screen.getAllByTestId('zone-card')).toHaveLength(1);
   });

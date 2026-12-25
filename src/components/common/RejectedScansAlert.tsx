@@ -6,8 +6,24 @@
 import React, { useEffect, useState } from 'react';
 import { rejectedScansRepository, type RejectedScanRow } from '@/repositories/rejected-scans.repository';
 import { logger } from '@/utils/logger';
-import { useTranslation, type Locale } from '@/i18n';
+import { useTranslation, type Locale, type TFunction } from '@/i18n';
 import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
+import { syncFailureReason } from './syncTypeLabel';
+
+/** Lo que el manager lee distinto de quien escaneó, y las que cuentan con la hora dudosa (solo las ve él) */
+const REASONS: [RegExp, string][] = [
+    [/UNKNOWN_BADGE|Unknown badge ID/, 'rejected.unknown_badge'],
+    [/SCAN_(TIME_)?IN_FUTURE|INVALID_SCAN_TIME/, 'rejected.phone_clock'],
+    [/^PHONE_CLOCK_AHEAD\D+(\d+) min/, 'rejected.clock_corrected'],
+    [/^PHONE_CLOCK_OFF\D+(\d+) min/, 'rejected.clock_off'],
+    [/^OLD_SCAN\D+(\d+) days/, 'rejected.old_scan'],
+    [/row-level security policy for/, 'rejected.not_allowed'],
+];
+
+const reasonText = (t: TFunction, reason: string): string => {
+    const hit = REASONS.find(([re]) => re.test(reason));
+    return hit ? t(hit[1], { n: hit[0].exec(reason)?.[1] ?? '' }) : syncFailureReason(t, reason, 'SCAN');
+};
 
 const nzDateTime = (iso: string | null, locale: Locale) =>
     iso ? `${formatNZDate(iso, 'dayMonth', locale)}, ${formatNZTime(iso)}` : '—';
@@ -48,11 +64,12 @@ export const RejectedScansAlert: React.FC<{ orchardId: string; days?: number }> 
                     {rows.map(r => (
                         <li key={r.id}>
                             {r.kind === 'rejected' ? t('rejected.kind_rejected') : t('rejected.kind_check')}: {r.pickerName ?? r.pickerCode} — {t('rejected.scanned_at', { time: nzDateTime(r.scannedAt, locale) })}
-                            {r.reportedBy ? ` ${t('rejected.by', { name: r.reportedBy })}` : ''} — {r.reason}
+                            {r.reportedBy ? ` ${t('rejected.by', { name: r.reportedBy })}` : ''} — {reasonText(t, r.reason)}
                         </li>
                     ))}
                 </ul>
             )}
+            {open && rejected > 0 && <p className="mt-2 text-sm">{t('rejected.to_payroll')}</p>}
         </div>
     );
 };

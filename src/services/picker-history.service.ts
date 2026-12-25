@@ -11,6 +11,7 @@ import { attendanceRowOf, contractRateOn, payForRange, pieceRateOn, nzDateOf, ty
 import { loadOrchardNames } from '@/repositories/pay-rates.repository';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { countCriteriaFailures, type CriterionFailureCount } from '@/services/qcCriteria';
+import { isKnownVariety } from '@/i18n/varietyLabel';
 
 // --- Types ---
 export interface PickerProfile {
@@ -70,10 +71,10 @@ export interface QualitySummary {
 }
 
 export interface RiskBadge {
-  type: 'fatigue' | 'chronic_topup' | 'quality_drop' | 'anomalous_scans';
+  type: 'fatigue' | 'chronic_topup' | 'quality_drop';
   severity: 'warning' | 'critical';
-  label: string;
-  detail: string;
+  /** Cifras de `panel.risk.<type>_detail`: la frase la escribe la ficha, en el idioma de quien mira */
+  facts: Record<string, number>;
 }
 
 export interface PickerHistory {
@@ -193,7 +194,7 @@ class PickerHistoryService {
           ...(partElsewhere ? { partElsewhere: true } : {}),
           ...(payUnread ? { payUnread: true } : {}),
           estimated: day.estimated,
-          variety: Object.keys(day.bucketsByVariety).filter(v => v !== '—').join(', ') || setup?.variety || null,
+          variety: Object.keys(day.bucketsByVariety).filter(isKnownVariety).join(', ') || setup?.variety || null,
           team_leader_name: teamLeaderName,
           orchard_name: shiftOrchards.map(o => orchardNames[o] ?? o.slice(0, 8)).join(' + ') || orchardName || null,
         });
@@ -302,8 +303,7 @@ class PickerHistoryService {
       badges.push({
         type: 'fatigue',
         severity: maxConsecutive >= 14 ? 'critical' : 'warning',
-        label: 'Fatigue Risk',
-        detail: `${maxConsecutive} consecutive days worked without rest`,
+        facts: { n: maxConsecutive },
       });
     }
 
@@ -317,8 +317,7 @@ class PickerHistoryService {
         badges.push({
           type: 'chronic_topup',
           severity: topUpRatio > 0.8 ? 'critical' : 'warning',
-          label: 'Chronic Top-Up',
-          detail: `Needed wage subsidy ${Math.round(topUpRatio * 100)}% of days (${topUpDays}/${paidDays.length})`,
+          facts: { some: topUpDays, all: paidDays.length },
         });
       }
     }
@@ -328,8 +327,7 @@ class PickerHistoryService {
       badges.push({
         type: 'quality_drop',
         severity: quality.score < 30 ? 'critical' : 'warning',
-        label: 'Low Quality',
-        detail: `Quality score ${quality.score}/100 (${quality.reject} rejects)`,
+        facts: { score: quality.score, n: quality.reject },
       });
     }
 

@@ -6,15 +6,25 @@
 import React, { useState } from 'react';
 import { useTranslation } from '@/i18n';
 import { formatNZTime } from '@/utils/nzFormat';
-import type { AnomalyDismissalRow } from '@/services/fraud-detection.service';
+import { anomalyKey, type Anomaly, type AnomalyDismissalRow } from '@/services/fraud-detection.service';
+import { FILTER_LABELS } from './anomaly.constants';
+import { anomalyText } from './anomalyText';
 
 interface SmartDismissalsProps {
+    /** Las de hoy, descartadas o no: la frase sale de ellas, en el idioma de quien mira */
+    anomalies: Anomaly[];
     dismissed: AnomalyDismissalRow[];
     onUndo?: (id: string) => void;
 }
 
-const SmartDismissals: React.FC<SmartDismissalsProps> = ({ dismissed, onUndo }) => {
+const SmartDismissals: React.FC<SmartDismissalsProps> = ({ anomalies, dismissed, onUndo }) => {
     const { t } = useTranslation();
+    const today = new Map(anomalies.map(a => [anomalyKey(a), a]));
+    // La frase guardada al descartar es la del servidor, en inglés
+    const why = (d: AnomalyDismissalRow) => {
+        const anomaly = today.get(d.anomaly_key);
+        return anomaly ? anomalyText(t, anomaly) : d.detail;
+    };
     const [showDismissed, setShowDismissed] = useState(false);
 
     return (
@@ -47,10 +57,10 @@ const SmartDismissals: React.FC<SmartDismissalsProps> = ({ dismissed, onUndo }) 
                                 <span aria-hidden="true" className="material-symbols-outlined text-emerald-500 text-lg mt-0.5 shrink-0">check_circle</span>
                                 <div className="flex-1 min-w-0">
                                     <p className="text-sm font-bold text-slate-700 mb-1">{d.picker_name ?? '—'}{d.anomaly_at ? ` · ${formatNZTime(d.anomaly_at)}` : ''}</p>
-                                    {d.detail && <p className="text-xs text-slate-500">{d.detail}</p>}
+                                    {why(d) && <p className="text-xs text-slate-500">{why(d)}</p>}
                                     <p className="text-xs text-slate-600 mt-1">{d.reason ? t('fraud.dismissed_reason', { reason: d.reason }) : t('fraud.dismissed_no_reason')}</p>
                                     <span className="inline-block mt-2 px-2 py-0.5 bg-emerald-50 text-emerald-600 text-[10px] font-bold rounded">
-                                        {t('mgr.rule', { rule: d.anomaly_type })}
+                                        {t('mgr.rule', { rule: t((FILTER_LABELS as Record<string, string>)[d.anomaly_type] ?? d.anomaly_type) })}
                                     </span>
                                 </div>
                                 {onUndo && (

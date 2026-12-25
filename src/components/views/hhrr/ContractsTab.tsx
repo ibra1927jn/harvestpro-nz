@@ -24,6 +24,7 @@ import { MAX_HOURLY_RATE, parseMoney } from '@/utils/money';
 import { statusLabel } from '@/i18n/statusLabel';
 import type { TFunction } from '@/i18n';
 import { useTranslation } from '@/i18n';
+import { serverErrorText } from '@/i18n/serverErrorText';
 
 interface ContractsTabProps {
     employees: Employee[];
@@ -81,9 +82,10 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
         if (e instanceof ChangedMeanwhileError) return t('common.changed_meanwhile');
         // Un contrato con una tarifa imposible de antes del tope no deja guardar nada hasta
         // corregirla (los errores de la base llegan como objeto, no como Error)
-        const { message } = (e ?? {}) as { message?: string };
-        if (message?.includes('contracts_hourly_rate_range')) return t('hr.contracts.rate_invalid', { max: MAX_HOURLY_RATE });
-        return e instanceof Error ? e.message : t('hr.contracts.not_saved');
+        const { message = '' } = (e ?? {}) as { message?: string };
+        if (message.includes('contracts_hourly_rate_range')) return t('hr.contracts.rate_invalid', { max: MAX_HOURLY_RATE });
+        const minimum = /minimum wage \(\$([\d.]+)/.exec(message)?.[1];
+        return minimum ? t('hr.contracts.below_minimum', { min: minimum }) : serverErrorText(t, e);
     };
 
     // Lo cambió otra persona mientras: se dice y se vuelve a leer la lista
@@ -139,18 +141,15 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
 
     const orchardFor = (emp: Employee) => emp.orchard_id || storeOrchardId;
 
+    const uploadCopy = (emp: Employee, contractId: string, orchardId: string, file: File, endDate: string | null) =>
+        uploadSignedContract(file, { employee: emp, contractId, orchardId, endDate, uploadedBy: appUser?.id ?? null });
+
     /** Sube la copia firmada; devuelve el motivo si no se pudo (el contrato ya está guardado) */
     const trySignedUpload = async (emp: Employee, contractId: string, file: File, endDate: string | null): Promise<string | null> => {
         const orchardId = orchardFor(emp);
         if (!orchardId) return t('hr.contracts.no_orchard');
         try {
-            await uploadSignedContract(file, {
-                employee: emp,
-                contractId,
-                orchardId,
-                endDate,
-                uploadedBy: appUser?.id ?? null,
-            });
+            await uploadCopy(emp, contractId, orchardId, file, endDate);
             return null;
         } catch (e) {
             return reason(e);
@@ -224,12 +223,11 @@ const ContractsTab: React.FC<ContractsTabProps> = ({ employees, summary, onRefre
     /** "Subir firmado" en un contrato que ya existe */
     const handleUploadSigned = (emp: Employee, file: File) => {
         if (!emp.contract_id) return;
-        const problem = pdfFileProblem(t, file);
-        if (problem) { showToast(`${personWithRef(emp)}: ${problem}`, 'error'); return; }
-        void run(emp, async () => {
-            const err = await trySignedUpload(emp, emp.contract_id!, file, emp.contract_end ?? null);
-            if (err) throw new Error(err);
-        }, t('hr.contracts.signed_uploaded', { name: personWithRef(emp) }));
+        const orchardId = orchardFor(emp);
+        const problem = pdfFileProblem(t, file) ?? (orchardId ? null : t('hr.contracts.no_orchard'));
+        if (problem || !orchardId) { showToast(`${personWithRef(emp)}: ${problem}`, 'error'); return; }
+        void run(emp, () => uploadCopy(emp, emp.contract_id!, orchardId, file, emp.contract_end ?? null),
+            t('hr.contracts.signed_uploaded', { name: personWithRef(emp) }));
     };
 
     const handleViewPdf = async (emp: Employee) => {

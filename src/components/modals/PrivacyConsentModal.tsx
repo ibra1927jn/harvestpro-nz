@@ -106,8 +106,7 @@ const PrivacyConsentModal: React.FC<PrivacyConsentModalProps> = ({
       logger.info(`[PrivacyConsent] Consent recorded for user ${userId} at ${now}`);
       onConsentGiven(now);
     } catch (err) {
-      const message = err instanceof Error ? err.message : t('privacy.error');
-      setError(message);
+      setError(t('privacy.error'));
       logger.error('[PrivacyConsent] Error recording consent:', err);
     } finally {
       setIsSubmitting(false);

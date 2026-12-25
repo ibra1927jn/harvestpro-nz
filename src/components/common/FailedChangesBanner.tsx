@@ -69,7 +69,7 @@ const FailedChangesBanner: React.FC<Props> = ({ items, retrying, refusedAgain, o
                         {items.map(d => (
                             <li key={d.id} className="py-1.5 flex items-center justify-between gap-3">
                                 <span>
-                                    {[syncTypeLabel(t, d.type), personOf(d), syncFailureReason(t, d.failureReason)].filter(Boolean).join(' — ')}
+                                    {[syncTypeLabel(t, d.type), personOf(d), syncFailureReason(t, d.failureReason, d.type)].filter(Boolean).join(' — ')}
                                     {d.madeAt ? ` (${formatNZDateTime(d.madeAt)})` : ''}
                                     {isAuthenticated && d.heldFor && <span className="block font-bold">{t('sync.dead_held', { name: d.heldFor })}</span>}
                                 </span>

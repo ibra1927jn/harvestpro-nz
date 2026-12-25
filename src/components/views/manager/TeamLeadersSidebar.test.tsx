@@ -34,7 +34,7 @@ describe('TeamLeadersSidebar', () => {
     it('renders team sizes', () => {
         render(<TeamLeadersSidebar teamLeaders={teamLeaders} crew={crew} setActiveTab={setActiveTab} />);
         expect(screen.getByText('2 pickers')).toBeTruthy();
-        expect(screen.getByText('1 pickers')).toBeTruthy();
+        expect(screen.getByText('1 picker')).toBeTruthy();
     });
 
     it('renders Manage Teams button', () => {

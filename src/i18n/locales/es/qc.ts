@@ -10,7 +10,7 @@ const qc: TranslationDict = {
     'qc.turbo_toggle': 'Activar o desactivar modo turbo',
     'qc.logged_for': 'Registrado {grade} para {name}',
     'qc.sr_logged': 'Registrado {grade} para {name}.',
-    'qc.not_saved': 'La inspección de {name} NO se guardó. Inténtalo otra vez.',
+    'qc.not_saved': 'La inspección de {name} NO se guardó. Inténtalo de nuevo.',
     'qc.step1': 'Paso 1: Elige recolector',
     'qc.search_placeholder': 'Buscar por nombre o ID...',
     'qc.search_label': 'Buscar recolectores',
@@ -47,7 +47,7 @@ const qc: TranslationDict = {
     'qc.rejection_trend': 'Tendencia de rechazos',
     'qc.picker_scores': 'Calidad por recolector (hoy)',
     'qc.no_data_today': 'Hoy no hay inspecciones',
-    'qc.inspected_n': '{n} inspeccionadas',
+    'qc.inspected_n': 'Inspeccionadas: {n}',
     // Paso 1: lista de pickers (deseleccionar, fichados primero, ver todos)
     'qc.id_n': 'ID {id}',
     'qc.inspected_today': 'Ya inspeccionado hoy',
@@ -95,7 +95,7 @@ const qc: TranslationDict = {
     'qc.answer_none': 'Sin respuesta',
     'qc.wellbeing_notes_placeholder': 'Comentario corto (opcional)',
     'qc.wellbeing_notes_label': 'Comentario de bienestar',
-    'qc.wellbeing_private': 'Estas respuestas solo las ven el jefe de equipo, el manager y RRHH',
+    'qc.wellbeing_private': 'Estas respuestas solo las ven el jefe de equipo, el encargado y RRHH',
     'qc.good_rate': 'Tasa de Bien (A)',
     'qc.top_failing': 'Criterio que más falla hoy',
     'qc.failing_none': 'Hoy no ha fallado ningún criterio',
@@ -107,7 +107,7 @@ const qc: TranslationDict = {
     'qc.flag_not_informed': 'No informado',
     'qc.flag_not_comfortable': 'No a gusto en el equipo',
     'qc.profile_criteria': 'Criterios con aviso (últimos 14 días)',
-    'qc.photo_not_kept': 'La foto no cabía en el móvil sin cobertura. La inspección se guardó sin foto.',
+    'qc.photo_not_kept': 'La foto no cabía en el móvil sin señal. La inspección se guardó sin foto.',
 };
 
 export default qc;

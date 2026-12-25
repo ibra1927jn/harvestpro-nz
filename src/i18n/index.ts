@@ -10,6 +10,7 @@
  * Usage:
  *   const { t, locale, setLocale } = useTranslation();
  *   t('settings.title') => 'Settings' / 'Ajustes' / …
+ *   t('teams.members_count', { n: 1 }) => '1 member' (teams.members_count_one / _other)
  *
  * Fallback chain: requested locale → EN → return key itself
  */
@@ -50,8 +51,15 @@ export function interpolate(text: string, params?: TParams): string {
         Object.prototype.hasOwnProperty.call(params, k) ? String(params[k]) : m);
 }
 
-function lookup(locale: Locale, key: string): string {
-    return translations[locale]?.[key] ?? translations['en'][key] ?? key;
+/**
+ * Un recuento se pide sin decir la forma: t('teams.members_count', { n }) da
+ * teams.members_count_one o _other. En francés el 0 también va en singular.
+ */
+function lookup(locale: Locale, key: string, params?: TParams): string {
+    const find = (k: string) => translations[locale]?.[k] ?? translations['en'][k];
+    const n = Number(params?.n ?? params?.count);
+    const one = locale === 'fr' ? n >= 0 && n < 2 : n === 1;
+    return find(key) ?? find(one ? `${key}_one` : `${key}_other`) ?? key;
 }
 
 function getInitialLocale(): Locale {
@@ -124,7 +132,7 @@ export function setCurrentLocale(locale: Locale): void {
 
 /** t() sin hooks: usa el idioma elegido en la app (el mismo que el I18nProvider). */
 export function translate(key: string, params?: TParams, locale: Locale = getCurrentLocale()): string {
-    return interpolate(lookup(locale, key), params);
+    return interpolate(lookup(locale, key, params), params);
 }
 
 const I18nContext = createContext<I18nContextValue>({
@@ -138,10 +146,14 @@ const I18nContext = createContext<I18nContextValue>({
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [locale, setLocaleState] = useState<Locale>(getCurrentLocale);
 
-    // <html lang> sigue al idioma elegido: los lectores de pantalla eligen la voz por él
+    // <html lang> sigue al idioma elegido: los lectores de pantalla eligen la voz por él.
+    // El enlace para saltar al contenido está en index.html, fuera de React
     useEffect(() => {
         currentLocale = locale;
-        if (typeof document !== 'undefined') document.documentElement.lang = locale;
+        if (typeof document === 'undefined') return;
+        document.documentElement.lang = locale;
+        const skip = document.querySelector('a[href="#main-content"]');
+        if (skip) skip.textContent = translate('common.skip_to_content', undefined, locale);
     }, [locale]);
 
     // Chunk del idioma guardado que llegó después del primer render (red lenta)
@@ -169,7 +181,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, []);
 
     const t = useCallback((key: string, params?: TParams): string => {
-        const result = lookup(locale, key);
+        const result = lookup(locale, key, params);
         if (result === key && import.meta.env.DEV) {
             // Solo emitir si no es un key de test/placeholder
             if (!key.startsWith('test.') && typeof window !== 'undefined') {

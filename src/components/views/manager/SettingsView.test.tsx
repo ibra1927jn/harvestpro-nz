@@ -232,7 +232,7 @@ describe('SettingsView', () => {
         expect(screen.queryByLabelText('Select orchard')).toBeNull();
         expect(screen.queryByRole('combobox', { name: /orchard/i })).toBeNull();
         // El registro de auditoría sigue a la vista como «siempre activo»
-        expect(screen.getByText('Audit Trail Logging')).toBeTruthy();
+        expect(screen.getByText('Audit Log')).toBeTruthy();
     });
 
     it('says what is logged (the tables with an audit trigger), not «all actions»', () => {
@@ -301,9 +301,9 @@ describe('SettingsView', () => {
     // ── Issue 3: Compliance floor auto-calculation ────────────────
     it('shows compliance formula explanation', () => {
         render(<SettingsView />);
-        // ComplianceTargetField muestra la fórmula: "Minimum to meet $X/hr at $Y/bucket = Z b/hr"
+        // ComplianceTargetField muestra la fórmula: "Minimum to meet $X/hr at $Y/bucket = Z bkt/hr"
         expect(screen.getByText(/Minimum to meet/)).toBeTruthy();
-        expect(screen.getByText(/b\/hr/)).toBeTruthy();
+        expect(screen.getByText(/bkt\/hr/)).toBeTruthy();
     });
 
     // ── Huerto: solo se enseña (se cambia en la cabecera) ─────────────

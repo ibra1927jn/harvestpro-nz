@@ -86,7 +86,7 @@ it('any other crash does not reload by itself', async () => {
     expect(reload).not.toHaveBeenCalled();
 });
 
-describe('Clear Cache & Reload', () => {
+describe('Download the data again', () => {
     beforeEach(() => {
         localStorage.setItem('harvest-pro-storage', '{"state":{"crew":[{"id":"p1"}]}}');
         localStorage.setItem('sb-harvestpro-auth-tab_1_a', '{"refresh_token":"r"}');
@@ -95,7 +95,7 @@ describe('Clear Cache & Reload', () => {
         sessionStorage.setItem('harvestpro_tab_id', 'tab_1_a');
         render(<ErrorBoundary><Crash /></ErrorBoundary>);
     });
-    const press = () => fireEvent.click(screen.getByText('Clear Cache & Reload'));
+    const press = () => fireEvent.click(screen.getByText('Download the data again'));
 
     it('without signal keeps the app and its data on the phone, and says why', async () => {
         vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));

@@ -54,7 +54,7 @@ describe('csvParser', () => {
     it('returns validation error for short name', async () => {
       const csv = 'Name,Email\nA,test@test.com\n';
       const result = await parseCSV(csvFile(csv));
-      expect(result.errors.some(e => e.message.includes('at least 2'))).toBe(true);
+      expect(result.errors.some(e => e.key === 'import.err.name_short')).toBe(true);
     });
 
     it('validates email format', async () => {

@@ -41,7 +41,7 @@ const TeamLeadersSidebar: React.FC<TeamLeadersSidebarProps> = ({
                         </div>
                         <div className="flex-1 min-w-0">
                             <p className="font-bold text-sm text-text-main truncate">{leader.name}</p>
-                            <p className="text-[10px] text-slate-500">{t('dashboard.team_leaders.picker_count').replace('{n}', String(teamSize))}</p>
+                            <p className="text-[10px] text-slate-500">{t('dashboard.team_leaders.picker_count', { n: teamSize })}</p>
                         </div>
                     </div>
                 );

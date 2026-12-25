@@ -1,103 +1,71 @@
-# HarvestPro NZ — Demo Script
->
-> **Duration:** 12-15 min  |  **Target:** Orchard Managers, QC Teams, Payroll Admins
+# HarvestPro NZ: demo script
 
----
+Length: about 12 minutes. For: orchard managers and payroll people.
 
-## 1. The Hook (2 min)
+A name in bold is written like that on the screen, with the app in English. Use the demo data and accounts of the
+README, never the data of a real season.
 
-> "HarvestPro eliminates paper tallies, 3 AM payroll spreadsheets, and compliance risk — in one offline-first app."
+Say only what the screen shows. If they ask for something that is not here, say you will check it: the README lists the
+[known gaps](../README.md#known-gaps).
 
-**Open:** Login page → sign in as Manager
+## 1. The problem (1 min)
 
-**Key talking points:**
+> "In harvest you run on paper tallies, WhatsApp and a spreadsheet that somebody rebuilds for payroll. This is one app
+> for the buckets, the hours and the pay before tax. It keeps working in rows with no signal."
 
-- Works with **no internet** (offline-first PWA)
-- Data syncs when connectivity returns
-- Built specifically for NZ horticulture compliance
+## 2. The orchard today (3 min)
 
----
+Sign in as the manager. The first screen is the **Orchard Overview**:
 
-## 2. Dashboard Intelligence (3 min)
+- **Velocity**: buckets per hour over the last two hours.
+- **Production**: buckets picked today.
+- **Est. Cost**: what today's picking costs so far, top-up included.
+- **Active Crew**: pickers clocked in now.
+- **Goal Progress**: how much of the day's target is done, and at what time it is reached at this pace.
 
-Point out the **TrustBadges** across the top:
+Then open the **Orchard Map**: which team is on which row, and the **Heat** view with where the buckets come from.
 
-- 🛡️ **RLS Security Active** — "Every query is team-isolated at the database level"
-- 📊 **Records Synced** — "Real-time counter of scanned buckets"
-- ✅ **Compliance Alerts** — "Automatic minimum-wage violation detection"
-- ⏱️ **Live** — "This is live production data"
+## 3. The minimum wage (2 min)
 
-Walk through the **4 KPI cards:**
+Still on the overview, go to the **Minimum wage top-up** panel and open one of the people listed there.
 
-1. **Velocity** — buckets/hour over last 2 hours
-2. **Production** — total buckets today
-3. **Est. Cost** — payroll estimate, auto-calculated against NZ minimum wage ($23.50/hr)
-4. **Active Crew** — checked-in pickers
+> "You pay by the bucket, but the law says every hour worked must reach the minimum wage. When someone's buckets do not
+> get there, the app works out the difference for that day and adds it. You see it today, not on Friday."
 
-Show the **Goal Progress** bar with ETA widget.
+The figures are on the screen: read them from there. The minimum changes every year and the app uses the one in force on
+each day.
 
----
+## 4. In the rows (3 min)
 
-## 3. Live Floor Feed (2 min)
+Sign in as the runner. Press **Scan Sticker** and type the ID of someone on the team: one scan is one bucket.
 
-> "Every bucket scan shows up here in real-time."
+Now cut the connection (on a computer: browser tools, Network, Offline) and scan again.
 
-- Click a picker name → opens their profile
-- Show row assignment context
-- Point out the green "Bucket +1" badges
+> "No signal. The bucket is kept on this phone. When the signal comes back it goes out by itself, and it is never counted
+> twice."
 
----
+Connect again: the bar at the top says **All Synced**.
 
-## 4. Compliance Engine (2 min)
+Sign in as the team leader and open **Roll Call**: check in, the meal break and check out also work without signal. A
+team leader sees only their own team.
 
-Navigate to **WageShield Panel** (right sidebar):
+## 5. Pay week (2 min)
 
-> "NZ law requires piece-rate workers earn at least minimum wage. HarvestPro auto-detects violations."
+Sign in as payroll:
 
-- Show a picker with few buckets → highlight the **top-up calculation**
-- "$6.50/bucket × 5 buckets = $32.50 — below 8h × $23.50 = $188 → system auto-calculates $155.50 top-up"
+1. **Timesheets**: no hour is paid until somebody approves it.
+2. **Close pay week**: saves the figures and locks that week.
+3. **Export**: a file for **Xero** or **PaySauce**, a **CSV** or a PDF.
 
----
+> "It gives you gross pay. Holiday pay, PAYE and KiwiSaver stay in your payroll program, where they are today. We would
+> try the file with your program before the first real pay."
 
-## 5. Export Workflow (2 min)
+## 6. Where it is today (1 min)
 
-Click **Export** → show the format options:
+> "It is still in development and nobody uses it in production yet. We are looking for one orchard for a pilot: your
+> rows, your people, and your current system running next to it until you trust the figures."
 
-1. **Standard CSV** — payroll report with summary totals
-2. **Xero CSV** — drops directly into Xero payroll import
-3. **PaySauce CSV** — formatted for PaySauce bulk upload
+Do not promise dates, certifications or that it meets every rule. Nobody has checked that for them yet.
 
-> "Zero manual data entry. Your payroll team downloads and imports."
-
----
-
-## 6. Multi-Role Demo (2 min)
-
-Sign out → sign in as:
-
-- **Team Leader** — "Sees only their assigned team"
-- **Runner (Bucket Runner)** — "Scan-focused interface, big buttons for field use"
-
-> "Each role sees exactly what they need — no data leaks between teams."
-
----
-
-## 7. Offline Resilience (1 min)
-
-Open DevTools → Network → **Offline mode**
-
-> "The app keeps working. All scans queue locally and sync when connectivity returns."
-
-Toggle back online → show sync badge
-
----
-
-## 8. Closing (1 min)
-
-> "HarvestPro is production-ready, security-tested, and built for NZ compliance. We'd love to run a pilot season with your operation."
-
-**Leave-behind:**
-
-- This app is a PWA — install it on any tablet
-- Zero infrastructure required — runs on Supabase cloud
-- Full audit trail for MPI/WorkSafe compliance
+To leave with them: it installs on the phone from the browser, there is also an Android app, and people can use it in
+English, Spanish or French.

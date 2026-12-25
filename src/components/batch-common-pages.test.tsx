@@ -100,9 +100,9 @@ describe('RiskBadge deep render', () => {
         const mod = await import('@/components/common/picker-profile/RiskBadge');
         const RiskBadge = mod.default;
         const { container } = render(
-            <RiskBadge badge={{ type: 'fatigue', severity: 'warning', label: 'Fatigue Risk', detail: 'Low energy' }} />
+            <RiskBadge badge={{ type: 'fatigue', severity: 'warning', facts: { n: 12 } }} />
         );
-        expect(container.textContent).toContain('Fatigue Risk');
+        expect(container.textContent).toContain('Fatigue risk');
     });
 });
 

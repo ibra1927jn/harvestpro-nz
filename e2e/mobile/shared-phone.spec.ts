@@ -82,10 +82,10 @@ test('the next person works in another orchard: the unsent bucket waits for its 
     await context.setOffline(false);
 
     const expired = page.getByRole('dialog', { name: /Session expired/ });
-    await expect(expired).toContainText('1 records', { timeout: 60_000 });
+    await expect(expired).toContainText('1 record', { timeout: 60_000 });
     await expired.getByRole('button', { name: 'Sign in with another account' }).click();
     await signIn(page, SECOND);
-    await expect(page.getByTestId('held-banner')).toContainText('1 change(s) made by');
+    await expect(page.getByTestId('held-banner')).toContainText(/Changes made by .* waiting on this phone: 1/);
     await scanBucketManually(page, second.code);
     await waitForBuckets(second.id, 1);
     expect(recorded(second.id)).toEqual([`${SECOND}|${SECOND}|${orchard.id}`]);

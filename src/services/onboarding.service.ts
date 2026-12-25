@@ -3,9 +3,11 @@
  *
  * Calls the provision-orchard Edge Function to create a new account.
  * Handles the multi-step signup form state and submission.
+ * Lo que falta o lo que se rechaza sale como clave i18n: la página pone la frase.
  */
 import { supabase } from '@/services/supabase';
 import { readableError } from '@/repositories/edge-functions.repository';
+import { logger } from '@/utils/logger';
 
 export interface OnboardingData {
   // Step 1: Organisation
@@ -26,8 +28,18 @@ export interface OnboardingResult {
   orchardId?: string;
   orchardName?: string;
   userId?: string;
-  error?: string;
+  errorKey?: string;
 }
+
+/** Lo que contesta provision-orchard → su frase. De un 429 o un 5xx, readableError deja solo el número */
+const REFUSED: [RegExp, string][] = [
+  [/^Network error/, 'login.err.network'],
+  [/\(429\)$/, 'signup.err.too_many'],
+  // La cuenta puede estar creada: que pruebe a entrar antes de repetir
+  [/\(5\d\d\)$|gateway error/, 'signup.err.no_answer'],
+  [/already set up/, 'signup.err.already_set_up'],
+  [/email already exists/, 'signup.err.email_exists'],
+];
 
 export const onboardingService = {
   /**
@@ -56,11 +68,12 @@ export const onboardingService = {
     if (error) {
       // El motivo real viene en el cuerpo de la respuesta (antes salía
       // "Edge Function returned a non-2xx status code")
-      const readable = await readableError(error, 'provision-orchard');
-      return { success: false, error: readable.message };
+      const { message } = await readableError(error, 'provision-orchard');
+      logger.warn('[Onboarding] Account not created:', message);
+      return { success: false, errorKey: REFUSED.find(([re]) => re.test(message))?.[1] ?? 'signup.err.failed' };
     }
 
-    return result ?? { success: false, error: 'No response from server' };
+    return result ?? { success: false, errorKey: 'signup.err.no_answer' };
   },
 
   /**
@@ -77,10 +90,10 @@ export const onboardingService = {
    * Validate step 1 data (orchard details)
    */
   validateOrgStep(data: Pick<OnboardingData, 'orchardName' | 'totalRows'>): string | null {
-    if (!data.orchardName.trim()) return 'Orchard name is required';
-    if (data.orchardName.trim().length < 2) return 'Orchard name must be at least 2 characters';
-    if (data.orchardName.trim().length > 100) return 'Orchard name must be under 100 characters';
-    if (data.totalRows < 1 || data.totalRows > 500) return 'Rows must be between 1 and 500';
+    if (!data.orchardName.trim()) return 'signup.err.orchard_required';
+    const nameLength = data.orchardName.trim().length;
+    if (nameLength < 2 || nameLength > 100) return 'signup.err.orchard_length';
+    if (data.totalRows < 1 || data.totalRows > 500) return 'signup.err.rows';
     return null;
   },
 
@@ -88,11 +101,11 @@ export const onboardingService = {
    * Validate step 2 data (admin account)
    */
   validateAdminStep(data: Pick<OnboardingData, 'adminName' | 'adminEmail' | 'adminPassword'>): string | null {
-    if (!data.adminName.trim()) return 'Your name is required';
-    if (!data.adminEmail.includes('@') || !data.adminEmail.includes('.')) return 'Valid email address required';
-    if (data.adminPassword.length < 8) return 'Password must be at least 8 characters';
-    if (!/[A-Z]/.test(data.adminPassword)) return 'Password must contain at least one uppercase letter';
-    if (!/[0-9]/.test(data.adminPassword)) return 'Password must contain at least one number';
+    if (!data.adminName.trim()) return 'signup.err.name_required';
+    if (!data.adminEmail.includes('@') || !data.adminEmail.includes('.')) return 'signup.err.email';
+    // Todo lo que se pide de una vez, no un rechazo por cada cosa que falta
+    const password = data.adminPassword;
+    if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) return 'signup.err.password';
     return null;
   },
 
@@ -100,8 +113,8 @@ export const onboardingService = {
    * Validate step 3 (terms acceptance)
    */
   validateTermsStep(data: Pick<OnboardingData, 'acceptedTerms' | 'acceptedPrivacy'>): string | null {
-    if (!data.acceptedTerms) return 'You must accept the Terms of Service';
-    if (!data.acceptedPrivacy) return 'You must accept the Privacy Policy';
+    if (!data.acceptedTerms) return 'signup.err.terms';
+    if (!data.acceptedPrivacy) return 'signup.err.privacy';
     return null;
   },
 };

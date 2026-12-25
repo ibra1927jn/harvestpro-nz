@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { failedImport, isCsvFileName, splitVisible, stepSubtitle } from './importCsvLogic';
+import { translate as t } from '@/i18n';
+import { BadgeTakenError } from '@/utils/badgeTakenError';
+import { failedImport, importResult, isCsvFileName, splitVisible, stepSubtitle } from './importCsvLogic';
 
 describe('importCsvLogic', () => {
     it('acepta .csv en cualquier caja y rechaza otras extensiones', () => {
@@ -10,15 +12,23 @@ describe('importCsvLogic', () => {
     });
 
     it('subtítulo por paso', () => {
-        expect(stepSubtitle('upload', 'x.csv')).toBe('Upload a CSV file');
-        expect(stepSubtitle('preview', 'x.csv')).toBe('Preview: x.csv');
-        expect(stepSubtitle('importing', '')).toBe('Importing...');
-        expect(stepSubtitle('done', '')).toBe('Import Complete');
+        expect(stepSubtitle(t, 'upload', 'x.csv')).toBe('Upload a CSV file');
+        expect(stepSubtitle(t, 'preview', 'x.csv')).toBe('Preview: x.csv');
+        expect(stepSubtitle(t, 'importing', '')).toBe('Importing...');
+        expect(stepSubtitle(t, 'done', '')).toBe('Import Complete');
     });
 
-    it('fallo total: 0 creados, todos saltados, mensaje del error', () => {
-        expect(failedImport(7, new Error('RLS denied'))).toEqual({ created: 0, skipped: 7, errors: ['RLS denied'] });
-        expect(failedImport(2, 'x').errors).toEqual(['Unknown error']);
+    it('fallo total: 0 creados, todos saltados y una frase, no el mensaje de la base de datos', () => {
+        expect(failedImport(t, 7, new Error('new row violates row-level security policy for table "pickers"')))
+            .toEqual({ created: 0, skipped: 7, errors: ['You do not have permission for this, or it no longer exists.'] });
+        expect(failedImport(t, 2, 'x').errors).toEqual(['The server did not accept it. Try again, and tell the manager if it happens again.']);
+    });
+
+    it('cada persona que no entró, con su motivo', () => {
+        const result = { created: 3, skipped: 1, errors: [{ name: 'Mere', error: new BadgeTakenError('P-7') }] };
+        expect(importResult(t, result)).toEqual({
+            created: 3, skipped: 1, errors: ['Mere: ID P-7 is already used by another person. Give this person a different one.'],
+        });
     });
 
     it('splitVisible corta en el límite y cuenta el resto', () => {

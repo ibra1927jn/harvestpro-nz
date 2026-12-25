@@ -15,7 +15,7 @@ vi.mock('@/utils/logger', () => ({
 }));
 
 import { supabase } from '@/services/supabase';
-import { pickerHistoryService } from '../picker-history.service';
+import { pickerHistoryService, type RiskBadge } from '../picker-history.service';
 
 // Access private methods for testing pure logic
 const service = pickerHistoryService as unknown as {
@@ -28,7 +28,7 @@ const service = pickerHistoryService as unknown as {
         dailyRecords: Array<{ date: string; buckets: number; hours: number; earnings: number; variety: string | null; team_leader_name: string | null }>,
         quality: { total: number; gradeA: number; gradeB: number; gradeC: number; reject: number; score: number },
         daySetups: Array<{ date: string; piece_rate: number; min_wage_rate: number }>
-    ) => Array<{ type: string; severity: string; label: string; detail: string }>;
+    ) => RiskBadge[];
 };
 
 describe('pickerHistoryService', () => {
@@ -138,7 +138,7 @@ describe('pickerHistoryService', () => {
 
             const fatigue = badges.find(b => b.type === 'fatigue');
             expect(fatigue).toBeDefined();
-            expect(fatigue!.severity).toBe('warning');
+            expect(fatigue).toMatchObject({ severity: 'warning', facts: { n: 12 } });
         });
 
         it('detects critical fatigue at 14+ consecutive days', () => {
@@ -184,7 +184,7 @@ describe('pickerHistoryService', () => {
             );
 
             const topup = badges.find(b => b.type === 'chronic_topup');
-            expect(topup).toBeDefined();
+            expect(topup?.facts).toEqual({ some: 6, all: 6 });
         });
 
         it('detects quality drop (score < 50 with >= 3 inspections)', () => {
@@ -197,7 +197,7 @@ describe('pickerHistoryService', () => {
 
             const quality = badges.find(b => b.type === 'quality_drop');
             expect(quality).toBeDefined();
-            expect(quality!.severity).toBe('critical'); // score < 30
+            expect(quality).toMatchObject({ severity: 'critical', facts: { score: 25, n: 5 } }); // score < 30
         });
     });
 

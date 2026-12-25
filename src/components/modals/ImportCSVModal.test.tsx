@@ -123,14 +123,14 @@ describe('ImportCSVModal', () => {
         const fileInput = screen.getByTitle('Select CSV file');
         const file = new File(['Name\nAlice'], 'test.csv', { type: 'text/csv' });
         fireEvent.change(fileInput, { target: { files: [file] } });
-        await waitFor(() => expect(screen.getByText(/Import 1 Pickers/)).toBeTruthy());
+        await waitFor(() => expect(screen.getByText(/Import 1 picker$/)).toBeTruthy());
     });
 
     it('shows validation errors in preview', async () => {
         mockParseCSV.mockResolvedValue({
             valid: [],
             duplicates: [],
-            errors: [{ row: 2, message: 'Name is required' }],
+            errors: [{ row: 2, field: 'name', key: 'import.err.name_required' }],
         });
         render(<ImportCSVModal {...defaultProps} />);
         const fileInput = screen.getByTitle('Select CSV file');
@@ -163,8 +163,8 @@ describe('ImportCSVModal', () => {
         const fileInput = screen.getByTitle('Select CSV file');
         const file = new File(['Name\nAlice'], 'test.csv', { type: 'text/csv' });
         fireEvent.change(fileInput, { target: { files: [file] } });
-        await waitFor(() => screen.getByText(/Import 1 Pickers/));
-        fireEvent.click(screen.getByText(/Import 1 Pickers/));
+        await waitFor(() => screen.getByText(/Import 1 picker$/));
+        fireEvent.click(screen.getByText(/Import 1 picker$/));
         await waitFor(() => expect(screen.getByText('Import Successful!')).toBeTruthy());
         expect(defaultProps.onImportComplete).toHaveBeenCalledWith(1);
     });
@@ -180,8 +180,8 @@ describe('ImportCSVModal', () => {
         const fileInput = screen.getByTitle('Select CSV file');
         const file = new File(['Name\nAlice'], 'test.csv', { type: 'text/csv' });
         fireEvent.change(fileInput, { target: { files: [file] } });
-        await waitFor(() => screen.getByText(/Import 1 Pickers/));
-        fireEvent.click(screen.getByText(/Import 1 Pickers/));
+        await waitFor(() => screen.getByText(/Import 1 picker$/));
+        fireEvent.click(screen.getByText(/Import 1 picker$/));
         await waitFor(() => expect(screen.getByText('Import Failed')).toBeTruthy());
     });
 
@@ -196,8 +196,8 @@ describe('ImportCSVModal', () => {
         const fileInput = screen.getByTitle('Select CSV file');
         const file = new File(['Name\nAlice'], 'test.csv', { type: 'text/csv' });
         fireEvent.change(fileInput, { target: { files: [file] } });
-        await waitFor(() => screen.getByText(/Import 1 Pickers/));
-        fireEvent.click(screen.getByText(/Import 1 Pickers/));
+        await waitFor(() => screen.getByText(/Import 1 picker$/));
+        fireEvent.click(screen.getByText(/Import 1 picker$/));
         await waitFor(() => screen.getByText('Close'));
         fireEvent.click(screen.getByText('Close'));
         expect(defaultProps.onClose).toHaveBeenCalled();

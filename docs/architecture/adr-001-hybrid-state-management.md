@@ -264,7 +264,7 @@ This decision should be revisited if:
 - [React Context Best Practices](https://react.dev/learn/passing-data-deeply-with-context)
 - [Zustand Performance Guide](https://docs.pmnd.rs/zustand/guides/performance)
 - [State Management Comparison](https://2023-state-of-js-results/)
-- [State Management Architecture Guide](file:///c:/Users/ibrab/Downloads/app/harvestpro-nz%20%281%29/docs/architecture/state-management.md)
+- [State Management Architecture Guide](state-management.md)
 
 ---
 

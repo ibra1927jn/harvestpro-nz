@@ -28,10 +28,11 @@ const orchardMap: TranslationDict = {
     'orchardMap.row.no_team': 'Aucune équipe attribuée au rang {n}',
     'orchardMap.row.people': 'personnes',
     'orchardMap.row.role.picker': 'Cueilleur',
-    'orchardMap.row.role.runner': 'Runner de seaux',
+    'orchardMap.row.role.runner': 'Runner',
     // Varieties count (pluralization)
-    'orchardMap.one_variety': '{n} variété',
-    'orchardMap.n_varieties': '{n} variétés',
+    'orchardMap.varieties_one': '{n} variété',
+    'orchardMap.varieties_other': '{n} variétés',
+    'orchardMap.no_variety': 'Sans variété',
     // Row List View (Vista Lista terminal)
     'orchardMap.list.pickers_online': 'Cueilleurs en ligne',
     'orchardMap.list.row_count': 'Nombre de rangs',
@@ -44,7 +45,7 @@ const orchardMap: TranslationDict = {
     'orchardMap.list.status.active': 'Actif',
     'orchardMap.list.status.idle': 'Inactif',
     // Block card title with letter and variety
-    'orchardMap.blockTitle': 'Bloc {letter} — {variety}',
+    'orchardMap.blockTitle': 'Bloc {letter} : {variety}',
     // Vista del team leader: equipo de cada fila (OrchardMapView / RowCard)
     'orchardMap.team.mine': 'Mon équipe',
     'orchardMap.team.other': 'Équipe de {name}',

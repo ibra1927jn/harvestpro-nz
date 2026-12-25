@@ -10,7 +10,7 @@ vi.mock('@/services/hhrr.service', () => ({
         summary: { activeWorkers: 10, pendingContracts: 2, payrollThisWeek: 5000, complianceAlerts: 1 },
         employees: [{ id: 'e1', name: 'Alice' }],
         payroll: { total: 5000 },
-        alerts: [{ id: 'a1', message: 'Contract expiring' }],
+        alerts: [{ id: 'a1', about: { kind: 'contract_over' } }],
     }),
 }));
 

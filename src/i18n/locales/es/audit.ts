@@ -2,7 +2,7 @@ import type { TranslationDict } from '../../types';
 
 /** Registro de cambios (Admin > Audit) */
 const audit: TranslationDict = {
-    'audit.title': 'Registro de cambios',
+    'audit.title': 'Registro de auditoría',
     'audit.subtitle': 'Cambios registrados, los más recientes primero. Elige fechas para ir más atrás. Hora de Nueva Zelanda.',
     'audit.table': 'Tabla',
     'audit.all_tables': 'Todas las tablas',
@@ -36,6 +36,7 @@ const audit: TranslationDict = {
     'audit.table.daily_attendance': 'Asistencia',
     'audit.table.bucket_records': 'Cubetas',
     'audit.table.pickers': 'Personal',
+    'audit.table.pay_weeks': 'Semanas de pago',
     'audit.table.piece_rates': 'Precios por cubeta',
     'audit.table.harvest_settings': 'Ajustes',
     'audit.table.day_closures': 'Cierres de día',

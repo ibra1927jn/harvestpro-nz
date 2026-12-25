@@ -4,7 +4,7 @@
  * Historical/trend queries live in analytics-trends.service.ts
  */
 import { Picker, BucketRecord, type HarvestSettings } from '../types';
-import { formatNZTime } from '@/utils/nzFormat';
+import { countOf, formatNZTime } from '@/utils/nzFormat';
 import { translate } from '@/i18n';
 import { computePerPicker, type ContractRates } from './harvestMetrics/perPicker';
 import { countsAsBucket, tonsToBuckets } from './harvestMetrics/buckets';
@@ -165,7 +165,7 @@ class AnalyticsService extends AnalyticsTrendsService {
         lines.push(`# Orchard: ${metadata.orchard_name}`);
         lines.push(`# Generated: ${metadata.generated_at}`);
         lines.push(`# Last Sync: ${metadata.last_sync}`);
-        if (metadata.is_offline_data) lines.push(`# ⚠️ OFFLINE DATA - ${metadata.pending_queue_count} scans on this device not uploaded yet`);
+        if (metadata.is_offline_data) lines.push(`# ⚠️ OFFLINE DATA - ${countOf(metadata.pending_queue_count, 'scan')} on this device not uploaded yet`);
         lines.push('');
         lines.push('Name,Picker ID,Buckets,Hours,Hours Source,Rate (bkt/hr),Piece Earnings ($),Min Wage ($),Top-Up ($),Total Pay ($),Status,Team Leader,Holiday Premium ($)');
         rows.forEach(r => {
@@ -176,8 +176,8 @@ class AnalyticsService extends AnalyticsTrendsService {
         const totalEarnings = rows.reduce((sum, r) => sum + r.total, 0);
         const toppedUp = rows.filter(r => r.top_up > 0).length;
         lines.push('');
-        lines.push(`# SUMMARY: ${rows.length} pickers, ${totalBuckets} buckets, $${totalEarnings.toFixed(2)} total earnings`);
-        lines.push(`# TOP-UP: ${toppedUp} pickers needed a top-up to the minimum wage`);
+        lines.push(`# SUMMARY: ${countOf(rows.length, 'picker')}, ${countOf(totalBuckets, 'bucket')}, $${totalEarnings.toFixed(2)} total earnings`);
+        lines.push(`# TOP-UP: ${countOf(toppedUp, 'picker')} needed a top-up to the minimum wage`);
         return lines.join('\n');
     }
 

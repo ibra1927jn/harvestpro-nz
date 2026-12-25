@@ -10,7 +10,6 @@ const nav: TranslationDict = {
     'nav.messaging': 'Messaging',
     'nav.timesheet': 'Timesheet',
     'nav.settings': 'Settings',
-    'nav.sync_errors': 'Sync Errors',
     'nav.more': 'More',
 };
 

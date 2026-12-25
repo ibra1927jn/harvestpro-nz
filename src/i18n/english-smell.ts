@@ -135,7 +135,6 @@ export const CANONICAL_TRANSLATIONS: SmellEntry[] = [
  * nombres propios, símbolos) — excluidas del smell check.
  */
 export const EXEMPT_FROM_DIFF_CHECK = new Set<string>([
-    'common.per_hour',     // '/hr' es igual en ambos idiomas
     'common.nzd',          // 'NZD' — código de moneda
     'common.hours_short',  // 'h' — abreviatura universal
     'common.bins',         // puede coincidir según traducción
@@ -156,7 +155,7 @@ export const FR_SAME_AS_EN_WORDS: ReadonlySet<string> = new Set<string>([
     'photo', 'conversation', 'conversations', 'direct', 'production', 'stable', 'type', 'visa',
     'notes', 'total', 'transit', 'zone', 'inactive', 'action', 'date', 'message', 'acceptable',
     'stock', 'transport', 'active', 'notifications', 'avatar', 'menu', 'documents', 'maintenance',
-    'permanent', 'cycles',
+    'permanent', 'cycles', 'format',
 ]);
 
 /** Palabras de un texto (sin placeholders {x}, números ni signos). */

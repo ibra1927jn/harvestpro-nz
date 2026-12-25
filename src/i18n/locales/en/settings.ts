@@ -23,7 +23,7 @@ const settings: TranslationDict = {
     'settings.harvest.daily_target': 'Daily Target (tons)',
     'settings.harvest.shift_hours': 'SHIFT HOURS',
     'settings.harvest.shift_start': 'Shift Start',
-    'settings.harvest.min_warning': 'Minimum to meet ${wage}/hr at ${rate}/bucket = {floor} b/hr',
+    'settings.harvest.min_warning': 'Minimum to meet ${wage}/hr at ${rate}/bucket = {floor} bkt/hr',
     // Orchard Details
     'settings.orchard.title': 'Orchard Details',
     'settings.orchard.subtitle': 'Farm information',
@@ -33,12 +33,12 @@ const settings: TranslationDict = {
     // Compliance
     'settings.compliance.title': 'Compliance Settings',
     'settings.compliance.subtitle': 'NZ labour regulations',
-    'settings.compliance.audit_trail': 'Audit Trail Logging',
+    'settings.compliance.audit_trail': 'Audit Log',
     'settings.compliance.audit_trail_desc': 'Changes to people, attendance, prices, settings and day closures are logged',
     'settings.compliance.always_on': 'Always On',
     // Danger Zone
     'settings.danger.title': 'Danger Zone',
-    'settings.danger.subtitle': 'Irreversible actions',
+    'settings.danger.subtitle': 'Only an admin can undo this',
     'settings.danger.day_closure': 'Day Closure',
     'settings.danger.day_closure_desc': 'Close the harvest day and lock its records. Payroll is closed separately, by week.',
     // Misc

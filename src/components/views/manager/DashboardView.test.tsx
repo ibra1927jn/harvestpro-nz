@@ -295,7 +295,7 @@ describe('DashboardView', () => {
 
     it('renders stat card units', () => {
       render(<DashboardView {...defaultProps} />);
-      expect(screen.getByText('b/hr')).toBeTruthy();
+      expect(screen.getByText('bkt/hr')).toBeTruthy();
       expect(screen.getByText('buckets')).toBeTruthy();
       expect(screen.getByText('NZD')).toBeTruthy();
       expect(screen.getByText('pickers')).toBeTruthy();

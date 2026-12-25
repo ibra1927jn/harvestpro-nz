@@ -10,6 +10,7 @@ import React, { useState } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
 import { BinInventory, LogisticsSummary, type BinDbStatus } from '@/services/logistics-dept.service';
 import { useTranslation } from '@/i18n';
+import { zoneLabel } from '@/i18n/zoneLabel';
 import { serverErrorText } from '@/i18n/serverErrorText';
 import { statusLabel } from '@/i18n/statusLabel';
 
@@ -116,7 +117,7 @@ const BinsTab: React.FC<BinsTabProps> = ({ bins, summary, onSetStatus, onAddBin,
                             }`}>{statusLabel(t, bin.status)}</span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-text-secondary">
-                        <span>{t('logi.zone', { zone: bin.zone })}</span>
+                        <span>{zoneLabel(t, bin.zone)}</span>
                         <span>•</span>
                         <span>{t('logi.pct_full', { n: bin.fill_percentage })}</span>
                     </div>

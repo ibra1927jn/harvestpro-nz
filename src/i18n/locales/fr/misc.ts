@@ -7,7 +7,7 @@ const misc: TranslationDict = {
     // Sync Errors
     'sync.all_clear': 'Tout est en ordre !',
     // PWA
-    'pwa.storage_warning': 'Stockage non persistant : installez l’application depuis votre navigateur pour protéger les données hors ligne.',
+    'pwa.storage_warning': 'Cet appareil peut effacer ce qui n’est pas encore envoyé. Installez l’app depuis le menu du navigateur.',
 };
 
 export default misc;

@@ -43,7 +43,7 @@ You may use the Service only to manage your lawful harvest workforce operations.
 
 4.1 **You own your data.** All orchard data, worker records, and payroll data uploaded to the Service remains your property.  
 4.2 We will never sell, share, or monetise your operational data.  
-4.3 You may export your data at any time via the Reports section.  
+4.3 You may request an export of your data. It is prepared by hand: the application has no button that exports all of it.  
 4.4 Upon account termination, you may request a full data export within 30 days. After 90 days, data is permanently deleted (except where retention is required by NZ law).
 
 ---

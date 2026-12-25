@@ -176,7 +176,7 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
     };
 
     return (
-        <ModalOverlay onClose={close}>
+        <ModalOverlay onClose={close} ariaLabel={t('staff.title')}>
             {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
             <div className="max-h-[85vh] flex flex-col">
                 {/* Header */}

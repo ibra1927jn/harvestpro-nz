@@ -18,6 +18,7 @@ import { useVoiceRecorder, type VoiceRecording } from '@/hooks/useVoiceRecorder'
 import ChatAttachmentView from './ChatAttachmentView';
 import type { ReactionSummary } from '@/services/chat-reactions.logic';
 import { CouldNotLoad, SavedCopyNotice } from '../LoadState';
+import { syncFailureReason } from '../syncTypeLabel';
 
 /** Mantener pulsado el micrófono al menos esto = grabar mientras se pulsa y enviar al soltar */
 export const HOLD_TO_RECORD_MS = 400;
@@ -255,7 +256,7 @@ const ChatWindow: React.FC<Props> = ({
                     </div>
                     <div>
                         <h3 className="text-sm font-bold text-slate-800">{selectedChat.name}</h3>
-                        {selectedChat.isGroup && <p className="text-[10px] text-slate-400 font-medium">{t('teams.members_count_other', { n: selectedChat.members.length })}</p>}
+                        {selectedChat.isGroup && <p className="text-[10px] text-slate-400 font-medium">{t('teams.members_count', { n: selectedChat.members.length })}</p>}
                     </div>
                 </div>
                 <button type="button" onClick={onOpenInfo} aria-label={t('chat.info')} className="size-9 rounded-xl hover:bg-slate-50 text-slate-400 flex items-center justify-center transition" title={t('chat.info')}>
@@ -354,7 +355,7 @@ const ChatWindow: React.FC<Props> = ({
                                                     <span aria-hidden="true" className="material-symbols-outlined text-[12px] text-slate-400" title={t('chat.waiting_signal')} aria-label={t('chat.waiting_send')}>schedule</span>
                                                 )}
                                                 {isMe && m.delivery === 'failed' && (
-                                                    <span role="alert" className="flex items-center gap-1 text-[10px] font-bold text-red-600" title={m.failure_reason}>
+                                                    <span role="alert" className="flex items-center gap-1 text-[10px] font-bold text-red-600" title={syncFailureReason(t, m.failure_reason)}>
                                                         {t('chat.not_sent')}
                                                         {onRetry && (
                                                             <button type="button" onClick={() => onRetry(m.id)} className="underline">{t('common.retry')}</button>

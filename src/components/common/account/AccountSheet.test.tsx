@@ -277,4 +277,13 @@ describe('AccountSheet', () => {
         expect(screen.getByRole('button', { name: 'Update password' })).toBeDisabled();
         expect(h.service.getMyProfile).not.toHaveBeenCalled();
     });
+
+    // Sin señal no se guarda en la cuenta ni se envía después: al volver a entrar manda la cuenta
+    it('offline: the language changes only for now, and it says how to keep it', async () => {
+        h.online = false;
+        open();
+        fireEvent.click(screen.getByRole('button', { name: /English/ }));
+        expect(await screen.findByText('Changed for now. Choose it again with signal to keep it.')).toBeTruthy();
+        expect(h.service.updatePreferredLocale).not.toHaveBeenCalled();
+    });
 });

@@ -38,10 +38,10 @@ const show = (view: React.ReactElement, loadState: LoadState, extra: Record<stri
 beforeEach(() => fetchGlobalData.mockClear());
 
 describe('Home', () => {
-    it('nothing could be read: says so instead of zeros and "all verified", and tries again with my orchard', async () => {
+    it('nothing could be read: says so instead of zeros and the morning checks, and tries again with my orchard', async () => {
         show(<HomeView />, { team: 'failed' });
         expect(screen.getByRole('alert')).toHaveTextContent('Could not load this');
-        expect(screen.queryByText(/All crew active/)).toBeNull();
+        expect(screen.queryByText(/who is still pending/)).toBeNull();
         expect(screen.queryByText(/Active Crew/)).toBeNull();
         expect(screen.queryByText('$0')).toBeNull();
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Retry/ })); });
@@ -51,7 +51,7 @@ describe('Home', () => {
     it('still loading: neither zeros nor an error', () => {
         show(<HomeView />, {});
         expect(screen.queryByRole('alert')).toBeNull();
-        expect(screen.queryByText(/All crew active/)).toBeNull();
+        expect(screen.queryByText(/who is still pending/)).toBeNull();
         expect(screen.queryByText('$0')).toBeNull();
         expect(screen.getByTestId('not-read-yet')).toBeInTheDocument();
     });

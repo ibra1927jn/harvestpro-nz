@@ -116,7 +116,7 @@ describe('TimesheetEditor', () => {
 
     it('renders audit compliance info box', () => {
         render(<TimesheetEditor orchardId="o1" />);
-        expect(screen.getByText('Audit Compliance')).toBeTruthy();
+        expect(screen.getByText('Every correction is recorded')).toBeTruthy();
     });
 
     it('loads attendance records on mount', async () => {
@@ -247,7 +247,7 @@ describe('TimesheetEditor', () => {
         // Solo Alice: Bea lo tiene anotado (7.5 h) y el turno corto no lo necesita
         expect(screen.getAllByText('Not recorded')).toHaveLength(1);
         expect(screen.getByText('7.5h')).toBeTruthy();
-        expect(screen.getByRole('status').textContent).toContain('Meal break not recorded on 1 shift(s) over 4 h');
+        expect(screen.getByRole('status').textContent).toContain('Shifts over 4 h with no meal break recorded: 1.');
     });
 
     // money-3
@@ -502,13 +502,13 @@ describe('TimesheetEditor', () => {
             await waitFor(() => screen.getByText('Alice Smith'));
             expect(screen.queryByRole('region', { name: /Correct \d+ timesheets/ })).toBeNull();
             fireEvent.click(selectOf('Alice Smith'));
-            expect(screen.getByRole('region', { name: 'Correct 1 timesheets' })).toBeTruthy();
+            expect(screen.getByRole('region', { name: 'Correct 1 timesheet' })).toBeTruthy();
             fireEvent.click(selectOf('Bob Jones'));
             expect(screen.getByRole('region', { name: 'Correct 2 timesheets' })).toBeTruthy();
             expect(screen.getByText('2 selected')).toBeTruthy();
             // Deseleccionar
             fireEvent.click(selectOf('Alice Smith'));
-            expect(screen.getByRole('region', { name: 'Correct 1 timesheets' })).toBeTruthy();
+            expect(screen.getByRole('region', { name: 'Correct 1 timesheet' })).toBeTruthy();
         });
 
         it('"Select all" selects every row and "Select flagged" only those without check-out or meal break', async () => {
@@ -531,7 +531,7 @@ describe('TimesheetEditor', () => {
             render(<TimesheetEditor orchardId="o1" />);
             await waitFor(() => screen.getByText('Alice Smith'));
             fireEvent.click(screen.getByRole('button', { name: 'Select flagged (1)' }));
-            expect(screen.getByRole('region', { name: 'Correct 1 timesheets' })).toBeTruthy();
+            expect(screen.getByRole('region', { name: 'Correct 1 timesheet' })).toBeTruthy();
             expect((selectOf('Bob Jones') as HTMLInputElement).checked).toBe(true);
             expect((selectOf('Alice Smith') as HTMLInputElement).checked).toBe(false);
         });
@@ -560,7 +560,7 @@ describe('TimesheetEditor', () => {
                 { attendance_id: 'att2', check_out: '2026-03-10T03:30:00.000Z' },
             ]);
             // Éxito: aviso, selección limpia y recarga
-            await waitFor(() => expect(screen.getByText('Corrected 2 timesheets')).toBeTruthy());
+            await waitFor(() => expect(screen.getByText('Timesheets corrected: 2')).toBeTruthy());
             expect(screen.queryByRole('region', { name: /Correct/ })).toBeNull();
             expect(mockGetAttendanceByDate).toHaveBeenCalledTimes(2);
         });
@@ -575,16 +575,16 @@ describe('TimesheetEditor', () => {
             fireEvent.click(screen.getByLabelText('Select all timesheets'));
             const panel = screen.getByRole('region', { name: 'Correct 2 timesheets' });
             fireEvent.change(within(panel).getByLabelText('Check-Out'), { target: { value: '16:30' } });
-            expect(within(panel).queryByText(/saved on the next day/)).toBeNull();
+            expect(within(panel).queryByText(/go on the next day/)).toBeNull();
             fireEvent.change(within(panel).getByLabelText('Check-Out'), { target: { value: '00:30' } });
-            expect(within(panel).getByText(/1 check-out\(s\) will be saved on the next day/)).toBeTruthy();
+            expect(within(panel).getByText(/^Check-outs that go on the next day .*: 1\.$/)).toBeTruthy();
         });
 
         it('sends the break length for the whole batch', async () => {
             render(<TimesheetEditor orchardId="o1" />);
             await waitFor(() => screen.getByText('Alice Smith'));
             fireEvent.click(selectOf('Alice Smith'));
-            const panel = screen.getByRole('region', { name: 'Correct 1 timesheets' });
+            const panel = screen.getByRole('region', { name: 'Correct 1 timesheet' });
             fireEvent.change(within(panel).getByLabelText('Break length (minutes)'), { target: { value: '30' } });
             fireEvent.change(screen.getByPlaceholderText('Reason for all corrections *'), { target: { value: 'Standard break' } });
             fireEvent.click(screen.getByRole('button', { name: 'Apply to 1' }));
@@ -609,21 +609,21 @@ describe('TimesheetEditor', () => {
             fireEvent.change(screen.getByPlaceholderText('Reason for all corrections *'), { target: { value: 'Break not recorded' } });
             fireEvent.click(screen.getByRole('button', { name: 'Apply to 2' }));
             await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('1 corrected, 1 failed (still selected)', 'warning'));
-            await waitFor(() => expect(screen.getByRole('region', { name: 'Correct 1 timesheets' })).toBeTruthy());
+            await waitFor(() => expect(screen.getByRole('region', { name: 'Correct 1 timesheet' })).toBeTruthy());
             expect((selectOf('Bob Jones') as HTMLInputElement).checked).toBe(true);
             expect((selectOf('Alice Smith') as HTMLInputElement).checked).toBe(false);
         });
 
-        it('disables the batch button offline and explains that batches are not queued', async () => {
+        it('disables the batch button offline and says that these corrections are not kept on the phone', async () => {
             network.isOnline = false;
             render(<TimesheetEditor orchardId="o1" />);
             await waitFor(() => screen.getByText('Alice Smith'));
             fireEvent.click(selectOf('Alice Smith'));
-            const panel = screen.getByRole('region', { name: 'Correct 1 timesheets' });
+            const panel = screen.getByRole('region', { name: 'Correct 1 timesheet' });
             fireEvent.change(within(panel).getByLabelText('Check-In'), { target: { value: '07:30' } });
             fireEvent.change(screen.getByPlaceholderText('Reason for all corrections *'), { target: { value: 'Late clock-in fixed' } });
             expect(screen.getByRole('button', { name: 'Apply to 1' })).toHaveProperty('disabled', true);
-            expect(within(panel).getByRole('status').textContent).toContain('not queued');
+            expect(within(panel).getByRole('status').textContent).toContain('not kept on the phone');
             expect(mockCorrectAttendanceBatch).not.toHaveBeenCalled();
         });
 

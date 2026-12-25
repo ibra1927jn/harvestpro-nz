@@ -21,7 +21,7 @@ describe('DashboardEmptyState', () => {
 
     it('renders description text', () => {
         render(<DashboardEmptyState setActiveTab={setActiveTab} />);
-        expect(screen.getByText(/Add your crew and start scanning/)).toBeTruthy();
+        expect(screen.getByText(/Add your crew and scan the first buckets/)).toBeTruthy();
     });
 
     it('renders TrustBadges', () => {

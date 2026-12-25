@@ -3,7 +3,8 @@ import type { TranslationDict } from '../../types';
 const insights: TranslationDict = {
     'insights.header': 'Analyses et rapports',
     'insights.subtitle': 'Analyse des coûts et rapports de performance · {orchard}',
-    'insights.pickers_badge': '{n} cueilleurs',
+    'insights.pickers_badge_one': '{n} cueilleur',
+    'insights.pickers_badge_other': '{n} cueilleurs',
     // Tabs
     'insights.tabs.analytics': 'Analyses',
     'insights.tabs.report': 'Rapport hebdomadaire',
@@ -20,9 +21,9 @@ const insights: TranslationDict = {
     'insights.piece_rate.title': 'Gains au tarif à la pièce',
     'insights.piece_rate.subtitle': 'Rémunération au rendement',
     'insights.holiday.title': 'Majoration jour férié',
-    'insights.holiday.subtitle': 'Demi-tarif en plus à la pièce',
+    'insights.holiday.subtitle': 'Moitié en plus sur les gains à la pièce',
     'insights.min_wage.title': 'Complément au salaire minimum',
-    'insights.min_wage.subtitle': 'Coût de la conformité légale',
+    'insights.min_wage.subtitle': 'Ajouté quand les seaux n’atteignent pas le minimum',
     // 7-day trend
     'insights.trend.title': 'Coût par seau : tendance sur 7 jours',
     'insights.trend.subtitle': 'Points rouges = au-dessus du seuil de rentabilité',
@@ -31,7 +32,7 @@ const insights: TranslationDict = {
     'insights.team_cost.title': 'Coût par équipe',
     'insights.team_cost.subtitle': 'Coût/seau plus bas = plus efficace',
     'insights.team_cost.empty': 'Pas encore de données d’équipe',
-    'insights.team_cost.empty_desc': 'Les données apparaissent quand les cueilleurs envoient des scans',
+    'insights.team_cost.empty_desc': 'S’affiche dès qu’il y a des seaux scannés',
     // Efficiency
     'insights.efficient.most.title': 'Les plus efficaces',
     'insights.efficient.most.subtitle': 'Coût par seau le plus bas (NZD)',
@@ -44,6 +45,21 @@ const insights: TranslationDict = {
     // Weekly Report
     'insights.weekly.title': 'Rapport hebdomadaire',
     'insights.weekly.export': 'Exporter le rapport',
+    'insights.export.subtitle': 'Choisissez les sections et le format. Fichier en anglais.',
+    'insights.export.format': 'Format',
+    'insights.export.pdf': 'Rapport PDF',
+    'insights.export.sections': 'Sections à inclure',
+    'insights.export.summary': 'Résumé',
+    'insights.export.summary_desc': 'Total des seaux, heures, coût et complément',
+    'insights.export.charts': 'Graphiques',
+    'insights.export.charts_desc': 'Seaux et cueilleurs par jour, 7 jours',
+    'insights.export.teams_desc': 'Seaux, seaux par heure et paie de chaque équipe',
+    'insights.export.pickers': 'Chaque cueilleur',
+    'insights.export.pickers_desc': 'ID, seaux, heures, paie et complément',
+    'insights.export.csv_title': 'Fichier CSV',
+    'insights.export.csv_desc': 'Une ligne par cueilleur : seaux, heures, paie aux seaux, complément, majoration de jour férié et total. S’ouvre dans Excel.',
+    'insights.export.make_pdf': 'Créer le PDF',
+    'insights.export.get_csv': 'Télécharger le CSV',
     'insights.weekly.team_rankings': 'Classement des équipes',
     'insights.weekly.top10': 'Top 10 des cueilleurs',
     'insights.weekly.no_teams': 'Aucune donnée d’équipe',
@@ -64,8 +80,10 @@ const insights: TranslationDict = {
     'insights.weekly.pickers_suffix': 'cueilleurs',
     'insights.weekly.bins_suffix': 'seaux',
     'insights.weekly.bins_hr_suffix': 'seaux/h',
-    'insights.weekly.pickers_count': '{n} cueilleurs',
-    'insights.weekly.bins_count': '{n} seaux',
+    'insights.weekly.pickers_count_one': '{n} cueilleur',
+    'insights.weekly.pickers_count_other': '{n} cueilleurs',
+    'insights.weekly.bins_count_one': '{n} seau',
+    'insights.weekly.bins_count_other': '{n} seaux',
 };
 
 export default insights;

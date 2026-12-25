@@ -18,13 +18,13 @@ describe('PayrollDashboard', () => {
     });
 
     // flex-9: un team leader bien pagado llevaba el escudo naranja de «complemento», como quien no llega al mínimo
-    it('who is paid by the hour says so; the shield is only for who needed a top-up', () => {
+    it('who is paid by the hour says so; the badge is only for who needed a top-up', () => {
         const [leader, picker] = pickers(2).map(p => ({ ...p, buckets: 0, piece_rate_earnings: 0, top_up_required: 200, is_below_minimum: true }));
         render(<PayrollDashboard pickers={[{ ...leader, hourly: true }, picker]} settings={{ bucket_rate: 7, min_wage_rate: 23.5 }} />);
         const row = (name: string) => screen.getByText(name).closest('tr')!;
         expect(row('Worker 0')).toHaveTextContent('Paid hourly');
-        expect(row('Worker 0')).not.toHaveTextContent('Shield');
-        expect(row('Worker 1')).toHaveTextContent('Shield');
+        expect(row('Worker 0')).not.toHaveTextContent('Top-up');
+        expect(row('Worker 1')).toHaveTextContent('Top-up');
     });
 
     it('pages a big crew and "Show all" shows everyone', () => {

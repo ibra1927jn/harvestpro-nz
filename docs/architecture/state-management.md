@@ -18,7 +18,7 @@ HarvestPro NZ uses a **hybrid state management approach** combining React Contex
 
 Used for **global, infrequent state** with complex side effects.
 
-#### [`AuthContext`](file:///c:/Users/ibrab/Downloads/app/harvestpro-nz%20%281%29/src/context/AuthContext.tsx)
+#### [`AuthContext`](../../src/context/AuthContext.tsx)
 
 **Purpose**: Authentication and user session management  
 **State**: `appUser`, `orchardId`, `isAuthenticated`, `isLoading`  
@@ -31,7 +31,7 @@ Used for **global, infrequent state** with complex side effects.
 - Avoids prop drilling
 - Non-performance-critical
 
-#### [`MessagingContext`](file:///c:/Users/ibrab/Downloads/app/harvestpro-nz%20%281%29/src/context/MessagingContext.tsx)
+#### [`MessagingContext`](../../src/context/MessagingContext.tsx)
 
 **Purpose**: Real-time messaging and chat  
 **State**: `messages`, `groups`, `unreadCount`, `userId`, `orchardId`  
@@ -47,7 +47,7 @@ Used for **global, infrequent state** with complex side effects.
 
 Used for **frequent updates** and **performance-critical state**.
 
-#### [`useHarvestStore`](file:///c:/Users/ibrab/Downloads/app/harvestpro-nz%20%281%29/src/stores/useHarvestStore.ts)
+#### [`useHarvestStore`](../../src/stores/useHarvestStore.ts)
 
 **Purpose**: Harvest production data and real-time operations  
 **State**: `buckets`, `crew`, `settings`, `stats`, `bins`  
@@ -221,7 +221,7 @@ Consider migration if:
 
 - [React Context Docs](https://react.dev/reference/react/useContext)
 - [Zustand Docs](https://docs.pmnd.rs/zustand/getting-started/introduction)
-- [ADR-001: Hybrid State Management](file:///c:/Users/ibrab/Downloads/app/harvestpro-nz%20%281%29/docs/architecture/adr-001-hybrid-state-management.md)
+- [ADR-001: Hybrid State Management](adr-001-hybrid-state-management.md)
 
 ---
 
