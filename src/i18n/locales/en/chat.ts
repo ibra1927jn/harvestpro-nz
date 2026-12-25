@@ -65,7 +65,7 @@ const chat: TranslationDict = {
     'broadcast.title_example': 'e.g. Weather Alert',
     'broadcast.message_placeholder': 'Type your broadcast message...',
     'broadcast.priority': 'Priority',
-    'broadcast.urgent_warning': 'Urgent broadcasts will trigger push notifications and audio alerts on all devices.',
+    'broadcast.urgent_warning': 'Shown in red. Phones without signal or with alerts off do not get it at once.',
     'broadcast.sending': 'Sending...',
     'broadcast.send': 'Send Broadcast',
     'broadcast.dialog_label': 'Broadcast message',

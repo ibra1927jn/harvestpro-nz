@@ -161,7 +161,7 @@ const manager3: TranslationDict = {
     'msetup.saving': 'Saving…',
     'msetup.start': 'Set up now',
     'msetup.skip': 'Skip for now — I\'ll configure later',
-    'msetup.later': 'You can change all of this later in Settings.',
+    'msetup.later': 'You can change all of this later in Settings and Orchard setup.',
     'msetup.err.target': 'Enter a daily target above 0',
     'msetup.err.rate': 'Enter today\'s price per bucket, above $0 and up to ${max}',
     'msetup.err.no_orchard': 'No orchard is loaded yet. Try again in a moment.',

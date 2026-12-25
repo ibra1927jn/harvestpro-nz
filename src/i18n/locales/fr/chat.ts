@@ -65,7 +65,7 @@ const chat: TranslationDict = {
     'broadcast.title_example': 'p. ex. Alerte météo',
     'broadcast.message_placeholder': 'Écrivez votre message de diffusion…',
     'broadcast.priority': 'Priorité',
-    'broadcast.urgent_warning': 'Les diffusions urgentes déclenchent des notifications push et des alertes sonores sur tous les appareils.',
+    'broadcast.urgent_warning': 'Affichée en rouge. Les téléphones sans réseau ou sans alertes ne la voient pas tout de suite.',
     'broadcast.sending': 'Envoi…',
     'broadcast.send': 'Envoyer la diffusion',
     'broadcast.dialog_label': 'Message de diffusion',

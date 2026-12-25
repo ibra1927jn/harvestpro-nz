@@ -63,7 +63,7 @@ describe('BroadcastModal', () => {
     it('shows urgent warning when Urgent priority selected', () => {
         render(<BroadcastModal onClose={onClose} onSend={onSend} />);
         fireEvent.click(screen.getByText('Urgent'));
-        expect(screen.getByText(/push notifications/)).toBeTruthy();
+        expect(screen.getByText(/Phones without signal or with alerts off do not get it at once/)).toBeTruthy();
     });
 
     it('calls onSend with title, message, and priority', async () => {

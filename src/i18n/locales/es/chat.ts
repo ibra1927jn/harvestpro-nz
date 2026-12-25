@@ -65,7 +65,7 @@ const chat: TranslationDict = {
     'broadcast.title_example': 'ej. Aviso por el tiempo',
     'broadcast.message_placeholder': 'Escribe tu mensaje...',
     'broadcast.priority': 'Prioridad',
-    'broadcast.urgent_warning': 'Los avisos urgentes enviarán notificaciones y alertas sonoras a todos los dispositivos.',
+    'broadcast.urgent_warning': 'Sale en rojo. Los móviles sin señal o con los avisos apagados no lo ven al momento.',
     'broadcast.sending': 'Enviando...',
     'broadcast.send': 'Enviar aviso',
     'broadcast.dialog_label': 'Mensaje para todos',

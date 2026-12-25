@@ -18,7 +18,7 @@ const account: TranslationDict = {
     'account.details.hr_note': 'Nom légal, IRD, banque, visa et contrat : RH.',
     'account.details.saved': 'Informations enregistrées',
     'account.language.hint': 'Enregistrée dans votre compte pour tous vos appareils.',
-    'account.language.saved_locally': 'Modifiée sur cet appareil ; enregistrée dans votre compte une fois en ligne.',
+    'account.language.saved_locally': 'Changée pour l’instant. Choisissez-la à nouveau avec du réseau pour la garder.',
     'account.security.change_password': 'Changer le mot de passe',
     'account.security.current_password': 'Mot de passe actuel',
     'account.security.new_password': 'Nouveau mot de passe',

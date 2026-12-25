@@ -161,7 +161,7 @@ const manager3: TranslationDict = {
     'msetup.saving': 'Enregistrement…',
     'msetup.start': 'Configurer maintenant',
     'msetup.skip': 'Pas maintenant, je configurerai plus tard',
-    'msetup.later': 'Tout cela se modifie ensuite dans Paramètres.',
+    'msetup.later': 'Tout cela se modifie ensuite dans Paramètres et Structure du verger.',
     'msetup.err.target': 'Saisissez un objectif du jour supérieur à 0',
     'msetup.err.rate': 'Saisissez le prix du seau d’aujourd’hui, entre 0 $ et {max} $',
     'msetup.err.no_orchard': 'Aucun verger n’est encore chargé. Réessayez dans un instant.',

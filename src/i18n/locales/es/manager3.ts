@@ -161,7 +161,7 @@ const manager3: TranslationDict = {
     'msetup.saving': 'Guardando…',
     'msetup.start': 'Configurar ahora',
     'msetup.skip': 'Ahora no, lo configuro después',
-    'msetup.later': 'Todo esto se puede cambiar después en Ajustes.',
+    'msetup.later': 'Todo esto se puede cambiar después en Ajustes y en Estructura del huerto.',
     'msetup.err.target': 'Escribe una meta del día mayor que 0',
     'msetup.err.rate': 'Escribe el precio por cubeta de hoy, mayor que $0 y hasta ${max}',
     'msetup.err.no_orchard': 'Aún no hay huerto cargado. Vuelve a intentarlo en un momento.',

@@ -18,7 +18,7 @@ const account: TranslationDict = {
     'account.details.hr_note': 'Legal name, IRD, bank, visa and contract: HR.',
     'account.details.saved': 'Details saved',
     'account.language.hint': 'Saved to your account for every device.',
-    'account.language.saved_locally': 'Changed on this device; saved to your account when online.',
+    'account.language.saved_locally': 'Changed for now. Choose it again with signal to keep it.',
     'account.security.change_password': 'Change password',
     'account.security.current_password': 'Current password',
     'account.security.new_password': 'New password',
