@@ -43,12 +43,14 @@ interface EmployeeDrawerProps {
 /** Nombre o ID de la pegatina mal escritos en el alta: así salían en el archivo de nómina */
 const NameAndIdFields: React.FC<FieldProps> = ({ employee, employees, onChange }) => {
     const { t } = useTranslation();
-    const [name, setName] = useState(employee.full_name);
-    const [code, setCode] = useState(employee.code ?? '');
+    // null = sin tocar: lo que diga la lista, que otra persona pudo corregir mientras
+    const [name, setName] = useState<string | null>(null);
+    const [code, setCode] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState<Outcome>(null);
-    const typed = { full_name: name.trim(), code: code.trim() };
-    // Solo lo que cambia: lo demás pudo corregirlo otra persona mientras
+    useEffect(() => { setName(null); }, [employee.full_name]);
+    useEffect(() => { setCode(null); }, [employee.code]);
+    const typed = { full_name: (name ?? employee.full_name).trim(), code: (code ?? employee.code ?? '').trim() };
     const changes: Partial<Employee> = {
         ...(typed.full_name !== employee.full_name && { full_name: typed.full_name }),
         ...(typed.code !== (employee.code ?? '') && { code: typed.code }),
@@ -67,10 +69,10 @@ const NameAndIdFields: React.FC<FieldProps> = ({ employee, employees, onChange }
     return (
         <section className="space-y-3">
             <label className="block text-xs font-bold uppercase text-text-muted">{t('addPicker.full_name')}
-                <input value={name} onChange={e => setName(e.target.value)} className={FIELD} />
+                <input value={name ?? employee.full_name} onChange={e => setName(e.target.value)} className={FIELD} />
             </label>
             <label className="block text-xs font-bold uppercase text-text-muted">{t('tl.team.picker_id')}
-                <input value={code} onChange={e => setCode(e.target.value)} maxLength={100} autoComplete="off" autoCapitalize="off" className={`${FIELD} font-mono`} />
+                <input value={code ?? employee.code ?? ''} onChange={e => setCode(e.target.value)} maxLength={100} autoComplete="off" autoCapitalize="off" className={`${FIELD} font-mono`} />
             </label>
             <p className="text-xs text-text-secondary">
                 {employee.status === 'terminated' && `${t('hr.file.id_free')} `}{t('hr.file.id_hint')}

@@ -189,6 +189,20 @@ describe('EmployeesTab → person file: name and ID', () => {
         expect(save().disabled).toBe(true);
     });
 
+    it('somebody else corrects the name with the file open: saving the ID does not bring the old one back', async () => {
+        const onUpdate = vi.fn().mockResolvedValue(null);
+        const list = (person: Employee) => <EmployeesTab employees={[person]} alerts={[]} onUpdateEmployee={onUpdate} />;
+        const { rerender } = render(list(ana));
+        fireEvent.click(screen.getByTestId('employee-row-p1'));
+        fireEvent.change(code(), { target: { value: 'P101' } });
+        const corrected = { ...ana, full_name: 'Ana Tui' };
+        rerender(list(corrected));
+        expect([name().value, code().value]).toEqual(['Ana Tui', 'P101']);
+        fireEvent.click(save());
+        expect(onUpdate).toHaveBeenCalledWith(corrected, { code: 'P101' });
+        expect(await screen.findByText('Details saved')).toBeTruthy();
+    });
+
     it('office people correct their own name in their account; without permission to edit there are no fields', () => {
         open(office);
         expect(screen.queryByLabelText('Full Name')).toBeNull();
