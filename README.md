@@ -25,7 +25,7 @@ HarvestPro replaces that with one app that works **without signal in the field**
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Runner**        | Scan picker QR codes for each bucket (works offline), bin and warehouse view, messaging                                                                       |
 | **Team leader**   | Own team roster, check-in / check-out and breaks, row assignments, team messaging                                                                             |
-| **Manager**       | Live orchard dashboard, row map and heat map, team-to-row assignment with row history, timesheet review, cost analytics, anomaly alerts, MPI export readiness |
+| **Manager**       | Live orchard dashboard, row map, heat map, team-to-row assignment, roll call, timesheet and bucket corrections, prices per day, cost analytics, day closure   |
 | **QC inspector**  | Fruit quality inspections with photos, grade distribution, trends                                                                                             |
 | **HR admin**      | Employees, contracts, HR documents (secure storage), calendar, seasonal planning, team moves                                                                  |
 | **Payroll admin** | Weekly timesheets, approve or reject hours, pay-week close with locked snapshot, wage calculator, Xero and PaySauce CSV export                                |
@@ -173,8 +173,8 @@ If it is ever hosted: browsers may call the Edge Functions only from `https://ap
 | [docs/audits/](docs/audits/)                                                                               | Audits: external (16 Oct), load test, role reviews, wiring (23 Oct), branch inventory (27 Oct) |
 | [docs/RAMAS.md](docs/RAMAS.md)                                                                             | Branches: what was merged, what to delete, how to restore an archived one (Spanish)            |
 | [docs/PATTERNS.md](docs/PATTERNS.md)                                                                       | React and TypeScript patterns used in the codebase                                             |
-| [docs/MANUAL_OPERACIONES.md](docs/MANUAL_OPERACIONES.md)                                                   | Field manual for team leaders (Spanish)                                                        |
-| [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)                                                                 | 15-minute demo walkthrough                                                                     |
+| [docs/MANUAL_OPERACIONES.md](docs/MANUAL_OPERACIONES.md)                                                   | Field manual for team leaders and runners (Spanish)                                            |
+| [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)                                                                 | 12-minute demo walkthrough                                                                     |
 | [docs/DATA_RETENTION_POLICY.md](docs/DATA_RETENTION_POLICY.md)                                             | What is kept and for how long                                                                  |
 | [docs/legal/](docs/legal/)                                                                                 | Privacy policy, terms, data processing agreement (drafts)                                      |
 | [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY_RULES.md](SECURITY_RULES.md) · [CHANGELOG.md](CHANGELOG.md) | Working rules and history                                                                      |
