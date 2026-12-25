@@ -6,6 +6,7 @@
  */
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
+import { fetchInChunks } from '@/utils/fetchInChunks';
 import { addDaysYMD } from '@/utils/nzst';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
 
@@ -181,10 +182,10 @@ export const attendanceRepository = {
 
     /** Turnos de esas personas entre dos días, en el huerto que sea */
     async getShiftsOfPeople(pickerIds: string[], fromDay: string, toDay: string) {
-        return fetchAllRows<{ picker_id: string; date: string; check_in: string | null; check_out: string | null }>((from, to) => supabase
+        return fetchInChunks<{ picker_id: string; date: string; check_in: string | null; check_out: string | null }>(pickerIds, (ids, from, to) => supabase
             .from('daily_attendance')
             .select('picker_id, date, check_in, check_out')
-            .in('picker_id', pickerIds)
+            .in('picker_id', ids)
             .gte('date', fromDay)
             .lte('date', toDay)
             .is('deleted_at', null)

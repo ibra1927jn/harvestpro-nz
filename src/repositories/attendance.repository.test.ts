@@ -10,7 +10,7 @@ function mockChain(result: { data?: unknown; error?: unknown }) {
         select: vi.fn(() => chain), eq: vi.fn(() => chain), in: vi.fn(() => chain),
         update: vi.fn(() => chain), insert: vi.fn(() => chain), order: vi.fn(() => chain),
         limit: vi.fn(() => chain), single: vi.fn(() => chain), maybeSingle: vi.fn(() => chain),
-        gte: vi.fn(() => chain), range: vi.fn(() => chain), is: vi.fn(() => chain), or: vi.fn(() => chain),
+        gte: vi.fn(() => chain), lte: vi.fn(() => chain), range: vi.fn(() => chain), is: vi.fn(() => chain), or: vi.fn(() => chain),
         then: (onF?: (v: unknown) => unknown, onR?: (r: unknown) => unknown) =>
             Promise.resolve(result).then(onF, onR),
     };
@@ -92,6 +92,14 @@ describe('attendanceRepository', () => {
         fromSpy.mockReturnValue(chain as never);
         await attendanceRepository[read]('o1', '2026-03-01');
         expect(chain.is).toHaveBeenCalledWith('deleted_at', null);
+    });
+
+    it('getShiftsOfPeople asks for a long list of people in parts: in one address it was too long (414)', async () => {
+        const chain = mockChain({ data: [], error: null });
+        fromSpy.mockReturnValue(chain as never);
+        // Cierre de Navidad: toda la plantilla de permiso a la vez
+        await attendanceRepository.getShiftsOfPeople(Array.from({ length: 250 }, (_, i) => `p${i}`), '2026-12-21', '2027-01-03');
+        expect(vi.mocked(chain.in as (column: string, ids: string[]) => unknown).mock.calls.map(([, ids]) => ids.length)).toEqual([100, 100, 50]);
     });
 
     it('getTimesheets returns data', async () => {
