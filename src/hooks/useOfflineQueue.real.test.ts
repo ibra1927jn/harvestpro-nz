@@ -26,8 +26,22 @@ import { db } from '@/services/db';
 import { supabase } from '@/services/supabase';
 import { useOfflineQueue } from './useOfflineQueue';
 
-/** La primera pasada carga la cola entera: con la máquina ocupada tarda más de 1 s */
-const SLOW_MACHINE = { timeout: 10_000 };
+/**
+ * Espera sin tocar el reloj falso. vi.waitFor lo adelanta 50 ms en cada vuelta: si el retraso
+ * al azar de la pasada en segundo plano salía corto, se cruzaba con la del hook.
+ * Con la máquina ocupada la primera pasada (carga la cola entera) tarda más de 1 s.
+ */
+async function until(check: () => void): Promise<void> {
+    const start = performance.now();
+    for (;;) {
+        try {
+            return check();
+        } catch (e) {
+            if (performance.now() - start > 10_000) throw e;
+            await new Promise(resolve => setImmediate(resolve));
+        }
+    }
+}
 
 async function queueUnlink(id: string, userId: string): Promise<void> {
     await db.sync_queue.put({ id, type: 'UNLINK', payload: { userId, orchardId: 'o1' }, timestamp: Date.now(), retryCount: 0 });
@@ -39,7 +53,7 @@ async function reconnect(fetchGlobalData: ReturnType<typeof vi.fn>): Promise<voi
     await act(async () => {
         window.dispatchEvent(new Event('online'));
     });
-    await vi.waitFor(() => expect(fetchGlobalData.mock.calls.length).toBeGreaterThan(before), SLOW_MACHINE);
+    await until(() => expect(fetchGlobalData.mock.calls.length).toBeGreaterThan(before));
 }
 
 describe('useOfflineQueue', () => {
@@ -59,7 +73,7 @@ describe('useOfflineQueue', () => {
         const fetchGlobalData = vi.fn();
         renderHook(() => useOfflineQueue(fetchGlobalData));
 
-        await vi.waitFor(() => expect(fetchGlobalData).toHaveBeenCalledTimes(1), SLOW_MACHINE);
+        await until(() => expect(fetchGlobalData).toHaveBeenCalledTimes(1));
         expect(mockUnassign.mock.calls.map(c => c[0]).sort()).toEqual(['u1', 'u2']);
         expect(await db.sync_queue.count()).toBe(0);
     });
@@ -86,7 +100,7 @@ describe('useOfflineQueue', () => {
         await queueUnlink('q1', 'u1');
         const fetchGlobalData = vi.fn();
         renderHook(() => useOfflineQueue(fetchGlobalData));
-        await vi.waitFor(() => expect(fetchGlobalData).toHaveBeenCalledTimes(1), SLOW_MACHINE);
+        await until(() => expect(fetchGlobalData).toHaveBeenCalledTimes(1));
         expect(mockUnassign).toHaveBeenCalledTimes(1);
 
         for (let i = 0; i < 8; i++) {
