@@ -44,7 +44,7 @@ describe('onboardingService', () => {
 
     it('rejects orchard name of 1 character', () => {
       const err = onboardingService.validateOrgStep({ orchardName: 'A', totalRows: 50 });
-      expect(err).toBe('signup.err.orchard_short');
+      expect(err).toBe('signup.err.orchard_length');
     });
 
     it('rejects orchard name > 100 characters', () => {
@@ -52,7 +52,7 @@ describe('onboardingService', () => {
         orchardName: 'A'.repeat(101),
         totalRows: 50,
       });
-      expect(err).toBe('signup.err.orchard_long');
+      expect(err).toBe('signup.err.orchard_length');
     });
 
     it('rejects 0 rows', () => {
@@ -106,17 +106,17 @@ describe('onboardingService', () => {
 
     it('rejects password < 8 characters', () => {
       const err = onboardingService.validateAdminStep({ ...valid, adminPassword: 'Abc12' });
-      expect(err).toBe('signup.err.password_short');
+      expect(err).toBe('signup.err.password');
     });
 
     it('rejects password without uppercase', () => {
       const err = onboardingService.validateAdminStep({ ...valid, adminPassword: 'secure123' });
-      expect(err).toBe('signup.err.password_upper');
+      expect(err).toBe('signup.err.password');
     });
 
     it('rejects password without number', () => {
       const err = onboardingService.validateAdminStep({ ...valid, adminPassword: 'SecurePass' });
-      expect(err).toBe('signup.err.password_number');
+      expect(err).toBe('signup.err.password');
     });
   });
 

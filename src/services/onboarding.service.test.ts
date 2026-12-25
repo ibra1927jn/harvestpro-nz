@@ -19,13 +19,13 @@ describe('onboardingService.validateOrgStep', () => {
     });
 
     it('rejects name < 2 chars', () => {
-        expect(onboardingService.validateOrgStep({ orchardName: 'A', totalRows: 50 })).toBe('signup.err.orchard_short');
+        expect(onboardingService.validateOrgStep({ orchardName: 'A', totalRows: 50 })).toBe('signup.err.orchard_length');
     });
 
     it('rejects name > 100 chars', () => {
         expect(
             onboardingService.validateOrgStep({ orchardName: 'x'.repeat(101), totalRows: 50 }),
-        ).toBe('signup.err.orchard_long');
+        ).toBe('signup.err.orchard_length');
     });
 
     it('rejects rows 0', () => {
@@ -62,15 +62,15 @@ describe('onboardingService.validateAdminStep', () => {
     });
 
     it('rejects password < 8', () => {
-        expect(onboardingService.validateAdminStep({ ...valid, adminPassword: 'Ab1' })).toBe('signup.err.password_short');
+        expect(onboardingService.validateAdminStep({ ...valid, adminPassword: 'Ab1' })).toBe('signup.err.password');
     });
 
     it('rejects password sin mayúscula', () => {
-        expect(onboardingService.validateAdminStep({ ...valid, adminPassword: 'nomayus1' })).toBe('signup.err.password_upper');
+        expect(onboardingService.validateAdminStep({ ...valid, adminPassword: 'nomayus1' })).toBe('signup.err.password');
     });
 
     it('rejects password sin número', () => {
-        expect(onboardingService.validateAdminStep({ ...valid, adminPassword: 'NoNumber' })).toBe('signup.err.password_number');
+        expect(onboardingService.validateAdminStep({ ...valid, adminPassword: 'NoNumber' })).toBe('signup.err.password');
     });
 });
 

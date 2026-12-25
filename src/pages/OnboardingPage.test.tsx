@@ -90,16 +90,16 @@ describe('OnboardingPage', () => {
     type('admin-email-input', 'mere@rosehill.nz');
     type('admin-password-input', 'corta');
     next();
-    expect(screen.getByRole('alert')).toHaveTextContent('La contraseña debe tener al menos 8 caracteres');
+    expect(screen.getByRole('alert')).toHaveTextContent('La contraseña debe tener 8 caracteres o más, con una mayúscula y un número');
   });
 
   it.each([
     ['a company exists already', refusal(403, 'This HarvestPro installation is already set up. Ask your administrator for an account.'),
-      'La app ya está configurada aquí. Si acabas de hacerlo tú, inicia sesión; si no, pide una cuenta a tu admin.'],
+      'La app ya está configurada aquí. Si lo acabas de hacer tú, inicia sesión; si no, pide una cuenta a tu admin.'],
     ['the email has an account', refusal(409, 'An account with this email already exists. Please log in.'),
       'Ya hay una cuenta con este correo. Inicia sesión.'],
     ['too many tries', refusal(429, 'Too many signup attempts. Please try again in 1 hour.'),
-      'Demasiados intentos. Espera una hora y vuelve a intentarlo.'],
+      'Demasiados intentos. Espera una hora e inténtalo de nuevo.'],
     // La cuenta puede haberse creado: primero, probar a entrar
     ['the server did not finish', refusal(503, 'The server did not answer. Try to log in, or sign up again in a minute.'),
       'El servidor no contestó. Intenta iniciar sesión. Si no puedes, regístrate otra vez en un minuto.'],

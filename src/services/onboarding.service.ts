@@ -91,8 +91,8 @@ export const onboardingService = {
    */
   validateOrgStep(data: Pick<OnboardingData, 'orchardName' | 'totalRows'>): string | null {
     if (!data.orchardName.trim()) return 'signup.err.orchard_required';
-    if (data.orchardName.trim().length < 2) return 'signup.err.orchard_short';
-    if (data.orchardName.trim().length > 100) return 'signup.err.orchard_long';
+    const nameLength = data.orchardName.trim().length;
+    if (nameLength < 2 || nameLength > 100) return 'signup.err.orchard_length';
     if (data.totalRows < 1 || data.totalRows > 500) return 'signup.err.rows';
     return null;
   },
@@ -103,9 +103,9 @@ export const onboardingService = {
   validateAdminStep(data: Pick<OnboardingData, 'adminName' | 'adminEmail' | 'adminPassword'>): string | null {
     if (!data.adminName.trim()) return 'signup.err.name_required';
     if (!data.adminEmail.includes('@') || !data.adminEmail.includes('.')) return 'signup.err.email';
-    if (data.adminPassword.length < 8) return 'signup.err.password_short';
-    if (!/[A-Z]/.test(data.adminPassword)) return 'signup.err.password_upper';
-    if (!/[0-9]/.test(data.adminPassword)) return 'signup.err.password_number';
+    // Todo lo que se pide de una vez, no un rechazo por cada cosa que falta
+    const password = data.adminPassword;
+    if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) return 'signup.err.password';
     return null;
   },
 
