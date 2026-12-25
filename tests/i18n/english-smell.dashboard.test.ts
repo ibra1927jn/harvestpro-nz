@@ -43,7 +43,8 @@ const DASHBOARD_CANONICAL_STRINGS = [
     'dashboard.velocity.tap_for_details',
     'dashboard.velocity.tap_bar_details',
     'dashboard.team_leaders.title',
-    'dashboard.team_leaders.picker_count',
+    'dashboard.team_leaders.picker_count_one',
+    'dashboard.team_leaders.picker_count_other',
     'dashboard.team_leaders.empty',
     'dashboard.team_leaders.manage',
 ];

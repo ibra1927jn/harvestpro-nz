@@ -18,7 +18,7 @@ import { syncService } from '../sync.service';
 import { dispatchSyncItem } from '../sync-queue/dispatchItem';
 import * as schemas from '../sync.schemas';
 import { buildQcAlerts, mergeInspections } from '../qcAlerts';
-import type { QueuedSyncItem } from '../sync-queue/types';
+import type { QueuedSyncItem } from '../db';
 
 const THREE_PM = '2026-12-10T02:00:00.000Z'; // 15:00 en NZ
 const inspection = { orchardId: 'o1', pickerId: 'p1', inspectorId: 'i1', grade: 'reject' as const };

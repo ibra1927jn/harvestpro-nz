@@ -19,7 +19,6 @@ const LOGISTICS_KEYS = [
     // Backlog chart
     'logistics.backlog.title',
     'logistics.backlog.subtitle',
-    'logistics.backlog.y_axis',
     'logistics.backlog.empty',
     // SLA card
     'logistics.sla.title',
