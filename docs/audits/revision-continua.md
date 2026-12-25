@@ -31,12 +31,17 @@ de antes. El repositorio es público: aquí lo que sigue abierto se describe sin
 | Servidor con una temporada de datos y dos personas a la vez | 3 | Arreglado |
 | Escáner, app de Android y móvil de 360 px | 4 | Arreglado; falta probar cámara, micrófono y avisos en un Android de verdad |
 | Oficina con dos personas a la vez | 4 | Arreglado |
-| Ficheros, avisos y chat | 4 | Arreglado; tocar un aviso de chat aún no abre la conversación |
+| Ficheros, avisos y chat | 4 | Arreglado, salvo exportar en la app de Android; tocar un aviso de chat aún no abre la conversación |
 | Festivos, cambio de temporada y de mínimo | 4 | Arreglado |
 | Límites de lo que se escribe (cifras, códigos, comas) | 4 | Arreglado |
 | Puesta en marcha, manual y guiones | 4 | Arreglado; un modo de prácticas necesita decisión |
 | Teclado y lector de pantalla | 5 | Arreglado; hay una comprobación que no deja volver atrás |
 | Peso de la app en los móviles de campo | 5 | 14 KB menos al arrancar |
+| Corregir lo que alguien apuntó mal: horas, cubetas, nombres y cierres | 5 | Arreglado |
+| El móvil todo el día en el bolsillo | 5 | Arreglado; falta probarlo en un Android de verdad |
+| Palabras de la app en tres idiomas, manual de campo y demostración | 5 | Arreglado |
+| Pruebas de navegador de la oficina | 5 | Arreglado: las viejas no miraban la app |
+| Los 16 flujos entre puestos | 5 | 12 llegan solos; en 4 algo tarda o pide recargar ([detalle][lista]) |
 
 ## Vuelta 1 (24 dic 2026)
 
@@ -216,7 +221,7 @@ mirado un tercero.
   datos de ejemplo se niegan a entrar en una base con cuentas de verdad, y `loadsim/reset.sh` no la borra.
 - **El manual hablaba de un «modo simulación» que no existe:** quien practicara así estaba tocando datos reales.
 - **Exportar desde la app de Android** decía «descargado» sin guardar nada, y lo apuntaba en el historial de nómina.
-  Ahora dice que se haga desde un navegador.
+  Se arregló, pero un cambio posterior de esa misma vuelta lo deshizo: hoy vuelve a pasar ([P01][lista-pendiente]).
 - **Notas de voz en Android:** faltaba declarar el permiso del micrófono. Falta probarlo en un móvil de verdad.
 - **Claves subidas por error.** La comprobación de GitHub salía siempre en verde aunque encontrara una. Se han
   mirado todas las ramas: no hay ninguna clave real, solo de demostración y de relleno.
@@ -227,11 +232,10 @@ correcciones de horas pasaban sin que nadie avisara 19 de 25; con las pruebas nu
 El último revisor encontró después que **los avisos largos se borraban a los 3 segundos** (ahora duran según lo que hay
 que leer) y que **en los móviles más pequeños no se llegaba a todos los botones** al vincular personal.
 
-Sabido y sin arreglar todavía: tocar un aviso de chat no abre esa conversación; quedan textos en inglés en la
-importación de CSV, la puesta en marcha y el detalle de algunos errores de contratos y documentos; y gris claro en
-pantallas de oficina.
+Sabido y sin arreglar todavía: tocar un aviso de chat no abre esa conversación, y gris claro en pantallas de oficina. Los
+textos en inglés que quedaban en la puesta en marcha y en los errores de contratos y documentos se tradujeron en la vuelta 5.
 
-## Vuelta 5 (en curso)
+## Vuelta 5
 
 - **Trabajar sin señal con un Supabase propio.** El móvil solo guardaba las listas para usarlas sin señal si la dirección
   terminaba en `supabase.co`. Con el Supabase del propio ordenador no guardaba ninguna.
@@ -249,9 +253,9 @@ pantallas de oficina.
 - **El panel de avisos se salía de la pantalla** en móviles de 360 px y no se podía leer.
 - **Al cerrar el escáner se perdía el sitio** con teclado o lector de pantalla (error de la vuelta 4).
 - **Con dos ventanas abiertas**, cerrarlas en otro orden podía dejar la página de detrás bloqueada o suelta antes de tiempo.
-- **Diecisiete ficheros de pruebas no probaban la app:** comprobaban una copia de la lógica escrita en la propia prueba, así
-  que seguían en verde aunque la app se rompiera. Borrados; lo que cubrían ya lo miran otras pruebas. Una comprobación
-  impide añadir más. También se han borrado dos cálculos de horas y de semana que ninguna pantalla usaba.
+- **Diecisiete ficheros de pruebas no probaban la app:** trece comprobaban una copia de la lógica escrita en la propia prueba y
+  cuatro solo miraban los tipos, así que seguían en verde aunque la app se rompiera. Borrados; lo que cubrían ya lo miran otras
+  pruebas. Una comprobación impide añadir más. También se han borrado dos cálculos de horas y de semana que ninguna pantalla usaba.
 - **Móvil compartido: las cubetas sin enviar de una persona salían a nombre de la siguiente.** El servidor ya aceptaba
   quién las escaneó, pero la app no se lo decía. Ahora salen con la cuenta de quien esté dentro y a nombre de quien las
   escaneó. Si esa cuenta no puede enviarlas (otro huerto, un puesto que no escanea) esperan a su dueño; antes el servidor las
@@ -280,6 +284,78 @@ pantallas de oficina.
 **Ensayos repetidos con la vuelta 4 dentro:** actualizar una base antigua con datos sucios (38 migraciones en 1,3 s, sin
 perder filas); un móvil con la app vieja y trabajo sin enviar (llegó todo); copia y restauración tras un desastre (tablas,
 permisos, documento y nómina idénticos); empresa desde cero (6 de 6); y la app en otras zonas horarias (6.874 pruebas).
+
+### Corregir lo que alguien apuntó mal
+
+- **Cubetas a la persona equivocada, o contadas dos veces.** No había forma de arreglarlo desde la app. El manager y un
+  administrador tienen «Corregir cubetas»: pasarlas a otra persona, quitarlas de la paga o volver a ponerlas, siempre con un
+  motivo y con registro. Cambiarlas por fuera de esa pantalla ya no se puede.
+- **Alguien trabajó y nadie lo fichó.** «Añadir un turno que falta», con un motivo; entra sin aprobar.
+- **Un día cerrado antes de tiempo.** Un administrador lo reabre con un motivo, nunca dentro de una semana de pago cerrada. Las
+  cubetas que se rechazaron por eso se pueden volver a enviar desde el mismo móvil.
+- **Un turno de alguien que no vino.** Lo quita un administrador, con un motivo.
+- **Nómina no encontraba qué turno le impedía cerrar la semana.** La lista enseña ahora todos los que la bloquean, de cualquier
+  día y huerto, y las personas con cubetas y sin turno.
+- **El manager no veía a los team leaders, a los runners ni a la gente sin equipo.** Tiene una pantalla con todos: el pase de
+  lista de hoy y las hojas de cualquier día.
+- **Vincular a alguien al huerto lo fichaba sin que nadie lo pidiera**, y desvincularlo dejaba su turno abierto.
+- **Nombre o pegatina mal escritos.** RR. HH. los corrige en la ficha. Cada cubeta es de quien tenía ese código cuando se
+  escaneó, aunque llegue días después.
+- **Volver a cerrar una semana de pago borraba la versión anterior.** Se guarda, y se ve qué cambió para cada persona.
+- **Cambiar el precio de hoy o la variedad de una fila** dice antes a cuántas cubetas afecta.
+- **La cubeta se apuntaba en la primera fila asignada, no en la que estaba la persona**, y con dos variedades salía otro precio.
+- **El sueldo de quien cobra por horas** salía como «complemento hasta el mínimo». Corregido en la nómina, en su fichero y en las
+  cifras del panel; faltan cuatro sitios ([lista][lista-pendiente]).
+- **Un fichaje guardado sin señal por el team leader anterior** se perdía si entretanto RR. HH. movía a la persona.
+- **Dos altas a la vez** podían quedarse con el mismo código.
+
+### El móvil todo el día en el bolsillo
+
+- **Un mensaje, una foto o una inspección se perdían** si Android cerraba la app mientras se enviaban. Ahora se guardan antes
+  de enviarlos.
+- **Una foto que no terminaba de subir retenía los fichajes** y todo lo que se apuntaba después.
+- **Las cubetas podían esperar hasta cinco minutos con buena señal.** «Enviar ahora», desbloquear el móvil o escanear otra las
+  envían ya.
+- **El escáner dejaba de leer** si el reloj del móvil se corregía con la cámara abierta, y al cerrarse seguía gastando batería.
+- **Cada pegatina abría un motor de sonido y ninguno se cerraba:** 500 lecturas eran 750 MB de memoria.
+- **Las fotos del chat se descargaban enteras en cada visita**, y la semana de cubetas del manager, tres veces.
+- **El historial de inspecciones salía vacío** aunque hubiera inspecciones.
+
+### Lo que dicen la app y los documentos
+
+- **Los mensajes del servidor llegaban a la pantalla en inglés técnico.** Cada motivo es ahora una frase en el idioma de quien lo
+  lee, con quién puede arreglarlo.
+- **Una palabra para cada cosa** en español y en francés, sin plurales entre paréntesis; una comprobación impide que vuelvan.
+- **El complemento hasta el mínimo se llamaba «sangrado de salarios».** Es dinero que la ley pide añadir.
+- **Promesas que la app no cumple** («100 % conforme», «registro inmutable», avisos con sonido en todos los móviles), quitadas.
+- **El manual de campo y el guion de la demostración** mandaban a pantallas que no existen. Reescritos; una prueba comprueba que
+  cada botón que nombran existe.
+
+### Las pruebas viejas de navegador en escritorio
+
+34 ficheros que nadie ejecutaba. Contra una página vacía, 20 de las 253 pruebas salían en verde: no comprobaban la app. Borradas.
+Lo que valía la pena está en las pruebas de oficina, que GitHub pasa en cada cambio. La banda de «instala la app para no perder
+datos» ya no sale en ordenadores.
+
+### Al juntar las cuatro partes
+
+Cada parte pasaba sus pruebas por separado. Al leerlas juntas salieron diez fallos, corregidos antes de subirlas:
+
+- **Reabrir el día de otro huerto.** En la página de administración, «Corregir cubetas» y las hojas de horas elegían el huerto
+  cada una por su lado. Ahora el huerto es uno para toda la página.
+- **Pagar dos veces las cubetas de un ID repetido.** La app mandaba dárselas a nómina para pagarlas a mano, cuando el manager ya
+  puede pasarlas a su dueño. Ahora manda al manager.
+- **Ocho leves:** cifras de la semana con un minuto de retraso tras una corrección, avisos con el nombre o el motivo de antes, y
+  textos que no nombraban la pantalla nueva o prometían de más.
+
+### Parada el 25 de diciembre
+
+Ibra pidió no cambiar más código: hay otra versión en su ordenador y habrá que unir las dos. Lo encontrado después no se ha
+arreglado. Está en [la lista de arreglos por zona](2026-12-25-lista-de-arreglos.md), con las 16 pruebas de flujos entre puestos.
+
+La última pasada completa sacó tres archivos de `tests/` y tres pruebas de navegador en rojo, de las que GitHub no ejecuta. Cinco
+estaban anticuadas y se han puesto al día. La sexta tiene razón y sigue en rojo: un lector de pantalla puede no leer el código
+escaneado. `npm test`: 725 archivos y 7.760 pruebas, ninguna falla.
 
 ## Decisiones tomadas por prudencia (Ibra puede cambiarlas)
 
@@ -316,12 +392,22 @@ permisos, documento y nómina idénticos); empresa desde cero (6 de 6); y la app
 | Subir una tarifa de contrato | Cuenta en las semanas sin cerrar; bajarla, desde el día siguiente | Pedir la fecha de inicio |
 | Mínimo de empresa subido tarde | Cuenta desde el 1 de abril de ese año salarial; una errata corregida se queda en los días pasados | Pedir la fecha de inicio |
 | Cubetas más de una hora después de la salida | Avisan y dejan cerrar la semana | Obligar a revisarlas |
-| Mínimo de la empresa | Lo cambian RR. HH., nómina o un administrador | — |
+| Mínimo de la empresa | Lo cambian RR. HH., nómina o un administrador (hoy ninguno tiene la pantalla: [P04][lista-pendiente]) | — |
 | Permisos que se solapan | Avisa y deja guardar (puede ser medio día) | Bloquearlo |
 | Avisos en un móvil compartido | La siguiente persona empieza con ellos apagados | — |
 | Alertas | Una vez al día | Repetirlas cada pocas horas |
-| Exportar en la app de Android | No se puede: se pide usar un navegador | Guardarlo de forma nativa |
+| Exportar en la app de Android | Pedir que se use un navegador (hoy no lo hace: [P01][lista-pendiente]) | Guardarlo de forma nativa |
 | Peso de una cubeta | 25 kg en todas las pantallas (había tres pesos distintos) | El peso real: **lo tiene que confirmar Ibra** |
+| Corregir cubetas ya apuntadas | El manager del huerto o administración, con motivo; nunca con el día o la semana cerrados | Que lo haga también nómina |
+| Añadir un turno que falta | Lo hace el team leader con su gente, el manager o administración, con motivo, y entra sin aprobar | Que entre ya aprobado |
+| Quién cobra por horas | Lo decide el puesto: team leaders, runners, calidad y logística | Un campo en el contrato |
+| Fichar a la gente de otro equipo | Solo el manager o administración | Que pueda también quien lleve otro equipo |
+| Vincular o desvincular a alguien del huerto | No lo ficha; para desvincularlo hay que fichar antes su salida | Las dos cosas en un paso |
+| Precio cambiado a mitad del día | Vale para todo el día; antes pregunta y dice cuántas cubetas toca | Que valga desde mañana |
+| Variedad de una fila corregida | Las cubetas ya recogidas se quedan como estaban | Cambiarlas desde un día |
+| Semana de pago cerrada otra vez | Se guarda el cierre anterior y se ve la diferencia por persona; el fichero lleva la semana entera | Un fichero solo con la diferencia |
+| Pegatina corregida o dada a otra persona | Cada cubeta es de quien la tenía al escanearla | — |
+| Peso de la app | Topes subidos: 2.660 KB para trabajar sin señal y 28 KB por idioma | Dejar fuera de la descarga el informe semanal (58 KB) |
 
 ## Necesita una decisión de Ibra
 
@@ -338,15 +424,16 @@ permisos, documento y nómina idénticos); empresa desde cero (6 de 6); y la app
    se pierde la clave, se pierden horas y cubetas sin enviar.
 5. **Cerrar la sesión sola** tras un tiempo sin uso. No existe (la política de privacidad lo prometía y se ha
    corregido). En el campo obligaría a entrar con señal.
-6. **«Confirm email» en Supabase Auth.** Conviene activarlo antes de abrir las invitaciones.
+6. **«Confirm email» en Supabase Auth.** Conviene activarlo antes de abrir las invitaciones. Primero hace falta un servidor de correo
+   (ver «Antes de desplegar»).
 7. **Contraseña olvidada en la app de Android.** El enlace del correo se abre en el navegador, no en la app.
-   Hace falta un enlace de app o un código de 6 cifras.
+   Hace falta un enlace de app o un código de 6 cifras, y también el servidor de correo.
 8. **El aviso de privacidad dice de más.** Cuenta que se recoge la ubicación, y la app no la pide en ningún sitio.
    Es un texto ya aceptado por la gente: cambiarlo es decisión de la empresa.
 9. **Condiciones y privacidad sin publicar.** Al dar de alta la empresa hay que aceptar dos documentos y los enlaces
    no los abren. Los textos de `docs/legal/` dicen que están pendientes de abogado, así que no se han publicado.
 10. **Horario de trabajo.** La alerta de «cubetas a deshora» usa de 6 a 19 h para todos: con turnos de noche saltaría
-    siempre.
+    siempre. Cada huerto ya tiene su hora de entrada en los ajustes; la de salida está en la base, pero ninguna pantalla la pide.
 11. **Qué queda en la auditoría.** Personas, fichajes, precios, ajustes y cierres del día sí; contratos y cierres de
     nómina no.
 12. **Quién puede coger a una persona de otro huerto.** Un manager puede vincularla al suyo, y desde ahí desvincularla.
@@ -358,6 +445,7 @@ permisos, documento y nómina idénticos); empresa desde cero (6 de 6); y la app
 
 ## Pendiente
 
+- Lo encontrado y sin arreglar está en [la lista de arreglos][lista-pendiente].
 - Hojas antiguas que ya tenían la corrección o el descanso mal puestos: no se reescriben solas.
 
 ## Antes de desplegar
@@ -373,9 +461,18 @@ permisos, documento y nómina idénticos); empresa desde cero (6 de 6); y la app
 - Desplegar también `detect-anomalies` y `20261224070000` antes que la app.
 - De la vuelta 4: las migraciones `20261224080000` a `20261224101000`, y después las funciones `calculate-payroll`,
   `check-compliance`, `close-pay-week` y `manage-attendance`, antes que la app.
+- Poner un servidor de correo (SMTP) en Supabase Auth. El Supabase del propio ordenador no manda correos: se quedan en su buzón de
+  pruebas. Sin él, «¿Olvidaste tu contraseña?» dice que ha enviado un enlace y no le llega a nadie.
+- De la vuelta 5: las migraciones `20261224110000` a `20261224124000`, y después las funciones `record-bucket`, `manage-attendance`,
+  `close-pay-week`, `calculate-payroll`, `check-compliance` y `api-v1`. Al revés, los móviles guardan las cubetas y no pueden
+  enviarlas hasta que la base esté al día.
+- Antes de importar la próxima semana de nómina, comprobar que existen «Ordinary Hours» en Xero y «ORDINARY» en PaySauce: quien cobra
+  por horas sale ahora con ese concepto.
 - El servidor web tiene que mandar `Content-Security-Policy: frame-ancestors 'none'`.
 - Quien quiera estadísticas de uso tiene que poner `VITE_ENABLE_ANALYTICS=true`: hasta ahora daba igual.
 - `PUSH_TEST_HOST` es solo para pruebas; en producción no se pone.
 
+[lista]: 2026-12-25-lista-de-arreglos.md#los-16-flujos-entre-puestos
+[lista-pendiente]: 2026-12-25-lista-de-arreglos.md#encontrado-y-sin-arreglar
 [weekend]: https://www.employment.govt.nz/leave-and-holidays/public-holidays/when-a-public-holiday-falls-on-a-weekend
 [dates]: https://www.employment.govt.nz/leave-and-holidays/public-holidays/public-holidays-and-anniversary-dates
