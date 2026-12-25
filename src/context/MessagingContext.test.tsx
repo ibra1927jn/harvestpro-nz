@@ -214,6 +214,32 @@ describe('MessagingContext', () => {
         });
     });
 
+    describe('signing in and out', () => {
+        it('nobody signed in: no live channel. It opens with the person and closes when they leave', async () => {
+            const { supabase } = await import('@/services/supabase');
+            const { result } = renderHook(() => useMessaging(), { wrapper });
+            expect(supabase.channel).not.toHaveBeenCalled();
+            act(() => result.current.setUserId('u1'));
+            expect(vi.mocked(supabase.channel).mock.calls.map(c => c[0])).toEqual(['my-chat-messages']);
+            act(() => result.current.setUserId(null));
+            expect(supabase.removeChannel).toHaveBeenCalledTimes(1);
+        });
+
+        it('what was left unsent goes on signing in, however long the entry screen was open', async () => {
+            vi.useFakeTimers();
+            try {
+                const { result } = renderHook(() => useMessaging(), { wrapper });
+                await act(() => vi.advanceTimersByTimeAsync(60_000));
+                expect(mocks.flush).not.toHaveBeenCalled();
+                act(() => result.current.setUserId('u1'));
+                await act(() => vi.advanceTimersByTimeAsync(3_000));
+                expect(mocks.flush).toHaveBeenCalledTimes(1);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+    });
+
     // ── sendMessage ──────────────────────────────────
     describe('sendMessage', () => {
         it('returns null when no userId set', async () => {
@@ -227,25 +253,24 @@ describe('MessagingContext', () => {
             expect(msg).toBeNull();
         });
 
-        it('sends message online via repository', async () => {
-            const mockMsg = { id: 'real-id', sender_id: 'user-1', content: 'Hello!', priority: 'normal', read_by: ['user-1'], created_at: '2026-03-05' };
-            mocks.sendMessage.mockResolvedValue(mockMsg);
-            mocks.updateConversationTimestamp.mockResolvedValue(undefined);
-
+        // Antes se enviaba primero y solo se guardaba si fallaba: con la app cerrada a medias se perdía
+        it('stores the message on the phone and only then sends it, without waiting for the server', async () => {
             const { result } = renderHook(() => useMessaging(), { wrapper });
-
-            // Set userId first
             act(() => { result.current.setUserId('user-1'); });
+            mocks.flush.mockReturnValueOnce(new Promise(() => undefined));
 
-            let response;
+            let response: { id?: string } | null = null;
             await act(async () => {
                 response = await result.current.sendMessage('conv-1', 'Hello!');
             });
 
-            expect(mocks.sendMessage).toHaveBeenCalledWith('conv-1', 'user-1', 'Hello!', expect.objectContaining({ id: expect.any(String) }));
+            expect(mocks.messageQueueAdd).toHaveBeenCalledWith(expect.objectContaining({
+                id: response!.id, recipient_id: 'conv-1', sender_id: 'user-1', content: 'Hello!', timestamp: '2026-03-05T12:00:00+13:00',
+            }));
+            expect(mocks.messageQueueAdd.mock.invocationCallOrder[0]).toBeLessThan(mocks.flush.mock.invocationCallOrder[0]);
             // conversations.updated_at lo pone un trigger: el cliente ya no lo actualiza
             expect(mocks.updateConversationTimestamp).not.toHaveBeenCalled();
-            expect(response).toEqual(mockMsg);
+            expect(response).toMatchObject({ sender_id: 'user-1', content: 'Hello!', delivery: 'pending' });
         });
 
         it('queues message offline when send fails', async () => {
@@ -267,25 +292,29 @@ describe('MessagingContext', () => {
             );
         });
 
-        it('a reply carries reply_to_id online and in the offline queue', async () => {
-            mocks.sendMessage.mockResolvedValueOnce({ id: 'r1', reply_to_id: 'orig' });
+        it('a reply carries reply_to_id in the queue and on screen', async () => {
             const { result } = renderHook(() => useMessaging(), { wrapper });
             act(() => { result.current.setUserId('user-1'); });
-            await act(async () => {
-                await result.current.sendMessage('conv-1', 'Yes', 'normal', { replyToId: 'orig' });
-            });
-            expect(mocks.sendMessage).toHaveBeenLastCalledWith('conv-1', 'user-1', 'Yes', expect.objectContaining({ replyToId: 'orig' }));
-
             mocks.flush.mockClear();
-            mocks.sendMessage.mockRejectedValueOnce(new Error('Network error'));
             let queued: { reply_to_id?: string | null; delivery?: string } | null = null;
             await act(async () => {
                 queued = await result.current.sendMessage('conv-1', 'Later', 'normal', { replyToId: 'orig' });
             });
             expect(mocks.messageQueueAdd).toHaveBeenLastCalledWith(expect.objectContaining({ content: 'Later', reply_to_id: 'orig' }));
             expect(queued).toMatchObject({ reply_to_id: 'orig', delivery: 'pending' });
-            // Con señal no espera a que se vaya y vuelva: la bandeja lo reintenta ya
+            // No espera a que se vaya y vuelva la señal: la bandeja lo envía ya
             expect(mocks.flush).toHaveBeenCalled();
+        });
+
+        it('a reply the phone cannot store goes straight to the server with the message it quotes', async () => {
+            mocks.messageQueueAdd.mockRejectedValueOnce(new Error('QuotaExceededError'));
+            mocks.sendMessage.mockResolvedValueOnce({ id: 'r1', reply_to_id: 'orig' });
+            const { result } = renderHook(() => useMessaging(), { wrapper });
+            act(() => { result.current.setUserId('user-1'); });
+            let sent: unknown;
+            await act(async () => { sent = await result.current.sendMessage('conv-1', 'Yes', 'normal', { replyToId: 'orig' }); });
+            expect(mocks.sendMessage).toHaveBeenLastCalledWith('conv-1', 'user-1', 'Yes', expect.objectContaining({ id: expect.any(String), replyToId: 'orig' }));
+            expect(sent).toEqual({ id: 'r1', reply_to_id: 'orig' });
         });
 
         it('adds optimistic message to state immediately', async () => {
@@ -537,8 +566,8 @@ describe('MessagingContext', () => {
         const { supabase } = await import('@/services/supabase');
         const spread = vi.spyOn(Math, 'random').mockReturnValue(0);
         const { result } = renderHook(() => useMessaging(), { wrapper });
-        const channel = vi.mocked(supabase.channel).mock.results[0].value as { subscribe: ReturnType<typeof vi.fn> };
         act(() => { result.current.setUserId('u1'); result.current.setOrchardId('o1'); });
+        const channel = vi.mocked(supabase.channel).mock.results[0].value as { subscribe: ReturnType<typeof vi.fn> };
         const onStatus = channel.subscribe.mock.calls.map(c => c[0] as ((s: string) => void) | undefined).filter(Boolean);
         mocks.getBroadcasts.mockClear();
         await act(async () => { onStatus.forEach(s => { s?.('SUBSCRIBED'); s?.('CHANNEL_ERROR'); s?.('SUBSCRIBED'); }); await new Promise(r => setTimeout(r, 20)); });

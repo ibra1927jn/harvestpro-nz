@@ -125,6 +125,36 @@ describe('session lost (real supabase-js)', () => {
     expect(await db.dead_letter_queue.count()).toBe(0);
   });
 
+  it.each([
+    ['the person signs in again', async (_: Awaited<ReturnType<typeof openApp>>) => {
+      const password = screen.getByLabelText(/password/i);
+      fireEvent.change(password, { target: { value: runner.password } });
+      fireEvent.submit(password.closest('form')!);
+    }],
+    ['the token is renewed', async ({ supabase }: Awaited<ReturnType<typeof openApp>>) => { await supabase.auth.refreshSession(); }],
+  ])('buckets that did not go leave as soon as %s, without the wait between tries', async (name, back) => {
+    const app = await openApp(runner, 'aal1');
+    let refused = true;
+    backend.handler = ({ url, body }) => {
+      if (url.pathname !== '/functions/v1/record-bucket') return null;
+      if (refused) return json({ error: 'Unauthorized' }, 401);
+      return json({ results: (body as { scans: { id: string }[] }).scans.map(s => ({ id: s.id, status: 'saved' })) });
+    };
+    const { HarvestSyncBridge } = await import('@/components/common/HarvestSyncBridge');
+    const { useHarvestStore } = await import('@/stores/useHarvestStore');
+    render(<HarvestSyncBridge />);
+    await act(() => useHarvestStore.getState().addBuckets([{ picker_id: 'p1', orchard_id: 'o1', quality_grade: 'A', timestamp: new Date().toISOString() }]));
+    await waitFor(() => expect(backend.log.some(l => l.includes('record-bucket'))).toBe(true), { timeout: 6000 });
+    if (name === 'the person signs in again') {
+      backend.refreshStatus = 400;
+      await act(async () => { void app.supabase.auth.refreshSession(); await sleep(1000); });
+      backend.refreshStatus = null;
+    }
+    refused = false;
+    await act(() => back(app));
+    await waitFor(() => expect(useHarvestStore.getState().buckets[0].synced).toBe(true), { timeout: 1500 });
+  }, 15_000);
+
   it('shared phone: another person can carry on, and the unsent work stays with its owner', async () => {
     const { supabase, db, wipe } = await openApp(runner, 'aal1');
     await queueCheckIn(db, runner);

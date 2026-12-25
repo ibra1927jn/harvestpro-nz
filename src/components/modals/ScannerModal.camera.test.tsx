@@ -11,14 +11,23 @@ const cam = vi.hoisted(() => ({
   created: 0,
   destroyed: 0,
   onResult: null as null | ((r: { data: string }) => void),
+  /** Lo que la librería deja moviéndose sobre el vídeo: el marco amarillo, sin fin */
+  frame: { state: 'running', cancel() { this.state = 'idle'; } },
+  frameWhenDestroyed: '',
 }));
 
 vi.mock('qr-scanner', () => {
   class FakeScanner {
     static WORKER_PATH = '';
-    constructor(_video: HTMLVideoElement, onResult: (r: { data: string }) => void) {
+    $overlay = Object.assign(document.createElement('div'), {
+      // Como el navegador: se mueve el <svg> de dentro, y fuera de la página ya no lo dice
+      getAnimations(this: Element, o?: GetAnimationsOptions) { return o?.subtree && this.isConnected ? [cam.frame] : []; },
+    });
+    constructor(video: HTMLVideoElement, onResult: (r: { data: string }) => void) {
+      video.after(this.$overlay);
       cam.created++;
       cam.onResult = onResult;
+      cam.frame.state = 'running';
     }
     start() {
       return Promise.resolve();
@@ -26,6 +35,7 @@ vi.mock('qr-scanner', () => {
     stop() {}
     destroy() {
       cam.destroyed++;
+      cam.frameWhenDestroyed = cam.frame.state;
     }
   }
   return { default: FakeScanner };
@@ -64,7 +74,7 @@ describe('ScannerModal camera in batch mode', () => {
     cam.created = 0;
     cam.destroyed = 0;
     cam.onResult = null;
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
   });
 
   it('keeps one camera session while several stickers are scanned', async () => {
@@ -82,6 +92,17 @@ describe('ScannerModal camera in batch mode', () => {
     expect(screen.getByText('3 scanned in batch', { exact: false })).toBeInTheDocument();
     expect(cam.created).toBe(1);
     expect(cam.destroyed).toBe(0);
+    vi.useRealTimers();
+  });
+
+  // Quitar el marco de la página no lo para: seguía pintando 60 veces por segundo todo el día
+  it('nothing keeps moving once the scanner is closed', async () => {
+    const { unmount } = render(<Batch />);
+    await act(async () => {});
+    expect(cam.frame.state).toBe('running');
+    unmount();
+    expect(cam.destroyed).toBe(1);
+    expect(cam.frameWhenDestroyed).toBe('idle');
     vi.useRealTimers();
   });
 });

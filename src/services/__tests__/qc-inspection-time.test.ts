@@ -32,15 +32,14 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('when an inspection was made', () => {
   it('goes from the phone to the queue and, the next day, to the server', async () => {
-    const insert = vi.spyOn(qcRepository, 'insert').mockResolvedValueOnce({ data: null, error: { message: 'Failed to fetch' } } as never)
-      .mockResolvedValue({ data: {}, error: null } as never);
+    const insert = vi.spyOn(qcRepository, 'insert').mockResolvedValue({ data: {}, error: null } as never);
     const queue = vi.spyOn(syncService, 'addToQueue').mockResolvedValue('q');
     await qcService.logInspection(inspection);
-    expect(insert.mock.calls[0][0]).toMatchObject({ inspected_at: THREE_PM });
+    expect(queue.mock.calls[0][1]).toMatchObject({ inspected_at: THREE_PM });
 
     vi.setSystemTime('2026-12-10T20:00:00Z'); // 9:00 del día siguiente
     await dispatchSyncItem({ type: 'QC_INSPECTION', payload: queue.mock.calls[0][1], timestamp: Date.parse(THREE_PM) } as unknown as QueuedSyncItem, schemas);
-    expect(insert.mock.calls[1][0]).toMatchObject({ inspected_at: THREE_PM });
+    expect(insert.mock.calls[0][0]).toMatchObject({ inspected_at: THREE_PM });
   });
 
   it('one queued by the previous version of the app uses the time it was queued', async () => {

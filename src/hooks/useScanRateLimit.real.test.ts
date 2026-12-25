@@ -81,6 +81,21 @@ describe('useScanRateLimit', () => {
         expect(onScan).toHaveBeenCalledWith('CODE-B');
     });
 
+    it.each([['back', -120_000], ['forward', 120_000]])('keeps reading stickers when the phone clock is corrected %s', (_way, jump) => {
+        const onScan = vi.fn();
+        const { result } = renderHook(() => useScanRateLimit(onScan, { sameScanCooldownMs: 3000, globalDebounceMs: 500 }));
+
+        act(() => { result.current.handleScan('CODE-A'); });
+        // El móvil toma la hora de la red con el escáner abierto
+        vi.setSystemTime(Date.now() + jump);
+        act(() => { vi.advanceTimersByTime(100); });
+        act(() => { result.current.handleScan('CODE-A'); }); // sigue delante de la cámara
+        act(() => { result.current.handleScan('CODE-B'); });
+        act(() => { vi.advanceTimersByTime(600); });
+
+        expect(onScan.mock.calls).toEqual([['CODE-A'], ['CODE-B']]);
+    });
+
     it('accepts different code after debounce period', () => {
         const onScan = vi.fn();
         const { result } = renderHook(() => useScanRateLimit(onScan, { globalDebounceMs: 500 }));

@@ -92,6 +92,21 @@ describe('signing out with other tabs open', () => {
     expect(reload()).toHaveBeenCalledTimes(1);
   }, 15000);
 
+  it('the photos I saw do not stay on the phone, even if somebody else is signed in in another tab', async () => {
+    putSession(otherTab(3), lead, 'of-lead');
+    const names = new Set(['supabase-api-cache', 'harvestpro-photos']);
+    vi.stubGlobal('caches', { keys: async () => [...names], delete: async (name: string) => names.delete(name) });
+    try {
+      await openApp();
+      // El dispositivo lo reclamó después la otra pestaña: las copias de la API son suyas
+      localStorage.setItem('harvestpro_data_owner', lead.id);
+      await act(async () => { await auth.signOut(); });
+      expect([...names]).toEqual(['supabase-api-cache']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('this tab goes to the sign-in page, not into the account open in another tab', async () => {
     putSession(otherTab(3), lead, 'of-lead');
     await openApp();

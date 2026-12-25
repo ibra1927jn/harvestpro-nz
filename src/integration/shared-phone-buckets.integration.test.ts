@@ -5,7 +5,8 @@
  * no puede enviarlas. Store y base local reales; solo se simula el servidor.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import { createElement } from 'react';
+import { cleanup, render, renderHook, waitFor } from '@testing-library/react';
 
 type Scan = { id: string; picker_id: string; scanned_by?: string };
 const server = vi.hoisted(() => ({
@@ -38,6 +39,7 @@ vi.mock('@/repositories/auth-context.repository', () => ({
 import { db } from '@/services/db';
 import { offlineService } from '@/services/offline.service';
 import { uploadPendingBuckets } from '@/services/bucket-upload.service';
+import { HarvestSyncBridge } from '@/components/common/HarvestSyncBridge';
 import { useRunnerData } from '@/hooks/useRunnerData';
 import { hydrateFromDexie } from '@/stores/storeSync';
 import { useHarvestStore } from '@/stores/useHarvestStore';
@@ -95,6 +97,19 @@ describe('buckets left on a shared phone by somebody else', () => {
     await openAppAs(ANA);
     expect(await uploadPendingBuckets()).toBe('done');
     expect(received()).toEqual([['TEST-001', ANA.id, ANA.id]]);
+  });
+
+  it('go out as soon as the app knows who has signed in, without waiting for a new scan', async () => {
+    await openAppAs(ANA);
+    await scan('TEST-ANA');
+    // Ben ya tiene sesión, pero su puesto y su huerto aún no han llegado al store
+    server.session = BEN.id;
+    render(createElement(HarvestSyncBridge));
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(received()).toEqual([]);
+
+    useHarvestStore.setState({ currentUser: BEN });
+    await waitFor(() => expect(received()).toEqual([['TEST-ANA', BEN.id, ANA.id]]));
   });
 
   it('do not hold up what the person in use scans', async () => {

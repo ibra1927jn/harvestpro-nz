@@ -6,6 +6,7 @@
 import { db } from './db';
 import { attempt, clearPersonalCopies, OWNER_KEY } from './deviceOwner';
 import { belongsTo, bucketsOf, countUnsentWork } from './pendingWork.service';
+import { dropPhotos } from './photoCopies';
 import { deviceSessions, dropSession, SIGNING_OUT_KEY } from './storedSession';
 
 /**
@@ -46,8 +47,9 @@ export async function forgetPerson(userId: string): Promise<void> {
   await attempt('the unsent work', () => deleteWorkOf(userId));
   const signedIn = deviceSessions().flatMap(s => (s.user.id === userId ? [] : [s.user.id]));
   if (signedIn.includes(localStorage.getItem(OWNER_KEY) ?? '')) {
-    // Las copias son de quien sigue dentro en otra pestaña
+    // Las copias son de quien sigue dentro en otra pestaña; las fotos, de los dos
     await attempt('the profile', () => db.auth_cache.delete(userId));
+    await attempt('the photos', dropPhotos);
   } else {
     await clearPersonalCopies(signedIn);
   }

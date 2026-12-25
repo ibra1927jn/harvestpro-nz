@@ -9,14 +9,14 @@ vi.mock('@/repositories/edge-functions.repository', () => ({
     edgeFunctionsRepository: { invoke: (...a: unknown[]) => invoke(...a) },
 }));
 vi.mock('../../services/offline.service', () => ({
-    offlineService: { cleanupSynced: vi.fn().mockResolvedValue(undefined) },
+    offlineService: { cleanupSynced: vi.fn().mockResolvedValue(undefined), whenAllWritten: vi.fn().mockResolvedValue(undefined) },
 }));
 
 const markAsSynced = vi.fn();
 const markAsFailed = vi.fn();
 let buckets: Array<Record<string, unknown>> = [];
 vi.mock('../../stores/useHarvestStore', () => ({
-    useHarvestStore: { getState: () => ({ buckets, markAsSynced, markAsFailed }) },
+    useHarvestStore: { getState: () => ({ buckets, markAsSynced, markAsFailed }), subscribe: () => () => undefined },
 }));
 
 import { HarvestSyncBridge } from './HarvestSyncBridge';

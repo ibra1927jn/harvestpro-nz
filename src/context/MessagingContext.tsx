@@ -12,7 +12,7 @@
  */
 import React, { createContext, useContext, useState, useRef, useCallback, ReactNode } from 'react';
 import { messageOutbox } from '@/services/message-outbox.service';
-import { pendingFiles, QueueFullError } from '@/services/pending-uploads.service';
+import { QueueFullError } from '@/services/pending-uploads.service';
 import {
   attachmentPath,
   chatAttachmentsService,
@@ -20,7 +20,6 @@ import {
   type ChatAttachment,
 } from '@/services/chat-attachments.service';
 import { Role, MessagePriority, type Broadcast } from '../types';
-import { nowNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
 import { messagingRepository } from '@/repositories/messaging.repository';
 import { userRepository2 } from '@/repositories/user.repository';
@@ -88,10 +87,12 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
   });
 
   const userIdRef = useRef<string | null>(null);
+  const [userId, setSignedIn] = useState<string | null>(null);
   const orchardIdRef = useRef<string | null>(null);
 
-  const setUserId = useCallback((id: string) => {
+  const setUserId = useCallback((id: string | null) => {
     userIdRef.current = id;
+    setSignedIn(id);
   }, []);
 
   const setOrchardId = useCallback((id: string) => {
@@ -105,143 +106,114 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
   const chatGroupsRef = useRef(state.chatGroups);
   chatGroupsRef.current = state.chatGroups;
 
+  /**
+   * Primero en el móvil y luego al servidor: con la petición en el aire, Android puede
+   * cerrar la app. La bandeja lo envía ya, y otra vez si falla (mismo id: no duplica).
+   */
   const sendMessage = async (
     conversationId: string,
     content: string,
     priority: MessagePriority = 'normal',
     options?: { replyToId?: string }
   ): Promise<DBMessage | null> => {
-    if (!userIdRef.current) {
+    const me = userIdRef.current;
+    if (!me) {
       logger.error('[MessagingContext] No user ID set');
       return null;
     }
 
-    const timestamp = nowNZST();
-
-    // 1. Optimistic UI Update
     const replyToId = options?.replyToId;
-    const optimisticMsg: DBMessage = {
-      ...buildOptimisticMessage(
-        userIdRef.current,
-        conversationId,
-        content,
-        priority,
-        orchardIdRef.current || undefined
-      ),
+    const message: DBMessage = {
+      ...buildOptimisticMessage(me, conversationId, content, priority, orchardIdRef.current || undefined),
       ...(replyToId ? { reply_to_id: replyToId } : {}),
     };
-
-    setState(prev => ({
-      ...prev,
-      messages: [optimisticMsg, ...prev.messages],
-    }));
+    setState(prev => ({ ...prev, messages: [message, ...prev.messages] }));
 
     try {
-      // 2. Try Online Send
-      if (navigator.onLine) {
-        const data = await messagingRepository.sendMessage(
-          conversationId,
-          userIdRef.current,
-          content,
-          { id: optimisticMsg.id, createdAt: timestamp, replyToId }
-        );
-
-        if (!data) throw new Error('Send failed');
-        // conversations.updated_at lo pone el trigger trg_touch_conversation_on_message
-
-        return data;
-      } else {
-        throw new Error('Offline');
-      }
-    } catch (error) {
-      logger.warn('[MessagingContext] Offline/Error, queuing message...', error);
-
-      // 3. Bandeja de salida: se envía sola al volver la conexión
       await messageOutbox.queue({
-        id: optimisticMsg.id,
+        id: message.id,
         channel_type: 'direct',
         recipient_id: conversationId,
-        sender_id: userIdRef.current,
+        sender_id: me,
         content,
-        timestamp,
+        timestamp: message.created_at,
         priority,
         ...(replyToId ? { reply_to_id: replyToId } : {}),
       });
-      if (navigator.onLine) void messageOutbox.flush().catch(() => undefined);
-
-      return { ...optimisticMsg, delivery: 'pending' };
+    } catch (error) {
+      // El móvil no deja guardar (lleno): se envía ya, que es la única copia
+      logger.error('[MessagingContext] Message could not be stored on this device:', error);
+      return messagingRepository.sendMessage(conversationId, me, content, {
+        id: message.id,
+        createdAt: message.created_at,
+        replyToId,
+      });
     }
+    void messageOutbox.flush().catch(() => undefined);
+    return { ...message, delivery: 'pending' };
   };
 
-  /**
-   * Foto / PDF / nota de voz. Con red: sube el archivo y guarda el mensaje.
-   * Sin red o si falla: el archivo se guarda cifrado en el móvil (pending_files)
-   * y el mensaje va a la bandeja de salida, con el mismo id (no duplica).
-   */
+  /** Foto / PDF / nota de voz: igual, con el archivo cifrado en el móvil (pending_files) */
   const sendAttachment = async (conversationId: string, file: OutgoingAttachment): Promise<SendAttachmentResult> => {
     const me = userIdRef.current;
     if (!me) return { message: null, error: 'failed' };
     if (file.blob.size <= 0 || file.blob.size > MAX_ATTACHMENT_BYTES) return { message: null, error: 'too_large' };
 
-    const timestamp = nowNZST();
     const content = (file.caption ?? '').trim();
     const optimistic = buildOptimisticMessage(me, conversationId, content, 'normal', orchardIdRef.current || undefined);
+    const { id, created_at: timestamp } = optimistic;
     const attachment: ChatAttachment = {
-      path: attachmentPath(conversationId, optimistic.id, file.ext),
+      path: attachmentPath(conversationId, id, file.ext),
       type: file.type,
       ...(file.name ? { name: file.name.slice(0, 200) } : {}),
       size: file.blob.size,
       ...(file.durationMs !== undefined ? { duration_ms: Math.round(file.durationMs) } : {}),
     };
 
-    if (navigator.onLine) {
-      try {
-        await chatAttachmentsService.upload(attachment.path, file.blob, file.mime);
-        const data = (await messagingRepository.sendMessage(conversationId, me, content, {
-          id: optimistic.id,
-          createdAt: timestamp,
-          attachment,
-          replyToId: file.replyToId,
-        })) as DBMessage | null;
-        if (data) return { message: data };
-      } catch (error) {
-        logger.warn('[MessagingContext] Attachment not sent now, queuing it:', error);
-      }
-    }
-
     try {
-      await pendingFiles.put(optimistic.id, 'chat', file.blob, file.mime);
+      await messageOutbox.queue({
+        id,
+        channel_type: 'direct',
+        recipient_id: conversationId,
+        sender_id: me,
+        content,
+        timestamp,
+        priority: 'normal',
+        upload: { ...attachment, file_id: id, mime: file.mime },
+        ...(file.replyToId ? { reply_to_id: file.replyToId } : {}),
+      }, file.blob);
     } catch (error) {
+      // No cabe (o el móvil no deja guardar): con señal se envía ya, que es la única copia
+      if (navigator.onLine) {
+        try {
+          await chatAttachmentsService.upload(attachment.path, file.blob, file.mime);
+          const sent: DBMessage | null = await messagingRepository.sendMessage(conversationId, me, content, {
+            id,
+            createdAt: timestamp,
+            attachment,
+            replyToId: file.replyToId,
+          });
+          if (sent) return { message: sent };
+        } catch (e) {
+          logger.warn('[MessagingContext] Attachment neither stored nor sent:', e);
+        }
+      }
       if (error instanceof QueueFullError) return { message: null, error: 'queue_full' };
       logger.error('[MessagingContext] Attachment could not be stored on this device:', error);
       return { message: null, error: 'failed' };
     }
-    await messageOutbox.queue({
-      id: optimistic.id,
-      channel_type: 'direct',
-      recipient_id: conversationId,
-      sender_id: me,
-      content,
-      timestamp,
-      priority: 'normal',
-      upload: { ...attachment, file_id: optimistic.id, mime: file.mime },
-      ...(file.replyToId ? { reply_to_id: file.replyToId } : {}),
-    });
-    // Con red (falló otra cosa) se reintenta ya: si el servidor lo rechaza sale "No enviado"
-    if (navigator.onLine) void messageOutbox.flush().catch(() => undefined);
+    void messageOutbox.flush().catch(() => undefined);
 
     return {
       message: {
         ...optimistic,
-        content,
-        created_at: timestamp,
         delivery: 'pending',
         attachment_path: attachment.path,
         attachment_type: attachment.type,
         attachment_name: attachment.name ?? null,
         attachment_size: attachment.size,
         duration_ms: attachment.duration_ms ?? null,
-        local_file_id: optimistic.id,
+        local_file_id: id,
         ...(file.replyToId ? { reply_to_id: file.replyToId } : {}),
       },
     };
@@ -505,7 +477,7 @@ export const MessagingProvider: React.FC<{ children: ReactNode }> = ({ children 
   // refs son estables — no necesita deps
   }, []);
 
-  useMessagingRealtime({ setState, userIdRef, orchardIdRef, chatGroupsRef, refresh: refreshMessages });
+  useMessagingRealtime({ setState, userId, orchardIdRef, chatGroupsRef, refresh: refreshMessages });
 
   // =============================================
   // CONTEXT VALUE

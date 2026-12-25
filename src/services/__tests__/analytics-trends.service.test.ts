@@ -132,11 +132,11 @@ describe('AnalyticsTrendsService', () => {
       vi.mocked(repo.getPayInputs).mockResolvedValue({
         attendance: [
           // 10 h fichadas hoy, sin descanso anotado → 10 h pagables (no se descuenta)
-          { picker_id: 'p1', date: today, check_in: iso(10 * 3600_000), check_out: iso(0), break_start: null, break_minutes: 30 },
+          { id: 's1', picker_id: 'p1', date: today, check_in: iso(10 * 3600_000), check_out: iso(0), break_start: null, break_minutes: 30 },
         ],
         buckets: [
-          ...Array.from({ length: 12 }, () => ({ picker_id: 'p1', scanned_at: iso(0), quality_grade: 'A' })),
-          { picker_id: 'p1', scanned_at: iso(0), quality_grade: 'reject' },
+          ...Array.from({ length: 12 }, (_, i) => ({ id: `b${i}`, picker_id: 'p1', scanned_at: iso(0), quality_grade: 'A' })),
+          { id: 'rejected', picker_id: 'p1', scanned_at: iso(0), quality_grade: 'reject' },
         ],
       });
 

@@ -9,6 +9,7 @@ import ChatInfoPanel from './ChatInfoPanel';
 import { messagingRepository } from '@/repositories/messaging.repository';
 import { chatAttachmentsService } from '@/services/chat-attachments.service';
 import type { ChatGroup, DBMessage } from '@/context/messaging.types';
+import { installPhotos } from '@/test/fakePhotos';
 
 vi.mock('@/hooks/useAvatarUrl', () => ({ useUserAvatarUrl: () => null }));
 
@@ -40,7 +41,7 @@ beforeEach(() => {
     vi.spyOn(messagingRepository, 'getParticipants').mockResolvedValue(people);
     vi.spyOn(chatAttachmentsService, 'signedUrl').mockImplementation(async p => `https://signed/${p}`);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('ChatInfoPanel', () => {
     it('lists the people with their role and marks the creator and deactivated accounts', async () => {
@@ -106,7 +107,8 @@ describe('ChatInfoPanel', () => {
         await waitFor(() => expect(p.onCreateGroup).toHaveBeenCalledWith('Row 12', ['u2', 'u9']));
     });
 
-    it('lists the shared photos and files', async () => {
+    it('lists the shared photos and files; a photo opens here, without downloading it again', async () => {
+        const { download } = installPhotos();
         const base = { priority: 'normal' as const, read_by: [], created_at: new Date().toISOString(), sender_id: 'u2' };
         setup({
             messages: [
@@ -116,7 +118,14 @@ describe('ChatInfoPanel', () => {
             ],
         });
         const section = screen.getByRole('region', { name: 'Shared photos and files' });
-        expect(await within(section).findByRole('img', { name: 'tree.jpg' })).toHaveAttribute('src', 'https://signed/g1/m2.jpg');
+        const thumb = await within(section).findByRole('img', { name: 'tree.jpg' });
         expect(within(section).getByText(/plan\.pdf · 2 KB/)).toBeInTheDocument();
+        fireEvent.click(thumb);
+        const viewer = screen.getByRole('dialog', { name: 'tree.jpg' });
+        expect(within(viewer).getByRole('img')).toHaveAttribute('src', thumb.getAttribute('src'));
+        expect(download).toHaveBeenCalledTimes(1);
+        fireEvent.click(within(viewer).getByRole('button', { name: 'Close' }));
+        expect(screen.queryByRole('dialog', { name: 'tree.jpg' })).toBeNull();
+        expect(section).toBeInTheDocument();
     });
 });

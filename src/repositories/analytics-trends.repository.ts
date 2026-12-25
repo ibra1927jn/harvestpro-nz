@@ -4,47 +4,60 @@
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import { nzMidnight, nzEndOfDay } from '@/utils/nzst';
-import { countsAsBucket } from '@/services/harvestMetrics/buckets';
+import { bucketsByDay, type DailyAggregate } from '@/services/harvestMetrics/buckets';
+import { savedCopyAt } from '@/services/savedCopy';
 
-export interface DailyAggregate {
-    /** Fecha en formato YYYY-MM-DD (fecha local NZ, no UTC) */
-    date: string;
-    /** Cubetas de ese día NZ, sin las rechazadas (las mismas que cuentan en el resto de la app) */
-    total_buckets: number;
-    /** Número de pickers distintos con al menos un scan ese día NZ */
-    workforce_count: number;
-}
-
+/** Para poner al día lo ya leído: con `deleted_at` solo al pedir cambios */
+interface Changeable { id: string; deleted_at?: string | null }
+type PaidShift = Changeable & { picker_id: string; orchard_id?: string | null; date: string; check_in: string | null; check_out: string | null; break_start: string | null; break_minutes: number | null };
+type PaidBucket = Changeable & { picker_id: string; variety?: string | null; scanned_at: string; quality_grade: string | null };
 export interface PayInputs {
-    attendance: { picker_id: string; orchard_id?: string | null; date: string; check_in: string | null; check_out: string | null; break_start: string | null; break_minutes: number | null }[];
-    buckets: { picker_id: string; orchard_id?: string | null; variety?: string | null; scanned_at: string; quality_grade: string | null }[];
+    attendance: PaidShift[];
+    buckets: PaidBucket[];
+    /** Hora de la copia más vieja de este móvil con la que se contestó alguna página; sin ella, todo es del servidor */
+    copyAt?: number;
 }
 
 export const analyticsTrendsRepository = {
-    /** Fichajes y cubetas de un rango de días NZ — entrada del cálculo único de pago */
-    async getPayInputs(orchardId: string, startDate: string, endDate: string): Promise<PayInputs> {
+    /**
+     * Fichajes y cubetas de un rango de días NZ — entrada del cálculo único de pago.
+     * Con `changedSince`, solo lo que cambió desde esa hora, también lo borrado.
+     */
+    async getPayInputs(orchardId: string, startDate: string, endDate: string, changedSince?: string): Promise<PayInputs> {
+        const deletedAt = changedSince ? ', deleted_at' : '';
+        let copyAt = Infinity;
+        const page = async <T>(table: string, query: PromiseLike<{ data: unknown; error: unknown }>) => {
+            const { data, error } = await query;
+            copyAt = Math.min(copyAt, savedCopyAt(table) ?? Infinity);
+            return { data: data as T[] | null, error };
+        };
         const [attendance, buckets] = await Promise.all([
-            fetchAllRows<PayInputs['attendance'][number]>((from, to) => supabase
-                .from('daily_attendance')
-                .select('picker_id, orchard_id, date, check_in, check_out, break_start, break_minutes, corrected_at')
-                .eq('orchard_id', orchardId)
-                .is('deleted_at', null)
-                .gte('date', startDate)
-                .lte('date', endDate)
-                .order('id')
-                .range(from, to)),
-            fetchAllRows<PayInputs['buckets'][number]>((from, to) => supabase
-                .from('bucket_records')
-                .select('picker_id, orchard_id, variety, scanned_at, quality_grade')
-                .eq('orchard_id', orchardId)
-                .is('deleted_at', null)
-                .gte('scanned_at', nzMidnight(startDate))
-                .lte('scanned_at', nzEndOfDay(endDate))
-                .order('scanned_at') // el índice da el orden: sin reordenar todo en cada página
-                .order('id')
-                .range(from, to)),
+            fetchAllRows<PaidShift>((from, to) => {
+                const rows = supabase
+                    .from('daily_attendance')
+                    .select(`id, picker_id, orchard_id, date, check_in, check_out, break_start, break_minutes, corrected_at${deletedAt}`)
+                    .eq('orchard_id', orchardId)
+                    .gte('date', startDate)
+                    .lte('date', endDate);
+                return page('daily_attendance', (changedSince ? rows.gte('updated_at', changedSince) : rows.is('deleted_at', null))
+                    .order('id')
+                    .range(from, to));
+            }),
+            // Sin orchard_id: es el que se pide, y son miles de filas
+            fetchAllRows<PaidBucket>((from, to) => {
+                const rows = supabase
+                    .from('bucket_records')
+                    .select(`id, picker_id, variety, scanned_at, quality_grade${deletedAt}`)
+                    .eq('orchard_id', orchardId)
+                    .gte('scanned_at', nzMidnight(startDate))
+                    .lte('scanned_at', nzEndOfDay(endDate));
+                return page('bucket_records', (changedSince ? rows.gte('updated_at', changedSince) : rows.is('deleted_at', null))
+                    .order('scanned_at') // el índice da el orden: sin reordenar todo en cada página
+                    .order('id')
+                    .range(from, to));
+            }),
         ]);
-        return { attendance, buckets };
+        return { attendance, buckets, ...(copyAt < Infinity ? { copyAt } : {}) };
     },
 
     /** Get bucket records for a date range grouped by row */
@@ -158,28 +171,6 @@ export const analyticsTrendsRepository = {
             page++;
         }
 
-        // Agrupar por fecha NZ usando Intl (maneja NZST/NZDT automáticamente)
-        const nzFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' });
-        const byDay = new Map<string, { total_buckets: number; pickers: Set<string> }>();
-
-        for (const row of allRows) {
-            const dayNZ = nzFmt.format(new Date(row.scanned_at));
-            // Descartar días fuera del rango exacto (artefactos del buffer UTC)
-            if (dayNZ < startDate || dayNZ > endDate) continue;
-            if (!byDay.has(dayNZ)) {
-                byDay.set(dayNZ, { total_buckets: 0, pickers: new Set() });
-            }
-            const entry = byDay.get(dayNZ)!;
-            if (countsAsBucket(row)) entry.total_buckets++;
-            if (row.picker_id) entry.pickers.add(row.picker_id);
-        }
-
-        return Array.from(byDay.entries())
-            .map(([date, { total_buckets, pickers }]) => ({
-                date,
-                total_buckets,
-                workforce_count: pickers.size,
-            }))
-            .sort((a, b) => a.date.localeCompare(b.date));
+        return bucketsByDay(allRows, startDate, endDate); // sin los días que trae el margen UTC
     },
 };

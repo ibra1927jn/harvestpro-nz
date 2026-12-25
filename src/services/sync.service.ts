@@ -4,8 +4,8 @@
  * - dispatchItem.ts: validación Zod + procesador de cada tipo
  * - runQueuePass.ts: una pasada (reintentos, corte por red, dead letter queue)
  * - queueStore.ts: IndexedDB (cola, DLQ, última sincronización, resumen)
- * - retryScheduler.ts: reintento automático con espera creciente
- * Aquí quedan el cerrojo entre pestañas y el arranque automático.
+ * - sendLane.ts: una pasada cada vez y reintento automático con espera creciente
+ * Aquí quedan los dos carriles, el cerrojo entre pestañas y el arranque automático.
  */
 import { db } from './db';
 import type { QueuedSyncItem } from './db';
@@ -13,7 +13,7 @@ import { logger } from '@/utils/logger';
 import type { PendingItem, SyncPayload } from './sync-processors';
 import { categorizeError as categorize } from './sync-queue/categorizeError';
 import type { SyncErrorCategory } from './sync-queue/categorizeError';
-import { scheduleRetry } from './sync-queue/retryScheduler';
+import { createSendLane, type PassResult, type SendLane } from './sync-queue/sendLane';
 import {
   enqueueItem,
   readQueue,
@@ -27,10 +27,6 @@ import {
 import type { QueueSummary, DeadLetterRow } from './sync-queue/queueStore';
 
 export type { PendingItem };
-
-// 🔧 R8-Fix1: mutex entre pestañas con Web Locks API (navigator.locks).
-// Este flag solo es el respaldo para navegadores sin Web Locks.
-let isProcessing = false;
 
 const isOnline = (): boolean => typeof navigator === 'undefined' || navigator.onLine;
 
@@ -51,52 +47,21 @@ export const syncService = {
     return readQueue();
   },
 
-  // 3. Procesar la cola — con cerrojo entre pestañas
+  // 3. Procesar la cola. Con una pasada en marcha se une a ella, y otra sale detrás
   async processQueue() {
     if (!navigator.onLine) return;
-    const runAndReschedule = async () => {
-      let remaining = 1;
-      try {
-        await this._doProcessQueue();
-        remaining = await db.sync_queue.count();
-      } catch (e) {
-        // El sistema cierra a veces la base del móvil al volver de segundo plano. Sin saber
-        // qué queda se vuelve a intentar: con señal estable nada más despierta la cola
-        logger.warn('[SyncService] The phone database failed during the pass, will retry:', e);
-      }
-      scheduleRetry(isOnline() ? remaining : 0, () => {
-        syncService.processQueue();
-      });
-    };
-
-    if (typeof navigator !== 'undefined' && 'locks' in navigator) {
-      await navigator.locks.request('harvest_sync_lock', { ifAvailable: true }, async lock => {
-        if (!lock) {
-          logger.info('[SyncService] Another tab is already syncing. Skipping.');
-          return;
-        }
-        await runAndReschedule();
-      });
-      return;
-    }
-    // Respaldo sin Web Locks (Safari privado, etc.)
-    if (isProcessing) return;
-    isProcessing = true;
-    try {
-      await runAndReschedule();
-    } finally {
-      isProcessing = false;
-    }
+    await Promise.all([changes.send(), photos.send()]);
   },
 
-  // Interno: una pasada por la cola (con el cerrojo ya cogido)
-  async _doProcessQueue() {
+  // Interno: una pasada por la cola, o por la parte de un carril (con el cerrojo ya
+  // cogido). Devuelve si algo no pasó
+  async _doProcessQueue(takes?: (item: QueuedSyncItem) => boolean): Promise<boolean> {
     // Import diferido: los procesadores (~10 KB) no hacen falta para abrir la app
     const pass = await import('./sync-queue/runQueuePass').catch(e => {
       logger.warn('[SyncService] The queue code could not be loaded, will retry:', e);
       return null;
     });
-    await pass?.runQueuePass(this);
+    return pass ? pass.runQueuePass(this, takes) : true;
   },
 
   /**
@@ -156,6 +121,29 @@ export const syncService = {
     return categorize(error, navigator.onLine);
   },
 };
+
+/** Un carril de la cola con su cerrojo entre pestañas (Web Locks) */
+function queueLane(lock: string, takes: (item: QueuedSyncItem) => boolean): SendLane {
+  const pass = async (): Promise<PassResult> => {
+    const failed = await syncService._doProcessQueue(takes);
+    const left = (await db.sync_queue.count()) > 0 ? await db.sync_queue.filter(takes).count() : 0;
+    return { sent: 0, remaining: isOnline() ? left : 0, failed };
+  };
+  return createSendLane(async () => {
+    if (!('locks' in navigator)) return pass();
+    return navigator.locks.request(lock, { ifAvailable: true }, async held => {
+      if (held) return pass();
+      logger.info('[SyncService] Another tab is already syncing. Looking again later.');
+      return { sent: 0, remaining: 1, failed: true };
+    });
+  });
+}
+
+// Una foto con señal floja tarda minutos: las inspecciones que la llevan van por su
+// carril y no retienen los fichajes ni nada de lo demás
+const hasPhoto = (item: QueuedSyncItem): boolean => !!item.payload?.photo_file_id;
+const changes = queueLane('harvest_sync_lock', item => !hasPhoto(item));
+const photos = queueLane('harvest_sync_photos_lock', hasPhoto);
 
 // Arranque automático al volver la red.
 // 🔧 C-3: jitter de 0-10 s para que 200+ móviles que recuperan señal a la vez

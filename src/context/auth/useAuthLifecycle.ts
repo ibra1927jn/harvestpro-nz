@@ -9,8 +9,7 @@ import { logger } from '@/utils/logger';
 import { supabase } from '@/services/supabase';
 import { db } from '@/services/db';
 import { unsentWorkIfKnown } from '@/services/pendingWork.service';
-import { syncService } from '@/services/sync.service';
-import { messageOutbox } from '@/services/message-outbox.service';
+import { sendEverything } from '@/services/sendNow';
 import { releaseDevice } from '@/services/deviceOwner';
 import type { LoadUserResult } from '@/hooks/useAuthSession';
 import { notePasswordRecovery } from '@/services/passwordRecovery';
@@ -184,9 +183,7 @@ export function useAuthLifecycle(deps: AuthLifecycleDeps): void {
         // Pudo caducar sin señal: lo que esperaba un token válido ya puede salir
         setTimeout(() => {
           void deps.refreshProfile();
-          Promise.all([syncService.processQueue(), messageOutbox.flush()]).catch(e =>
-            logger.warn('[Auth] Could not send what was waiting for the new token:', e)
-          );
+          void sendEverything();
         }, 0);
       }
       if (event === 'PASSWORD_RECOVERY') notePasswordRecovery(session?.access_token);

@@ -10,11 +10,12 @@ export interface SignedUrl {
 }
 
 /**
- * Enlace firmado de un archivo privado. Si no llega se vuelve a pedir, y en cuanto vuelve
- * la señal: antes la foto se quedaba en gris hasta salir y entrar de la pantalla.
+ * Enlace para enseñar un archivo privado: firmado, o a la foto ya bajada (Blob). Si no llega
+ * se vuelve a pedir, y en cuanto vuelve la señal: antes la foto se quedaba en gris hasta
+ * salir y entrar de la pantalla.
  * `sign` tiene que ser estable; `fresh` = no vale el que se tuviera guardado.
  */
-export function useSignedUrl(path: string | null, sign: (path: string, fresh: boolean) => Promise<string | null>): SignedUrl {
+export function useSignedUrl(path: string | null, sign: (path: string, fresh: boolean) => Promise<string | Blob | null>): SignedUrl {
   const [url, setUrl] = useState<string | null>(null);
   const broken = useRef<() => void>(() => undefined);
 
@@ -26,14 +27,21 @@ export function useSignedUrl(path: string | null, sign: (path: string, fresh: bo
     let tries = 0;
     let fresh = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    /** Enlace a una foto en memoria: hay que soltarlo */
+    let local: string | null = null;
+    const release = () => {
+      if (local) URL.revokeObjectURL(local);
+      local = null;
+    };
 
     const load = async () => {
       clearTimeout(timer);
-      const signed = await sign(path, fresh).catch(() => null);
+      const got = await sign(path, fresh).catch(() => null);
       if (!current || ready) return;
-      if (signed) {
+      if (got) {
         ready = true;
-        setUrl(signed);
+        if (typeof got !== 'string') local = URL.createObjectURL(got);
+        setUrl(typeof got === 'string' ? got : local);
       } else {
         retryLater();
       }
@@ -53,6 +61,7 @@ export function useSignedUrl(path: string | null, sign: (path: string, fresh: bo
       ready = false;
       fresh = true;
       setUrl(null);
+      release();
       retryLater();
     };
 
@@ -60,6 +69,7 @@ export function useSignedUrl(path: string | null, sign: (path: string, fresh: bo
     window.addEventListener('online', onOnline);
     return () => {
       current = false;
+      release();
       clearTimeout(timer);
       window.removeEventListener('online', onOnline);
     };

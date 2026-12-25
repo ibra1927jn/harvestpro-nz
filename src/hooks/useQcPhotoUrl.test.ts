@@ -1,7 +1,7 @@
 /** Fotos de QC privadas: de lo guardado (ruta nueva o enlace público antiguo) a la ruta del bucket */
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { supabase } from '@/services/supabase';
+import { installPhotos, signedIn } from '@/test/fakePhotos';
 import { qcPhotoPath, useQcPhotoUrl } from './useQcPhotoUrl';
 
 describe('qcPhotoPath', () => {
@@ -29,18 +29,29 @@ describe('qcPhotoPath', () => {
 });
 
 describe('useQcPhotoUrl', () => {
-  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-  it('a photo whose link was cut is asked for again when the signal is back', async () => {
-    const createSignedUrl = vi.fn()
-      .mockResolvedValueOnce({ data: null, error: { message: 'Failed to fetch' } })
-      .mockResolvedValue({ data: { signedUrl: 'https://x/1' }, error: null });
-    vi.spyOn(supabase.storage, 'from').mockReturnValue({ createSignedUrl } as never);
+  it('a photo that was cut is asked for again when the signal is back', async () => {
+    const { download } = installPhotos();
+    download.mockResolvedValueOnce({ data: null, error: { message: 'Failed to fetch' } });
     const { result } = renderHook(() => useQcPhotoUrl('o1/2026-10-18/abc.webp'));
-    await act(async () => { await Promise.resolve(); });
+    await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
     expect(result.current.url).toBeNull();
     await act(async () => { window.dispatchEvent(new Event('online')); });
-    await waitFor(() => expect(result.current.url).toBe('https://x/1'));
+    await waitFor(() => expect(result.current.url).toMatch(/^blob:/));
+  });
+
+  it('a photo already seen is not downloaded again each time the history is opened', async () => {
+    signedIn('me');
+    const { download } = installPhotos();
+    const links = new Set<string>();
+    for (let opening = 0; opening < 3; opening++) {
+      const { result, unmount } = renderHook(() => useQcPhotoUrl('o1/2026-10-18/abc.webp'));
+      await waitFor(() => expect(result.current.url).not.toBeNull());
+      if (result.current.url?.startsWith('https:')) links.add(result.current.url);
+      unmount();
+    }
+    expect(download.mock.calls.length + links.size).toBe(1);
   });
 
   it('a link that is not from the bucket is shown as it is', () => {

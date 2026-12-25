@@ -31,17 +31,19 @@ function alertPerson(title: string, body: string, tag: string): void {
 
 export function useMessagingRealtime(params: {
   setState: Dispatch<SetStateAction<MessagingState>>;
-  userIdRef: MutableRefObject<string | null>;
+  /** Quien ha entrado; con nadie dentro no se escucha ni se envía nada */
+  userId: string | null;
   orchardIdRef: MutableRefObject<string | null>;
   /** Mis conversaciones: su nombre va en el aviso y las silenciadas no avisan */
   chatGroupsRef: MutableRefObject<ChatGroup[]>;
   /** Avisos, conversaciones y contadores otra vez (estable) */
   refresh: () => Promise<void>;
 }): void {
-  const { setState, userIdRef, orchardIdRef, chatGroupsRef, refresh } = params;
+  const { setState, userId, orchardIdRef, chatGroupsRef, refresh } = params;
 
-  // Mensajes que no salieron: se envían al abrir la app y al volver la conexión
+  // Mensajes que no salieron: se envían al entrar y al volver la conexión
   useEffect(() => {
+    if (!userId) return;
     const flush = () => {
       messageOutbox.flush()
         .then(n => { if (n > 0) logger.info(`[MessagingContext] Sent ${n} queued message(s)`); })
@@ -53,7 +55,7 @@ export function useMessagingRealtime(params: {
       clearTimeout(t);
       window.removeEventListener('online', flush);
     };
-  }, []);
+  }, [userId]);
 
   // Avisos nuevos del huerto: al estado, vibración y notificación del sistema
   useEffect(() => {
@@ -103,6 +105,7 @@ export function useMessagingRealtime(params: {
   // Varios mensajes seguidos se juntan en una sola consulta de contadores
   // (antes, cada mensaje del grupo lanzaba my_unread_counts en cada móvil del grupo).
   useEffect(() => {
+    if (!userId) return;
     let unreadTimer: ReturnType<typeof setTimeout> | null = null;
     const refreshUnread = () => {
       if (unreadTimer) return;
@@ -117,7 +120,7 @@ export function useMessagingRealtime(params: {
       .channel('my-chat-messages')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, payload => {
         const msg = payload.new as { sender_id?: string; conversation_id?: string };
-        if (!userIdRef.current || msg.sender_id === userIdRef.current) return;
+        if (msg.sender_id === userId) return;
         refreshUnread();
         const chat = chatGroupsRef.current.find(g => g.id === msg.conversation_id);
         // Nunca el texto: la pantalla bloqueada la ve cualquiera
@@ -129,5 +132,5 @@ export function useMessagingRealtime(params: {
       if (unreadTimer) clearTimeout(unreadTimer);
       supabase.removeChannel(channel);
     };
-  }, [setState, userIdRef, chatGroupsRef, refresh]);
+  }, [setState, userId, chatGroupsRef, refresh]);
 }

@@ -48,6 +48,7 @@ vi.mock('../../services/pendingWork.service', async original => ({
     ...(await original<typeof import('../../services/pendingWork.service')>()),
     waitingChanges: mocks.waitingChanges,
 }));
+vi.mock('../../services/sendNow', () => ({ sendEverything: vi.fn() }));
 vi.mock('../../hooks/useNetworkStatus', () => ({
     useNetworkStatus: () => ({
         isOnline: mocks.isOnline,

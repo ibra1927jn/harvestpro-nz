@@ -31,6 +31,8 @@ export const queryKeys = {
         all: ['attendance'] as const,
         daily: (orchardId: string) => ['attendance', 'daily', orchardId] as const,
         picker: (pickerId: string) => ['attendance', 'picker', pickerId] as const,
+        /** Fichajes y cubetas de un rango de días, para los gráficos de pago (payInputs.ts) */
+        payInputs: (orchardId: string) => ['attendance', 'pay-inputs', orchardId] as const,
     },
 
     // Audit logs

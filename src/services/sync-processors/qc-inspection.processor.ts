@@ -1,5 +1,6 @@
-import { qcRepository } from '@/repositories/qc.repository';
+import { QC_PHOTOS_BUCKET, qcRepository } from '@/repositories/qc.repository';
 import { pendingFiles } from '../pending-uploads.service';
+import { savePhoto } from '../photoCache';
 import { logger } from '@/utils/logger';
 import type { QCInspectionPayload } from './types';
 
@@ -19,6 +20,8 @@ export async function processQCInspection(payload: QCInspectionPayload): Promise
     const blob = await pendingFiles.get(payload.photo_file_id);
     if (blob) {
       photoUrl = await qcRepository.uploadPhoto(payload.photo_path, blob);
+      // El historial la enseña sin bajarla otra vez
+      void savePhoto(QC_PHOTOS_BUCKET, photoUrl, blob);
     } else {
       // Se borraron los datos de la app: la inspección vale igual, sin foto
       logger.warn('[QC sync] Photo no longer on this device; saving the inspection without it');

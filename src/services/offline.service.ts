@@ -2,6 +2,7 @@ import { logger } from '@/utils/logger';
 import { db, QueuedBucket } from './db';
 import { toNZST } from '@/utils/nzst';
 import { encryptRecord, decryptRecord } from './dbCrypto';
+import { dropPhotos } from './photoCopies';
 import { OTHER_ORCHARD } from './sync-queue/failureReasons';
 import { isHeldForOwner, scannerOf } from './sync-queue/ownerRules';
 
@@ -62,6 +63,11 @@ export const offlineService = {
     await inflightWrites.get(id);
   },
 
+  /** Espera a que no quede ningún escaneo a medio guardar */
+  async whenAllWritten(): Promise<void> {
+    while (inflightWrites.size > 0) await Promise.all(inflightWrites.values());
+  },
+
   async _writeBuckets(buckets: Omit<QueuedBucket, 'synced'>[]): Promise<(Error | null)[]> {
     const records = await Promise.all(
       buckets.map(async bucket => {
@@ -80,6 +86,8 @@ export const offlineService = {
       return records.map(() => null);
     } catch (error) {
       logger.error('❌ [Offline] Failed to queue the batch, saving one by one:', error);
+      // Móvil lleno: antes las fotos (copias) que una cubeta
+      await dropPhotos().catch(() => undefined);
     }
     // Un registro que no se puede guardar no se lleva por delante a los demás
     return Promise.all(

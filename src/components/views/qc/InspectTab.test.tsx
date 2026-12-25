@@ -123,6 +123,17 @@ describe('InspectTab', () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
   });
 
+  it('«the photo could not be kept» shows there too, not at the top of the tab', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const { rerender } = render(<InspectTab {...defaultProps} selectedPicker={crew[0]} />);
+    rerender(<InspectTab {...defaultProps} selectedPicker={crew[0]} photoWarning="Saved without the photo" />);
+    const alert = screen.getByText('Saved without the photo').closest('[role="alert"]') as HTMLElement;
+    const lastGrade = document.querySelector('[data-grade="reject"]') as HTMLElement;
+    expect(lastGrade.parentElement!.nextElementSibling).toBe(alert);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+  });
+
   it('disables grades when submitting', () => {
     render(<InspectTab {...defaultProps} isSubmitting={true} selectedPicker={crew[0]} />);
     const gradeA = screen.getByRole('button', { name: 'Grade A (Good)' });

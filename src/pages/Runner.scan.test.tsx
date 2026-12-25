@@ -21,7 +21,7 @@ vi.mock('@/context/MessagingContext', () => ({ useMessaging: () => ({ unreadCoun
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('@/components/common/NotificationPanel', () => ({ default: () => null }));
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
-vi.mock('@/services/feedback.service', () => ({ feedbackService: { vibrate: vi.fn(), triggerSuccess: vi.fn(), triggerError: vi.fn() } }));
+vi.mock('@/services/feedback.service', () => ({ feedbackService: { vibrate: vi.fn(), beep: vi.fn(), triggerSuccess: vi.fn(), triggerError: vi.fn() } }));
 
 import Runner, { preloadRunnerModules } from './Runner';
 import { useHarvestStore } from '@/stores/useHarvestStore';
@@ -65,7 +65,7 @@ const queued = async (n: number) => {
 };
 
 beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: T0, shouldAdvanceTime: true });
+  vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'], now: T0, shouldAdvanceTime: true });
   vibrations = [];
   Object.defineProperty(navigator, 'vibrate', { value: (p: unknown) => { vibrations.push(p); return true; }, configurable: true });
   await db.bucket_queue.clear();

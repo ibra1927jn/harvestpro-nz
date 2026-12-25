@@ -44,7 +44,7 @@ async function leftByHr({ ownerKey = false } = {}) {
   localStorage.setItem('harvestpro_on_leave', JSON.stringify({ userId: hr.id, orchardId: 'o1', leaves: [{ pickerId: 'p1' }] }));
   localStorage.setItem('harvestpro_notification_prefs', JSON.stringify({ enabled: true, types: {} }));
   if (ownerKey) localStorage.setItem('harvestpro_data_owner', hr.id);
-  cacheNames = new Set(['supabase-api-cache', 'images', 'workbox-precache-v2']);
+  cacheNames = new Set(['supabase-api-cache', 'harvestpro-photos', 'images', 'workbox-precache-v2']);
 }
 
 async function openApp({ tab }: { tab?: string } = {}) {
@@ -63,6 +63,7 @@ type App = Awaited<ReturnType<typeof openApp>>;
 async function expectNothingOfHr({ db, store }: App) {
   expect(await db.auth_cache.get(hr.id)).toBeUndefined();
   expect(cacheNames.has('supabase-api-cache')).toBe(false);
+  expect(cacheNames.has('harvestpro-photos')).toBe(false);
   expect(await db.sync_conflicts.count()).toBe(0);
   expect(store.getState().crew).toEqual([]);
   expect(store.getState().currentUser).toBeNull();

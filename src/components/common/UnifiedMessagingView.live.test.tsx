@@ -22,7 +22,7 @@ vi.mock('@/context/MessagingContext', () => {
 vi.mock('../../services/simple-messaging.service', () => ({
   simpleMessagingService: { getDirectory: vi.fn().mockResolvedValue({ contacts: [], names: {} }) },
 }));
-vi.mock('@/services/message-outbox.service', () => ({ messageOutbox: { subscribe: () => () => undefined } }));
+vi.mock('@/services/message-outbox.service', () => ({ messageOutbox: { subscribe: () => () => undefined, forConversation: async () => [] } }));
 vi.mock('@/hooks/useConversationLive', () => ({
   useConversationLive: (p: { onLiveAgain?: (id: string) => void }) => {
     live.onLiveAgain = p.onLiveAgain;

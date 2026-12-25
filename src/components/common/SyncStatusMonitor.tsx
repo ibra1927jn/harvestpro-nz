@@ -5,6 +5,7 @@ import { offlineService } from '../../services/offline.service';
 import { syncService } from '../../services/sync.service';
 import { JUST_SAVED_MS, waitingChanges, type WaitingChanges } from '../../services/pendingWork.service';
 import { useAuth } from '@/context/AuthContext';
+import { sendEverything } from '../../services/sendNow';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { announce } from '../../services/announcer';
 import { useTranslation } from '@/i18n';
@@ -128,7 +129,7 @@ const SyncStatusMonitor: React.FC = () => {
         if (!isOnline || isSyncing) return;
         setIsSyncing(true);
         try {
-            await syncService.processQueue();
+            await sendEverything();
         } finally {
             setIsSyncing(false);
         }

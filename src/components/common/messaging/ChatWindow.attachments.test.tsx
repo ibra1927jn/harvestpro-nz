@@ -7,6 +7,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import ChatWindow from './ChatWindow';
 import { chatAttachmentsService } from '@/services/chat-attachments.service';
 import type { DBMessage } from '@/context/messaging.types';
+import { installPhotos } from '@/test/fakePhotos';
 
 const chat = { id: 'c1', name: 'Block A', members: ['u1', 'u2'], isGroup: true };
 const base = { priority: 'normal' as const, read_by: [], conversation_id: 'c1', created_at: new Date().toISOString() };
@@ -76,12 +77,15 @@ describe('ChatWindow attachments', () => {
     });
 
     it('shows a photo thumbnail that opens full screen', async () => {
+        installPhotos();
         setup([{ ...base, id: 'm1', sender_id: 'u2', content: '', attachment_path: 'c1/m1.jpg', attachment_type: 'image', attachment_name: 'row.jpg', attachment_size: 100 }]);
         const btn = await screen.findByRole('button', { name: 'View photo row.jpg' });
         await waitFor(() => expect(btn).not.toBeDisabled());
         fireEvent.click(btn);
         expect(screen.getByRole('dialog', { name: 'row.jpg' })).toBeInTheDocument();
-        expect(screen.getAllByRole('img', { name: 'row.jpg' })[1]).toHaveAttribute('src', 'https://signed/c1/m1.jpg');
+        const [thumb, full] = screen.getAllByRole('img', { name: 'row.jpg' });
+        expect(full).toHaveAttribute('src', thumb.getAttribute('src'));
+        vi.unstubAllGlobals();
     });
 
     it('shows a PDF with name, size and an open link', async () => {

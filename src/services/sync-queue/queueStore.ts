@@ -6,6 +6,7 @@ import { logger } from '@/utils/logger';
 import { safeUUID } from '@/utils/uuid';
 import { db } from '../db';
 import type { DeadLetterItem, QueuedSyncItem } from '../db';
+import { keepWork } from '../photoCopies';
 import { orderGroupOf } from './orderGroup';
 import { currentOwner, isHeldForOwner } from './queueOwner';
 
@@ -49,7 +50,7 @@ export async function enqueueItem(
     ...(updated_at ? { updated_at } : {}),
     ...(await currentOwner()),
   };
-  await db.sync_queue.put(newItem);
+  await keepWork(() => db.sync_queue.put(newItem));
   return newItem.id;
 }
 

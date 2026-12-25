@@ -13,6 +13,7 @@ beforeEach(() => {
 });
 
 describe('qcService.logInspection', () => {
+    const ID = '0f5e2c1a-1111-4222-8333-944455556666';
     const baseParams = {
         orchardId: 'o1',
         pickerId: 'p1',
@@ -20,21 +21,19 @@ describe('qcService.logInspection', () => {
         grade: 'A' as const,
     };
 
-    it('devuelve data cuando inserción OK', async () => {
-        vi.spyOn(qcRepository, 'insert').mockResolvedValue({
-            data: { id: 'q1', grade: 'A' },
-            error: null,
-        } as never);
-        const res = await qcService.logInspection(baseParams);
-        expect((res as { id: string })?.id).toBe('q1');
+    it('se guarda en el móvil antes de enviarla y se devuelve al momento, sin esperar al servidor', async () => {
+        const insert = vi.spyOn(qcRepository, 'insert');
+        const queue = vi.spyOn(syncService, 'addToQueue').mockResolvedValue('q');
+        const res = await qcService.logInspection({ ...baseParams, id: ID });
+        expect(queue).toHaveBeenCalledWith('QC_INSPECTION', expect.objectContaining({ id: ID, picker_id: 'p1', grade: 'A' }));
+        expect(insert).not.toHaveBeenCalled();
+        expect(res).toMatchObject({ id: ID, picker_id: 'p1', grade: 'A' });
     });
 
     it('normaliza notes y photoUrl a null cuando undefined', async () => {
-        const spy = vi
-            .spyOn(qcRepository, 'insert')
-            .mockResolvedValue({ data: { id: 'q1' }, error: null } as never);
+        const queue = vi.spyOn(syncService, 'addToQueue').mockResolvedValue('q');
         await qcService.logInspection(baseParams);
-        const payload = spy.mock.calls[0][0] as Record<string, unknown>;
+        const payload = queue.mock.calls[0][1] as Record<string, unknown>;
         expect(payload.notes).toBeNull();
         expect(payload.photo_url).toBeNull();
     });
@@ -53,49 +52,30 @@ describe('qcService.logInspection', () => {
         expect(res?.id).toBe(id);
     });
 
-    it('el id del móvil va en el insert y en la cola si no hay red', async () => {
-        const id = '0f5e2c1a-1111-4222-8333-944455556666';
-        const insert = vi.spyOn(qcRepository, 'insert').mockResolvedValue({ data: null, error: { message: 'Failed to fetch' } } as never);
-        const queue = vi.spyOn(syncService, 'addToQueue').mockResolvedValue('q');
-        const res = await qcService.logInspection({ ...baseParams, id });
-        expect(insert.mock.calls[0][0]).toMatchObject({ id });
-        expect(queue).toHaveBeenCalledWith('QC_INSPECTION', expect.objectContaining({ id }));
-        expect(res?.id).toBe(id);
+    it('sin id propio, cada una lleva el suyo en la lista', async () => {
+        vi.spyOn(syncService, 'addToQueue').mockResolvedValue('q');
+        const [one, two] = [await qcService.logInspection(baseParams), await qcService.logInspection(baseParams)];
+        expect(one?.id).toMatch(/^pending-/);
+        expect(two?.id).not.toBe(one?.id);
     });
 
-    it('queue a sync cuando error es "Failed to fetch"', async () => {
-        vi.spyOn(qcRepository, 'insert').mockResolvedValue({
-            data: null,
-            error: { message: 'Failed to fetch' },
-        } as never);
-        const queueSpy = vi.spyOn(syncService, 'addToQueue').mockResolvedValue(undefined as never);
+    describe('el móvil no la puede guardar (lleno)', () => {
+        beforeEach(() => { vi.spyOn(syncService, 'addToQueue').mockRejectedValue(new Error('QuotaExceededError')); });
 
-        const res = await qcService.logInspection(baseParams);
-        expect(queueSpy).toHaveBeenCalled();
-        expect((res as { id: string })?.id).toMatch(/^pending-/);
-    });
+        it('se envía ya, con el mismo id', async () => {
+            const insert = vi.spyOn(qcRepository, 'insert').mockResolvedValue({ data: { id: ID }, error: null } as never);
+            const res = await qcService.logInspection({ ...baseParams, id: ID });
+            expect(insert.mock.calls[0][0]).toMatchObject({ id: ID, grade: 'A' });
+            expect(res?.id).toBe(ID);
+        });
 
-    it('queue a sync cuando navigator.onLine es false', async () => {
-        Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
-        vi.spyOn(qcRepository, 'insert').mockResolvedValue({
-            data: null,
-            error: { message: 'anything' },
-        } as never);
-        const queueSpy = vi.spyOn(syncService, 'addToQueue').mockResolvedValue(undefined as never);
-
-        await qcService.logInspection(baseParams);
-        expect(queueSpy).toHaveBeenCalled();
-    });
-
-    it('devuelve null en otro error (e.g. RLS), loguea', async () => {
-        vi.spyOn(qcRepository, 'insert').mockResolvedValue({
-            data: null,
-            error: { message: 'RLS denied' },
-        } as never);
-        const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
-        const res = await qcService.logInspection(baseParams);
-        expect(res).toBeNull();
-        expect(errorSpy).toHaveBeenCalled();
+        it.each(['RLS denied', 'Failed to fetch'])('devuelve null si tampoco se puede enviar (%s), loguea', async message => {
+            vi.spyOn(qcRepository, 'insert').mockResolvedValue({ data: null, error: { message } } as never);
+            const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
+            const res = await qcService.logInspection(baseParams);
+            expect(res).toBeNull();
+            expect(errorSpy).toHaveBeenCalled();
+        });
     });
 });
 

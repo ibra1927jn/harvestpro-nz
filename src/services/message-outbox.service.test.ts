@@ -121,6 +121,41 @@ describe('messageOutbox', () => {
         }
     });
 
+    it('one written while another is on its way goes out right after it, not at the next retry', async () => {
+        let answer: () => void = () => undefined;
+        sendMessage.mockImplementationOnce(() => new Promise<object>(resolve => { answer = () => resolve({}); })).mockResolvedValue({});
+        const told = vi.fn();
+        const stop = messageOutbox.subscribe(told);
+        await messageOutbox.queue(msg('a', '2026-10-13T10:01:00+13:00'));
+        const first = messageOutbox.flush();
+        await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+        await messageOutbox.queue(msg('b', '2026-10-13T10:02:00+13:00'));
+        const second = messageOutbox.flush();
+        told.mockClear();
+        answer();
+        expect(await first).toBe(2);
+        await second;
+        stop();
+        expect(sendMessage.mock.calls.map(c => c[3].id)).toEqual(['a', 'b']);
+        expect(await messageOutbox.pendingCount()).toBe(0);
+        // La pantalla se entera de cada uno, no solo al final
+        expect(told.mock.calls.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it('no signal: one written meanwhile does not make one attempt after another, without a rest', async () => {
+        let cut: () => void = () => undefined;
+        sendMessage.mockImplementationOnce(() => new Promise((_, reject) => { cut = () => reject(new TypeError('Failed to fetch')); })).mockResolvedValue({});
+        await messageOutbox.queue(msg('a', '2026-10-13T10:01:00+13:00'));
+        const first = messageOutbox.flush();
+        await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+        await messageOutbox.queue(msg('b', '2026-10-13T10:02:00+13:00'));
+        const second = messageOutbox.flush();
+        cut();
+        await Promise.all([first, second]);
+        expect(sendMessage).toHaveBeenCalledTimes(1);
+        expect(await messageOutbox.flush()).toBe(2);
+    });
+
     it('one message the server cannot take does not hold the others, and in the end it is shown as not sent', async () => {
         await messageOutbox.queue(msg('bad', '2026-10-13T10:01:00+13:00'));
         await messageOutbox.queue(msg('good', '2026-10-13T10:02:00+13:00'));
@@ -146,6 +181,7 @@ describe('messageOutbox', () => {
         await messageOutbox.discard('a');
         stop();
         expect(await messageOutbox.forConversation('conv-1')).toEqual([]);
-        expect(changed).toHaveBeenCalled();
+        // Borrado, no enviado: la pantalla tiene que distinguirlo
+        expect(changed).toHaveBeenCalledWith('a');
     });
 });

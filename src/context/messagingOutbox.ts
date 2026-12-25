@@ -37,7 +37,33 @@ export function outboxToMessage(m: OutboxMessage): DBMessage {
  */
 export function mergeOutbox(server: DBMessage[], outbox: OutboxMessage[]): DBMessage[] {
     const onServer = new Set(server.map(m => m.id));
-    const extra = outbox.filter(m => !onServer.has(m.id)).map(outboxToMessage);
-    if (extra.length === 0) return server;
-    return [...server, ...extra].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    return withExtra(server, outbox.filter(m => !onServer.has(m.id)).map(outboxToMessage));
+}
+
+const withExtra = (list: DBMessage[], extra: DBMessage[]): DBMessage[] =>
+    extra.length === 0 ? list : [...list, ...extra].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+
+/**
+ * Cómo va lo propio que ya se ve, sin volver a bajar la conversación: lo que ya no está
+ * en la bandeja ha llegado. La misma lista si no cambia nada (no se mueve la pantalla).
+ */
+export function followOutbox(shown: DBMessage[], outbox: OutboxMessage[]): DBMessage[] {
+    const waiting = new Map(outbox.map(m => [m.id, m]));
+    const settled = shown.map(m => {
+        const inOutbox = waiting.get(m.id);
+        if (!m.delivery || m.delivery === inOutbox?.status) return m;
+        return { ...m, delivery: inOutbox?.status, failure_reason: inOutbox?.failure_reason };
+    });
+    const same = settled.every((m, i) => m === shown[i]);
+    const onScreen = new Set(shown.map(m => m.id));
+    return withExtra(same ? shown : settled, outbox.filter(m => !onScreen.has(m.id)).map(outboxToMessage));
+}
+
+/**
+ * Lista recién leída del servidor, sin perder lo que se escribió o llegó mientras venía de
+ * camino (se leyó antes y no lo trae). `before` es lo que se veía al pedirla.
+ */
+export function keepNewer(loaded: DBMessage[], before: DBMessage[], shown: DBMessage[]): DBMessage[] {
+    const known = new Set([...loaded, ...before.filter(m => !m.delivery)].map(m => m.id));
+    return withExtra(loaded, shown.filter(m => !known.has(m.id)));
 }

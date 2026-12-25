@@ -165,14 +165,16 @@ export function teamsChanged(crew: Picker[], incoming: PickerWithAttendance[]): 
   return incoming.some(p => (hasLeft(p) ? teamOf.has(p.id) : teamOf.get(p.id) !== (p.team_leader_id ?? null)));
 }
 
-/** Delta de cubetas: las borradas salen */
-export function mergeBucketDelta(records: BucketRecord[], incoming: BucketRecord[]): BucketRecord[] {
-  return mergeById<BucketRecord>(records, incoming, {
-    isRemoved: b => !!b.deleted_at,
-    toItem: b => b,
-    idOf: b => b.id,
+/** Delta de filas: las borradas salen */
+export function mergeRowDelta<T extends { id: string; deleted_at?: string | null }>(rows: T[], incoming: T[]): T[] {
+  return mergeById<T>(rows, incoming, {
+    isRemoved: r => !!r.deleted_at,
+    toItem: r => r,
+    idOf: r => r.id,
   });
 }
+
+export const mergeBucketDelta = (records: BucketRecord[], incoming: BucketRecord[]): BucketRecord[] => mergeRowDelta(records, incoming);
 
 /* ── Presencia sin leer fichajes ──────────── */
 

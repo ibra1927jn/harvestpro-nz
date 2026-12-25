@@ -47,15 +47,12 @@ beforeEach(async () => {
 });
 
 describe('useQC photo without signal', () => {
-    it('online: uploads the photo named after the inspection and saves its path', async () => {
-        uploadPhoto.mockImplementation(async (path: string) => path);
+    it('online too: the photo is on the phone before any request, named after the inspection (the queue uploads it)', async () => {
         await grade();
-        const path = uploadPhoto.mock.calls[0][0] as string;
+        expect(uploadPhoto).not.toHaveBeenCalled();
         const sent = logInspection.mock.calls[0][0];
-        expect(path).toBe(`o1/${path.split('/')[1]}/${sent.id}.webp`);
-        expect(sent).toMatchObject({ photoUrl: path });
-        expect(sent.pendingPhoto).toBeUndefined();
-        expect(await db.pending_files.count()).toBe(0);
+        expect(sent.pendingPhoto).toEqual({ fileId: sent.id, path: expect.stringMatching(new RegExp(`^o1/\\d{4}-\\d{2}-\\d{2}/${sent.id}\\.webp$`)) });
+        expect(await pendingFiles.has(sent.id)).toBe(true);
     });
 
     it('offline: keeps the photo on the phone with the inspection (same id) for the queue', async () => {

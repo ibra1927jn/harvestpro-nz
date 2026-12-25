@@ -28,23 +28,8 @@ describe('qcService', () => {
   });
 
   describe('logInspection', () => {
-    it('inserts inspection and returns data on success', async () => {
-      const mockInspection = {
-        id: 'insp-1',
-        orchard_id: 'o-1',
-        picker_id: 'p-1',
-        inspector_id: 'i-1',
-        grade: 'A',
-        created_at: '2026-03-04',
-      };
-      vi.spyOn(supabase, 'from').mockReturnValue({
-        insert: vi.fn().mockReturnValue({
-          select: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue({ data: mockInspection, error: null }),
-          }),
-        }),
-      } as never);
-
+    it('stores the inspection on the phone first and returns it at once', async () => {
+      const from = vi.spyOn(supabase, 'from');
       const result = await qcService.logInspection({
         orchardId: 'o-1',
         pickerId: 'p-1',
@@ -52,7 +37,9 @@ describe('qcService', () => {
         grade: 'A',
       });
 
-      expect(result).toEqual(mockInspection);
+      expect(syncService.addToQueue).toHaveBeenCalledWith('QC_INSPECTION', expect.objectContaining({ picker_id: 'p-1', grade: 'A' }));
+      expect(from).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ orchard_id: 'o-1', picker_id: 'p-1', inspector_id: 'i-1', grade: 'A' });
     });
 
     it('queues for offline sync on network failure', async () => {
@@ -84,7 +71,8 @@ describe('qcService', () => {
       Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
     });
 
-    it('returns null on non-network error', async () => {
+    it('returns null when the phone cannot store it and the server refuses it', async () => {
+      vi.mocked(syncService.addToQueue).mockRejectedValueOnce(new Error('QuotaExceededError'));
       vi.spyOn(supabase, 'from').mockReturnValue({
         insert: vi.fn().mockReturnValue({
           select: vi.fn().mockReturnValue({

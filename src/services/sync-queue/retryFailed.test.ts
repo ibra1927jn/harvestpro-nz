@@ -101,18 +101,23 @@ describe('try again what the server did not accept', () => {
     expect(versions).toEqual({ clash: new Date(T0).toISOString(), other: undefined });
   });
 
-  it('is not lost when it is tried again while the rest of the queue is still being sent', async () => {
+  it('is not lost when it is tried again while the rest of the queue is still being sent: it goes right after', async () => {
     await db.sync_queue.bulkPut([item('a1', 0), item('b1', 1, { payload: { picker_id: 'ben', action: 'check_in' } })]);
     let finishB: (v: boolean) => void = () => {};
-    dispatch.mockImplementation((i: QueuedSyncItem) => (i.id === 'a1'
-      ? Promise.reject(new SyncRejectedError('DAY_CLOSED'))
-      : new Promise<boolean>(resolve => { finishB = resolve; })));
+    let dayClosed = true;
+    dispatch.mockImplementation((i: QueuedSyncItem) => {
+      if (i.id === 'b1') return new Promise<boolean>(resolve => { finishB = resolve; });
+      return dayClosed ? Promise.reject(new SyncRejectedError('DAY_CLOSED')) : Promise.resolve(true);
+    });
     const pass = syncService.processQueue();
     await vi.waitFor(async () => { expect(await db.dead_letter_queue.count()).toBe(1); expect(dispatch).toHaveBeenCalledTimes(2); });
 
-    await syncService.retryDeadLetters('u-lead', ['a1']); // la señal es lenta: 'b1' aún se está enviando
+    dayClosed = false; // el manager reabrió el día
+    const retry = syncService.retryDeadLetters('u-lead', ['a1']); // la señal es lenta: 'b1' aún se está enviando
+    await vi.waitFor(async () => expect(await db.sync_queue.get('a1')).toMatchObject({ retryCount: 0 }));
     finishB(true);
-    await pass;
-    expect(await db.sync_queue.toArray()).toMatchObject([{ id: 'a1', retryCount: 0 }]);
+    await Promise.all([pass, retry]);
+    expect(sent()).toEqual(['a1', 'b1', 'a1']);
+    expect([await db.sync_queue.count(), await db.dead_letter_queue.count()]).toEqual([0, 0]);
   });
 });

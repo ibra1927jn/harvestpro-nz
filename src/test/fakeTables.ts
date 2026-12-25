@@ -5,6 +5,13 @@
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 
+/** Como la base: dos horas se comparan como horas, aunque lleven otro desfase; lo demás, como texto */
+const key = (v: unknown): string => {
+  const text = String(v ?? '');
+  const ms = /^\d{4}-\d\d-\d\dT/.test(text) ? Date.parse(text) : NaN;
+  return Number.isNaN(ms) ? text : new Date(ms).toISOString();
+};
+
 export class FakeTables {
   constructor(readonly tables: Record<string, Row[]>) {}
 
@@ -19,6 +26,7 @@ class FakeQuery implements PromiseLike<Result> {
   private added: Row[] | null = null;
   private returning = false;
   private one: 'single' | 'maybe' | null = null;
+  private page: [number, number] = [0, Infinity];
 
   constructor(private readonly rows: Row[]) {}
 
@@ -28,7 +36,9 @@ class FakeQuery implements PromiseLike<Result> {
   eq(col: string, value: unknown): this { this.filters.push(r => r[col] === value); return this; }
   in(col: string, values: unknown[]): this { this.filters.push(r => values.includes(r[col])); return this; }
   is(col: string, value: unknown): this { this.filters.push(r => (r[col] ?? null) === value); return this; }
-  lte(col: string, value: string): this { this.filters.push(r => String(r[col] ?? '') <= value && r[col] != null); return this; }
+  lte(col: string, value: string): this { this.filters.push(r => r[col] != null && key(r[col]) <= key(value)); return this; }
+  lt(col: string, value: string): this { this.filters.push(r => r[col] != null && key(r[col]) < key(value)); return this; }
+  gte(col: string, value: string): this { this.filters.push(r => r[col] != null && key(r[col]) >= key(value)); return this; }
   /** Solo «col.is.null» y «col.gt.valor», separados por comas */
   or(conditions: string): this {
     const tests = conditions.split(',').map(c => {
@@ -40,6 +50,7 @@ class FakeQuery implements PromiseLike<Result> {
   }
   order(): this { return this; }
   limit(): this { return this; }
+  range(from: number, to: number): this { this.page = [from, to + 1]; return this; }
   single(): this { this.one = 'single'; return this; }
   maybeSingle(): this { this.one = 'maybe'; return this; }
 
@@ -57,7 +68,7 @@ class FakeQuery implements PromiseLike<Result> {
       if (this.patch) for (const r of hit) Object.assign(r, this.patch, r.updated_at ? { updated_at: `${r.updated_at}+` } : {});
     }
     if (!this.returning) return { data: null, error: null };
-    if (!this.one) return { data: hit.map(r => ({ ...r })), error: null };
+    if (!this.one) return { data: hit.slice(...this.page).map(r => ({ ...r })), error: null };
     if (hit.length === 0 && this.one === 'single') return { data: null, error: { message: 'no rows', code: 'PGRST116' } };
     return { data: hit[0] ? { ...hit[0] } : null, error: null };
   }
