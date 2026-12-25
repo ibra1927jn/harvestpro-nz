@@ -48,7 +48,7 @@ export default function DailyTimesheetSummary({ rows, date }: DailyTimesheetSumm
               <td className="px-3 py-2 text-right font-mono font-bold">{ts.buckets_total}</td>
               <td className="px-3 py-2 text-right font-mono text-red-500">{ts.buckets_rejected || '—'}</td>
               <td className="px-3 py-2 text-right font-mono">{formatNZD(ts.piece_earnings)}</td>
-              <td className="px-3 py-2 text-right font-mono text-amber-600">{ts.top_up > 0 ? formatNZD(ts.top_up) : '—'}</td>
+              <td className={`px-3 py-2 text-right font-mono ${ts.pay_type === 'hourly' ? 'text-text-main' : 'text-amber-600'}`}>{ts.top_up > 0 ? formatNZD(ts.top_up) : '—'}</td>
               <td className="px-3 py-2 text-right font-mono font-bold text-text-main">{formatNZD(ts.total_earnings)}</td>
               <td className="px-3 py-2 text-center">
                 <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
