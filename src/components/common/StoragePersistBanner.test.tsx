@@ -38,6 +38,17 @@ describe('StoragePersistBanner', () => {
         expect(container.querySelector('[role="alert"]')).not.toBeNull();
     });
 
+    it('en un ordenador con ratón no se muestra: allí no hay nada que instalar', () => {
+        sessionStorage.setItem('harvest_storage_risk', '1');
+        vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(hover: hover) and (pointer: fine)' }));
+        try {
+            const { container } = renderWithI18n(<StoragePersistBanner />);
+            expect(container.querySelector('[role="alert"]')).toBeNull();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it('warning icon + text visible', () => {
         sessionStorage.setItem('harvest_storage_risk', '1');
         const { container } = renderWithI18n(<StoragePersistBanner />);

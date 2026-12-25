@@ -6,7 +6,8 @@
  * borrar los datos offline (IndexedDB/Dexie) bajo presión de almacenamiento.
  *
  * Solo visible en web no-instalado. En Capacitor Android el storage siempre es
- * persistente y esta flag nunca se establece.
+ * persistente y esta flag nunca se establece. En un ordenador tampoco sale: el
+ * aviso pide instalar la app para salir al campo, y en la oficina estorbaba siempre.
  *
  * Se descarta con el botón X — permanece descartado durante toda la sesión.
  * El texto respeta el idioma activo de la app (i18n).
@@ -16,6 +17,7 @@ import { useTranslation } from '@/i18n';
 
 const RISK_FLAG = 'harvest_storage_risk';
 const DISMISSED_FLAG = 'harvest_storage_risk_dismissed';
+const MOUSE_COMPUTER = '(hover: hover) and (pointer: fine)';
 
 export function StoragePersistBanner() {
   const { t } = useTranslation();
@@ -23,7 +25,8 @@ export function StoragePersistBanner() {
     // Mostrar solo si hay riesgo Y no fue descartado en esta sesión
     return (
       sessionStorage.getItem(RISK_FLAG) === '1' &&
-      sessionStorage.getItem(DISMISSED_FLAG) !== '1'
+      sessionStorage.getItem(DISMISSED_FLAG) !== '1' &&
+      !window.matchMedia(MOUSE_COMPUTER).matches
     );
   });
 
