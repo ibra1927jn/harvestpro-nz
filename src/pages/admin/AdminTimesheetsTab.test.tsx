@@ -18,7 +18,6 @@ vi.mock('@/services/audit.service', () => ({ logAudit: vi.fn() }));
 import AdminTimesheetsTab from './AdminTimesheetsTab';
 
 const DAY = addDaysYMD(todayNZST(), -3);
-const orchards = [{ id: 'o1', name: 'South Block' }, { id: 'o2', name: 'North Block' }];
 const shift = {
   id: 's1', picker_id: 'p1', orchard_id: 'o2', date: DAY, check_in: `${addDaysYMD(DAY, -1)}T18:00:00Z`, check_out: `${DAY}T02:00:00Z`,
   status: 'present', updated_at: '2026-01-01T00:00:00Z', picker: { id: 'p1', name: 'Wrong Name', picker_id: '101' },
@@ -27,10 +26,9 @@ const closure = (status: DayClosureRow['status']): DayClosureRow => ({ id: 'c1',
 
 const list = vi.fn(), remove = vi.fn(), forDate = vi.fn(), reopen = vi.fn(), close = vi.fn(), calculate = vi.fn(), fetchGlobalData = vi.fn();
 
-/** Abre el huerto 2 en el día pasado */
+/** Abre el día pasado del huerto 2 */
 const open = async () => {
-  render(<AdminTimesheetsTab orchards={orchards} />);
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'o2' } });
+  render(<AdminTimesheetsTab orchardId="o2" />);
   fireEvent.change(screen.getByLabelText('Timesheet date'), { target: { value: DAY } });
   await screen.findByText('Wrong Name');
 };
@@ -54,6 +52,8 @@ describe('a closed day', () => {
     forDate.mockResolvedValue(closure('closed'));
     await open();
     expect(forDate).toHaveBeenLastCalledWith('o2', DAY);
+    // Las horas las puede corregir un admin sin reabrir; las cubetas, nadie
+    expect(await screen.findByText(/Reopen it to correct its buckets/)).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Reopen day' }));
     const confirm = screen.getByRole('button', { name: 'Confirm reopen' });
     const reason = screen.getByPlaceholderText(/Why reopen\?/);
@@ -121,7 +121,7 @@ describe('a shift of somebody who did not come', () => {
     const dialog = await openRemove();
     fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'checked in by mistake' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Did not work: remove shift' }));
-    expect(await dialog.findByRole('alert')).toHaveTextContent(/Buckets.*: 12\./);
+    expect(await dialog.findByRole('alert')).toHaveTextContent(/Buckets.*: 12\..*somebody else’s.*Fix buckets/);
     fireEvent.click(dialog.getByRole('button', { name: 'Remove it anyway' }));
     await waitFor(() => expect(remove).toHaveBeenLastCalledWith('s1', 'checked in by mistake', expect.objectContaining({ withBuckets: true })));
   });

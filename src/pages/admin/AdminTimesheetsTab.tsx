@@ -15,34 +15,22 @@ import ClosedDayNotice from './ClosedDayNotice';
 import RemoveShiftModal from './RemoveShiftModal';
 
 interface AdminTimesheetsTabProps {
-    orchards: { id: string; name: string }[];
+    orchardId?: string;
 }
 
-const AdminTimesheetsTab: React.FC<AdminTimesheetsTabProps> = ({ orchards }) => {
+const AdminTimesheetsTab: React.FC<AdminTimesheetsTabProps> = ({ orchardId }) => {
     const { t } = useTranslation();
-    const [orchardId, setOrchardId] = useState<string | null>(null);
     const [removing, setRemoving] = useState<{ record: AttendanceRow; done: () => void } | null>(null);
     const { toast, showToast, hideToast } = useToast();
-    const current = orchards.find(o => o.id === orchardId) ?? orchards[0];
 
-    if (!current) return <EmptyState icon="apartment" title={t('admin.no_orchards')} compact />;
+    if (!orchardId) return <EmptyState icon="apartment" title={t('admin.no_orchards')} compact />;
     return (
         <ComponentErrorBoundary componentName="Timesheets">
             <div className="space-y-4">
                 {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
-                <label className="flex items-center gap-2 text-sm text-text-primary">
-                    {t('admin.structure_pick')}
-                    <select
-                        value={current.id}
-                        onChange={e => setOrchardId(e.target.value)}
-                        className="min-w-0 flex-1 sm:flex-none px-3 py-1.5 rounded-lg border border-border-light bg-white dark:bg-slate-800 text-sm"
-                    >
-                        {orchards.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-                    </select>
-                </label>
                 <TimesheetEditor
-                    orchardId={current.id}
-                    dayNotice={date => <ClosedDayNotice key={`${current.id}|${date}`} orchardId={current.id} date={date} />}
+                    orchardId={orchardId}
+                    dayNotice={date => <ClosedDayNotice key={`${orchardId}|${date}`} orchardId={orchardId} date={date} />}
                     rowAction={{ label: t('tse.remove'), run: (record, done) => setRemoving({ record, done }) }}
                 />
                 {removing && (

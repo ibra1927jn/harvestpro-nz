@@ -45,7 +45,7 @@ export default function Admin() {
     const { t } = useTranslation();
     const [activeTab, setActiveTab] = useState<AdminTab>('orchards');
     const [showWizard, setShowWizard] = useState(false);
-    // Huerto cuya estructura o cuyas cubetas se corrigen (por defecto el primero)
+    // Huerto cuya estructura, cubetas u horas se corrigen (por defecto el primero): el mismo al cambiar de pestaña
     const [structureOrchardId, setStructureOrchardId] = useState<string | null>(null);
     const admin = useAdmin();
     const { appUser } = useAuth();
@@ -118,7 +118,12 @@ export default function Admin() {
                     </ComponentErrorBoundary>
                 );
             case 'timesheets':
-                return <AdminTimesheetsTab orchards={admin.orchards} />;
+                return (
+                    <div className="space-y-4">
+                        {orchardPicker}
+                        <AdminTimesheetsTab orchardId={pickedOrchard?.id} />
+                    </div>
+                );
             case 'users':
                 return (
                     <AdminUsersTab

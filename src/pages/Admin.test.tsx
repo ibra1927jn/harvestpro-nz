@@ -66,7 +66,7 @@ vi.mock('@/components/common/NotificationPanel', () => ({
 }));
 
 vi.mock('./admin/AdminTimesheetsTab', () => ({
-    default: ({ orchards }: { orchards: { name: string }[] }) => <div data-testid="admin-hours">{orchards.map(o => o.name).join()}</div>,
+    default: ({ orchardId }: { orchardId?: string }) => <div>Hours of {orchardId}</div>,
 }));
 
 vi.mock('@/components/ui/ThemeToggle', () => ({
@@ -132,6 +132,22 @@ describe('Admin Page', () => {
         ]);
         render(<Admin />);
         fireEvent.click((await screen.findAllByRole('button', { name: /^Timesheets/ }))[0]);
-        expect(await screen.findByTestId('admin-hours')).toHaveTextContent('North Block');
+        expect(await screen.findByText('Hours of o1')).toBeTruthy();
+    });
+
+    // «Corregir cubetas» del huerto Sur mandaba a reabrir su día, y las horas se abrían en el Norte
+    it('goes from the buckets to the hours, and back, without changing orchard', async () => {
+        const orchard = (id: string, name: string) => ({ id, name, total_rows: 40, checked_in_today: 0, buckets_today: 0 });
+        vi.mocked(adminService.getAllOrchards).mockResolvedValueOnce([orchard('o1', 'North'), orchard('o2', 'South')]);
+        const open = async (tab: RegExp) => fireEvent.click((await screen.findAllByRole('button', { name: tab }))[0]);
+        render(<Admin />);
+        await open(/^Fix buckets/);
+        fireEvent.change(await screen.findByLabelText('Orchard'), { target: { value: 'o2' } });
+        await open(/^Timesheets/);
+        expect(await screen.findByText('Hours of o2')).toBeTruthy();
+        fireEvent.change(screen.getByLabelText('Orchard'), { target: { value: 'o1' } });
+        expect(await screen.findByText('Hours of o1')).toBeTruthy();
+        await open(/^Fix buckets/);
+        expect(await screen.findByText('Buckets of o1')).toBeTruthy();
     });
 });
