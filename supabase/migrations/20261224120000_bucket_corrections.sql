@@ -72,8 +72,8 @@ DECLARE
     v_at timestamptz;
     v_done integer := 0;
 BEGIN
-    -- is_role comprueba también cuenta activa y 2FA
-    IF NOT (v_admin OR public.is_role(ARRAY['manager'])) THEN
+    -- is_role ya comprueba cuenta activa y 2FA; el 2FA se repite: esta función se salta el RLS
+    IF NOT (v_admin OR public.is_role(ARRAY['manager'])) OR NOT public.mfa_satisfied() THEN
         RAISE EXCEPTION 'Not allowed to correct buckets' USING ERRCODE = '42501';
     END IF;
     IF p_action IS NULL OR p_action NOT IN ('reassign', 'remove', 'put_back') THEN

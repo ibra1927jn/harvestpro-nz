@@ -17,13 +17,14 @@ BEGIN
     VALUES ('SECTEST-BEN', 'SecTest Ben', sec_test.id_of('A'), sec_test.id_of('A.team_leader2'), 'picker', 'active')
     RETURNING id INTO v_id;
     INSERT INTO sec_test.ids VALUES ('A.ben', v_id);
-    UPDATE public.bucket_records SET row_number = 7, variety = 'Lapins' WHERE id = sec_test.id_of('A.bucket');
+    -- Recién escaneadas: aquí se pregunta por «hoy», también justo después de medianoche
+    UPDATE public.bucket_records SET row_number = 7, variety = 'Lapins', scanned_at = now() - interval '2 milliseconds' WHERE id = sec_test.id_of('A.bucket');
     INSERT INTO public.bucket_records (orchard_id, picker_id, scanned_by, scanned_at, quality_grade)
     SELECT b.orchard_id, v_id, b.scanned_by, b.scanned_at, 'A' FROM public.bucket_records b WHERE b.id = sec_test.id_of('A.bucket')
     RETURNING id INTO v_id;
     INSERT INTO sec_test.ids VALUES ('A.bucket_ben', v_id);
     INSERT INTO public.bucket_records (orchard_id, picker_id, scanned_by, scanned_at, quality_grade)
-    VALUES (sec_test.id_of('A'), sec_test.id_of('A.picker'), sec_test.id_of('A.runner'), now() - interval '5 minutes', 'A')
+    VALUES (sec_test.id_of('A'), sec_test.id_of('A.picker'), sec_test.id_of('A.runner'), now() - interval '1 millisecond', 'A')
     RETURNING id INTO v_id;
     INSERT INTO sec_test.ids VALUES ('A.bucket2', v_id);
     -- De la semana cerrada (se guardó antes de cerrarla)
