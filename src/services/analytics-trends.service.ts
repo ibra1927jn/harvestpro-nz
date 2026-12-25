@@ -3,8 +3,9 @@
  * Historical HeatMap & Trend Analytics (Phase 6+)
  * Queries repositories for day_closures, attendance, bucket_records
  */
-import { bucketsToTons, countsAsBucket, DEFAULT_ROW_TARGET } from './harvestMetrics/buckets';
-import { analyticsTrendsRepository, type DailyAggregate } from '@/repositories/analytics-trends.repository';
+import { bucketsByDay, bucketsToTons, countsAsBucket, DEFAULT_ROW_TARGET, type DailyAggregate } from './harvestMetrics/buckets';
+import { analyticsTrendsRepository } from '@/repositories/analytics-trends.repository';
+import { arePayInputsKept, loadPayInputs } from './payInputs';
 import { attendanceRowOf, companyMinWageOn, contractRateOn, payForRange, pieceRateOn, nzDateOf, round2, type DailyPieceRate, type PastRate } from '@/services/harvestMetrics/pay';
 import type { ContractRates } from '@/services/harvestMetrics/perPicker';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
@@ -82,15 +83,15 @@ export class AnalyticsTrendsService {
         const from = addDaysYMD(startDateNZ, -1);
         const to = addDaysYMD(endDateNZ, 1);
         const [{ attendance, buckets }, dailyRates] = await Promise.all([
-            analyticsTrendsRepository.getPayInputs(orchardId, from, to),
+            loadPayInputs(orchardId, from, to),
             settings.daily_rates ?? pieceRatesRepository.loadRange(from, to, orchardId),
         ]);
         const people = payForRange({
             attendance: attendance.map(attendanceRowOf),
             buckets: buckets.map(b => ({
                 pickerId: b.picker_id, scannedAt: b.scanned_at, qualityGrade: b.quality_grade,
-                orchardId: b.orchard_id, variety: b.variety,
-                pieceRate: pieceRateOn(dailyRates, b.orchard_id ?? orchardId, b.variety, nzDateOf(b.scanned_at), settings.piece_rate),
+                orchardId, variety: b.variety,
+                pieceRate: pieceRateOn(dailyRates, orchardId, b.variety, nzDateOf(b.scanned_at), settings.piece_rate),
             })),
             pieceRate: settings.piece_rate,
             minWage: (pickerId, date) => Math.max(companyMinWageOn([settings], date), contractRateOn(settings.contracts?.get(pickerId) ?? [], date)),
@@ -206,8 +207,13 @@ export class AnalyticsTrendsService {
         breakEvenCost: number = 8.50,
         settings?: PaySettingsInput,
     ): Promise<DailyTrendsV2> {
+        // De las filas del pago si se van a leer, o si ya están en el móvil (el informe semanal
+        // después del panel): si no, las mismas miles de cubetas se bajaban dos veces
+        const days = [addDaysYMD(startDate, -1), addDaysYMD(endDate, 1)] as const;
         const [aggregates, dailyPay] = await Promise.all([
-            analyticsTrendsRepository.getDailyAggregates(orchardId, startDate, endDate),
+            settings || arePayInputsKept(orchardId, ...days)
+                ? loadPayInputs(orchardId, ...days).then(r => bucketsByDay(r.buckets, startDate, endDate))
+                : analyticsTrendsRepository.getDailyAggregates(orchardId, startDate, endDate),
             settings ? this.getDailyPay(orchardId, startDate, endDate, settings) : Promise.resolve(null),
         ]);
 

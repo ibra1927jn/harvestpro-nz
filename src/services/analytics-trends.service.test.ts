@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { analyticsTrendsRepository } from '@/repositories/analytics-trends.repository';
 import { AnalyticsTrendsService, nzDateRange } from './analytics-trends.service';
 import { minWageFloorOn } from '@/services/harvestMetrics/pay';
+import { queryClient } from '@/config/queryClient';
 
 vi.mock('@/repositories/analytics-trends.repository', () => ({
     analyticsTrendsRepository: {
@@ -24,10 +25,13 @@ vi.mock('@/repositories/piece-rates.repository', () => ({
 }));
 
 const repo = vi.mocked(analyticsTrendsRepository);
+// Las filas leídas se quedan en memoria (payInputs.ts): cada test, desde cero
+beforeEach(() => queryClient.clear());
 
 /** Cubetas de un picker repartidas en una hora NZ (UTC+13 en octubre) */
 function buckets(pickerId: string, dateNZ: string, n: number) {
     return Array.from({ length: n }, (_, i) => ({
+        id: `${pickerId}-${dateNZ}-${i}`,
         picker_id: pickerId,
         orchard_id: 'o1',
         variety: null,
@@ -39,7 +43,7 @@ function buckets(pickerId: string, dateNZ: string, n: number) {
 /** Tramo cerrado 07:00–15:00 NZ (8 h pagables) sin descanso apuntado */
 function shift(pickerId: string, dateNZ: string) {
     return {
-        picker_id: pickerId, orchard_id: 'o1', date: dateNZ,
+        id: `${pickerId}-${dateNZ}`, picker_id: pickerId, orchard_id: 'o1', date: dateNZ,
         check_in: `${dateNZ}T07:00:00+13:00`, check_out: `${dateNZ}T15:00:00+13:00`,
         break_start: null, break_minutes: 0,
     };
@@ -176,8 +180,8 @@ describe('getDailyPay — igual que nómina', () => {
         repo.getPayInputs.mockResolvedValue({
             attendance: [{ ...shift('p1', '2026-10-10'), check_in: '2026-10-10T18:00:00+13:00', check_out: '2026-10-11T02:00:00+13:00' }],
             buckets: [
-                ...Array.from({ length: 20 }, (_, i) => ({ picker_id: 'p1', orchard_id: 'o1', variety: null, quality_grade: 'A', scanned_at: `2026-10-10T22:${10 + i}:00+13:00` })),
-                ...Array.from({ length: 20 }, (_, i) => ({ picker_id: 'p1', orchard_id: 'o1', variety: null, quality_grade: 'A', scanned_at: `2026-10-11T01:${10 + i}:00+13:00` })),
+                ...Array.from({ length: 20 }, (_, i) => ({ id: `before-${i}`, picker_id: 'p1', orchard_id: 'o1', variety: null, quality_grade: 'A', scanned_at: `2026-10-10T22:${10 + i}:00+13:00` })),
+                ...Array.from({ length: 20 }, (_, i) => ({ id: `after-${i}`, picker_id: 'p1', orchard_id: 'o1', variety: null, quality_grade: 'A', scanned_at: `2026-10-11T01:${10 + i}:00+13:00` })),
             ],
         });
         const pay = await new AnalyticsTrendsService().getDailyPay('o1', '2026-10-10', '2026-10-11', settings);

@@ -4,6 +4,7 @@
  * Pure helper — sin React.
  */
 import type { BucketRecord } from '@/types';
+import { nzDateOf } from './pay';
 
 const HOUR = 3_600_000;
 
@@ -39,6 +40,34 @@ export function bucketsPerHour(records: BucketRecord[], now: Date = new Date()):
     const hours = Math.min(2, Math.max(0.5, (now.getTime() - first) / HOUR));
     const recent = times.filter(ms => ms > now.getTime() - hours * HOUR - 1).length;
     return Math.round(recent / hours);
+}
+
+export interface DailyAggregate {
+    /** Día NZ, YYYY-MM-DD */
+    date: string;
+    /** Cubetas de ese día, sin las rechazadas (las mismas que cuentan en el resto de la app) */
+    total_buckets: number;
+    /** Personas distintas con al menos un escaneo ese día */
+    workforce_count: number;
+}
+
+/** Cubetas y personas de cada día NZ del rango; los días sin ningún escaneo no salen */
+export function bucketsByDay(
+    records: ReadonlyArray<{ scanned_at: string; picker_id: string | null; quality_grade: string | null }>,
+    from: string,
+    to: string,
+): DailyAggregate[] {
+    const days = new Map<string, { buckets: number; pickers: Set<string> }>();
+    for (const r of records) {
+        const date = nzDateOf(r.scanned_at);
+        if (date < from || date > to) continue;
+        const day = days.get(date) ?? { buckets: 0, pickers: new Set<string>() };
+        if (countsAsBucket(r)) day.buckets++;
+        if (r.picker_id) day.pickers.add(r.picker_id);
+        days.set(date, day);
+    }
+    return [...days].map(([date, d]) => ({ date, total_buckets: d.buckets, workforce_count: d.pickers.size }))
+        .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** Cubetas por fila (las que no llevan fila no están en ninguna) */
