@@ -20,7 +20,7 @@ const EARLY_CHECK_OUT_MS = 10 * 60_000;
 export function useRollCallActions(orchardId: string | undefined, roll: RollCall) {
     const { t } = useTranslation();
     const { toast, showToast, hideToast } = useToast();
-    const { mergedList, processing, checkIn, checkOut, startBreak, endBreak } = roll;
+    const { mergedList, sending, checkIn, checkOut, startBreak, endBreak } = roll;
     // Ausencias aprobadas de hoy: «De permiso» (sin el tipo: esta pantalla se mira en el campo)
     const leaveToday = useLeaveOnDay(orchardId);
     // Quien vino a trabajar ya no cuenta como de permiso
@@ -79,7 +79,7 @@ export function useRollCallActions(orchardId: string | undefined, roll: RollCall
             leave: leaveToday.get(person.id),
             unknown: roll.attendanceKnown === false,
             resting: isResting(person.id),
-            busy: processing === person.id || (!!person.attendanceRecord?.id && processing === person.attendanceRecord.id),
+            busy: sending.includes(person.id),
             onCheckIn, onCheckOut, onBreak,
         }),
     };

@@ -20,7 +20,7 @@ vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ appUser: { id: 'tl1'
 vi.mock('@/hooks/useAttendance', () => ({
     useAttendance: () => ({
         loading: false,
-        processing: null,
+        sending: [],
         mergedList: [
             { id: 'p1', name: 'Ana Present', isPresent: true, attendanceRecord: { id: 'att-1', check_in: '2026-10-23T07:00:00+13:00' } },
             { id: 'p2', name: 'Bea Absent', isPresent: false },

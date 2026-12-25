@@ -15,7 +15,7 @@ vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ appUser: { id: 'tl1', orchard_id: 'o1', role: 'team_leader' } }) }));
 vi.mock('@/hooks/useAttendance', () => ({
     useAttendance: () => ({
-        loading: false, processing: null, queuedCount: 0, clockSkewMinutes: 0,
+        loading: false, sending: [], queuedCount: 0, clockSkewMinutes: 0,
         mergedList: [
             { id: 'p1', name: 'Ana', isPresent: true, attendanceRecord: { id: 'a1', check_in: '2026-10-13T07:00:00+13:00' } },
             { id: 'p2', name: 'Bea', isPresent: false },

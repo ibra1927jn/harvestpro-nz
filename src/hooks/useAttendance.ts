@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery, useQueryClient, useMutation, type UseQueryResult } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useMutation, useMutationState, type UseQueryResult } from '@tanstack/react-query';
 import { databaseService } from '../services/database.service';
 import { attendanceService } from '../services/attendance.service';
 import { rollCallService, applyQueuedRollCall, applySavedRollCall, type RollCallAction, type RollCallResult, type RollCallRecord, type QueuedRollCall } from '../services/rollCall.service';
@@ -17,6 +17,7 @@ import { dateInNZST, todayNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
 
 const QUEUED_KEY = ['attendance', 'queued'] as const;
+const ROLL_CALL_KEY = ['attendance', 'roll_call'] as const;
 
 /** Mientras haya algo en la cola, se mira cada pocos segundos si ya se envió */
 const QUEUED_POLL_MS = 4000;
@@ -137,7 +138,8 @@ export const useAttendance = (appUser: AppUser | undefined, { wholeOrchard = fal
   // Una sola mutación para entrada, salida y descanso. networkMode 'always':
   // sin red no se queda en pausa; rollCallService la guarda en la cola del
   // móvil (con su hora) y la pantalla cambia al momento.
-  const rollCallMutation = useMutation({
+  const { mutateAsync } = useMutation({
+    mutationKey: ROLL_CALL_KEY,
     networkMode: 'always',
     retry: false,
     mutationFn: async ({ action, pickerId, attendanceId }: RollCallVars): Promise<RollCallResult> => {
@@ -150,10 +152,8 @@ export const useAttendance = (appUser: AppUser | undefined, { wholeOrchard = fal
       });
     },
     onSuccess: (result, { action, pickerId }) => {
-      if (result.state === 'queued') {
-        qc.invalidateQueries({ queryKey: QUEUED_KEY });
-        return;
-      }
+      // Se espera a leer la cola: si no, el botón volvía a salir un instante
+      if (result.state === 'queued') return qc.invalidateQueries({ queryKey: QUEUED_KEY });
       // La tarjeta cambia con la respuesta, sin esperar a releer la lista
       const orchardId = appUser?.orchard_id ?? '';
       qc.setQueryData<AttendanceRecord[]>(queryKeys.attendance.daily(orchardId), known => known && applySavedRollCall(known, {
@@ -161,14 +161,13 @@ export const useAttendance = (appUser: AppUser | undefined, { wholeOrchard = fal
       }));
       // Solo cambian los fichajes: la cuadrilla es la misma (antes se volvía a
       // bajar también la plantilla tras cada fichaje: 20 fichajes = 40 consultas)
-      qc.invalidateQueries({ queryKey: queryKeys.attendance.all });
+      void qc.invalidateQueries({ queryKey: queryKeys.attendance.all });
     },
     onError: err => {
       logger.error(err);
     },
   });
 
-  const { mutateAsync } = rollCallMutation;
   const checkIn = useCallback(
     (pickerId: string) => mutateAsync({ action: 'check_in', pickerId }),
     [mutateAsync]
@@ -190,10 +189,12 @@ export const useAttendance = (appUser: AppUser | undefined, { wholeOrchard = fal
     [mutateAsync, findPicker]
   );
 
-  // Processing — la persona (entrada) o el tramo (resto) que se está enviando
-  const processing = rollCallMutation.isPending
-    ? (rollCallMutation.variables?.attendanceId ?? rollCallMutation.variables?.pickerId ?? null)
-    : null;
+  // De quién se está enviando algo. Varias a la vez: con mala señal se toca a la siguiente
+  // sin esperar, y el botón de la anterior volvía a salir como si no se hubiera tocado
+  const sending = useMutationState({
+    filters: { mutationKey: ROLL_CALL_KEY, status: 'pending' },
+    select: m => (m.state.variables as RollCallVars).pickerId,
+  });
 
   // Derived State
   const mergedList = useMemo(() => {
@@ -250,7 +251,7 @@ export const useAttendance = (appUser: AppUser | undefined, { wholeOrchard = fal
     loading,
     status,
     attendanceKnown,
-    processing,
+    sending,
     refresh,
     checkIn,
     checkOut,

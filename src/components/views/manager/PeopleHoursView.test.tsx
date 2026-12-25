@@ -93,6 +93,38 @@ describe('roll call of the whole orchard', () => {
     expect(within(screen.getByTestId('roll-far')).getByRole('button', { name: 'Check out Lena Lent' })).toBeInTheDocument();
   });
 
+  const checkInButton = (name: string) => screen.queryByRole('button', { name: `Check in ${name}` });
+
+  it('several taps in a row with slow answers: no button comes back before its own answer', async () => {
+    const answers = new Map<string, () => void>();
+    record.mockImplementation((_action: string, r: { pickerId: string }) => new Promise(done => {
+      answers.set(r.pickerId, () => done({ state: 'saved', attendanceId: `srv-${r.pickerId}` }));
+    }));
+    await open();
+    fireEvent.click(checkInButton('Sam Solo')!);
+    fireEvent.click(checkInButton('Rob Runner')!);
+    await waitFor(() => expect(answers.size).toBe(2));
+    expect(checkInButton('Rob Runner')).toBeNull();
+    expect(checkInButton('Sam Solo')).toBeNull();
+    await act(async () => answers.get('ru1')!());
+    expect(checkInButton('Sam Solo')).toBeNull();
+  });
+
+  it('kept on the phone without signal: the button does not come back while the phone reads its queue', async () => {
+    record.mockResolvedValue({ state: 'queued', attendanceId: 'q1' });
+    await open();
+    let read = () => {};
+    vi.mocked(rollCallService.listQueued).mockClear().mockReturnValue(new Promise(done => {
+      read = () => done([{ queueId: 'x', action: 'check_in', picker_id: 'solo', orchard_id: 'o1', attendance_id: 'q1', at: new Date().toISOString() }]);
+    }));
+    fireEvent.click(checkInButton('Sam Solo')!);
+    await waitFor(() => expect(rollCallService.listQueued).toHaveBeenCalled());
+    await act(async () => { await new Promise(r => setTimeout(r, 20)); });
+    expect(checkInButton('Sam Solo')).toBeNull();
+    await act(async () => read());
+    expect(await screen.findByRole('button', { name: 'Check out Sam Solo' })).toBeInTheDocument();
+  });
+
   it('people that could not be read are not an empty orchard', async () => {
     useHarvestStore.setState({ crew: [], loadState: { team: 'failed' } } as never);
     vi.mocked(attendanceService.getDailyAttendance).mockRejectedValue(new Error('500'));

@@ -12,7 +12,7 @@ vi.mock('@/hooks/useLeave', () => ({ useLeaveOnDay: () => new Map(), useMyLeaveR
 import AttendanceView from './AttendanceView';
 
 const base = {
-    loading: false, processing: null, mergedList: [], stats: { present: 0, absent: 0, total: 0 },
+    loading: false, sending: [], mergedList: [], stats: { present: 0, absent: 0, total: 0 },
     checkIn: vi.fn(), checkOut: vi.fn(), startBreak: vi.fn(), endBreak: vi.fn(), queuedCount: 0, clockSkewMinutes: 0,
     status: 'ok', attendanceKnown: true, refresh,
 };

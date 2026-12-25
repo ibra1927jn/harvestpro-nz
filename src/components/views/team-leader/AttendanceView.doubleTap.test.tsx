@@ -25,7 +25,7 @@ vi.mock('@/hooks/useAttendance', () => ({
     };
     const isPresent = !!shift && !shift.check_out;
     return {
-      loading: false, processing: null, status: 'ok', queuedCount: 0, clockSkewMinutes: 0, refresh: vi.fn(),
+      loading: false, sending: [], status: 'ok', queuedCount: 0, clockSkewMinutes: 0, refresh: vi.fn(),
       mergedList: [{ id: 'p1', name: 'Ana', attendanceRecord: shift ?? undefined, isPresent, left: start.left, onBreak: isPresent && !!shift?.break_start && !shift?.break_end }],
       stats: { present: 0, absent: 0, total: 1 },
       checkIn: send('check_in', now => ({ check_in: now, check_out: null })),
