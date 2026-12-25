@@ -9,6 +9,7 @@
  */
 import { db, type PendingFile } from './db';
 import { encryptBytes, decryptBytes } from './dbCrypto';
+import { keepWork } from './photoCopies';
 import { logger } from '@/utils/logger';
 
 /** Tope de la cola de archivos en el móvil (unas 5 fotos grandes o 25 notas de voz) */
@@ -66,7 +67,8 @@ export const pendingFiles = {
 
     /** Guarda el archivo (cifrado). Mismo id = se sustituye (reintentar no duplica). */
     async put(id: string, kind: PendingFile['kind'], blob: Blob, mime = blob.type): Promise<void> {
-        await db.pending_files.put(await this.seal(id, kind, blob, mime));
+        const row = await this.seal(id, kind, blob, mime);
+        await keepWork(() => db.pending_files.put(row));
     },
 
     /** El archivo descifrado, o null si ya no está en el móvil */

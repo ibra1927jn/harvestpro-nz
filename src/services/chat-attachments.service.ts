@@ -4,10 +4,11 @@
  *
  * Ruta: <conversation_id>/<uuid del mensaje>.<ext>. La BD exige que la carpeta
  * sea la de la conversación del mensaje y el almacén deja subir y leer solo a
- * quien participa en ella (migración 20261023050000). Se enseñan con enlaces
- * firmados de una hora.
+ * quien participa en ella (migración 20261023050000). El PDF y las notas de voz se
+ * enseñan con enlaces firmados de una hora; las fotos se bajan una vez (photoCache.ts).
  */
 import { supabase } from './supabase';
+import { savePhoto } from './photoCache';
 import { logger } from '@/utils/logger';
 
 export const CHAT_ATTACHMENTS_BUCKET = 'chat-attachments';
@@ -105,6 +106,8 @@ export const chatAttachmentsService = {
             .from(CHAT_ATTACHMENTS_BUCKET)
             .upload(path, blob, { contentType: baseMime(mime), upsert: false, cacheControl: '31536000' });
         if (error && !isAlreadyThere(error as { message?: string; statusCode?: string | number })) throw error;
+        // Quien la envía no tiene que bajarla después para verla
+        if (IMAGE_EXT[baseMime(mime)]) void savePhoto(CHAT_ATTACHMENTS_BUCKET, path, blob);
     },
 
     /** Enlace firmado (1 h), guardado en memoria hasta 5 min antes de caducar (`fresh`: pide otro) */

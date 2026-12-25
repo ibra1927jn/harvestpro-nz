@@ -2,6 +2,7 @@ import { logger } from '@/utils/logger';
 import { db, QueuedBucket } from './db';
 import { toNZST } from '@/utils/nzst';
 import { encryptRecord, decryptRecord } from './dbCrypto';
+import { dropPhotos } from './photoCopies';
 import { OTHER_ORCHARD } from './sync-queue/failureReasons';
 
 const DAYS_TO_KEEP_SYNCED = 7;
@@ -80,6 +81,8 @@ export const offlineService = {
       return records.map(() => null);
     } catch (error) {
       logger.error('❌ [Offline] Failed to queue the batch, saving one by one:', error);
+      // Móvil lleno: antes las fotos (copias) que una cubeta
+      await dropPhotos().catch(() => undefined);
     }
     // Un registro que no se puede guardar no se lleva por delante a los demás
     return Promise.all(

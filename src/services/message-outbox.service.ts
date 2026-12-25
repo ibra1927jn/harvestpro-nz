@@ -10,6 +10,7 @@ import { encryptRecord, decryptRecord } from './dbCrypto';
 import { messagingRepository } from '@/repositories/messaging.repository';
 import { chatAttachmentsService } from './chat-attachments.service';
 import { pendingFiles } from './pending-uploads.service';
+import { keepWork } from './photoCopies';
 import { isHeldForOwner, isWaitingFor2FA, sessionUserId } from './sync-queue/queueOwner';
 import { maxRetriesFor } from './sync-queue/categorizeError';
 import { createSendLane, type PassResult } from './sync-queue/sendLane';
@@ -143,10 +144,10 @@ export const messageOutbox = {
             logger.error('[Outbox] Encryption failed, storing unencrypted:', e);
             return record;
         });
-        await db.transaction('rw', db.message_queue, db.pending_files, async () => {
+        await keepWork(() => db.transaction('rw', db.message_queue, db.pending_files, async () => {
             if (fileRow) await db.pending_files.put(fileRow);
             await db.message_queue.put(row);
-        });
+        }));
         notify();
     },
 

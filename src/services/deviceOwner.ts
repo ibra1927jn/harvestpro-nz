@@ -9,6 +9,7 @@
  * espera a que vuelva, ni sync_meta: sin su sal no se puede descifrar.
  */
 import { logger } from '@/utils/logger';
+import { dropPhotos } from './photoCopies';
 import { deviceSessions } from './storedSession';
 import { db } from './db';
 
@@ -81,6 +82,7 @@ async function clearAll(keepProfilesOf: string[]): Promise<void> {
     store.persist.clearStorage();
   });
   await attempt('the API answers', () => (typeof caches === 'undefined' ? undefined : caches.delete(API_CACHE)));
+  await attempt('the photos', dropPhotos);
   // El de quien entra se queda: sin señal es lo único con lo que puede abrir la app
   await attempt('the profiles', () => db.auth_cache.where('id').noneOf(keepProfilesOf).delete());
   await attempt('the data copies', () =>
