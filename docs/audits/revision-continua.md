@@ -252,6 +252,30 @@ pantallas de oficina.
 - **Diecisiete ficheros de pruebas no probaban la app:** comprobaban una copia de la lógica escrita en la propia prueba, así
   que seguían en verde aunque la app se rompiera. Borrados; lo que cubrían ya lo miran otras pruebas. Una comprobación
   impide añadir más. También se han borrado dos cálculos de horas y de semana que ninguna pantalla usaba.
+- **Móvil compartido: las cubetas sin enviar de una persona salían a nombre de la siguiente.** El servidor ya aceptaba
+  quién las escaneó, pero la app no se lo decía. Ahora salen con la cuenta de quien esté dentro y a nombre de quien las
+  escaneó. Si esa cuenta no puede enviarlas (otro huerto, un puesto que no escanea) esperan a su dueño; antes el servidor las
+  rechazaba para siempre o se reintentaban sin fin.
+  Si la cuenta de quien las escaneó ya no existe, se guardan a nombre de quien las envía: la paga no se pierde.
+- **El aviso de «pendiente de enviar» solo contaba cubetas.** Quien fichaba, inspeccionaba o movía bins sin señal no veía
+  nada pendiente, ni que algo llevaba horas fallando. Ahora cuenta todo, dice de quién es lo que espera a otra persona y en
+  la pantalla de entrada no pone «enviando», porque sin nadie dentro no sale nada.
+- **«Todo enviado» podía quedarse en pantalla con una cubeta aún esperando**, y el runner veía cada aviso dos veces.
+- **Una cubeta rechazada seguía sumando** en las cifras y en la paga estimada de ese móvil hasta reabrir la app.
+- **Entrar cuando el servidor no podía leer la ficha de la persona** la dejaba dentro con la pantalla vacía. Ahora sigue en la
+  entrada y pasa sola en cuanto la ficha llega. Una cuenta sin puesto asignado vuelve a la entrada, no a una pantalla vacía.
+- **Alta del código de dos pasos en el móvil.** Al salir a la app de códigos la página se recargaba y pedía otra clave: el
+  código de la primera ya no valía. Ahora continúa donde se quedó durante 15 minutos. La pantalla del código decía que
+  caducaba y ofrecía reenviarlo, y no era verdad; y no tenía forma de salir si la cuenta era otra.
+- **Errores al entrar.** Una cuenta cerrada o un fallo desconocido salían en inglés técnico; ahora es una frase sencilla. Sin
+  señal, el código correcto salía como «código incorrecto».
+- **El selector de huerto no salía en el ordenador** para Administración.
+- **La oficina no tenía pruebas de navegador que se ejecutaran.** Ahora comprueban qué puede abrir cada puesto, el cambio de
+  huerto, los documentos de RR. HH. y el fichero de la semana de nómina. GitHub las pasa en cada cambio, junto con las del
+  móvil compartido y las del alta del código de dos pasos.
+- **Cuatro cuentas de demostración no podían entrar** (`tl1`, `tl2`, `runner1` y `runner2`): decía «contraseña incorrecta»
+  con la contraseña buena. El ensayo de base nueva entra ahora con las doce. En una base ya creada se arregla volviendo a
+  crearla con los datos de demostración.
 
 **Ensayos repetidos con la vuelta 4 dentro:** actualizar una base antigua con datos sucios (38 migraciones en 1,3 s, sin
 perder filas); un móvil con la app vieja y trabajo sin enviar (llegó todo); copia y restauración tras un desastre (tablas,
@@ -261,7 +285,8 @@ permisos, documento y nómina idénticos); empresa desde cero (6 de 6); y la app
 
 | Tema | Lo que hace ahora | La otra opción |
 |---|---|---|
-| Cambios sin enviar de otra persona en un móvil compartido | Esperan a que esa persona vuelva a entrar; las cubetas sí salen | Enviarlos con quien esté dentro |
+| Cambios y mensajes sin enviar de otra persona en un móvil compartido | Esperan a que esa persona vuelva a entrar | Enviarlos con quien esté dentro |
+| Cubetas sin enviar de otra persona en un móvil compartido | Salen con quien esté dentro, a nombre de quien las escaneó; esperan solo si esa cuenta no puede enviarlas | Que esperen siempre a su dueño (la paga podría llegar tarde) |
 | Día cerrado | Solo lo reabre un administrador | Que lo reabra el manager con un motivo |
 | Cuentas de administrador | Solo otro administrador las activa o desactiva; siempre queda una activa | — |
 | Descanso empezado y no terminado | Resta 30 minutos y lo marca para revisar; se puede corregir | No dejar aprobar hasta corregirlo |
