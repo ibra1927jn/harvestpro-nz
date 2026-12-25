@@ -3,16 +3,18 @@
  * Mockeamos Virtuoso porque su jsdom behavior es complejo.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import VirtualList from './VirtualList';
 
 vi.mock('react-virtuoso', () => ({
-    Virtuoso: ({ data, itemContent, className }: {
+    Virtuoso: ({ data, itemContent, className, style, totalListHeightChanged }: {
         data: unknown[];
         itemContent: (idx: number, item: unknown) => React.ReactNode;
         className?: string;
+        style?: React.CSSProperties;
+        totalListHeightChanged?: (height: number) => void;
     }) => (
-        <div data-testid="virtuoso-mock" className={className}>
+        <div data-testid="virtuoso-mock" className={className} style={style} onClick={() => totalListHeightChanged?.(640)}>
             {data.map((item, i) => (
                 <div key={i} data-testid={`item-${i}`}>{itemContent(i, item)}</div>
             ))}
@@ -77,5 +79,21 @@ describe('VirtualList', () => {
         );
         expect(getByText('Row 1')).toBeInTheDocument();
         expect(getByText('Row 2')).toBeInTheDocument();
+    });
+
+    // Virtuoso ocupa el 100 % de su caja: dentro de una sin alto medía 0 y no pintaba ninguna fila
+    it('has a height of its own, the one its rows need', () => {
+        render(<VirtualList items={['A', 'B', 'C']} estimateSize={76} className="max-h-[500px]" renderItem={x => <span>{x}</span>} />);
+        const list = screen.getByTestId('virtuoso-mock');
+        expect(list).toHaveStyle({ height: '228px' });
+        fireEvent.click(list); // medidas de verdad, son más altas
+        expect(list).toHaveStyle({ height: '640px' });
+    });
+
+    it('has a height too when its rows arrive later', () => {
+        const row = (x: string) => <span>{x}</span>;
+        const { rerender } = render(<VirtualList items={[]} estimateSize={76} renderItem={row} />);
+        rerender(<VirtualList items={['A', 'B']} estimateSize={76} renderItem={row} />);
+        expect(screen.getByTestId('virtuoso-mock')).toHaveStyle({ height: '152px' });
     });
 });
