@@ -9,12 +9,15 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock('@/repositories/edge-functions.repository', () => ({ edgeFunctionsRepository: { invoke } }));
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
+// El aviso de lo pendiente solo ofrece enviar con alguien dentro
+vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: true, isLoading: false }) }));
 
 import { HarvestSyncBridge } from './HarvestSyncBridge';
 import SyncStatusMonitor from './SyncStatusMonitor';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { hydrateFromDexie } from '@/stores/storeSync';
 import { offlineService } from '@/services/offline.service';
+import { sendEverything } from '@/services/sendNow';
 import { db } from '@/services/db';
 
 type Body = { scans: { id: string; picker_id: string }[] };
@@ -40,6 +43,15 @@ beforeEach(async () => {
   });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+// La primera: aún no ha entrado nadie desde que se abrió la app
+it('nobody signed in: nothing is uploaded, whoever asks for it', async () => {
+  invoke.mockImplementation(saved);
+  await useHarvestStore.getState().addBuckets([scan('P1')]);
+  await sendEverything();
+  await pause();
+  expect(invoke).not.toHaveBeenCalled();
+});
 
 describe('buckets waiting after a spell of weak signal', () => {
   /** Una cubeta sin subir y el siguiente intento, lejos */
@@ -100,15 +112,6 @@ it('a scan that does not fit on the phone («not saved») is not uploaded: it wi
   await pause();
   full();
   expect(await saving).toEqual([false]);
-  await pause();
-  expect(invoke).not.toHaveBeenCalled();
-});
-
-it('nobody signed in: «Sync Now» on the entry screen uploads nothing', async () => {
-  invoke.mockImplementation(saved);
-  await useHarvestStore.getState().addBuckets([scan('P1')]);
-  render(<SyncStatusMonitor />);
-  fireEvent.click(await screen.findByRole('button', { name: /sync now/i }));
   await pause();
   expect(invoke).not.toHaveBeenCalled();
 });
