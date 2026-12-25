@@ -105,10 +105,11 @@ export default defineConfig(() => {
             // «Mi cuenta» (foto, datos, contraseña): todo lo que hace necesita red, así que
             // no se precachea; se guarda en caché la primera vez que se abre (CacheFirst abajo)
             'assets/AccountSheet-*.js',
-            // Registro de auditoría, invitaciones y alta de la empresa: solo sirven con red
+            // Registro de auditoría, invitaciones, alta de la empresa y corregir cubetas: solo sirven con red
             'assets/AuditLogViewer-*.js',
             'assets/InvitationsPanel-*.js',
             'assets/OnboardingPage-*.js',
+            'assets/BucketFixView-*.js',
             // Nómina y administración: oficina con conexión (leen y escriben en directo)
             'assets/Payroll-*.js',
             'assets/Admin-*.js',
@@ -121,13 +122,13 @@ export default defineConfig(() => {
               // Chunks con hash excluidos del precache: inmutables → CacheFirst
               urlPattern: ({ url, sameOrigin }) =>
                 sameOrigin &&
-                /^\/assets\/(vendor-(sentry|analytics)|HHRR|EmployeesTab|ContractsTab|PayrollTab|DocumentsTab|CalendarTab|SeasonalPlanningTab|AccountSheet|AuditLogViewer|InvitationsPanel|OnboardingPage|Payroll|Admin|AdminUsersTab)-[\w-]+\.js$/.test(url.pathname),
+                /^\/assets\/(vendor-(sentry|analytics)|HHRR|EmployeesTab|ContractsTab|PayrollTab|DocumentsTab|CalendarTab|SeasonalPlanningTab|AccountSheet|AuditLogViewer|InvitationsPanel|OnboardingPage|BucketFixView|Payroll|Admin|AdminUsersTab)-[\w-]+\.js$/.test(url.pathname),
               handler: 'CacheFirst',
               options: {
                 cacheName: 'deferred-vendor-chunks',
                 cacheableResponse: { statuses: [200] },
-                // 2 vendor + 7 de RRHH + 7 más (y una versión anterior de cada uno tras un deploy)
-                expiration: { maxEntries: 32, maxAgeSeconds: 60 * 60 * 24 * 90 },
+                // 2 vendor + 7 de RRHH + 8 más (y una versión anterior de cada uno tras un deploy)
+                expiration: { maxEntries: 34, maxAgeSeconds: 60 * 60 * 24 * 90 },
               },
             },
             {
