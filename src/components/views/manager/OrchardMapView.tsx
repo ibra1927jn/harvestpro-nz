@@ -19,6 +19,7 @@ import { DEFAULT_ROW_TARGET } from '@/services/harvestMetrics/buckets';
 import { rowTeamHighlight } from '@/services/harvestMetrics/rowTeams';
 import { ProgressRing, BlockCard, RowCard } from './orchard-map';
 import { useTranslation } from '@/i18n';
+import { isKnownVariety, varietyLabel } from '@/i18n/varietyLabel';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 
 interface OrchardMapViewProps {
@@ -98,7 +99,7 @@ export default function OrchardMapView({
                     <span className="font-bold text-text-main">{map.selectedBlock.name}</span>
                     <span className="text-text-muted">·</span>
                     <span className="text-text-muted">
-                        {t('orchardMap.varieties', { n: map.blockVarieties.length })}
+                        {t('orchardMap.varieties', { n: map.blockVarieties.filter(isKnownVariety).length })}
                     </span>
                 </div>
             )}
@@ -145,7 +146,7 @@ export default function OrchardMapView({
                                         } as React.CSSProperties}
                                     >
                                         <span className="w-2 h-2 rounded-full variety-dot" style={{ '--variety-dot': map.selectedVariety === v ? '#fff' : vs.dot } as React.CSSProperties} />
-                                        🍒 {v} ({count})
+                                        🍒 {varietyLabel(t, v)} ({count})
                                     </button>
                                 );
                             })}

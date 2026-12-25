@@ -117,6 +117,28 @@ describe('hard-coded user-visible strings', () => {
             ];`)).toEqual(['prop:label:History']);
     });
 
+    // «Sin conexión a internet» salía del gateway en español, y una fila sin variedad era «Desconocida» en los tres idiomas
+    it('flags the sentences of a service and the words for what is missing, not what goes to the log or to an error', () => {
+        const inService = (src: string) => findHardcoded(src, 'src/services/x.service.ts', allow).map((f) => `${f.kind}:${f.text}`);
+        expect(inService(`
+            export function stateOf(week: Week, who = 'Somebody') {
+                if (!week.closed) return 'Draft, the figures may change';
+                logger.warn(\`[Pay] Week \${week.id} not read\`, { reason: 'No answer yet' });
+                if (!week.id) throw new Error('No week to close');
+                return { title: \`Contract of \${who}\`, reason: week.why || 'Rejected', status: 'in_progress', zone: \`Row \${week.row}\` };
+            }
+            const pending = () => 'Not paid yet';
+            const variety = row.variety ?? 'Unknown';`)).toEqual([
+            'default:Somebody',
+            'return:Draft, the figures may change',
+            'prop:title:Contract of',
+            'fallback:Rejected',
+            'return:Not paid yet',
+            'fallback:Unknown',
+        ]);
+        expect(find(`const X = ({ label = 'Target' }) => <p>{label}{name || 'Orchard'}</p>;`)).toEqual(['jsx-expr:Orchard', 'default:Target']);
+    });
+
     it('treats words, not punctuation or numbers, as user text', () => {
         expect(isUserText('  12:30 · 4 / 5 ', allow)).toBe(false);
         expect(isUserText('row_assignments', allow)).toBe(false);

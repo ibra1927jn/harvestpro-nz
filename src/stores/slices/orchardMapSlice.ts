@@ -14,6 +14,7 @@ import type { HarvestStoreState, ReadStatus } from '../storeTypes';
 import { orchardMapRepository } from '@/repositories/orchard-map.repository';
 import { logger } from '@/utils/logger';
 import { markLoad } from '../loadState';
+import { UNKNOWN_VARIETY } from '@/i18n/varietyLabel';
 
 // --- Slice Interface ---
 export interface OrchardMapSlice {
@@ -115,7 +116,7 @@ export const createOrchardMapSlice: StateCreator<
                 if (!rowsByBlock.has(row.block_id)) {
                     rowsByBlock.set(row.block_id, {});
                 }
-                rowsByBlock.get(row.block_id)![row.row_number] = row.variety || 'Desconocida';
+                rowsByBlock.get(row.block_id)![row.row_number] = row.variety || UNKNOWN_VARIETY;
                 // Guardar target_buckets por row_number para calcular el progreso de bloque
                 if (row.target_buckets != null) {
                     rowTargets[row.row_number] = row.target_buckets;

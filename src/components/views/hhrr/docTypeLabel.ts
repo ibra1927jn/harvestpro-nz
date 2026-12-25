@@ -7,3 +7,7 @@ export function docTypeLabel(t: TFunction, type: string): string {
     const out = t(key);
     return out === key ? (HR_DOCUMENT_TYPE_LABELS as Record<string, string>)[type] ?? type : out;
 }
+
+/** El título que pone la app al contrato firmado («Employment agreement — Ana») se guarda en inglés */
+export const docTitle = (t: TFunction, title: string): string =>
+    title.replace(/^Employment agreement(?= — )/, docTypeLabel(t, 'employment_agreement'));

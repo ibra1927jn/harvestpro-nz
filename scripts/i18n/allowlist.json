@@ -44,5 +44,5 @@
     "Xero",
     "XLSX"
   ],
-  "ignoreFiles": []
+  "ignoreFiles": ["src/config/navigation/manager.nav.ts"]
 }

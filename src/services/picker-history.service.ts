@@ -11,6 +11,7 @@ import { attendanceRowOf, contractRateOn, payForRange, pieceRateOn, nzDateOf, ty
 import { loadOrchardNames } from '@/repositories/pay-rates.repository';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { countCriteriaFailures, type CriterionFailureCount } from '@/services/qcCriteria';
+import { isKnownVariety } from '@/i18n/varietyLabel';
 
 // --- Types ---
 export interface PickerProfile {
@@ -193,7 +194,7 @@ class PickerHistoryService {
           ...(partElsewhere ? { partElsewhere: true } : {}),
           ...(payUnread ? { payUnread: true } : {}),
           estimated: day.estimated,
-          variety: Object.keys(day.bucketsByVariety).filter(v => v !== '—').join(', ') || setup?.variety || null,
+          variety: Object.keys(day.bucketsByVariety).filter(isKnownVariety).join(', ') || setup?.variety || null,
           team_leader_name: teamLeaderName,
           orchard_name: shiftOrchards.map(o => orchardNames[o] ?? o.slice(0, 8)).join(' + ') || orchardName || null,
         });

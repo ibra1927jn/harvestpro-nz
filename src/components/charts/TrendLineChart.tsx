@@ -50,7 +50,7 @@ const THEMES = {
 export const TrendLineChart: React.FC<TrendLineChartProps> = ({
     data,
     targetLine,
-    targetLabel = 'Target',
+    targetLabel,
     colorTheme = 'emerald',
     valuePrefix = '',
     valueSuffix = '',
@@ -137,7 +137,7 @@ export const TrendLineChart: React.FC<TrendLineChartProps> = ({
                             fill="#f8fafc" stroke="#e2e8f0" strokeWidth="1" />
                         <text x={PAD.left + gW - 70} y={targetY - 8} textAnchor="middle"
                             className="text-[11px] font-bold" fill="#64748b">
-                            {targetLabel}: {valuePrefix}{targetLine.toFixed(targetLine % 1 ? 2 : 0)}{valueSuffix}
+                            {targetLabel ?? t('heatmap.target')}: {valuePrefix}{targetLine.toFixed(targetLine % 1 ? 2 : 0)}{valueSuffix}
                         </text>
                     </g>
                 )}

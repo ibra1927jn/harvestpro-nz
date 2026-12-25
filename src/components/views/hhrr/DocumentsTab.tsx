@@ -27,7 +27,7 @@ import { userRepository2, type StaffMember } from '@/repositories/user.repositor
 import { useAuth } from '@/context/AuthContext';
 import FilterBar from '@/components/ui/FilterBar';
 import { openWhenReady } from '@/utils/openWhenReady';
-import { docTypeLabel } from './docTypeLabel';
+import { docTitle, docTypeLabel } from './docTypeLabel';
 import { personWithRef } from '@/services/hhrr/hrLogic';
 import { bringIntoView } from '@/utils/bringIntoView';
 import { useTranslation } from '@/i18n';
@@ -76,7 +76,7 @@ const DocumentsTab: React.FC = () => {
                 hrDocumentsRepository.listAll(),
                 userRepository2.getStaff().catch(() => null),
             ]);
-            setDocs(rows);
+            setDocs(rows.map(d => ({ ...d, title: docTitle(t, d.title) })));
             if (people) setStaff(people);
             // Sin la plantilla los documentos salen, pero sin saber de quién son
             setLoadFailed(!people);

@@ -9,6 +9,7 @@ import {
     getStatusLabel, getVarietyStyle,
 } from '@/utils/orchardMapUtils';
 import { useTranslation } from '@/i18n';
+import { varietyLabel } from '@/i18n/varietyLabel';
 
 interface BlockCardProps {
     block: OrchardBlock;
@@ -73,7 +74,7 @@ const BlockCard: React.FC<BlockCardProps> = ({ block, stats, varieties, index, o
                             return (
                                 <span key={v} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold variety-badge" style={{ '--variety-bg': vs.bg, '--variety-text': vs.text, '--variety-dot': vs.dot } as React.CSSProperties}>
                                     <span className="w-1.5 h-1.5 rounded-full variety-dot" />
-                                    {v}
+                                    {varietyLabel(t, v)}
                                 </span>
                             );
                         })}

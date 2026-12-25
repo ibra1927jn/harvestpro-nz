@@ -5,6 +5,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { I18nProvider, loadLocale, setCurrentLocale, translate, type Locale } from '@/i18n';
 import { serverErrorText } from './serverErrorText';
 import { syncFailureReason } from '@/components/common/syncTypeLabel';
+import { classifyGatewayError } from '@/services/gateway/classifyGatewayError';
 import { logger } from '@/utils/logger';
 import type { LogisticsSummary } from '@/services/logistics-dept.service';
 
@@ -67,6 +68,16 @@ describe('server errors in the language of the person', () => {
         expect(text).not.toBe(fr('srverr.unknown'));
         expect(text).not.toMatch(/srverr\.|sync\.|login\.|\bthe\b/);
         expect(text[0]).toBe(text[0].toUpperCase());
+    });
+
+    // Dos mensajes del gateway estaban en español: sin red salía «algo ha fallado»
+    it.each<[string, unknown, boolean, string]>([
+        ['no signal', new Error('x'), false, 'login.err.network'],
+        ['no answer in time', new DOMException('x', 'AbortError'), true, 'login.err.network'],
+        ['too many requests', new Error('429 Too Many Requests'), true, 'login.err.rate_limit'],
+        ['too many requests, by status', { status: 429 }, true, 'login.err.rate_limit'],
+    ])('a call that did not get through: %s', (_, error, online, key) => {
+        expect(serverErrorText(fr, new Error(classifyGatewayError(error, online).message))).toBe(fr(key));
     });
 
     it('anything else is one plain sentence; the original goes to the log', () => {

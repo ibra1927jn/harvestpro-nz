@@ -8,6 +8,7 @@ import { notificationService } from '@/services/notification.service';
 import { logger } from '@/utils/logger';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
 import type { HarvestSettings } from '@/types';
+import { isKnownVariety } from '@/i18n/varietyLabel';
 
 /** Roles que pueden editar el salario mínimo (valor regulado por ley NZ). Igual en la BD (20261224090000) */
 const WAGE_EDIT_ROLES = new Set(['admin', 'hr_admin', 'payroll_admin']);
@@ -40,7 +41,7 @@ export function varietiesOfRows(blocks: ReadonlyArray<{ rowVarieties: Record<num
     for (const b of blocks) {
         for (const v of Object.values(b.rowVarieties)) {
             const name = (v ?? '').trim();
-            if (name && name !== 'Desconocida') names.add(name);
+            if (isKnownVariety(name)) names.add(name);
         }
     }
     return [...names].sort((a, b) => a.localeCompare(b));

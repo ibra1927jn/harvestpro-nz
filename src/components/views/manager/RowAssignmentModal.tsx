@@ -151,9 +151,9 @@ const RowAssignmentModal: React.FC<RowAssignmentModalProps> = ({ onClose, initia
                         teamsPerRow={teamsPerRow}
                         selectedVariety={selectedVariety}
                         selectedBlock={selectedBlock}
-                        blockName={selectedBlock?.name || 'Block'}
+                        blockName={selectedBlock?.name ?? ''}
                         onToggleRow={toggleRow}
-                        blockRowsLabel={t('assignModal.block_rows').replace('{blockName}', selectedBlock?.name || 'Block')}
+                        blockRowsLabel={selectedBlock ? t('assignModal.block_rows', { blockName: selectedBlock.name }) : t('orchardMap.rows')}
                         selectedLabel={t('assignModal.selected', { n: selectedRows.length })}
                     />
 

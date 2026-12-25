@@ -32,6 +32,7 @@ const orchardMap: TranslationDict = {
     // Conteo de variedades (pluralización)
     'orchardMap.varieties_one': '{n} variedad',
     'orchardMap.varieties_other': '{n} variedades',
+    'orchardMap.no_variety': 'Sin variedad',
     // Vista Lista (terminal)
     'orchardMap.list.pickers_online': 'Recolectores en Línea',
     'orchardMap.list.row_count': 'Conteo de Filas',

@@ -27,6 +27,7 @@ const KNOWN: [RegExp, string][] = [
     [/already exists$/, 'srverr.exists'],
     [/BREAK_(ALREADY_RECORDED|NOT_STARTED|NOT_RECORDED)|SHIFT_CHANGED|_CHANGED:|conflict: record|modified since/i, 'srverr.changed'],
     [/QuotaExceeded/i, 'srverr.phone_full'],
+    [/rate limit|\b429\b/i, 'login.err.rate_limit'],
     [/no orchard/i, 'logi.no_orchard'],
     [/not allowed|no permission|_CANNOT_|account is not active|insufficient permission|permission denied|row-level security|only rows the manager|^only an admin/i, 'srverr.not_allowed'],
     [/failed to (fetch|send a request)|network|load failed|fetch failed|timed out|check your connection|^offline$/i, 'login.err.network'],

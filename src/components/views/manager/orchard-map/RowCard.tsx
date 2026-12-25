@@ -8,6 +8,7 @@ import { RowData } from '@/hooks/useOrchardMap';
 import { getRowGradient, getVarietyStyle, AVATAR_COLORS } from '@/utils/orchardMapUtils';
 import type { RowTeamHighlight } from '@/services/harvestMetrics/rowTeams';
 import { useTranslation, translate as t } from '@/i18n';
+import { varietyLabel } from '@/i18n/varietyLabel';
 
 
 
@@ -105,7 +106,7 @@ const RowCard: React.FC<RowCardProps> = ({ rd, index, rowAssignments, onRowClick
                 <div className="flex items-center gap-1.5">
                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8px] font-bold variety-badge" style={{ '--variety-bg': vs.bg, '--variety-text': vs.text, '--variety-dot': vs.dot } as React.CSSProperties} title={rd.variety}>
                         <span className="w-1.5 h-1.5 rounded-full variety-dot" />
-                        {rd.variety}
+                        {varietyLabel(t, rd.variety)}
                     </span>
                     {isComplete && <span className="text-xs" title={t('orchardMap.status.complete')}>✅</span>}
                     {hasActivePickers && !isComplete && <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-breathe" />}

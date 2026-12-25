@@ -207,6 +207,26 @@ describe('DocumentsTab', () => {
         expect(upload).not.toHaveBeenCalled();
     });
 
+    // El contrato firmado se guarda con un título en inglés que pone la app
+    it('the signed contract has its title in the language of the app, and is found by it', async () => {
+        await loadLocale('es');
+        setCurrentLocale('es');
+        const doc = { picker_id: 'p1', user_id: null, storage_path: 'x', file_size_bytes: 5, expires_at: null };
+        vi.spyOn(hrDocumentsRepository, 'listAll').mockResolvedValue([
+            { ...doc, id: 'd1', document_type: 'employment_agreement', title: 'Employment agreement — Juan Pérez' } as HRDocumentRow,
+            { ...doc, id: 'd2', document_type: 'work_visa', title: 'Visa' } as HRDocumentRow,
+        ]);
+        const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        render(<I18nProvider><DocumentsTab /></I18nProvider>);
+        expect(await screen.findByText('Contrato de trabajo — Juan Pérez')).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId('hr-doc-delete-d1'));
+        expect(ask).toHaveBeenCalledWith('¿Eliminar «Contrato de trabajo — Juan Pérez»?');
+        fireEvent.change(screen.getByPlaceholderText('Buscar por persona o título'), { target: { value: 'contrato' } });
+        expect(screen.getByTestId('hr-doc-d1')).toBeInTheDocument();
+        expect(screen.queryByTestId('hr-doc-d2')).toBeNull();
+        setCurrentLocale('en');
+    });
+
     describe('a document that is not uploaded', () => {
         afterEach(() => setCurrentLocale('en'));
         const uploadIt = async (file: File) => {

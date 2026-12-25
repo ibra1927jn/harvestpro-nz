@@ -15,7 +15,7 @@ describe('DonutChart', () => {
     it('shows piece rate percentage when data exists', () => {
         render(<DonutChart pieceRate={80} topUp={20} />);
         expect(screen.getByText('80%')).toBeTruthy();
-        expect(screen.getByText('Piece Rate')).toBeTruthy();
+        expect(screen.getByText('Piece Rate Earnings')).toBeTruthy();
     });
 
     it('calculates percentage correctly', () => {

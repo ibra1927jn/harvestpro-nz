@@ -3,6 +3,7 @@
  */
 import React from 'react';
 import { translate } from '@/i18n';
+import { varietyLabel } from '@/i18n/varietyLabel';
 
 interface TeamOnRow {
     total: number;
@@ -57,7 +58,7 @@ const RowGrid: React.FC<RowGridProps> = ({
                                         ? 'bg-amber-50 text-amber-600 hover:bg-amber-100'
                                         : 'bg-slate-50 text-slate-500 hover:bg-slate-100'
                             }`}
-                        title={isVarietyBlocked ? translate('mgr.variety_inactive', { variety: rowVariety ?? '' }) : hasTeams ? translate('mgr.teams_people', { teams: teams.length, people: teams.reduce((s, tm) => s + tm.total, 0) }) : undefined}
+                        title={isVarietyBlocked ? translate('mgr.variety_inactive', { variety: varietyLabel(translate, rowVariety) }) : hasTeams ? translate('mgr.teams_people', { teams: teams.length, people: teams.reduce((s, tm) => s + tm.total, 0) }) : undefined}
                     >
                         {r}
                         {hasTeams && !isSelected && !isVarietyBlocked && (

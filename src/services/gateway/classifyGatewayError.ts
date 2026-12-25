@@ -20,7 +20,7 @@ interface MessageRule {
     needles: readonly string[];
     /** Estado HTTP deducido del mensaje */
     status?: (msg: string) => number;
-    /** Mensaje fijo para el usuario (si no, el del error original) */
+    /** Mensaje fijo (si no, el del error original). Lo leen categorizeError y serverErrorText: en inglés y con sus palabras */
     message?: string;
 }
 
@@ -33,7 +33,7 @@ const MESSAGE_RULES: readonly MessageRule[] = [
     {
         type: 'server', retryable: true,
         needles: ['429', 'rate limit'],
-        status: () => 429, message: 'Límite de solicitudes excedido',
+        status: () => 429, message: 'Rate limit exceeded (429)',
     },
     {
         type: 'network', retryable: true,
@@ -71,10 +71,10 @@ function classifyByMessage(error: Error): GatewayError | null {
 export function classifyGatewayError(error: unknown, online: boolean): GatewayError {
     // Timeout del AbortController
     if (error instanceof DOMException && error.name === 'AbortError') {
-        return { type: 'timeout', message: 'Request timed out', retryable: true };
+        return { type: 'timeout', message: 'Network timeout: the server did not answer', retryable: true };
     }
     if (!online) {
-        return { type: 'network', message: 'Sin conexión a internet', retryable: true, originalError: error };
+        return { type: 'network', message: 'Network error: no signal', retryable: true, originalError: error };
     }
     if (error instanceof Error) {
         const byMessage = classifyByMessage(error);

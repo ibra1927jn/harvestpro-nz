@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import type { PickerBreakdown } from '@/services/payroll.service';
 import { loadOrchardNames } from '@/repositories/pay-rates.repository';
 import { useTranslation } from '@/i18n';
+import { isKnownVariety } from '@/i18n/varietyLabel';
 import { formatNZD, formatNZDate, formatNZTime } from '@/utils/nzFormat';
 
 const nzTime = (iso: string | null) => (iso ? formatNZTime(iso) : '—');
@@ -84,7 +85,7 @@ export const PayWeekDetail: React.FC<{ picker: PickerBreakdown; onClose: () => v
                                     <span>{t('pay.d.break')} <b>{t('pay.minutes', { n: d.breakMinutes })}</b></span>
                                     {(d.travelMinutes ?? 0) > 0 && <span>{t('pay.d.travel')} <b>{t('pay.minutes', { n: d.travelMinutes ?? 0 })}</b></span>}
                                     <span>{t('pay.d.paid_hours')} <b>{d.hours.toFixed(2)}</b></span>
-                                    <span>{t('pay.d.buckets')} <b>{Object.entries(d.bucketsByVariety).map(([v, n]) => `${n} ${v === '—' ? t('pay.no_variety') : v}`).join(' · ') || '0'}</b></span>
+                                    <span>{t('pay.d.buckets')} <b>{Object.entries(d.bucketsByVariety).map(([v, n]) => `${n} ${isKnownVariety(v) ? v : t('pay.no_variety')}`).join(' · ') || '0'}</b></span>
                                     <span>{t('pay.d.piece')} <b>{money(d.pieceEarnings)}</b></span>
                                     {(d.holidayPremium ?? 0) > 0 && <span className="text-indigo-700">{t('pay.d.holiday')} <b>+{money(d.holidayPremium ?? 0)}</b></span>}
                                     <span className={d.topUp > 0 ? 'text-amber-600' : ''}>{t('pay.d.topup')} <b>{money(d.topUp)}</b></span>

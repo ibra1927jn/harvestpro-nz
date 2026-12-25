@@ -104,6 +104,18 @@ describe('picker history with prices of the own orchard only', () => {
         expect(h!.dailyRecords).toMatchObject([{ date: D1, buckets: 40, hours: 8, earnings: 260, topUp: 0, variety: 'Lapins' }]);
     });
 
+    it('a row without a variety is not a variety called «Unknown»', async () => {
+        rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 6.5 }, companyMinWage: () => 0 });
+        repo.getAttendanceSince.mockResolvedValue([D1, D2].map(d => ({ date: d, orchard_id: 'A', check_in: t(d, '07:00'), check_out: t(d, '15:00') })));
+        repo.getBucketRecordsSince.mockResolvedValue([
+            { scanned_at: t(D1, '08:00'), orchard_id: 'A', variety: 'Unknown', quality_grade: 'A' },
+            { scanned_at: t(D2, '08:00'), orchard_id: 'A', variety: 'Unknown', quality_grade: 'A' },
+            { scanned_at: t(D2, '09:00'), orchard_id: 'A', variety: 'Lapins', quality_grade: 'A' },
+        ]);
+        const h = await pickerHistoryService.getPickerHistory('p1', 'A', 14);
+        expect(h!.dailyRecords.map(r => r.variety)).toEqual([null, 'Lapins']);
+    });
+
     it('two shifts on the same day do not restart the count of days without rest', async () => {
         rates.loadForPay.mockResolvedValue({ rates: [], orchardFallbacks: { A: 6.5 }, companyMinWage: () => 0 });
         const dates = Array.from({ length: 11 }, (_, i) => `2026-10-${String(i + 3).padStart(2, '0')}`);
