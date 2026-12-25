@@ -20,7 +20,7 @@ const assignModal: TranslationDict = {
     // Row selection grid
     'assignModal.selected_one': '{n} rang sélectionné',
     'assignModal.selected_other': '{n} rangs sélectionnés',
-    'assignModal.block_rows': '{blockName} — Rangs',
+    'assignModal.block_rows': '{blockName} : Rangs',
 };
 
 export default assignModal;

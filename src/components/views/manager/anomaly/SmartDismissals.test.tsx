@@ -16,7 +16,7 @@ describe('SmartDismissals', () => {
     it('counts the real dismissals', () => {
         render(<SmartDismissals anomalies={[]} dismissed={[row({}), row({ id: 'd2', reason: null })]} />);
         expect(screen.getByText('Dismissed today')).toBeTruthy();
-        expect(screen.getByText(/2 anomalies dismissed/)).toBeTruthy();
+        expect(screen.getByText(/Dismissed as false alarms: 2/)).toBeTruthy();
     });
 
     it('shows each one with its reason after expanding, and can undo', () => {

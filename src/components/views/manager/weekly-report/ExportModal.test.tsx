@@ -71,7 +71,7 @@ describe('ExportModal', () => {
     it.each<[Locale, string[], string[]]>([
         ['es', ['Exportar Informe', 'Elige secciones y formato. El archivo sale en inglés.', 'Secciones que incluir', 'Resumen', 'Gráficos', 'Cada recolector', 'Generar PDF'],
             ['Archivo CSV', 'Descargar CSV']],
-        ['fr', ['Exporter le rapport', 'Choisissez les sections et le format. Le fichier est en anglais.', 'Sections à inclure', 'Résumé', 'Graphiques', 'Chaque cueilleur', 'Créer le PDF'],
+        ['fr', ['Exporter le rapport', 'Choisissez les sections et le format. Fichier en anglais.', 'Sections à inclure', 'Résumé', 'Graphiques', 'Chaque cueilleur', 'Créer le PDF'],
             ['Fichier CSV', 'Télécharger le CSV']],
     ])('%s: speaks the language of the app and says the file comes in English', async (locale, pdf, csv) => {
         await loadLocale(locale);

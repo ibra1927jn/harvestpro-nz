@@ -10,12 +10,12 @@ Los recolectores no tienen cuenta en la app: su jefe de equipo ficha sus horas y
 ## 1. Antes de salir al huerto
 
 - Carga el móvil y deja su **hora en automático**: la hora de cada fichaje y de cada cubeta sale del móvil.
-- Abre la app donde haya cobertura, para que traiga tu equipo, las filas y los ID de hoy.
+- Abre la app donde haya señal, para que traiga tu equipo, las filas y los ID de hoy.
 - Si la usas en el navegador, instálala. Algunos móviles borran lo que guarda una web que no está instalada; si el tuyo
   es de esos, lo avisa: «Este dispositivo puede borrar lo que aún no se ha enviado. Instala la app desde el menú del
   navegador.»
 
-## 2. Sin cobertura
+## 2. Sin señal
 
 Sin señal se puede fichar, marcar el descanso, asignar filas, añadir recolectores, escanear bins y cubetas y pedir
 transporte. Todo se guarda en el móvil y sale solo cuando vuelve la conexión, normalmente en menos de un minuto. Para
@@ -36,7 +36,7 @@ Si no hay ningún aviso arriba, no queda nada por enviar.
 Las cubetas y los fichajes guardados siguen en el móvil aunque se apague o se quede sin batería. Se pierden si, **antes
 de enviarlos**:
 
-- Cierras sesión. La app avisa con «ALERTA CRÍTICA…» y dice cuántos quedan: contesta que no, busca cobertura y espera
+- Cierras sesión. La app avisa con «Trabajo sin enviar…» y dice cuántos quedan: contesta que no, busca señal y espera
   a «Todo enviado».
 - Borras la app o los datos del navegador.
 - El móvil se pierde o se rompe. Lo que no se había enviado solo estaba ahí: díselo al encargado con las personas, las

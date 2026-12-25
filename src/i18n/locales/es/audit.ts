@@ -2,7 +2,7 @@ import type { TranslationDict } from '../../types';
 
 /** Registro de cambios (Admin > Audit) */
 const audit: TranslationDict = {
-    'audit.title': 'Registro de cambios',
+    'audit.title': 'Registro de auditoría',
     'audit.subtitle': 'Cambios registrados, los más recientes primero. Elige fechas para ir más atrás. Hora de Nueva Zelanda.',
     'audit.table': 'Tabla',
     'audit.all_tables': 'Todas las tablas',

@@ -13,7 +13,7 @@ const manager2: TranslationDict = {
     'close.confirm': 'Confirmar cierre',
     'close.summary_failed': 'Error al obtener el resumen del día. Inténtalo de nuevo.',
     'close.done': 'Día cerrado y bloqueado correctamente',
-    'close.failed': 'Error al cerrar el día: {error}',
+    'close.failed': 'No se cerró el día: {error}',
     'apikeys.title': 'Claves de API',
     'apikeys.new': 'Nueva clave',
     'apikeys.created_banner': '¡Clave creada! Cópiala ahora: no se volverá a mostrar.',

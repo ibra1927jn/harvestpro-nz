@@ -122,7 +122,7 @@ describe('useRunnerData', () => {
         const { result } = renderHook(() => useRunnerData());
         await scanAll(result, '101');
         expect(result.current.toast?.type).toBe('error');
-        expect(result.current.toast?.message).toMatch(/^1 bucket NOT saved. Scan it again$/);
+        expect(result.current.toast?.message).toMatch(/^Buckets NOT saved: 1\. Scan them again$/);
     });
 
     it('saves each sticker as it is read, and says at the end how many were not saved', async () => {
@@ -131,7 +131,7 @@ describe('useRunnerData', () => {
         await scanAll(result, '101', '102');
         expect(mockAddBuckets.mock.calls.map(([scans]) => scans.map((b: { picker_id: string }) => b.picker_id))).toEqual([['101'], ['102']]);
         expect(result.current.toast?.type).toBe('error');
-        expect(result.current.toast?.message).toMatch(/1 .*NOT saved/);
+        expect(result.current.toast?.message).toMatch(/NOT saved: 1\./);
     });
 
     it('keeps the stickers that belong to nobody on this phone, and names them', async () => {
@@ -140,7 +140,7 @@ describe('useRunnerData', () => {
         await scanAll(result, '101', '999', '102');
         expect(mockAddBuckets).toHaveBeenCalledTimes(3);
         expect(result.current.toast).toEqual({
-            message: '3 buckets saved on this phone. 1 bucket kept for review. Nobody on this phone has this ID: 999',
+            message: '3 buckets saved on this phone. Buckets kept for review: 1. Nobody on this phone has their ID: 999',
             type: 'warning',
         });
     });
@@ -150,7 +150,7 @@ describe('useRunnerData', () => {
         const { result } = renderHook(() => useRunnerData());
         await scanAll(result, '101', '102', 'A', 'B', 'C', 'D');
         expect(result.current.toast?.type).toBe('error');
-        expect(result.current.toast?.message).toMatch(/^1 bucket NOT saved\. Scan it again \(saved: 5\)\. 4 buckets kept for review.* A, B, C…/);
+        expect(result.current.toast?.message).toMatch(/^Buckets NOT saved: 1\. Scan them again \(saved: 5\)\. Buckets kept for review: 4\..* A, B, C…/);
     });
 
     it('a sticker the phone could not store can be scanned again in the same batch', async () => {
@@ -167,7 +167,7 @@ describe('useRunnerData', () => {
         mockAddBuckets.mockRejectedValue(new Error('db closed'));
         const { result } = renderHook(() => useRunnerData());
         await scanAll(result, '101', '102');
-        expect(result.current.toast).toEqual({ message: '2 buckets NOT saved. Scan them again', type: 'error' });
+        expect(result.current.toast).toEqual({ message: 'Buckets NOT saved: 2. Scan them again', type: 'error' });
     });
 
     it('provides orchard from store', () => {

@@ -102,7 +102,7 @@ describe('ChatInfoPanel', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Create a group with this person' }));
         fireEvent.change(screen.getByLabelText('Group Name'), { target: { value: 'Row 12' } });
         fireEvent.click(screen.getByLabelText(/Hana HR/));
-        fireEvent.click(screen.getByRole('button', { name: 'Create Group (3 members)' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Create Group (3)' }));
         await waitFor(() => expect(p.onCreateGroup).toHaveBeenCalledWith('Row 12', ['u2', 'u9']));
     });
 

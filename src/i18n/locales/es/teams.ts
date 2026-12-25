@@ -23,13 +23,13 @@ const teams: TranslationDict = {
     'teams.team_leader_role': 'JEFE DE EQUIPO',
     'teams.team_buckets_abbrev': 'cb',
     'teams.no_team_members': 'Sin Miembros de Equipo Aún',
-    'teams.no_team_members_sub': 'Agrega tu primer jefe de equipo o importa una lista de equipo para comenzar.',
+    'teams.no_team_members_sub': 'Vincula a tu primer jefe de equipo con «Vincular Personal».',
     'teams.add_first': 'Agregar primer miembro',
     'teams.no_harvest_teams': 'Sin Equipos de Cosecha',
     'teams.no_harvest_teams_sub': 'Asigna un jefe de equipo para organizar a tus recolectores en equipos.',
     'teams.assign_leader': 'Asignar jefe de equipo',
     'teams.no_runners_assigned': 'Sin Corredores Asignados',
-    'teams.no_runners_sub': 'Los corredores ayudan a transportar cubetas de los recolectores a los bins. Asigna corredores desde la selección de jefe de equipo.',
+    'teams.no_runners_sub': 'Los corredores llevan las cubetas de los recolectores a los bins. Añádelos con «Vincular Personal».',
 };
 
 export default teams;

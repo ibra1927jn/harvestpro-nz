@@ -245,7 +245,7 @@ describe('TimesheetEditor', () => {
         // Solo Alice: Bea lo tiene anotado (7.5 h) y el turno corto no lo necesita
         expect(screen.getAllByText('Not recorded')).toHaveLength(1);
         expect(screen.getByText('7.5h')).toBeTruthy();
-        expect(screen.getByRole('status').textContent).toContain('Meal break not recorded on 1 shift over 4 h');
+        expect(screen.getByRole('status').textContent).toContain('Shifts over 4 h with no meal break recorded: 1.');
     });
 
     // money-3
@@ -558,7 +558,7 @@ describe('TimesheetEditor', () => {
                 { attendance_id: 'att2', check_out: '2026-03-10T03:30:00.000Z' },
             ]);
             // Éxito: aviso, selección limpia y recarga
-            await waitFor(() => expect(screen.getByText('Corrected 2 timesheets')).toBeTruthy());
+            await waitFor(() => expect(screen.getByText('Timesheets corrected: 2')).toBeTruthy());
             expect(screen.queryByRole('region', { name: /Correct/ })).toBeNull();
             expect(mockGetAttendanceByDate).toHaveBeenCalledTimes(2);
         });
@@ -575,7 +575,7 @@ describe('TimesheetEditor', () => {
             fireEvent.change(within(panel).getByLabelText('Check-Out'), { target: { value: '16:30' } });
             expect(within(panel).queryByText(/saved on the next day/)).toBeNull();
             fireEvent.change(within(panel).getByLabelText('Check-Out'), { target: { value: '00:30' } });
-            expect(within(panel).getByText(/^1 check-out will be saved on the next day/)).toBeTruthy();
+            expect(within(panel).getByText(/^Check-outs that go on the next day .*: 1\.$/)).toBeTruthy();
         });
 
         it('sends the break length for the whole batch', async () => {

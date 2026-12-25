@@ -25,7 +25,7 @@ describe('UnclosedShiftsAlert', () => {
         render(<UnclosedShiftsAlert orchardId="o1" />);
         expect(await screen.findByText(/2 shifts from past days with no check-out \(1 person\)/)).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button'));
-        expect(screen.getByText('Ana — 10/10/2026 (in 07:00, A)')).toBeInTheDocument();
+        expect(screen.getByText('Ana, 10/10/2026 (in 07:00, A)')).toBeInTheDocument();
         expect(getUnclosed).toHaveBeenLastCalledWith('2026-10-12', { orchardId: 'o1', pickerIds: undefined });
     });
 
@@ -36,7 +36,7 @@ describe('UnclosedShiftsAlert', () => {
         render(<UnclosedShiftsAlert />);
         expect(await screen.findByText(/open for more than 14 h \(1 person\)\. At most 14 h are paid/)).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button'));
-        expect(screen.getByText('Bo — open since 06:00 (A), more than 14 h')).toBeInTheDocument();
+        expect(screen.getByText('Bo: open since 06:00 (A), more than 14 h')).toBeInTheDocument();
     });
 
     // Sin respuesta no enseñaba nada, igual que cuando no hay ninguno

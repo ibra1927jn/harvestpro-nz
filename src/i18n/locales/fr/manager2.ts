@@ -2,7 +2,7 @@ import type { TranslationDict } from '../../types';
 
 const manager2: TranslationDict = {
     'close.title': 'Clôturer et verrouiller la journée',
-    'close.warning': 'Une fois la journée clôturée, les enregistrements de cette date <b>ne peuvent plus être modifiés ni ajoutés</b>. <b>Seul un administrateur peut rouvrir</b> la journée.',
+    'close.warning': 'Une fois clôturée, la journée <b>ne peut plus être modifiée ni complétée</b>. <b>Seul un administrateur peut la rouvrir</b>.',
     'close.day_summary': 'Résumé de la journée',
     'close.wage_top_up': 'Complément au salaire minimum',
     'close.total_cost': 'Coût total',
@@ -13,7 +13,7 @@ const manager2: TranslationDict = {
     'close.confirm': 'Confirmer la clôture',
     'close.summary_failed': 'Impossible d’obtenir le résumé de la journée. Réessayez.',
     'close.done': 'Journée clôturée et verrouillée',
-    'close.failed': 'Erreur lors de la clôture de la journée : {error}',
+    'close.failed': 'Journée non clôturée : {error}',
     'apikeys.title': 'Clés API',
     'apikeys.new': 'Nouvelle clé',
     'apikeys.created_banner': 'Clé API créée ! Copiez-la maintenant : elle ne sera plus affichée.',
@@ -39,9 +39,9 @@ const manager2: TranslationDict = {
     'apikeys.last_used': 'Dernière utilisation {date}',
     'apikeys.expires_on': 'Expire le {date}',
     'close.already_closed': 'Journée clôturée',
-    'close.closed_status': 'La journée est clôturée et verrouillée : plus de seaux ni de modifications de feuilles d’heures pour aujourd’hui.',
+    'close.closed_status': 'Journée clôturée et verrouillée : ni seaux ni changements d’heures pour aujourd’hui.',
     'close.banner_title': 'La journée est clôturée',
-    'close.banner_body': 'Le responsable a clôturé la journée. Les nouveaux seaux et les modifications de feuilles d’heures d’aujourd’hui ne sont plus acceptés.',
+    'close.banner_body': 'Le responsable a clôturé la journée : ni nouveaux seaux ni changements d’heures pour aujourd’hui.',
     'close.scan_blocked': 'La journée est clôturée : ce seau n’a pas été enregistré',
 };
 

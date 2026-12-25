@@ -197,7 +197,7 @@ describe('DayClosureButton', () => {
         render(<DayClosureButton />);
         await user.click(screen.getByRole('button'));
         await confirmClosure();
-        await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent('Error closing day'));
+        await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent('The day was not closed'));
         expect(mockSetDayClosed).not.toHaveBeenCalledWith(true);
         expect(mockLogAudit).not.toHaveBeenCalled();
     });
@@ -208,7 +208,7 @@ describe('DayClosureButton', () => {
         await user.click(screen.getByRole('button'));
         await confirmClosure();
         const toast = await screen.findByTestId('toast');
-        expect(toast.textContent).toMatch(/Error closing day.*permission/);
+        expect(toast.textContent).toMatch(/The day was not closed.*permission/);
         expect(toast.textContent).not.toMatch(/row-level|day_closures/);
     });
 

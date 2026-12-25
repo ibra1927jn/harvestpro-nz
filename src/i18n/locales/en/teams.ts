@@ -23,13 +23,13 @@ const teams: TranslationDict = {
     'teams.team_leader_role': 'TEAM LEADER',
     'teams.team_buckets_abbrev': 'bkt',
     'teams.no_team_members': 'No Team Members Yet',
-    'teams.no_team_members_sub': 'Add your first team leader or import a crew list to get started managing your harvest team.',
+    'teams.no_team_members_sub': 'Link your first team leader with «Link Staff».',
     'teams.add_first': 'Add your first team member',
     'teams.no_harvest_teams': 'No Harvest Teams',
     'teams.no_harvest_teams_sub': 'Assign a team leader to start organising your pickers into teams.',
     'teams.assign_leader': 'Assign a leader',
     'teams.no_runners_assigned': 'No Runners Assigned',
-    'teams.no_runners_sub': 'Runners help transport buckets from pickers to bins. Assign runners from the team leader selection.',
+    'teams.no_runners_sub': 'Runners take the buckets from the pickers to the bins. Add them with «Link Staff».',
 };
 
 export default teams;

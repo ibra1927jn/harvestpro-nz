@@ -42,9 +42,9 @@ const settings: TranslationDict = {
     'settings.danger.day_closure': 'Clôture de la journée',
     'settings.danger.day_closure_desc': 'Finaliser la paie, verrouiller les enregistrements et clôturer la journée de récolte',
     // Misc
-    'settings.saved_banner': 'Toutes les modifications sont enregistrées',
+    'settings.saved_banner': 'Modifications enregistrées',
     'settings.locked_by_hr': 'Seuls les RH peuvent modifier cette valeur',
-    'settings.harvest.shift_end_by_person': 'Il n’y a pas d’heure de fin de poste : chaque équipe et chaque runner termine en pointant son départ.',
+    'settings.harvest.shift_end_by_person': 'Pas d’heure de fin de poste : chaque équipe et chaque runner termine en pointant son départ.',
 };
 
 export default settings;

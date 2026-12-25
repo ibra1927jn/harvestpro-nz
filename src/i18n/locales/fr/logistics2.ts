@@ -4,7 +4,7 @@ const logistics2: TranslationDict = {
     'logi.transit': 'Transit',
     'logi.subtitle': 'Flotte et bins',
     'logi.live_status': 'Tracteurs actifs : {tractors} • Bins en transit : {bins}',
-    'logi.load_failed': 'Impossible d\'actualiser la logistique',
+    'logi.load_failed': 'Impossible d’actualiser la logistique',
     'logi.full_bins': 'Bins pleins',
     'logi.active_tractors': 'Tracteurs actifs',
     'logi.transport_requests': 'Demandes de transport',
@@ -12,7 +12,7 @@ const logistics2: TranslationDict = {
     'logi.toast.completed': 'Demande de transport terminée',
     'logi.toast.cancelled': 'Demande de transport annulée',
     'logi.no_requests': 'Aucune demande',
-    'logi.no_requests_desc': 'Les demandes de transport apparaîtront ici quand les équipes auront besoin d’un ramassage',
+    'logi.no_requests_desc': 'Les demandes de transport des équipes apparaîtront ici',
     'logi.zone': 'Zone {zone}',
     'logi.assigned_to': 'Attribuée à {name}',
     'logi.select_vehicle': 'Choisir un véhicule',
@@ -31,7 +31,7 @@ const logistics2: TranslationDict = {
     'logi.bins_n_other': '{n} bins',
     'logi.bins_overview': 'Aperçu des bins',
     'logi.no_bins': 'Aucune donnée de bins',
-    'logi.no_bins_desc': 'Les bins apparaîtront au fur et à mesure des scans',
+    'logi.no_bins_desc': 'Les bins apparaissent à mesure des scans',
     'logi.pct_full': 'Plein à {n} %',
     'logi.transport_log': 'Transports du jour',
     'logi.trips_n_one': '{n} trajet effectué',
@@ -76,8 +76,7 @@ const logistics2: TranslationDict = {
     'logi.bins.save_failed': 'Non enregistré : {error}',
     'logi.req.no_forklifts': 'Tous sauf les chariots élévateurs',
     'logi.req.all_types': 'Tous les types',
-    'logi.req.confirm_cancel_one': 'Annuler cette demande de transport ({zone}, {n} bin) ? C’est définitif.',
-    'logi.req.confirm_cancel_other': 'Annuler cette demande de transport ({zone}, {n} bins) ? C’est définitif.',
+    'logi.req.confirm_cancel': 'Annuler cette demande de transport ({zone}, bins : {n}) ? C’est définitif.',
 };
 
 export default logistics2;

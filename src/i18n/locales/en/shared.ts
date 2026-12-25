@@ -25,7 +25,7 @@ const shared: TranslationDict = {
     'unclosed.people_other': '{n} people',
     'unclosed.failed': 'Shifts with no check-out could not be checked.',
     'unclosed.hint_default': 'Fix the check-out time in the timesheets.',
-    'unclosed.row': '{name} — {date} (in {time}, {orchard})',
+    'unclosed.row': '{name}, {date} (in {time}, {orchard})',
     'heatmap.title': 'Heat Map',
     'heatmap.all_blocks': 'All blocks',
     'heatmap.days_7': '7 days',
@@ -87,8 +87,7 @@ const shared: TranslationDict = {
     'notif.view_all': 'View All Messages',
     'header.open_profile': 'Open profile settings',
     'header.signing_out': 'Signing out...',
-    'auth.unsynced_signout_one': 'CRITICAL ALERT: You have {n} record that is not synced.\n\nIf you sign out now this data will be lost permanently (including payroll information).\n\nConnect to the internet and wait for everything to sync before signing out.\n\nAre you SURE you want to sign out and LOSE this data?',
-    'auth.unsynced_signout_other': 'CRITICAL ALERT: You have {n} records that are not synced.\n\nIf you sign out now this data will be lost permanently (including payroll information).\n\nConnect to the internet and wait for everything to sync before signing out.\n\nAre you SURE you want to sign out and LOSE this data?',
+    'auth.unsynced_signout': 'Work not sent yet: {n}.\n\nIf you sign out now it is deleted from this phone for good, hours and buckets included.\n\nWait for signal until it is all sent. Do you really want to sign out and LOSE it?',
     'pwa.install_title': 'Install HarvestPro',
     'pwa.install_desc': 'Works offline • Faster access • No App Store',
     'pwa.dismiss': 'Dismiss install banner',
@@ -127,7 +126,7 @@ const shared: TranslationDict = {
     'nav.my_timesheet': 'My hours',
     'unclosed.summary_long_one': '{n} shift with no check-out, from a past day or open for more than 14 h ({people}). At most 14 h are paid until fixed.',
     'unclosed.summary_long_other': '{n} shifts with no check-out, from past days or open for more than 14 h ({people}). At most 14 h are paid until fixed.',
-    'unclosed.row_long': '{name} — open since {time} ({orchard}), more than 14 h',
+    'unclosed.row_long': '{name}: open since {time} ({orchard}), more than 14 h',
 };
 
 export default shared;

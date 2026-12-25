@@ -32,7 +32,7 @@ const insights: TranslationDict = {
     'insights.team_cost.title': 'Cost Per Team',
     'insights.team_cost.subtitle': 'Lower cost/bucket = more efficient',
     'insights.team_cost.empty': 'No team data yet',
-    'insights.team_cost.empty_desc': 'Data appears as pickers submit scans',
+    'insights.team_cost.empty_desc': 'Shown once there are bucket scans',
     // Efficiency
     'insights.efficient.most.title': 'Most Efficient',
     'insights.efficient.most.subtitle': 'Lowest cost per bucket (NZD)',
@@ -57,7 +57,7 @@ const insights: TranslationDict = {
     'insights.export.pickers': 'Every picker',
     'insights.export.pickers_desc': 'ID, buckets, hours, pay and top-up',
     'insights.export.csv_title': 'CSV file',
-    'insights.export.csv_desc': 'One line for each picker of the week: ID, name, team leader, buckets, hours, buckets per hour, pay by the bucket, top-up, holiday premium and total pay. It opens in Excel.',
+    'insights.export.csv_desc': 'One line per picker: buckets, hours, pay by the bucket, top-up, holiday premium and total. Opens in Excel.',
     'insights.export.make_pdf': 'Generate PDF',
     'insights.export.get_csv': 'Download CSV',
     'insights.weekly.team_rankings': 'Team Rankings',

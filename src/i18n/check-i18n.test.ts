@@ -41,6 +41,13 @@ describe('one word for each thing', () => {
             .toEqual(['a.a: t(s) -> x_one + x_other', 'a.b: Wage Shield -> top-up']);
     });
 
+    it('the code on the phone has one name, there is one word for signal, and no long dashes', () => {
+        const words = (lang: string, ...texts: string[]) => retiredWords({ [lang]: Object.fromEntries(texts.map((text, i) => [`a.${i}`, text])) }).map(w => w.word);
+        expect(words('fr', 'Double authentification requise', 'Vérification en deux étapes (2FA)')).toEqual(['Double authentification']);
+        expect(words('es', 'Restablecer el 2FA', 'Cuando haya cobertura', 'Restablecer la 2FA', 'Cuando haya señal')).toEqual(['el 2FA', 'cobertura']);
+        expect(['en', 'es', 'fr'].flatMap(lang => words(lang, 'Bin 7 — 3'))).toEqual(['—', '—', '—']);
+    });
+
     it('leaves the privacy notice to the lawyer', () => {
         expect(retiredWords({ es: { 'privacy.section4.body': 'Su gerente de huerto' } })).toEqual([]);
     });

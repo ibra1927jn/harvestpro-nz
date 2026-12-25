@@ -314,7 +314,7 @@ describe('never back to the login page without a word', () => {
 
   it.each([
     ['es', /tu cuenta aún no está lista/i],
-    ['fr', /votre compte n’est pas encore prêt/i],
+    ['fr', /votre compte n’est pas prêt/i],
   ])('in %s too', async (locale, text) => {
     localStorage.setItem('harvestpro_locale', locale);
     server.account = { id: 'u-new', email: EMAIL, password: PASSWORD };

@@ -20,7 +20,7 @@ const settings2: TranslationDict = {
     'settings.wage_range': 'El salario mínimo debe estar entre ${min} (la ley) y ${max} por hora',
     'settings.copyright': '© 2026 HarvestPro. Hecho para huertos de NZ.',
     'settings.override': '(ajuste manual: {value})',
-    'pieceRates.title': 'Precio por cubeta — hoy ({date})',
+    'pieceRates.title': 'Precio por cubeta hoy ({date})',
     'pieceRates.hint': 'Solo cambia el pago desde hoy; los días anteriores conservan su precio.',
     'pieceRates.general': 'Precio general (huerto)',
     'pieceRates.general_hint': 'Las variedades sin precio propio se pagan a este.',
@@ -42,7 +42,7 @@ const settings2: TranslationDict = {
     'settings.push.not_configured': 'Los avisos con la app cerrada aún no están configurados en este servidor: solo mientras la app está abierta.',
     'settings.push.denied': 'Las notificaciones están bloqueadas para esta web. Permítelas en los ajustes del navegador.',
     'settings.push.none': 'Esta app no puede mostrar avisos en este móvil. Abre la app para ver las novedades.',
-    'settings.push.open_only': 'Solo con la app abierta: no se pudo registrar este dispositivo para los avisos. Vuelve a intentarlo con cobertura.',
+    'settings.push.open_only': 'Solo con la app abierta: no se pudo registrar este dispositivo para los avisos. Inténtalo de nuevo con señal.',
 };
 
 export default settings2;

@@ -136,11 +136,13 @@ export function compareLocales(locales, base = 'en') {
 const word = (list) => new RegExp(`(?<!\\p{L})(?:${list})(?!\\p{L})`, 'iu');
 // «{n} cubeta(s)»: van en dos claves, x_one y x_other
 const BRACKET_PLURAL = [/\p{L}\((?:s|es|x|e|a|n)\)/u, 'x_one + x_other'];
+const LONG_DASH = [/—/u, '. : ,'];
 
 /** [palabra que ya no se usa, la que se usa]. La misma cosa se llama igual en todas las pantallas */
 export const RETIRED = {
     en: [
         BRACKET_PLURAL,
+        LONG_DASH,
         [word('wage shield|wage bleeding|bleed'), 'top-up'],
         [word('bucket rate'), 'price per bucket'],
         [word('bucket runners?'), 'runner'],
@@ -148,6 +150,7 @@ export const RETIRED = {
     ],
     es: [
         BRACKET_PLURAL,
+        LONG_DASH,
         [word('hileras?'), 'fila'],
         [word('l[ií]der(?:es)?|team leaders?|TL'), 'jefe de equipo'],
         [word('managers?|gerentes?'), 'encargado'],
@@ -164,11 +167,13 @@ export const RETIRED = {
         [/RR\. ?HH\./, 'RRHH'],
         [word('cach[eé]|hardware|inmutables?'), 'palabras sencillas'],
         [/(?<!\p{L})este teléfono/iu, 'este móvil'],
-        [word('(?:autenticación|verificación) de dos factores'), 'verificación en dos pasos'],
+        [word('(?:autenticación|verificación) de dos factores|el 2FA'), 'verificación en dos pasos (la 2FA)'],
+        [word('cobertura'), 'señal'],
         [word('(?:solicitar|solicitud(?:es)? de) (?:transporte|recogida)'), 'pedido'],
     ],
     fr: [
         BRACKET_PLURAL,
+        LONG_DASH,
         [word('rangées?'), 'rang'],
         [word('managers?'), 'responsable'],
         // Los del teléfono y el navegador sí son «réglages»
@@ -178,6 +183,7 @@ export const RETIRED = {
         [word('conducteurs?'), 'chauffeur'],
         [word('runners? de seaux'), 'runner'],
         [word('ton|ta|tes'), 'votre'],
+        [word('double authentification|(?:authentification|identification|vérification) à deux facteurs'), 'vérification en deux étapes (la 2FA)'],
     ],
 };
 

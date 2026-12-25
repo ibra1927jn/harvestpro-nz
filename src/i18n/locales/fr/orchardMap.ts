@@ -45,7 +45,7 @@ const orchardMap: TranslationDict = {
     'orchardMap.list.status.active': 'Actif',
     'orchardMap.list.status.idle': 'Inactif',
     // Block card title with letter and variety
-    'orchardMap.blockTitle': 'Bloc {letter} — {variety}',
+    'orchardMap.blockTitle': 'Bloc {letter} : {variety}',
     // Vista del team leader: equipo de cada fila (OrchardMapView / RowCard)
     'orchardMap.team.mine': 'Mon équipe',
     'orchardMap.team.other': 'Équipe de {name}',

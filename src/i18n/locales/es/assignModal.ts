@@ -20,7 +20,7 @@ const assignModal: TranslationDict = {
     // Grilla de selección de filas
     'assignModal.selected_one': '{n} fila seleccionada',
     'assignModal.selected_other': '{n} filas seleccionadas',
-    'assignModal.block_rows': '{blockName} — Filas',
+    'assignModal.block_rows': '{blockName}: Filas',
 };
 
 export default assignModal;

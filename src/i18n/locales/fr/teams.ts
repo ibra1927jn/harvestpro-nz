@@ -23,13 +23,13 @@ const teams: TranslationDict = {
     'teams.team_leader_role': 'CHEF D’ÉQUIPE',
     'teams.team_buckets_abbrev': 'seaux',
     'teams.no_team_members': 'Pas encore de membres d’équipe',
-    'teams.no_team_members_sub': 'Ajoutez votre premier chef d’équipe ou importez une liste d’équipe pour commencer à gérer votre équipe de récolte.',
+    'teams.no_team_members_sub': 'Associez votre premier chef d’équipe avec « Associer du personnel ».',
     'teams.add_first': 'Ajouter le premier membre',
     'teams.no_harvest_teams': 'Aucune équipe de récolte',
     'teams.no_harvest_teams_sub': 'Désignez un chef d’équipe pour répartir vos cueilleurs en équipes.',
     'teams.assign_leader': 'Désigner un chef d’équipe',
     'teams.no_runners_assigned': 'Aucun runner attribué',
-    'teams.no_runners_sub': 'Les runners transportent les seaux des cueilleurs jusqu’aux bins. Attribuez des runners depuis la sélection du chef d’équipe.',
+    'teams.no_runners_sub': 'Les runners portent les seaux des cueilleurs jusqu’aux bins. Ajoutez-les avec « Associer du personnel ».',
 };
 
 export default teams;

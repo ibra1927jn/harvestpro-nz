@@ -37,7 +37,7 @@ describe('TeamQualityTodayCard', () => {
         expect(card.textContent).toContain('Aroha Walker');
         expect(card.textContent).not.toContain('Rua Hall');
         expect(card.textContent).toContain('Bad: Size');
-        expect(card.textContent).toContain('1 check · 1 flagged');
+        expect(card.textContent).toContain('Checks: 1 · flagged: 1');
         expect(screen.getAllByText('Wellbeing').length).toBeGreaterThan(0);
         fireEvent.click(screen.getByRole('button', { name: /Aroha Walker/ }));
         expect(useHarvestStore.getState().pickerProfileId).toBe('p1');

@@ -55,9 +55,9 @@ describe('AnomalyCard', () => {
         ['en', 'Off hours', NIGHT, 'Scan at 05:30, outside the usual hours (6:00 to 19:00).'],
         ['es', 'Fuera de horario', NIGHT, 'Escaneo a las 05:30, fuera del horario normal (6:00 a 19:00).'],
         ['fr', 'Hors horaires', NIGHT, 'Scan à 05:30, hors des horaires habituels (6:00 à 19:00).'],
-        ['en', 'Duplicates', TWICE, '3 scans less than 60 s after the one before, for the same person (the first, 4 s after).'],
-        ['es', 'Duplicados', TWICE, '3 escaneos a menos de 60 s del anterior, de la misma persona (el primero, a 4 s).'],
-        ['fr', 'Doublons', TWICE, '3 scans moins de 60 s après le précédent, pour la même personne (le premier, 4 s après).'],
+        ['en', 'Duplicates', TWICE, 'Same person scanned again in less than 60 s: 3 (the first, after 4 s).'],
+        ['es', 'Duplicados', TWICE, 'La misma persona, escaneada otra vez en menos de 60 s: 3 (la primera, a los 4 s).'],
+        ['fr', 'Doublons', TWICE, 'Même personne scannée à nouveau en moins de 60 s : 3 (la première, après 4 s).'],
     ])('%s, %s: the rule by the name of its filter, and why', async (locale, rule, anomaly, why) => {
         const { text } = await card(anomaly, locale);
         expect(screen.getByText(rule)).toBeTruthy();
@@ -67,9 +67,9 @@ describe('AnomalyCard', () => {
         expect(text).not.toMatch(/minutes worked|implied rate|picker rate|row average|scan time|gap seconds|Elapsed Time|Peer Check/);
     });
 
-    it('says when it was in the warm-up, and one repeated scan in the singular', async () => {
+    it('says when it was in the warm-up, and counts one repeated scan', async () => {
         expect((await card({ ...FAST, evidence: { ...FAST.evidence, inGracePeriod: true } }, 'es')).text).toContain('8/h. Fue en el calentamiento (primeros 90 min).');
-        expect((await card({ ...TWICE, evidence: { ...TWICE.evidence, repeats: 1 } }, 'es')).text).toContain('1 escaneo a menos de 60 s del anterior, de la misma persona (a 4 s).');
+        expect((await card({ ...TWICE, evidence: { ...TWICE.evidence, repeats: 1 } }, 'es')).text).toContain('otra vez en menos de 60 s: 1 (la primera, a los 4 s).');
     });
 
     it('without the figures (an older function), what the server says', async () => {

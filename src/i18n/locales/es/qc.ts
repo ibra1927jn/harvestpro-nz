@@ -10,7 +10,7 @@ const qc: TranslationDict = {
     'qc.turbo_toggle': 'Activar o desactivar modo turbo',
     'qc.logged_for': 'Registrado {grade} para {name}',
     'qc.sr_logged': 'Registrado {grade} para {name}.',
-    'qc.not_saved': 'La inspección de {name} NO se guardó. Inténtalo otra vez.',
+    'qc.not_saved': 'La inspección de {name} NO se guardó. Inténtalo de nuevo.',
     'qc.step1': 'Paso 1: Elige recolector',
     'qc.search_placeholder': 'Buscar por nombre o ID...',
     'qc.search_label': 'Buscar recolectores',
@@ -107,7 +107,7 @@ const qc: TranslationDict = {
     'qc.flag_not_informed': 'No informado',
     'qc.flag_not_comfortable': 'No a gusto en el equipo',
     'qc.profile_criteria': 'Criterios con aviso (últimos 14 días)',
-    'qc.photo_not_kept': 'La foto no cabía en el móvil sin cobertura. La inspección se guardó sin foto.',
+    'qc.photo_not_kept': 'La foto no cabía en el móvil sin señal. La inspección se guardó sin foto.',
 };
 
 export default qc;

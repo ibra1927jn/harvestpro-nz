@@ -32,7 +32,7 @@ const insights: TranslationDict = {
     'insights.team_cost.title': 'Coût par équipe',
     'insights.team_cost.subtitle': 'Coût/seau plus bas = plus efficace',
     'insights.team_cost.empty': 'Pas encore de données d’équipe',
-    'insights.team_cost.empty_desc': 'Les données apparaissent quand les cueilleurs envoient des scans',
+    'insights.team_cost.empty_desc': 'S’affiche dès qu’il y a des seaux scannés',
     // Efficiency
     'insights.efficient.most.title': 'Les plus efficaces',
     'insights.efficient.most.subtitle': 'Coût par seau le plus bas (NZD)',
@@ -45,7 +45,7 @@ const insights: TranslationDict = {
     // Weekly Report
     'insights.weekly.title': 'Rapport hebdomadaire',
     'insights.weekly.export': 'Exporter le rapport',
-    'insights.export.subtitle': 'Choisissez les sections et le format. Le fichier est en anglais.',
+    'insights.export.subtitle': 'Choisissez les sections et le format. Fichier en anglais.',
     'insights.export.format': 'Format',
     'insights.export.pdf': 'Rapport PDF',
     'insights.export.sections': 'Sections à inclure',
@@ -57,7 +57,7 @@ const insights: TranslationDict = {
     'insights.export.pickers': 'Chaque cueilleur',
     'insights.export.pickers_desc': 'ID, seaux, heures, paie et complément',
     'insights.export.csv_title': 'Fichier CSV',
-    'insights.export.csv_desc': 'Une ligne par cueilleur de la semaine : ID, nom, chef d’équipe, seaux, heures, seaux par heure, paie aux seaux, complément, majoration de jour férié et paie totale. S’ouvre dans Excel.',
+    'insights.export.csv_desc': 'Une ligne par cueilleur : seaux, heures, paie aux seaux, complément, majoration de jour férié et total. S’ouvre dans Excel.',
     'insights.export.make_pdf': 'Créer le PDF',
     'insights.export.get_csv': 'Télécharger le CSV',
     'insights.weekly.team_rankings': 'Classement des équipes',

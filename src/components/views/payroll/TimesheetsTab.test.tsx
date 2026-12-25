@@ -165,7 +165,7 @@ describe('TimesheetsTab (Payroll screen)', () => {
       { attendance_id: 'att-1', status: 'error', reason: 'PAY_WEEK_CLOSING: payroll is closing this pay week right now.' },
     ] }, error: null });
     fireEvent.click(screen.getByRole('button', { name: /Approve all/ }));
-    await screen.findByText(`Could not approve 1 timesheet. ${closing}`);
+    await screen.findByText(`Timesheets that could not be approved: 1. ${closing}`);
     expect(screen.getByText('1 Pending')).toBeDefined();
     confirmSpy.mockRestore();
   });
@@ -189,7 +189,7 @@ describe('TimesheetsTab (Payroll screen)', () => {
       { attendance_id: 'att-1', status: 'conflict', reason: 'MODIFIED_SINCE_LOADED' },
     ] }, error: null });
     fireEvent.click(screen.getByRole('button', { name: /Approve all/ }));
-    await screen.findByText(`Could not approve 1 timesheet. ${changed}`);
+    await screen.findByText(`Timesheets that could not be approved: 1. ${changed}`);
     expect((invoke.mock.calls.at(-1)![1] as { items: { current_updated_at: string }[] }).items[0].current_updated_at).toBe('v2');
     await waitFor(() => expect(fetchTimesheets).toHaveBeenCalledTimes(3));
     confirmSpy.mockRestore();
@@ -218,7 +218,7 @@ describe('TimesheetsTab (Payroll screen)', () => {
     expect(screen.getByText('1 skipped (open, or over 14 h and not corrected)')).toBeDefined();
 
     fireEvent.click(screen.getByRole('button', { name: 'Approve all (2)' }));
-    await screen.findByText('Approved 2 timesheets · 1 skipped (open, or over 14 h and not corrected)');
+    await screen.findByText('Timesheets approved: 2 · 1 skipped (open, or over 14 h and not corrected)');
     expect(confirmSpy.mock.calls[0][0]).toContain('1 skipped (open');
     const [, body] = invoke.mock.calls[0];
     expect(body.items.map((i: { attendance_id: string }) => i.attendance_id)).toEqual(['att-1', 'att-2']);

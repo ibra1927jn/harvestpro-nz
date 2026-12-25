@@ -35,10 +35,10 @@ describe('HR alerts say what ends and when, in the language of who reads them', 
         ['en', over, 'The contract has ended but is still marked as active'],
         ['es', over, 'El contrato ha terminado, pero sigue como activo'],
         ['fr', over, 'Le contrat est terminé mais reste marqué comme actif'],
-        ['en', () => visa('2026-12-24'), 'Work Visa: expired 1 day ago (24 Dec 2026)'],
+        ['en', () => visa('2026-12-24'), 'Work Visa: expired on 24 Dec 2026'],
         ['en', () => visa('2026-12-25'), 'Work Visa: expires today (25 Dec 2026)'],
         ['es', () => visa('2026-12-26'), 'Visado de trabajo: vence mañana (26 dic 2026)'],
-        ['es', () => visa('2026-12-20'), 'Visado de trabajo: venció hace 5 días (20 dic 2026)'],
+        ['es', () => visa('2026-12-20'), 'Visado de trabajo: venció el 20 dic 2026'],
         ['fr', () => visa('2026-12-30'), 'Visa de travail : expire dans 5 jours (30 déc. 2026)'],
     ])('%s: %#', async (locale, alerts, text) => {
         expect((await shown(locale, alerts()))?.replace(/\u00a0/g, ' ')).toBe(text);

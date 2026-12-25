@@ -76,8 +76,7 @@ const logistics2: TranslationDict = {
     'logi.bins.save_failed': 'No se guardó: {error}',
     'logi.req.no_forklifts': 'Cualquiera menos montacargas',
     'logi.req.all_types': 'Todos los tipos',
-    'logi.req.confirm_cancel_one': '¿Cancelar este pedido de transporte ({zone}, {n} bin)? No se puede deshacer.',
-    'logi.req.confirm_cancel_other': '¿Cancelar este pedido de transporte ({zone}, {n} bins)? No se puede deshacer.',
+    'logi.req.confirm_cancel': '¿Cancelar este pedido de transporte ({zone}, bins: {n})? No se puede deshacer.',
 };
 
 export default logistics2;

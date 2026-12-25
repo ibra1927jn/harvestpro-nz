@@ -81,7 +81,7 @@ describe('helpers', () => {
   });
 
   it('el mensaje de cierre con pendientes incluye el número', () => {
-    expect(pendingSignOutMessage(7)).toContain('7 records that are not synced');
+    expect(pendingSignOutMessage(7)).toContain('Work not sent yet: 7.');
     // Y en el idioma de la app
     expect(pendingSignOutMessage(7, (k, p) => `${k}:${p?.n}`)).toBe('⚠️ auth.unsynced_signout:7');
   });

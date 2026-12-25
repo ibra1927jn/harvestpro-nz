@@ -40,7 +40,7 @@ describe('RejectedScansAlert', () => {
             row('c', 'flagged', timeReason(NOW - 60 * MIN, -90), { pickerCode: 'LOC-001', pickerName: 'Bo', reportedBy: null, scannedAt: '2026-10-12T22:00:00Z' }),
         ]);
         render(<RejectedScansAlert orchardId="o1" />);
-        expect(await screen.findByText(/2 bucket scans rejected \(not counted for pay\) · 1 counted with a doubtful time — last 7 days/)).toBeInTheDocument();
+        expect(await screen.findByText(/2 bucket scans rejected \(not counted for pay\) · Counted with a doubtful time: 1 — last 7 days/)).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button'));
         expect(screen.getByText('Not counted: Ana — scanned 13 Oct, 10:05 by Rui Runner — the pay week was already closed when it was sent')).toBeInTheDocument();
         expect(screen.getByText(/^Not counted: LOC-999 — scanned — by Rui Runner — nobody has this ID\. Ask whoever scanned it/)).toBeInTheDocument();

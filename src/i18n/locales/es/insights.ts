@@ -32,7 +32,7 @@ const insights: TranslationDict = {
     'insights.team_cost.title': 'Costo por Equipo',
     'insights.team_cost.subtitle': 'Menor costo/cubeta = más eficiente',
     'insights.team_cost.empty': 'Aún sin datos de equipo',
-    'insights.team_cost.empty_desc': 'Los datos aparecen cuando los recolectores envían escaneos',
+    'insights.team_cost.empty_desc': 'Aparece cuando hay cubetas escaneadas',
     // Efficiency
     'insights.efficient.most.title': 'Más Eficiente',
     'insights.efficient.most.subtitle': 'Menor costo por cubeta (NZD)',
@@ -57,7 +57,7 @@ const insights: TranslationDict = {
     'insights.export.pickers': 'Cada recolector',
     'insights.export.pickers_desc': 'ID, cubetas, horas, pago y complemento',
     'insights.export.csv_title': 'Archivo CSV',
-    'insights.export.csv_desc': 'Una línea por recolector de la semana: ID, nombre, jefe de equipo, cubetas, horas, cubetas por hora, pago por cubetas, complemento, plus de festivo y pago total. Se abre con Excel.',
+    'insights.export.csv_desc': 'Una línea por recolector: cubetas, horas, pago por cubetas, complemento, plus de festivo y total. Se abre con Excel.',
     'insights.export.make_pdf': 'Generar PDF',
     'insights.export.get_csv': 'Descargar CSV',
     'insights.weekly.team_rankings': 'Clasificación de Equipos',

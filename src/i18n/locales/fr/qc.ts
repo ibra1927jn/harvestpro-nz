@@ -38,7 +38,7 @@ const qc: TranslationDict = {
     'qc.photo_preview': 'Aperçu de la photo',
     'qc.close_preview': 'Fermer l’aperçu',
     'qc.stats_empty_title': 'Analyse des catégories',
-    'qc.stats_empty_desc': 'Les tendances s’afficheront une fois les inspections enregistrées',
+    'qc.stats_empty_desc': 'Les tendances s’affichent après les premières inspections',
     'qc.grade_distribution': 'Répartition par catégorie',
     'qc.summary': 'Résumé',
     'qc.total_inspections': 'Total des inspections',
@@ -87,7 +87,7 @@ const qc: TranslationDict = {
     'qc.state_bad': 'Mauvais',
     'qc.suggested_grade': 'Suggérée : {grade} · {score}/100',
     'qc.suggested_tag': 'Suggérée',
-    'qc.no_criteria_hint': 'Aucun critère vérifié : la catégorie que vous touchez est enregistrée telle quelle',
+    'qc.no_criteria_hint': 'Aucun critère vérifié : la catégorie touchée est enregistrée',
     'qc.q_informed': 'La personne sait-elle quoi cueillir et comment ?',
     'qc.q_comfortable': 'La personne se sent-elle bien dans l’équipe ?',
     'qc.answer_yes': 'Oui',
@@ -107,7 +107,7 @@ const qc: TranslationDict = {
     'qc.flag_not_informed': 'Pas informé',
     'qc.flag_not_comfortable': 'Mal à l’aise dans l’équipe',
     'qc.profile_criteria': 'Critères signalés (14 derniers jours)',
-    'qc.photo_not_kept': 'La photo n’a pas pu être gardée sur ce téléphone sans réseau (plus de place). L’inspection a été enregistrée sans photo.',
+    'qc.photo_not_kept': 'Pas assez de place sur ce téléphone pour garder la photo sans réseau. L’inspection est enregistrée sans elle.',
 };
 
 export default qc;

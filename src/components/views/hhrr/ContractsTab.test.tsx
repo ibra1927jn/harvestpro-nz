@@ -234,7 +234,7 @@ describe('ContractsTab', () => {
             const fileInput = container.querySelector('[data-testid="create-contract-form"] input[type="file"]') as HTMLInputElement;
             fireEvent.change(fileInput, { target: { files: [pdf()] } });
             fireEvent.click(screen.getByText('Save contract'));
-            await waitFor(() => expect(screen.getByText(/Contract created for Dana — The server did not accept it/)).toBeInTheDocument());
+            await waitFor(() => expect(screen.getByText(/Contract created for Dana. The server did not accept it/)).toBeInTheDocument());
             expect(mockSaveNewContract).toHaveBeenCalledTimes(1);
             expect(defaultProps.onRefresh).toHaveBeenCalled();
         });
@@ -314,7 +314,7 @@ describe('ContractsTab', () => {
 
     it('banner counts pending contracts (renewal or signed copy missing)', () => {
         render(<ContractsTab {...defaultProps} summary={makeSummary(4)} />);
-        expect(screen.getByText('4 contracts pending: renewal due or signed copy missing')).toBeTruthy();
+        expect(screen.getByText('Contracts pending: 4 (renewal due or signed copy missing)')).toBeTruthy();
     });
 
     it('shows contract end dates', () => {

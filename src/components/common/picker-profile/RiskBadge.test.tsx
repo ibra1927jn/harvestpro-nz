@@ -29,9 +29,9 @@ describe('RiskBadge', () => {
         ['en', topUp, ['Often below the minimum', 'Needed the top-up on 5 of 6 days']],
         ['es', topUp, ['Suele quedar bajo el mínimo', 'Necesitó complemento 5 de 6 días']],
         ['fr', topUp, ['Souvent sous le minimum', 'Complément nécessaire 5 jours sur 6']],
-        ['en', quality(3), ['Low quality', 'Quality 45/100, 3 rejected']],
-        ['es', quality(1), ['Calidad baja', 'Calidad 45/100, 1 rechazo']],
-        ['fr', quality(3), ['Qualité faible', 'Qualité 45/100, 3 rejets']],
+        ['en', quality(3), ['Low quality', 'Quality 45/100, rejected: 3']],
+        ['es', quality(1), ['Calidad baja', 'Calidad 45/100, rechazos: 1']],
+        ['fr', quality(3), ['Qualité faible', 'Qualité 45/100, rejets\u00a0: 3']],
     ])('%s: %#', async (locale, badge, lines) => {
         expect(await shown(locale, badge)).toEqual(lines);
     });

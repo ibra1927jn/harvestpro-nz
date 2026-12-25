@@ -231,7 +231,7 @@ describe('SettingsView', () => {
         expect(screen.queryByLabelText('Select orchard')).toBeNull();
         expect(screen.queryByRole('combobox', { name: /orchard/i })).toBeNull();
         // El registro de auditoría sigue a la vista como «siempre activo»
-        expect(screen.getByText('Audit Trail Logging')).toBeTruthy();
+        expect(screen.getByText('Audit Log')).toBeTruthy();
     });
 
     it('says what is logged (the tables with an audit trigger), not «all actions»', () => {

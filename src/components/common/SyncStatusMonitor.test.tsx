@@ -75,7 +75,7 @@ describe('SyncStatusMonitor', () => {
     it('moved to another orchard and role: the buckets of the previous orchard are shown, not "all synced"', async () => {
         mocks.getScansOfOtherOrchard.mockResolvedValue([{ id: 'b1', timestamp: '2026-10-13T14:00:00+13:00' }]);
         const { unmount } = render(<SyncStatusMonitor />);
-        expect(await screen.findByText(/1 change could not be sent — kept on this device/)).toBeInTheDocument();
+        expect(await screen.findByText(/1 change could not be sent and stays on this phone/)).toBeInTheDocument();
         act(() => { screen.getByRole('button').click(); });
         expect(screen.getByText(/Bucket scan — it is from your previous orchard/)).toBeInTheDocument();
         // Se ven, pero no se vuelven a enviar: el manager de aquel huerto pudo apuntarlas a mano
@@ -95,7 +95,7 @@ describe('SyncStatusMonitor', () => {
             { id: 'q2', type: 'BREAK_LOG', failureReason: 'unknown_type: BREAK_LOG', movedAt: Date.parse('2026-10-13T00:00:00Z') },
         ]);
         render(<SyncStatusMonitor />);
-        expect(await screen.findByText(/2 changes could not be sent — kept on this device/)).toBeInTheDocument();
+        expect(await screen.findByText(/2 changes could not be sent and stay on this phone/)).toBeInTheDocument();
         act(() => { screen.getByRole('button').click(); });
         expect(screen.getByText(/Team unlink — the server did not accept it/)).toBeInTheDocument();
         expect(screen.getByText(/^Change — the server did not accept it/)).toBeInTheDocument();
@@ -108,8 +108,8 @@ describe('SyncStatusMonitor', () => {
         const heard: string[] = [];
         const off = subscribeAnnouncer(m => heard.push(m));
         render(<SyncStatusMonitor />);
-        expect(await screen.findByText('3 changes not sent yet: they stay on this phone')).toBeInTheDocument();
-        await waitFor(() => expect(heard).toContain('3 changes not sent yet: they stay on this phone'));
+        expect(await screen.findByText('Changes not sent yet: 3. They stay on this phone')).toBeInTheDocument();
+        await waitFor(() => expect(heard).toContain('Changes not sent yet: 3. They stay on this phone'));
         off();
         mocks.getMaxRetryCount.mockResolvedValue(0);
     });
@@ -271,7 +271,7 @@ describe('SyncStatusMonitor', () => {
         mocks.getHeldForOthers.mockResolvedValue({ count: 2, name: 'TEST Leader' });
         render(<SyncStatusMonitor />);
         const banner = await screen.findByTestId('held-banner');
-        expect(banner.textContent).toContain('2 changes made by TEST Leader are waiting on this phone');
+        expect(banner.textContent).toContain('Changes made by TEST Leader waiting on this phone: 2');
         expect(screen.queryByText(/syncing/i)).toBeNull();
     });
 });

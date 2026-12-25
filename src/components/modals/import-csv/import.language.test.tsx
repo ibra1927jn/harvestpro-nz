@@ -100,7 +100,7 @@ describe('import of pickers from a CSV', () => {
         await choose();
         next();
         expect(await screen.findByText('Kiri: El ID P-101 ya lo lleva otra persona. Pon otro a esta persona.')).toBeInTheDocument();
-        expect(screen.getByText('Wiremu: El servidor no lo ha aceptado. Prueba otra vez y, si se repite, avisa al encargado.')).toBeInTheDocument();
+        expect(screen.getByText('Wiremu: El servidor no lo ha aceptado. Inténtalo de nuevo y, si se repite, avisa al encargado.')).toBeInTheDocument();
         expect(screen.getByText('Creados: 1. Sin importar: 2.')).toBeInTheDocument();
     });
 });
