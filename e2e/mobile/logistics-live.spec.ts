@@ -32,7 +32,7 @@ test('a pickup goes from the runner to the manager and back without reloading', 
 
     // El runner pide; al manager le llega sin tocar nada
     await runner.getByRole('button', { name: 'Request Transport' }).click();
-    const card = manager.locator('div.group', { hasText: 'Full bins at the warehouse need a pickup' })
+    const card = manager.locator('div.group', { hasText: 'Full bins to pick up at the warehouse' })
       .filter({ has: manager.getByRole('button', { name: 'Assign Vehicle' }) }).first();
     await expect(card).toBeVisible({ timeout: LIVE_MS });
 

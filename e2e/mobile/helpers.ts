@@ -139,7 +139,8 @@ export async function layoutReport(page: Page): Promise<LayoutReport> {
       const cs = getComputedStyle(el);
       if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0)
         return false;
-      return !(el as HTMLElement).closest('[aria-hidden="true"], .sr-only');
+      // inert: lo plegado no se puede tocar ni enfocar aunque tenga medidas
+      return !(el as HTMLElement).closest('[aria-hidden="true"], [inert], .sr-only');
     };
 
     const vw = window.innerWidth;
