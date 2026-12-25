@@ -110,7 +110,7 @@ const manager3: TranslationDict = {
     'staff.none': 'No staff found in the system.',
     'staff.no_leaders': 'No Team Leaders found.',
     'staff.no_runners': 'No Runners found.',
-    'staff.bucket_runner': 'Bucket Runner',
+    'staff.bucket_runner': 'Runner',
     'dayset.title': 'Day Settings',
     'dayset.bucket_rate': 'Price per bucket ($)',
     'dayset.bucket_rate_aria': 'Price per bucket in dollars',

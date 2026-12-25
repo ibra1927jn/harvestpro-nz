@@ -15,7 +15,7 @@ const teams: TranslationDict = {
     'teams.bins_today': 'cubetas hoy',
     // Nuevas claves para TeamsView, TeamLeaderCard y RunnersSection
     'teams.view_profile': 'VER PERFIL',
-    'teams.bucket_runner': 'Corredor de Cubetas',
+    'teams.bucket_runner': 'Corredor',
     'teams.leaders_one': '{n} jefe de equipo',
     'teams.leaders_other': '{n} jefes de equipo',
     'teams.members_count_one': '{n} miembro',

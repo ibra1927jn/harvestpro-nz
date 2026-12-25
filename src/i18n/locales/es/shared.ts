@@ -7,7 +7,7 @@ const shared: TranslationDict = {
     'roles.team_leader': 'Jefe de equipo',
     'roles.runner': 'Corredor',
     'roles.qc_inspector': 'Inspector de calidad',
-    'roles.hr_admin': 'RR. HH.',
+    'roles.hr_admin': 'RRHH',
     'roles.payroll_admin': 'Nóminas',
     'roles.logistics': 'Logística',
     'roles.picker': 'Recolector',

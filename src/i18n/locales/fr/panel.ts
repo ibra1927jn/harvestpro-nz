@@ -6,7 +6,7 @@ const panel: TranslationDict = {
     'panel.status.break': 'Pause',
     'panel.status.away': 'Absent',
     'panel.role.picker': 'Cueilleur',
-    'panel.role.runner': 'Runner de seaux',
+    'panel.role.runner': 'Runner',
     'panel.role.team_leader': 'Chef d’équipe',
     'panel.loading': 'Chargement du profil…',
     'panel.not_found': 'Membre introuvable',

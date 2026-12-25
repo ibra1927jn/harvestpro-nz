@@ -4,7 +4,7 @@ const assignModal: TranslationDict = {
     'assignModal.title': 'Row {row}',
     'assignModal.subtitle': '{occupiedCount}/{totalRows} rows assigned',
     'assignModal.team_leader': 'Team Leader',
-    'assignModal.bucket_runner': 'Bucket Runner',
+    'assignModal.bucket_runner': 'Runner',
     'assignModal.side': 'Side',
     'assignModal.side.north': 'North',
     'assignModal.side.south': 'South',

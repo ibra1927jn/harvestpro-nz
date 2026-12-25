@@ -20,6 +20,7 @@ describe('what a text says is true', () => {
         ['sync.stale', /stale|antigua|ancienne/i, 'it shows when nothing is waiting'],
         ['tse.batch.offline', /queue|encolan|file d’attente|batch|lote|groupées/i, 'plain words'],
         ['pwa.storage_warning', /persist|offline|hors ligne/i, 'plain words, and what to do'],
+        ['settings.danger.subtitle', /irrevers|irrévers/i, 'an admin can reopen a closed day'],
     ] as const)('%s', (key, wrong, _why) => {
         for (const text of say(key).filter(s => !(key === 'dashboard.wage.min_wage_rate' && s.startsWith('en')))) expect(text).not.toMatch(wrong);
     });

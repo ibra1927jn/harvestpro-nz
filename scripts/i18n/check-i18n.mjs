@@ -140,6 +140,7 @@ export const RETIRED = {
         BRACKET_PLURAL,
         [word('wage shield|wage bleeding|bleed'), 'top-up'],
         [word('bucket rate'), 'price per bucket'],
+        [word('bucket runners?'), 'runner'],
     ],
     es: [
         BRACKET_PLURAL,
@@ -155,6 +156,8 @@ export const RETIRED = {
         [word('sangrado'), 'complemento'],
         [word('cuadrillas?'), 'equipo'],
         [word('forklifts?|carretillas?'), 'montacargas'],
+        [word('corredor(?:es)? de cubetas'), 'corredor'],
+        [/RR\. ?HH\./, 'RRHH'],
         [word('(?:autenticación|verificación) de dos factores'), 'verificación en dos pasos'],
         [word('(?:solicitar|solicitud(?:es)? de) (?:transporte|recogida)'), 'pedido'],
     ],
@@ -166,6 +169,7 @@ export const RETIRED = {
         [/(?<!\p{L})réglages(?! du (?:téléphone|navigateur))/iu, 'Paramètres'],
         [word('bacs?'), 'bin'],
         [word('conducteurs?'), 'chauffeur'],
+        [word('runners? de seaux'), 'runner'],
         [word('ton|ta|tes'), 'votre'],
     ],
 };

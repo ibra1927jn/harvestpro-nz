@@ -45,7 +45,7 @@ const manager: TranslationDict = {
     'mgr.estimated_shift': 'Estimation : poste non clôturé — vérifiez la feuille d’heures',
     'mgr.linked': 'Associé',
     'mgr.assign_tl_row': 'Attribuer un chef d’équipe au rang',
-    'mgr.assign_runner_row': 'Attribuer un runner de seaux au rang',
+    'mgr.assign_runner_row': 'Attribuer un runner au rang',
     'mgr.cost_per_bin': 'Coût/seau',
     'mgr.top_up': 'Complément',
     'mgr.day_detail': 'Détail de la journée',

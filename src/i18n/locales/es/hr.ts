@@ -2,7 +2,7 @@ import type { TranslationDict } from '../../types';
 
 const hr: TranslationDict = {
     'hr.page_title': 'Recursos humanos',
-    'hr.page_subtitle': 'Administración de RR. HH.',
+    'hr.page_subtitle': 'Administración de RRHH',
     'hr.active_workers': 'Trabajadores activos',
     'hr.pending_contracts': 'Contratos pendientes',
     'hr.payroll_week': 'Nómina esta semana',

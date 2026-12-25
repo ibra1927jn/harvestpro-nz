@@ -38,7 +38,7 @@ const settings: TranslationDict = {
     'settings.compliance.always_on': 'Toujours actif',
     // Danger Zone
     'settings.danger.title': 'Zone de danger',
-    'settings.danger.subtitle': 'Actions irréversibles',
+    'settings.danger.subtitle': 'Seul un administrateur peut l’annuler',
     'settings.danger.day_closure': 'Clôture de la journée',
     'settings.danger.day_closure_desc': 'Finaliser la paie, verrouiller les enregistrements et clôturer la journée de récolte',
     // Misc

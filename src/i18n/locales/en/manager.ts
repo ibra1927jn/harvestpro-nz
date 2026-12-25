@@ -45,7 +45,7 @@ const manager: TranslationDict = {
     'mgr.estimated_shift': 'Estimated: shift not closed — check the timesheet',
     'mgr.linked': 'Linked',
     'mgr.assign_tl_row': 'Assign team leader to row',
-    'mgr.assign_runner_row': 'Assign bucket runner to row',
+    'mgr.assign_runner_row': 'Assign runner to row',
     'mgr.cost_per_bin': 'Cost/Bucket',
     'mgr.top_up': 'Top-Up',
     'mgr.day_detail': 'Day Detail',

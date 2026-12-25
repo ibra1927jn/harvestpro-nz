@@ -15,7 +15,7 @@ const teams: TranslationDict = {
     'teams.bins_today': 'buckets today',
     // Nuevas claves para TeamsView, TeamLeaderCard y RunnersSection
     'teams.view_profile': 'VIEW PROFILE',
-    'teams.bucket_runner': 'Bucket Runner',
+    'teams.bucket_runner': 'Runner',
     'teams.leaders_one': '{n} leader',
     'teams.leaders_other': '{n} leaders',
     'teams.members_count_one': '{n} member',
@@ -28,7 +28,7 @@ const teams: TranslationDict = {
     'teams.no_harvest_teams': 'No Harvest Teams',
     'teams.no_harvest_teams_sub': 'Assign a team leader to start organising your pickers into teams.',
     'teams.assign_leader': 'Assign a leader',
-    'teams.no_runners_assigned': 'No Bucket Runners Assigned',
+    'teams.no_runners_assigned': 'No Runners Assigned',
     'teams.no_runners_sub': 'Runners help transport buckets from pickers to bins. Assign runners from the team leader selection.',
 };
 

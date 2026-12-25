@@ -71,7 +71,7 @@ describe('TeamsView search', () => {
         expect(screen.getAllByText('No results for "zzz"')).toHaveLength(1);
         expect(screen.queryByText('No Harvest Teams')).toBeNull();
         expect(screen.queryByText('Assign a leader')).toBeNull();
-        expect(screen.queryByText('No Bucket Runners Assigned')).toBeNull();
+        expect(screen.queryByText('No Runners Assigned')).toBeNull();
         type('');
         expect(leaders()).toEqual(['tl1', 'tl2']);
     });

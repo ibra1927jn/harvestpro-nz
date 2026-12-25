@@ -86,7 +86,7 @@ const payroll: TranslationDict = {
     'pay.exp.codes_failed': 'No se han podido cargar los códigos de empleado; el archivo los necesita.',
     'pay.exp.no_code_one': 'Falta el código de empleado de {n} persona',
     'pay.exp.no_code_other': 'Falta el código de empleado de {n} personas',
-    'pay.exp.no_code_body': 'El programa de nómina no las reconocerá: el archivo pone "NO EMPLOYEE CODE". Comprueba la conexión y su ficha en RR. HH. antes de pagar: {names}',
+    'pay.exp.no_code_body': 'El programa de nómina no las reconocerá: el archivo pone "NO EMPLOYEE CODE". Comprueba la conexión y su ficha en RRHH antes de pagar: {names}',
     'pay.exp.downloaded': 'Descargado {file}',
     'pay.exp.empty': 'No hay horas ni cubetas registradas esta semana de pago.',
     'pay.ts.approved_for': 'Hoja de horas de {name} aprobada',

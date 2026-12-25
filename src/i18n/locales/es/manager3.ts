@@ -110,7 +110,7 @@ const manager3: TranslationDict = {
     'staff.none': 'No hay personal en el sistema.',
     'staff.no_leaders': 'No hay jefes de equipo.',
     'staff.no_runners': 'No hay corredores.',
-    'staff.bucket_runner': 'Corredor de cubetas',
+    'staff.bucket_runner': 'Corredor',
     'dayset.title': 'Ajustes del día',
     'dayset.bucket_rate': 'Precio por cubeta ($)',
     'dayset.bucket_rate_aria': 'Precio por cubeta en dólares',

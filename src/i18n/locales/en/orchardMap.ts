@@ -28,7 +28,7 @@ const orchardMap: TranslationDict = {
     'orchardMap.row.no_team': 'No team assigned to Row {n}',
     'orchardMap.row.people': 'people',
     'orchardMap.row.role.picker': 'Picker',
-    'orchardMap.row.role.runner': 'Bucket Runner',
+    'orchardMap.row.role.runner': 'Runner',
     // Varieties count (pluralization)
     'orchardMap.varieties_one': '{n} variety',
     'orchardMap.varieties_other': '{n} varieties',

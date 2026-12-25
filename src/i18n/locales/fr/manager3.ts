@@ -110,7 +110,7 @@ const manager3: TranslationDict = {
     'staff.none': 'Aucun membre du personnel dans le système.',
     'staff.no_leaders': 'Aucun chef d’équipe trouvé.',
     'staff.no_runners': 'Aucun runner trouvé.',
-    'staff.bucket_runner': 'Runner de seaux',
+    'staff.bucket_runner': 'Runner',
     'dayset.title': 'Paramètres du jour',
     'dayset.bucket_rate': 'Prix par seau ($)',
     'dayset.bucket_rate_aria': 'Prix par seau en dollars',

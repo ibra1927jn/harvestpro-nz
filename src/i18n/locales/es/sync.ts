@@ -66,7 +66,7 @@ const sync: TranslationDict = {
     'sync.reason.shift_not_found': 'ese turno ya no existe. Pide al encargado que mire la hoja de horas',
     'sync.reason.shift_closed': 'ya tiene la salida fichada',
     'sync.reason.other_orchard_now': 'a esa hora estaba fichado en otro huerto',
-    'sync.reason.person_left': 'ya no trabaja aquí. Pide antes a RR. HH. que le dé de alta otra vez',
+    'sync.reason.person_left': 'ya no trabaja aquí. Pide antes a RRHH que le dé de alta otra vez',
     'sync.held_other_user_one': '{n} cambio de {name} espera en este móvil. Se envía cuando {name} vuelva a entrar aquí.',
     'sync.held_other_user_other': '{n} cambios de {name} esperan en este móvil. Se envían cuando {name} vuelva a entrar aquí.',
     'sync.reason.other_orchard': 'se apuntó en tu huerto anterior. Pide al encargado de ese huerto que lo añada',
