@@ -162,6 +162,7 @@ const ScannerModal: React.FC<ScannerModalProps> = ({ onClose, onScan, scanType, 
 
     let scanner: QrScanner | null = null;
     let closed = false;
+    let frame: Animation[] = [];
 
     const initScanner = async () => {
       try {
@@ -173,6 +174,8 @@ const ScannerModal: React.FC<ScannerModalProps> = ({ onClose, onScan, scanType, 
           // Desactivar overlay de debug para mantener UI limpia
           returnDetailedScanResult: true,
         });
+        // Ahora: al cerrar, el marco ya no está en la página y no hay por dónde encontrarlo
+        frame = scanner.$overlay?.getAnimations?.({ subtree: true }) ?? [];
         await scanner.start();
       } catch (e) {
         // FIX H2: Camera init failure — auto-switch to manual
@@ -191,7 +194,7 @@ const ScannerModal: React.FC<ScannerModalProps> = ({ onClose, onScan, scanType, 
       scanner?.stop();
       // El marco amarillo se mueve sin fin: quitarlo de la página no lo para y el
       // navegador seguía recalculando 60 veces por segundo hasta cerrar la app
-      scanner?.$overlay?.getAnimations?.({ subtree: true }).forEach(a => a.cancel());
+      frame.forEach(a => a.cancel());
       scanner?.destroy();
     };
   }, [showManual, isNative]);

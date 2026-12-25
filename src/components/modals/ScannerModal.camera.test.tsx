@@ -20,9 +20,11 @@ vi.mock('qr-scanner', () => {
   class FakeScanner {
     static WORKER_PATH = '';
     $overlay = Object.assign(document.createElement('div'), {
-      getAnimations: (o?: GetAnimationsOptions) => (o?.subtree ? [cam.frame] : []), // se mueve el <svg> de dentro
+      // Como el navegador: se mueve el <svg> de dentro, y fuera de la página ya no lo dice
+      getAnimations(this: Element, o?: GetAnimationsOptions) { return o?.subtree && this.isConnected ? [cam.frame] : []; },
     });
-    constructor(_video: HTMLVideoElement, onResult: (r: { data: string }) => void) {
+    constructor(video: HTMLVideoElement, onResult: (r: { data: string }) => void) {
+      video.after(this.$overlay);
       cam.created++;
       cam.onResult = onResult;
       cam.frame.state = 'running';
