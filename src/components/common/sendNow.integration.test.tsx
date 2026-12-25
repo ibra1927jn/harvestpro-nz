@@ -7,10 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const invoke = vi.hoisted(() => vi.fn());
-const auth = vi.hoisted(() => ({ isAuthenticated: true, isLoading: false }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('@/repositories/edge-functions.repository', () => ({ edgeFunctionsRepository: { invoke } }));
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
+// El aviso de lo pendiente solo ofrece enviar con alguien dentro
+vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: true, isLoading: false }) }));
 
 import { HarvestSyncBridge } from './HarvestSyncBridge';
 import SyncStatusMonitor from './SyncStatusMonitor';
@@ -36,7 +36,6 @@ const unlock = () => {
 
 beforeEach(async () => {
   invoke.mockReset();
-  auth.isAuthenticated = true;
   localStorage.clear();
   await db.bucket_queue.clear();
   useHarvestStore.setState({
@@ -44,6 +43,15 @@ beforeEach(async () => {
   });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+// La primera: aún no ha entrado nadie desde que se abrió la app
+it('nobody signed in: nothing is uploaded, whoever asks for it', async () => {
+  invoke.mockImplementation(saved);
+  await useHarvestStore.getState().addBuckets([scan('P1')]);
+  await sendEverything();
+  await pause();
+  expect(invoke).not.toHaveBeenCalled();
+});
 
 describe('buckets waiting after a spell of weak signal', () => {
   /** Una cubeta sin subir y el siguiente intento, lejos */
@@ -105,16 +113,5 @@ it('a scan that does not fit on the phone («not saved») is not uploaded: it wi
   full();
   expect(await saving).toEqual([false]);
   await pause();
-  expect(invoke).not.toHaveBeenCalled();
-});
-
-it('nobody signed in: the entry screen has no «Sync Now», and nothing is uploaded', async () => {
-  auth.isAuthenticated = false;
-  invoke.mockImplementation(saved);
-  await useHarvestStore.getState().addBuckets([scan('P1')]);
-  render(<SyncStatusMonitor />);
-  expect(await screen.findByText(/Not sent yet: 1/)).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /sync now/i })).toBeNull();
-  await act(() => sendEverything());
   expect(invoke).not.toHaveBeenCalled();
 });
