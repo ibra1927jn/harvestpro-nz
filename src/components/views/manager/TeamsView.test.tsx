@@ -21,9 +21,10 @@ vi.mock('./TeamLeaderCard', () => ({
 }));
 
 vi.mock('../../modals/TeamLeaderSelectionModal', () => ({
-  default: ({ onClose, onAdd }: { onClose: () => void; onAdd: (message: string) => void }) => (
+  default: ({ onClose, onAdd }: { onClose: () => void; onAdd: (message: string, type?: 'warning') => void }) => (
     <div data-testid="team-leader-selection-modal">
       <button onClick={() => onAdd('Linked 2 staff.')}>Link</button>
+      <button onClick={() => onAdd('Linked 1 staff. 1 failed. (Bob)', 'warning')}>Link some</button>
       <button onClick={onClose}>Close TL Modal</button>
     </div>
   ),
@@ -260,5 +261,13 @@ describe('TeamsView', () => {
     fireEvent.click(screen.getByText('Link'));
     expect((await screen.findAllByText('Linked 2 staff.')).length).toBeGreaterThan(0);
     expect(screen.queryByTestId('team-leader-selection-modal')).toBeNull();
+  });
+
+  it('somebody could not be linked: it is a warning, not a green «done»', async () => {
+    render(<TeamsView crew={[makeLeader('l1', 'Sarah')]} setSelectedUser={setSelectedUser} settings={defaultSettings} orchardId="o-1" />);
+    fireEvent.click(screen.getByTestId('add-tl-btn'));
+    fireEvent.click(screen.getByText('Link some'));
+    const [message] = await screen.findAllByText('Linked 1 staff. 1 failed. (Bob)');
+    expect(message.parentElement).toHaveClass('bg-orange-500');
   });
 });

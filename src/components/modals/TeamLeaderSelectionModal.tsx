@@ -25,7 +25,7 @@ interface TeamLeaderSelectionModalProps {
     onClose: () => void;
     orchardId?: string;
     /** Cierra y relee los equipos; `message` = lo que se ha hecho */
-    onAdd: (message: string) => void;
+    onAdd: (message: string, type?: 'warning' | 'success') => void;
     onRemoveUser?: (userId: string) => Promise<void>;
     selectedLeaderIds?: string[];
     onSave?: (ids: string[]) => void;
@@ -52,6 +52,12 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
     /** Se ha vinculado a alguien: al cerrar hay que releer los equipos */
     const [linkedSome, setLinkedSome] = useState(false);
     const searchRef = useRef<HTMLInputElement>(null);
+    // Se puede cerrar mientras se vincula (con mala señal tarda)
+    const closed = useRef(false);
+    useEffect(() => {
+        closed.current = false;
+        return () => { closed.current = true; };
+    }, []);
 
     // Focus search input after mount (delayed to override ModalOverlay's dialog focus)
     useEffect(() => {
@@ -125,6 +131,12 @@ const TeamLeaderSelectionModal: React.FC<TeamLeaderSelectionModalProps> = ({
         const result = batchAssignToast(successCount, failed.size);
         if (failed.size === 0) {
             onAdd(result.message);
+            return;
+        }
+        if (closed.current) {
+            // Sin ventana donde decirlo: lo dice la pantalla de equipos, con quién se quedó fuera
+            const names = staff.filter(s => failed.has(s.id)).map(s => s.full_name).join(', ');
+            onAdd(`${result.message} (${names})`, result.type);
             return;
         }
         // Alguien no se ha vinculado: sigue abierto, con esas personas marcadas para reintentar

@@ -95,6 +95,22 @@ describe('TeamLeaderSelectionModal Integration', () => {
         expect(defaultProps.onAdd).toHaveBeenCalledWith('');
     });
 
+    // El resultado solo salía dentro de la ventana: cerrada, nadie sabía quién se había quedado fuera
+    it('closed while still linking: the teams screen says who could not be linked', async () => {
+        getRunners.mockResolvedValue([{ id: 's2', full_name: 'Bob Staff', role: 'runner', is_active: true }]);
+        let fail: (e: Error) => void = () => {};
+        assign.mockImplementation((id: string) => (id === 's2' ? new Promise((_, reject) => { fail = reject; }) : Promise.resolve()));
+        const { unmount } = render(React.createElement(TeamLeaderSelectionModal, defaultProps));
+        await screen.findByText('Alice Staff');
+        await act(async () => { screen.getByText('Select All').click(); });
+        await act(async () => { screen.getByText('Link (2)').click(); });
+        await act(async () => { screen.getByTestId('close-modal').click(); });
+        unmount();
+        await act(async () => { fail(new Error('down')); });
+        expect(defaultProps.onAdd).toHaveBeenCalledTimes(1);
+        expect(defaultProps.onAdd).toHaveBeenCalledWith('Linked 1 staff. 1 failed. (Bob Staff)', 'warning');
+    });
+
     it('a double tap on unlink never does it on its own: it asks, with the name', async () => {
         const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
         render(React.createElement(TeamLeaderSelectionModal, defaultProps));
