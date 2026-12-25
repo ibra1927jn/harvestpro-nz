@@ -11,7 +11,8 @@ import { attendanceRepository } from '@/repositories/attendance.repository';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { listDocumentsToRenew } from '@/services/hhrr.service';
 import { payrollService } from '@/services/payroll.service';
-import { payWeekOf } from '@/services/harvestMetrics/pay';
+import { totalHourlyPay } from '@/services/payroll/hourlyPay';
+import { payWeekOf, round2 } from '@/services/harvestMetrics/pay';
 import { addDaysYMD, todayNZST } from '@/utils/nzst';
 
 /** Cifras de hoy de un huerto; null = no se han podido leer (se pinta «—», no 0) */
@@ -104,7 +105,7 @@ export const adminService = {
             pay: payroll && {
                 toppedUp: payroll.compliance.workers_below_minimum,
                 people: payroll.compliance.workers_total,
-                topUp: payroll.summary.total_top_up,
+                topUp: round2(payroll.summary.total_top_up - totalHourlyPay(payroll.picker_breakdown)),
             },
             documents: documents && { expired, expiring: documents.length - expired },
             openShifts: openShifts?.length ?? null,

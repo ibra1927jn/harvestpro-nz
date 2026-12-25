@@ -114,25 +114,4 @@ export const userServiceRepository = {
             .maybeSingle();
         return data;
     },
-
-    /** Tramo abierto de hoy (puede haber varios tramos al día; como mucho uno abierto) */
-    async findTodayAttendance(userId: string, today: string) {
-        const { data } = await supabase
-            .from('daily_attendance')
-            .select('id, orchard_id')
-            .eq('picker_id', userId)
-            .eq('date', today)
-            .is('check_out', null)
-            .is('deleted_at', null)
-            .limit(1);
-        return data?.[0] ?? null;
-    },
-
-    /** Insert attendance record */
-    async insertAttendance(payload: Record<string, unknown>) {
-        const { error } = await supabase
-            .from('daily_attendance')
-            .insert(payload);
-        return { error };
-    },
 };

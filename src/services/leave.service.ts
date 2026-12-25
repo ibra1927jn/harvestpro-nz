@@ -6,6 +6,7 @@
  * hacer qué lo decide la RLS de leave_requests (migración 20261022041000).
  * Las filas se validan con Zod al entrar y al salir.
  */
+import { attendanceRepository } from '@/repositories/attendance.repository';
 import { leaveRepository } from '@/repositories/leave.repository';
 import {
     LeaveOnDaySchema,
@@ -47,7 +48,7 @@ export {
     leaveDays,
     type QueuedLeaveRequest,
 } from './leaveLogic';
-import { isNetworkFailure, type QueuedLeaveRequest } from './leaveLogic';
+import { isNetworkFailure, leaveCoversDate, type QueuedLeaveRequest } from './leaveLogic';
 
 /* ── Servicio ────────────────────────────────── */
 
@@ -84,6 +85,17 @@ export const leaveService = {
     async listOnDay(ymd: string, orchardId: string, withType = false): Promise<LeaveOnDay[]> {
         const rows = await leaveRepository.listOnDay(ymd, orchardId, withType);
         return safeParseArray(LeaveOnDaySchema, rows);
+    },
+
+    /**
+     * Turnos trabajados en días de permiso aprobado, entre dos días. En medio día de permiso
+     * se trabaja el otro medio: no cuenta.
+     */
+    async workedOnLeave(leaves: LeaveRequest[], from: string, to: string) {
+        const whole = leaves.filter(l => l.status === 'approved' && !l.half_day && l.start_date <= to && l.end_date >= from);
+        if (whole.length === 0) return [];
+        const shifts = await attendanceRepository.getShiftsOfPeople([...new Set(whole.map(l => l.picker_id))], from, to);
+        return shifts.filter(s => whole.some(l => l.picker_id === s.picker_id && leaveCoversDate(l, s.date)));
     },
 
     /** Historial de una persona */

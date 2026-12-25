@@ -218,10 +218,11 @@ describe('SettingsView', () => {
         expect(screen.getByTestId('day-closure-btn')).toBeTruthy();
     });
 
+    // Decía «Finalize payroll…»: cerrar el día no cierra la nómina
     it('renders Day Closure description', () => {
         render(<SettingsView />);
         expect(screen.getByText('Day Closure')).toBeTruthy();
-        expect(screen.getByText(/Finalize payroll/)).toBeTruthy();
+        expect(screen.getByText('Close the harvest day and lock its records. Payroll is closed separately, by week.')).toBeInTheDocument();
     });
 
     it('no dead controls (B5): no Reset Today\'s Data, no compliance switches, no orchard selector', () => {
@@ -292,9 +293,9 @@ describe('SettingsView', () => {
         expect(screen.getByText('Minimum Wage (per hour)')).toBeTruthy();
         expect(screen.getByText(/\$23\.95 NZD/)).toBeTruthy();
         // Sólo-lectura: no debe haber input editable para ese campo
-        const _lockIcon = screen.queryByTitle('Only HR can modify this value');
-        // El tooltip está en el span, comprobamos que no hay FormField para minWage
         expect(screen.queryByTestId('field-Minimum Wage (per hour)')).toBeNull();
+        // Decía «solo RRHH puede cambiarlo», y RRHH no tiene esta pantalla. Se lee sin ratón (era un title)
+        expect(screen.getByText(/A higher rate goes in each person’s contract \(HR\)/)).toBeInTheDocument();
     });
 
     // ── Issue 3: Compliance floor auto-calculation ────────────────

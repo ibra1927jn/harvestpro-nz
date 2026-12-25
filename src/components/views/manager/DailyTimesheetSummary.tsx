@@ -6,6 +6,8 @@ import { dailyTimesheetTotals } from './timesheet-utils';
 import { useTranslation } from '@/i18n';
 import { formatNZD, formatNZDate } from '@/utils/nzFormat';
 
+const TYPE_LABEL = { piece_rate: 'tse.type_piece', hourly_topup: 'tse.type_hourly', hourly: 'pay.hourly' } as const;
+
 interface DailyTimesheetSummaryProps {
   rows: DailyTimesheetRecord[];
   date: string;
@@ -40,21 +42,21 @@ export default function DailyTimesheetSummary({ rows, date }: DailyTimesheetSumm
         </thead>
         <tbody>
           {rows.map(ts => (
-            <tr key={ts.id} className={`border-t border-border-light ${ts.is_below_minimum ? 'bg-amber-50' : ''}`}>
+            <tr key={ts.id} className={`border-t border-border-light ${ts.pay_type === 'hourly_topup' ? 'bg-amber-50' : ''}`}>
               <td className="px-3 py-2 font-medium text-text-main">{ts.picker_name}</td>
               <td className="px-3 py-2 text-right font-mono">{ts.hours_worked}h</td>
               <td className="px-3 py-2 text-right font-mono font-bold">{ts.buckets_total}</td>
               <td className="px-3 py-2 text-right font-mono text-red-500">{ts.buckets_rejected || '—'}</td>
               <td className="px-3 py-2 text-right font-mono">{formatNZD(ts.piece_earnings)}</td>
-              <td className="px-3 py-2 text-right font-mono text-amber-600">{ts.top_up > 0 ? formatNZD(ts.top_up) : '—'}</td>
+              <td className={`px-3 py-2 text-right font-mono ${ts.pay_type === 'hourly' ? 'text-text-main' : 'text-amber-600'}`}>{ts.top_up > 0 ? formatNZD(ts.top_up) : '—'}</td>
               <td className="px-3 py-2 text-right font-mono font-bold text-text-main">{formatNZD(ts.total_earnings)}</td>
               <td className="px-3 py-2 text-center">
                 <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                  ts.pay_type === 'piece_rate'
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : 'bg-amber-100 text-amber-700'
+                  ts.pay_type === 'hourly_topup'
+                    ? 'bg-amber-100 text-amber-700'
+                    : 'bg-emerald-100 text-emerald-700'
                 }`}>
-                  {ts.pay_type === 'piece_rate' ? t('tse.type_piece') : t('tse.type_hourly')}
+                  {t(TYPE_LABEL[ts.pay_type])}
                 </span>
               </td>
             </tr>

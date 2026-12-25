@@ -20,9 +20,11 @@ export const UnclosedShiftsAlert: React.FC<{
     orchardId?: string;
     /** Solo estas personas (team leader: su equipo) */
     pickerIds?: string[];
-    /** Qué hacer (texto según el rol) */
+    /** Qué hacer (texto según el rol); si no se dice, el del manager */
     hint?: string;
-}> = ({ orchardId, pickerIds, hint }) => {
+    /** Quien puede corregirlos: tocar uno abre las hojas de su día */
+    onOpenDay?: (day: string) => void;
+}> = ({ orchardId, pickerIds, hint, onOpenDay }) => {
     const { t } = useTranslation();
     /** null = no se han podido leer */
     const [rows, setRows] = useState<Row[] | null>([]);
@@ -66,11 +68,12 @@ export const UnclosedShiftsAlert: React.FC<{
             </button>
             {open && (
                 <div className="mt-2 text-sm">
-                    <p className="text-xs mb-1">{hint ?? t('unclosed.hint_default')}</p>
+                    <p className="text-xs mb-1">{hint ?? t('unclosed.hint_default', { tab: t('nav.timesheets') })}</p>
                     <ul className="list-disc pl-5 space-y-0.5">
-                        {rows.map(r => (
-                            <li key={r.id}>{t(r.long ? 'unclosed.row_long' : 'unclosed.row', { name: r.pickerName, date: formatNZDate(r.date), time: formatNZTime(r.checkIn), orchard: r.orchardName })}</li>
-                        ))}
+                        {rows.map(r => {
+                            const text = t(r.long ? 'unclosed.row_long' : 'unclosed.row', { name: r.pickerName, date: formatNZDate(r.date), time: formatNZTime(r.checkIn), orchard: r.orchardName });
+                            return <li key={r.id}>{onOpenDay ? <button type="button" onClick={() => onOpenDay(r.date)} className="min-h-[44px] text-left underline underline-offset-2">{text}</button> : text}</li>;
+                        })}
                     </ul>
                 </div>
             )}

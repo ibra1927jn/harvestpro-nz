@@ -108,6 +108,8 @@ serve(async (req) => {
                         picker_id: p.picker_id,
                         picker_name: p.picker_name,
                         dates: p.days.filter(d => d.estimated).map(d => d.date),
+                        // Turno sin salida, o cubetas y ningún turno: se arregla de otra manera
+                        issues: p.days.filter(d => d.estimated).map(d => ({ date: d.date, issue: d.noShift ? 'no_shift' : 'no_check_out' })),
                     }))
                 if (pending.length > 0) {
                     return jsonResponse({ week, closed: false, reason: 'ESTIMATED_HOURS', pending }, origin)

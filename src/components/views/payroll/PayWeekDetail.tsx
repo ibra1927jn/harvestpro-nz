@@ -7,6 +7,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { createPortal } from 'react-dom';
 import type { PickerBreakdown } from '@/services/payroll.service';
+import { totalHourlyPay } from '@/services/payroll/hourlyPay';
 import { loadOrchardNames } from '@/repositories/pay-rates.repository';
 import { useTranslation } from '@/i18n';
 import { formatNZD, formatNZDate, formatNZTime } from '@/utils/nzFormat';
@@ -22,6 +23,7 @@ export const PayWeekDetail: React.FC<{ picker: PickerBreakdown; onClose: () => v
         loadOrchardNames().then(setOrchards).catch(() => setOrchards({}));
     }, []);
     const days = picker.days ?? [];
+    const hourly = totalHourlyPay([picker]);
     const dialogRef = useRef<HTMLDivElement>(null);
     useDialogA11y(dialogRef, { onClose });
 
@@ -33,7 +35,10 @@ export const PayWeekDetail: React.FC<{ picker: PickerBreakdown; onClose: () => v
                     <div>
                         <h3 className="text-lg font-extrabold text-slate-800">{picker.picker_name}</h3>
                         <p className="text-xs font-bold text-slate-500">
-                            {t('pay.detail_line', { buckets: picker.buckets, hours: picker.hours_worked.toFixed(2), piece: money(picker.piece_rate_earnings), topup: money(picker.top_up_required) })} = <span className="text-slate-800">{money(picker.total_earnings)}</span>
+                            {t(picker.hourly ? 'pay.detail_line_hourly' : 'pay.detail_line', {
+                                buckets: picker.buckets, hours: picker.hours_worked.toFixed(2), piece: money(picker.piece_rate_earnings),
+                                hourly: money(hourly), topup: money(picker.top_up_required - hourly),
+                            })} = <span className="text-slate-800">{money(picker.total_earnings)}</span>
                         </p>
                     </div>
                     <button type="button" onClick={onClose} aria-label={t('common.close')} className="p-2 rounded-xl hover:bg-slate-100">
@@ -87,7 +92,9 @@ export const PayWeekDetail: React.FC<{ picker: PickerBreakdown; onClose: () => v
                                     <span>{t('pay.d.buckets')} <b>{Object.entries(d.bucketsByVariety).map(([v, n]) => `${n} ${v === '—' ? t('pay.no_variety') : v}`).join(' · ') || '0'}</b></span>
                                     <span>{t('pay.d.piece')} <b>{money(d.pieceEarnings)}</b></span>
                                     {(d.holidayPremium ?? 0) > 0 && <span className="text-indigo-700">{t('pay.d.holiday')} <b>+{money(d.holidayPremium ?? 0)}</b></span>}
-                                    <span className={d.topUp > 0 ? 'text-amber-600' : ''}>{t('pay.d.topup')} <b>{money(d.topUp)}</b></span>
+                                    {picker.hourly && d.pieceEarnings === 0
+                                        ? <span>{t('pay.hourly')} <b>{money(d.topUp)}</b></span>
+                                        : <span className={d.topUp > 0 ? 'text-amber-600' : ''}>{t('pay.d.topup')} <b>{money(d.topUp)}</b></span>}
                                 </div>
                             </div>
                         ))}

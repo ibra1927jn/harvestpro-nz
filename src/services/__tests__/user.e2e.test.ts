@@ -23,8 +23,6 @@ vi.mock('@/repositories/user-service.repository', () => ({
         findPickerById: vi.fn().mockResolvedValue(null),
         updatePicker: vi.fn().mockResolvedValue({ error: null }),
         insertPicker: vi.fn().mockResolvedValue({ error: null }),
-        findTodayAttendance: vi.fn().mockResolvedValue(null),
-        insertAttendance: vi.fn().mockResolvedValue({ error: null }),
         clearUserOrchard: vi.fn().mockResolvedValue(undefined),
         verifyPickerState: vi.fn().mockResolvedValue(null),
     },
@@ -51,19 +49,6 @@ describe('userService — E2E tests', () => {
 
         it('throws if no orchardId', async () => {
             await expect(userService.assignUserToOrchard('u1', '')).rejects.toThrow('Orchard ID is required');
-        });
-    });
-
-    describe('assignUserToOrchard check-in', () => {
-        it('checks the person in without approving the timesheet', async () => {
-            vi.mocked(userServiceRepository.updateUserOrchard).mockResolvedValueOnce({ id: 'u1', full_name: 'Alice', role: 'runner' } as never);
-
-            await userService.assignUserToOrchard('u1', 'o1');
-
-            const row = vi.mocked(userServiceRepository.insertAttendance).mock.calls[0]?.[0];
-            expect(row).toMatchObject({ picker_id: 'u1', orchard_id: 'o1', date: '2026-03-10', status: 'present' });
-            // verified_by es la aprobación de nómina: una hoja nueva nace pendiente
-            expect(row).not.toHaveProperty('verified_by');
         });
     });
 

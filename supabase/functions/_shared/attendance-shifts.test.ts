@@ -5,6 +5,7 @@ import { fakeEdgeDb, type EdgeRow } from '../../../src/test/edge/fakeEdgeDb';
 import {
     checkIn, confirmedCheckOut, EARLIER_SHIFT_NOTE, findShift, hadLeft, insideProvisional, reviewsHours, type ShiftRow,
 } from './attendance-shifts.ts';
+import { correctionCovers, shiftNeedsReview } from './pay-rules.ts';
 
 const shift = (over: Partial<ShiftRow> = {}): ShiftRow => ({
     id: 's1', picker_id: 'p1', orchard_id: 'B', date: '2026-02-10',
@@ -57,11 +58,24 @@ describe('reviewsHours: what counts as having checked the hours of a shift', () 
         ['bulk edit of the check-in: nobody looked at the check-out', { check_in: '2026-02-09T18:10:00Z' }, long, false],
         ['bulk edit of the check-in that leaves a normal shift', { check_in: '2026-02-10T05:00:00Z' }, long, true],
         ['only the break of a long shift', { break_start: lunch }, long, false],
-        ['only the break of an open shift', { break_start: lunch }, { ...normal, check_out: null }, false],
+        ['only the break of a shift open since long ago (its check-out may still arrive, with nobody looking)', { break_start: lunch }, { ...normal, check_out: null }, false],
         ['check-in of an open shift', { check_in: '2026-02-09T18:10:00Z' }, { ...normal, check_out: null }, true],
         ['only the break of a normal shift', { break_start: lunch }, normal, true],
     ])('%s', (_name, correction, current, expected) => {
         expect(reviewsHours(correction, current)).toBe(expected);
+    });
+
+    // M9: la hoja no decía quién había corregido el descanso de un turno en marcha
+    it('only the break of a shift going on: the sheet says who, and no check-out gets past 14 h by it', () => {
+        const open = { ...normal, check_out: null };
+        const after = (hours: number) => Date.parse(normal.check_in) + hours * 3_600_000;
+        expect(reviewsHours({ break_start: lunch }, open, after(5))).toBe(true);
+        expect(reviewsHours({ break_minutes: 45 }, { ...open, break_start: lunch }, after(14))).toBe(true);
+        expect(reviewsHours({ break_start: lunch }, open, after(14.01))).toBe(false);
+        // Una salida que llega después de corregir: no la cubre; una de antes cabe en 14 h
+        const correctedAt = new Date(after(14)).toISOString();
+        expect(correctionCovers(correctedAt, new Date(after(14.5)).toISOString())).toBe(false);
+        expect(shiftNeedsReview({ checkIn: normal.check_in, checkOut: correctedAt })).toBe(false);
     });
 });
 

@@ -177,6 +177,66 @@ describe('exportService — festivo', () => {
     });
 });
 
+// flex-9: el jornal de un team leader a 30 $/h salía como «Minimum Wage Top-Up» en el fichero de nómina
+describe('exportService — quien cobra por horas', () => {
+    const shift = (picker_id: string, date: string) => ({ picker_id, date, check_in: t(date, '07:00'), check_out: t(date, '15:30'), break_start: t(date, '12:00') });
+    /** Semana del Día del Trabajo (lunes 26-10-2026) */
+    const LABOUR_WEEK = { start: '2026-10-26', end: '2026-11-01' };
+    const breakdown = buildWeekBreakdown({
+        attendance: [
+            shift('tl', '2026-10-26'), shift('tl', '2026-10-27'), shift('tl', '2026-10-28'),
+            shift('p1', '2026-10-27'),
+        ],
+        // El team leader llenó 4 cubetas el miércoles; quien recoge no tiene ninguna escaneada
+        buckets: Array.from({ length: 4 }, () => ({ picker_id: 'tl', scanned_at: t('2026-10-28', '10:00') })),
+        crew: [{ id: 'tl', name: 'Tama', role: 'team_leader' }, { id: 'p1', name: 'Ana', role: 'picker' }],
+        pieceRate: 6.5,
+        minWage: 23.95,
+        contracts: new Map([['tl', [{ hourly_rate: 30, status: 'active', start_date: '2026-10-01', end_date: null }]]]),
+    });
+    const data = exportService.preparePayrollData(breakdown, LABOUR_WEEK, id => id.toUpperCase());
+    const lines = (csv: string) => csv.split('\n').slice(1);
+    const total = (csv: string, id: string) => lines(csv).filter(l => l.startsWith(`${id},`)).reduce((s, l) => s + Number(l.split(',').pop()), 0);
+
+    it('Xero: ordinary hours at their rate, the extra half of the public holiday apart, and the lines add up', () => {
+        const xero = generateXeroCSV(data);
+        expect(lines(xero)).toEqual([
+            'P1,Ana,Minimum Wage Top-Up,8.00,23.9500,191.60',
+            'TL,Tama,Piece Rate Earnings,4,6.50,26.00',
+            // Lunes festivo y martes: 16 h a 30 $, más la media parte del festivo
+            'TL,Tama,Ordinary Hours,16.00,30.0000,480.00',
+            'TL,Tama,Public Holiday Premium,1,120.00,120.00',
+            // El día que recogió: sus cubetas y lo que falta hasta su tarifa
+            'TL,Tama,Minimum Wage Top-Up,8.00,26.7500,214.00',
+        ]);
+        expect(total(xero, 'TL')).toBeCloseTo(data.crew.find(p => p.id === 'tl')!.totalEarnings, 2);
+    });
+
+    it('PaySauce: the same lines with its own pay types', () => {
+        const file = generatePaySauceCSV(data);
+        expect(lines(file)).toEqual([
+            'P1,MIN_WAGE_TOPUP,Minimum wage top-up (8.00h),8.00,23.9500,191.60',
+            'TL,PIECE,Harvest buckets (24.00h worked),4,6.50,26.00',
+            'TL,ORDINARY,Ordinary hours (16.00h),16.00,30.0000,480.00',
+            'TL,PUBLIC_HOLIDAY,Public holiday premium (time and a half),1,120.00,120.00',
+            'TL,MIN_WAGE_TOPUP,Minimum wage top-up (8.00h),8.00,26.7500,214.00',
+        ]);
+        expect(total(file, 'TL')).toBeCloseTo(840, 2);
+    });
+
+    it('CSV and PDF: the column says what it holds, the state says who is hourly, and the summary keeps both apart', () => {
+        expect(data.crew.map(p => [p.id, p.status])).toEqual([['p1', 'topped_up'], ['tl', 'hourly']]);
+        const csv = exportService.generateCSV(data);
+        expect(csv).toContain('Top-Up / Hourly Pay (NZD)');
+        expect(csv).not.toContain('Minimum Top-Up (NZD)');
+        expect(csv).toMatch(/Total Minimum Top-Up,+405\.60/);
+        expect(csv).toMatch(/Total Hourly Pay,+600\.00/);
+        const pdf = exportService.generatePDFContent(data);
+        expect(pdf).toMatch(/Hourly Pay<\/div>\s*<div class="summary-value">\$600\.00/);
+        expect(data.summary.grandTotal).toBe(1031.6);
+    });
+});
+
 describe('exportService.generateCSV — CSV injection guard keeps columns intact', () => {
     it('a name starting with "=" and containing a comma stays in one quoted cell', async () => {
         const { default: Papa } = await import('papaparse');

@@ -40,10 +40,10 @@ const settings: TranslationDict = {
     'settings.danger.title': 'Danger Zone',
     'settings.danger.subtitle': 'Irreversible actions',
     'settings.danger.day_closure': 'Day Closure',
-    'settings.danger.day_closure_desc': 'Finalize payroll, lock records, and close the harvest day',
+    'settings.danger.day_closure_desc': 'Close the harvest day and lock its records. Payroll is closed separately, by week.',
     // Misc
     'settings.saved_banner': 'All Changes Saved',
-    'settings.locked_by_hr': 'Only HR can modify this value',
+    'settings.locked_by_hr': 'The legal minimum is applied automatically. A higher rate goes in each person’s contract (HR).',
     'settings.harvest.shift_end_by_person': 'There is no shift end time: each team and runner finishes when they clock out.',
 };
 

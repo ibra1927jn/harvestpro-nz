@@ -19,6 +19,7 @@ export const MOBILE_TABS: NavTab[] = [
 export const DESKTOP_NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
   { id: 'teams', label: 'Teams', icon: 'groups' },
+  { id: 'timesheets', label: 'Timesheets', icon: 'schedule' },
   { id: 'map', label: 'Orchard Map', icon: 'map' },
   { id: 'logistics', label: 'Logistics', icon: 'local_shipping' },
   { id: 'insights', label: 'Insights', icon: 'insights' },

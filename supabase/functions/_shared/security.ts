@@ -295,6 +295,7 @@ export const AttendanceBreakSchema = z.object({
 
 // Con tope: va a la auditoría de cada fichaje
 const correctionReason = z.string()
+  .trim()
   .min(5, 'Correction reason must be at least 5 characters')
   .max(500, 'Correction reason must be at most 500 characters');
 
@@ -341,12 +342,36 @@ export const AttendanceBatchCorrectionSchema = z.object({
   admin_id: z.string().optional(),
 });
 
+// Un turno que nadie fichó (Hoja de horas). El día es el de la entrada, en NZ
+export const AttendanceAddShiftSchema = z.object({
+  action: z.literal('add_shift'),
+  client_id: z.string().uuid('client_id must be a valid UUID'),
+  picker_id: z.string().uuid('picker_id must be a valid UUID'),
+  orchard_id: z.string().uuid('orchard_id must be a valid UUID'),
+  check_in: z.string().datetime({ offset: true }),
+  check_out: z.string().datetime({ offset: true }),
+  break_start: z.string().datetime({ offset: true }).optional(),
+  break_minutes: z.number().int().min(0).max(120).optional(),
+  reason: correctionReason,
+});
+
+// Un turno que no existió: solo admin
+export const AttendanceRemoveShiftSchema = z.object({
+  action: z.literal('remove_shift'),
+  attendance_id: z.string().uuid('attendance_id must be a valid UUID'),
+  current_updated_at: z.string().datetime({ offset: true }).optional(),
+  with_buckets: z.boolean().optional(),
+  reason: correctionReason,
+});
+
 export const AttendanceInputSchema = z.discriminatedUnion('action', [
   AttendanceCheckInSchema,
   AttendanceCheckOutSchema,
   AttendanceBreakSchema,
   AttendanceCorrectionSchema,
   AttendanceBatchCorrectionSchema,
+  AttendanceAddShiftSchema,
+  AttendanceRemoveShiftSchema,
 ]);
 
 // Bucket Recording

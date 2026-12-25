@@ -73,6 +73,7 @@ const sync: TranslationDict = {
     'srverr.unknown': 'The server did not accept it. Try again, and tell the manager if it happens again.',
     'sync.orchard_moved': 'You now work in {orchard}. The screens show that orchard.',
     'sync.orchard_unassigned': 'You are not assigned to an orchard. Ask your manager or HR to add you to one.',
+    'srverr.shift_overlap': 'This person already has a shift at that time, here or in another orchard. Correct that one.',
 };
 
 export default sync;

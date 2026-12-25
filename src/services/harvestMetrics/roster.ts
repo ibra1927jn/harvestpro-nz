@@ -13,6 +13,7 @@
  *   (el id de la cuenta del team leader, que es también su fila en la lista).
  */
 import { Picker } from '@/types';
+import { searchWords, searchable } from '@/utils/searchText';
 
 type Person = Pick<Picker, 'id' | 'role' | 'status' | 'team_leader_id'> &
     Partial<Pick<Picker, 'checked_in_today' | 'check_in' | 'check_out'>>;
@@ -72,6 +73,16 @@ export function selectUnassigned<T extends Person>(crew: T[]): T[] {
 /** ¿Es de este huerto? La lista trae a toda la empresa; desde aquí solo se desvincula a los de aquí */
 export function belongsToOrchard(person: Pick<Picker, 'orchard_id'>, orchardId: string | undefined): boolean {
     return !orchardId || !person.orchard_id || person.orchard_id === orchardId;
+}
+
+/**
+ * Alguien de otro huerto de la empresa (prestado un día): solo con su código exacto o su
+ * nombre completo, para no sacar aquí la plantilla de los demás huertos.
+ */
+export function findElsewhere<T extends Pick<Picker, 'name' | 'picker_id' | 'orchard_id'>>(crew: ReadonlyArray<T>, query: string, orchardId: string): T[] {
+    const plain = (text: string) => searchWords(searchable(text)).join(' ');
+    const wanted = plain(query);
+    return wanted ? crew.filter(p => !belongsToOrchard(p, orchardId) && (plain(p.name) === wanted || plain(p.picker_id) === wanted)) : [];
 }
 
 /** Team leader de una persona, si está en la plantilla */

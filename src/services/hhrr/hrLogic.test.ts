@@ -237,6 +237,13 @@ describe('weekly payroll entries', () => {
     expect(lo.hourly_earnings).toBe(179.63);
     expect(lo.wage_shield_applied).toBe(false);
   });
+
+  // flex-9: el jornal de un team leader no es un complemento al mínimo
+  it('who is paid by the hour has no wage shield; a picker without buckets does', () => {
+    const paid = (id: string) => ({ id, hours: 8, buckets: 0, piece: 0, topUp: 240, total: 240 });
+    const out = buildPayrollEntries([emp({ id: 'tl', role: 'team_leader' }), emp({ id: 'p' })], [paid('tl'), paid('p')], 23.95, week);
+    expect(out.map(e => [e.employee_id, e.wage_shield_applied, e.total_pay])).toEqual([['tl', false, 240], ['p', true, 240]]);
+  });
 });
 
 describe('alerts', () => {

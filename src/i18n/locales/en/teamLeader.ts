@@ -29,7 +29,7 @@ const teamLeader: TranslationDict = {
     'tl.home.buckets': 'Buckets',
     'tl.home.pay_est': 'Pay Est.',
     'tl.home.tons': 'Tons',
-    'tl.home.unclosed_hint': 'Close these shifts in Attendance with the real check-out time.',
+    'tl.home.unclosed_hint': 'Open {tab}, choose the day and enter the real check-out time.',
     'tl.home.greeting': 'Kia Ora, {name}',
     'tl.home.open_profile': 'Open my profile',
     'tl.home.action_required': 'Action Required',
@@ -82,6 +82,8 @@ const teamLeader: TranslationDict = {
     'tl.attendance.sr_break_ended': 'Break ended for {name}.',
     'tl.attendance.clock_ahead': 'This phone’s clock is {n} min ahead. Times are corrected with the server time, but please set the phone clock right.',
     'tl.attendance.clock_behind': 'This phone’s clock is {n} min behind. Times are corrected with the server time, but please set the phone clock right.',
+    'tl.attendance.came_anyway': 'Came to work anyway',
+    'tl.attendance.came_anyway_confirm': '{name} is on leave today. Check them in? HR will see it.',
 };
 
 export default teamLeader;

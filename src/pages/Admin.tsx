@@ -29,6 +29,7 @@ import ChatTabView from '@/components/common/messaging/ChatTabView';
 // Lazy-loaded tab content (code-split for performance)
 const AdminOrchardsTab = React.lazy(() => import('./admin/AdminOrchardsTab'));
 const AdminUsersTab = React.lazy(() => import('./admin/AdminUsersTab'));
+const AdminTimesheetsTab = React.lazy(() => import('./admin/AdminTimesheetsTab'));
 const AdminComplianceTab = React.lazy(() => import('./admin/AdminComplianceTab'));
 const OrchardStructureView = React.lazy(() => import('@/components/views/orchard-structure/OrchardStructureView'));
 const BucketFixView = React.lazy(() => import('@/components/views/bucket-fix/BucketFixView'));
@@ -116,6 +117,8 @@ export default function Admin() {
                         </div>
                     </ComponentErrorBoundary>
                 );
+            case 'timesheets':
+                return <AdminTimesheetsTab orchards={admin.orchards} />;
             case 'users':
                 return (
                     <AdminUsersTab
@@ -149,8 +152,8 @@ export default function Admin() {
                 titleIcon="shield"
             >
                 {admin.loadFailed && activeTab !== CHAT_TAB_ID && <LoadFailedNotice onRetry={() => void admin.reload()} className="mb-4" />}
-                {/* Summary Cards (no en el chat) */}
-                {activeTab !== CHAT_TAB_ID && <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+                {/* Summary Cards (no en el chat ni sobre las horas: en el móvil ocupaban media pantalla) */}
+                {activeTab !== CHAT_TAB_ID && activeTab !== 'timesheets' && <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
                     {ADMIN_SUMMARY_CARDS.map(card => (
                         <SummaryCard
                             key={card.key}

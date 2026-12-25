@@ -25,7 +25,7 @@ const shared: TranslationDict = {
     'unclosed.people_one': '{n} person',
     'unclosed.people_other': '{n} people',
     'unclosed.failed': 'Shifts with no check-out could not be checked.',
-    'unclosed.hint_default': 'Fix the check-out time in the timesheets.',
+    'unclosed.hint_default': 'Tap a shift to open its day in {tab} and enter the real check-out time.',
     'unclosed.row': '{name} — {date} (in {time}, {orchard})',
     'heatmap.title': 'Heat Map',
     'heatmap.all_blocks': 'All blocks',

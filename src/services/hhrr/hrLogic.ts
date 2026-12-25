@@ -3,7 +3,7 @@
  * nómina semanal y alertas de contratos y documentos.
  */
 import { NZ_MINIMUM_WAGE_2026 } from '@/constants/nz-law';
-import { round2 } from '@/services/harvestMetrics/pay';
+import { paidByTheHour, round2 } from '@/services/harvestMetrics/pay';
 import { daysBetweenYMD } from '@/utils/nzst';
 import { matchesSearch } from '@/utils/searchText';
 import type { ComplianceAlert, Employee, PayrollEntry } from './hhrr.types';
@@ -273,7 +273,7 @@ export function buildPayrollEntries(
         hourly_earnings: round2(hours * personMin),
         piece_earnings: p?.piece ?? 0,
         total_pay: p?.total ?? 0,
-        wage_shield_applied: (p?.topUp ?? 0) > 0,
+        wage_shield_applied: (p?.topUp ?? 0) > 0 && !paidByTheHour(emp.role),
         period_start: week.start,
         period_end: week.end,
       };

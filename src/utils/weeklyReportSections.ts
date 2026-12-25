@@ -9,6 +9,7 @@ import { PickerBreakdown } from '@/services/payroll.service';
 import { TeamRanking } from '@/hooks/useWeeklyReport';
 import { findTeamLeader } from '@/services/harvestMetrics/roster';
 import type { Picker } from '@/types';
+import { minimumTopUp, neededTopUp } from '@/services/payroll/hourlyPay';
 import { escapeHtml } from '@/utils/escape';
 
 // Re-export chart builders from dedicated module
@@ -119,6 +120,10 @@ export function buildTeamSection(teamRowsHtml: string, teamCount: number): strin
 </div>`;
 }
 
+const statusOf = (p: PickerBreakdown) => p.hourly
+    ? '<span style="color:#64748b;font-weight:700;">Hourly</span>'
+    : neededTopUp(p) ? '<span style="color:#d97706;font-weight:700;">Top-up</span>' : '<span style="color:#059669;">✓</span>';
+
 export function buildPickerRows(sortedPickers: PickerBreakdown[], crew: CrewMember[], avgBPA: number): string {
 
     return sortedPickers.map((p, i) => {
@@ -126,11 +131,11 @@ export function buildPickerRows(sortedPickers: PickerBreakdown[], crew: CrewMemb
         const teamName = getTeamName(p, crew);
         const tier = bpa >= avgBPA * 1.1 ? '#059669' : bpa >= avgBPA * 0.8 ? '#f59e0b' : '#ef4444';
         const bg = i % 2 === 0 ? '#ffffff' : '#f8fafc';
-        const topUp = p.top_up_required > 0 ? `<span style="color:#dc2626;font-weight:700;">$${p.top_up_required.toFixed(2)}</span>` : '<span style="color:#cbd5e1;">—</span>';
-        const status = p.is_below_minimum ? '<span style="color:#d97706;font-weight:700;">Top-up</span>' : '<span style="color:#059669;">✓</span>';
+        const owed = minimumTopUp(p);
+        const topUp = owed > 0 ? `<span style="color:#dc2626;font-weight:700;">$${owed.toFixed(2)}</span>` : '<span style="color:#cbd5e1;">—</span>';
         const { days, perDay } = daysOf(p);
         const dollarPerHr = p.hours_worked > 0 ? (p.total_earnings / p.hours_worked).toFixed(2) : '0';
-        const wageColor = p.top_up_required > 0 ? '#d97706' : '#059669';
+        const wageColor = owed > 0 ? '#d97706' : '#059669';
         return `<tr style="border-bottom:1px solid #f1f5f9;background:${bg};">
             <td style="width:3px;background:${tier};padding:0;"></td>
             <td style="padding:4px 6px;text-align:center;font-size:10px;color:#94a3b8;font-weight:700;">${i + 1}</td>
@@ -147,12 +152,12 @@ export function buildPickerRows(sortedPickers: PickerBreakdown[], crew: CrewMemb
             <td style="padding:4px 6px;text-align:right;font-size:10px;color:#475569;">${p.holiday_premium ? `$${p.holiday_premium.toFixed(2)}` : '—'}</td>
             <td style="padding:4px 6px;text-align:right;font-size:10px;">${topUp}</td>
             <td style="padding:4px 6px;text-align:right;font-size:11px;font-weight:800;color:#1e293b;">$${p.total_earnings.toFixed(2)}</td>
-            <td style="padding:4px 6px;text-align:center;font-size:9px;">${status}</td>
+            <td style="padding:4px 6px;text-align:center;font-size:9px;">${statusOf(p)}</td>
         </tr>`;
     }).join('');
 }
 
-export function buildPickerSection(pickerRows: string, pickerCount: number, belowMinCount: number, totalTopUp: number, totalDays: number, totalBuckets: number, avgBinsPerDay: string, totalHours: number, avgBPA: number, avgDollarPerHr: string, totalPieceRate: number, totalEarnings: number, totalPremium = 0): string {
+export function buildPickerSection(pickerRows: string, pickerCount: number, belowMinCount: number, totalTopUp: number, totalDays: number, totalBuckets: number, avgBinsPerDay: string, totalHours: number, avgBPA: number, avgDollarPerHr: string, totalPieceRate: number, totalEarnings: number, totalPremium = 0, hourlyPay = 0): string {
     const thStyle = 'padding: 5px 6px; font-size: 8px; text-transform: uppercase; color: #94a3b8;';
     return `<div style="margin: 10px 30px;">
     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
@@ -160,6 +165,7 @@ export function buildPickerSection(pickerRows: string, pickerCount: number, belo
         <div style="display: flex; gap: 8px; font-size: 9px;">
             <span style="color: #dc2626; font-weight: 700;">Needed top-up: ${belowMinCount}</span>
             <span style="color: #6366f1; font-weight: 700;">Top-Up: $${totalTopUp.toFixed(2)}</span>
+            ${hourlyPay > 0 ? `<span style="color: #64748b; font-weight: 700;">Paid hourly: $${hourlyPay.toFixed(2)}</span>` : ''}
         </div>
     </div>
     <table style="border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden; font-size: 10px;">
@@ -210,8 +216,8 @@ export function buildTeamBreakdown(teamRankings: TeamRanking[], sortedPickers: P
         const tBins = teamPickers.reduce((s, p) => s + p.buckets, 0);
         const tHrs = teamPickers.reduce((s, p) => s + p.hours_worked, 0);
         const tErn = teamPickers.reduce((s, p) => s + p.total_earnings, 0);
-        const tTopUp = teamPickers.reduce((s, p) => s + p.top_up_required, 0);
-        const tBelowMin = teamPickers.filter(p => p.is_below_minimum).length;
+        const tTopUp = teamPickers.reduce((s, p) => s + minimumTopUp(p), 0);
+        const tBelowMin = teamPickers.filter(neededTopUp).length;
         const tAvgBpa = tHrs > 0 ? tBins / tHrs : 0;
         const rows = teamPickers.map((p, i) => {
             const bpa = p.hours_worked > 0 ? p.buckets / p.hours_worked : 0;
@@ -231,7 +237,7 @@ export function buildTeamBreakdown(teamRankings: TeamRanking[], sortedPickers: P
                 <td style="padding:4px 6px;text-align:right;font-size:10px;font-weight:700;color:${tier};">${bpa.toFixed(1)}</td>
                 <td style="padding:4px 6px;text-align:right;font-size:10px;color:#475569;">$${dph}/hr</td>
                 <td style="padding:4px 6px;text-align:right;font-size:11px;font-weight:800;color:#1e293b;">$${p.total_earnings.toFixed(2)}</td>
-                <td style="padding:4px 6px;text-align:center;font-size:9px;">${p.is_below_minimum ? '<span style="color:#d97706;font-weight:700;">Top-up</span>' : '<span style="color:#059669;">✓</span>'}</td>
+                <td style="padding:4px 6px;text-align:center;font-size:9px;">${statusOf(p)}</td>
             </tr>`;
         }).join('');
         const thStyle = 'padding:4px 6px;font-size:8px;text-transform:uppercase;color:#94a3b8;';

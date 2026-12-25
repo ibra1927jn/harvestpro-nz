@@ -29,6 +29,17 @@ describe('UnclosedShiftsAlert', () => {
         expect(getUnclosed).toHaveBeenLastCalledWith('2026-10-12', { orchardId: 'o1', pickerIds: undefined });
     });
 
+    it('whoever can correct them opens the timesheets of that day from the list', async () => {
+        getUnclosed.mockResolvedValueOnce([
+            { id: 'a', pickerId: 'p1', pickerName: 'Ana', orchardName: 'A', date: '2026-10-10', checkIn: '2026-10-09T18:00:00Z' },
+        ]);
+        const onOpenDay = vi.fn();
+        render(<UnclosedShiftsAlert onOpenDay={onOpenDay} />);
+        fireEvent.click(await screen.findByRole('button'));
+        fireEvent.click(screen.getByRole('button', { name: /^Ana/ }));
+        expect(onOpenDay).toHaveBeenCalledWith('2026-10-10');
+    });
+
     it('a shift open today for more than 14 h is listed as a forgotten check-out', async () => {
         getUnclosed.mockResolvedValueOnce([
             { id: 'c', pickerId: 'p2', pickerName: 'Bo', orchardName: 'A', date: '2026-10-12', checkIn: '2026-10-11T17:00:00Z', long: true },

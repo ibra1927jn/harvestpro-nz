@@ -4,7 +4,7 @@
  * close-pay-week (foto de lo que se paga al cerrar la semana), así ambos dan
  * exactamente las mismas cifras.
  */
-import { payForRange, pieceRateOn, nzDateOf, isNZPublicHoliday, minWageFloorOn, PAY_RULES, correctionCovers, companyMinWageOn, type MinWageSetting, type PayDay, type PickerRangePay } from './pay-rules.ts'
+import { payForRange, pieceRateOn, nzDateOf, isNZPublicHoliday, minWageFloorOn, PAY_RULES, correctionCovers, companyMinWageOn, paidByTheHour, type MinWageSetting, type PayDay, type PickerRangePay } from './pay-rules.ts'
 import { minWageReader } from './min-wage.ts'
 import { loadDailyPieceRates } from './piece-rates.ts'
 import { afterScan, fetchAllAfter } from './fetch-after.ts'
@@ -117,6 +117,9 @@ export interface PickerBreakdown {
     top_up_required: number     // suma de complementos diarios
     total_earnings: number
     is_below_minimum: boolean   // algún día por debajo del mínimo
+    // Cobra por horas (team leader, runner): top_up_required es su jornal, no un
+    // complemento. Las semanas cerradas antes de 2026-12-25 no lo llevan
+    hourly?: boolean
     // Holidays Act 2003 s.60: día alternativo en lieu por cada public holiday
     // trabajado que habría sido un día hábil para el picker. Simplificación
     // MVP: contamos fechas únicas con horas > 0; el flag "otherwise working
@@ -292,9 +295,10 @@ export async function computePayroll(
 
     // Por trozos: con ~250 personas en la URL Kong respondía 414 y la nómina
     // salía sin nombres (prueba de carga 2026-10-21)
-    const names = await fetchInChunks<{ id: string; name: string }>(pickerIds, (chunk, from, to) =>
-        supabase.from('pickers').select('id, name').in('id', chunk).order('id').range(from, to))
-    const nameById = new Map<string, string>((names ?? []).map((n: { id: string; name: string }) => [n.id, n.name]))
+    type Person = { id: string; name: string; role: string | null }
+    const people = await fetchInChunks<Person>(pickerIds, (chunk, from, to) =>
+        supabase.from('pickers').select('id, name, role').in('id', chunk).order('id').range(from, to))
+    const personById = new Map<string, Person>((people ?? []).map((p: Person) => [p.id, p]))
 
     // 4. Desglose por picker
     const picker_breakdown: PickerBreakdown[] = []
@@ -317,11 +321,12 @@ export async function computePayroll(
         const holidaysWorked = holidayDays.filter(d => share(d).hours > 0 || share(d).buckets > 0).length
         const hours_ordinary = r2(r.hours - hours_holiday)
         const is_below_minimum = r.daysBelowMinimum > 0
-        if (is_below_minimum) workers_below_minimum++
+        const hourly = paidByTheHour(personById.get(r.pickerId)?.role)
+        if (is_below_minimum && !hourly) workers_below_minimum++
 
         picker_breakdown.push({
             picker_id: r.pickerId,
-            picker_name: nameById.get(r.pickerId) || 'Unknown',
+            picker_name: personById.get(r.pickerId)?.name || 'Unknown',
             buckets: r.buckets,
             hours_worked: r.hours,
             hours_ordinary,
@@ -336,6 +341,7 @@ export async function computePayroll(
             top_up_required: r.topUp,
             total_earnings: r.total,
             is_below_minimum,
+            hourly,
             // Holidays Act 2003 s.60: un día alternativo por festivo trabajado
             alternative_holidays_owed: holidaysWorked,
             estimated_days: r.estimatedDays,

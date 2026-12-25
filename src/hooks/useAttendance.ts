@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery, useQueryClient, useMutation, type UseQueryResult } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useMutation, useMutationState, type UseQueryResult } from '@tanstack/react-query';
 import { databaseService } from '../services/database.service';
 import { attendanceService } from '../services/attendance.service';
-import { rollCallService, applyQueuedRollCall, type RollCallAction, type RollCallResult, type RollCallRecord, type QueuedRollCall } from '../services/rollCall.service';
-import { attendanceOnPhone, rosterOnPhone } from '../services/phoneRoster';
-import { CLOCK_SKEW_WARN_MS } from '../utils/phoneClock';
+import { rollCallService, applyQueuedRollCall, applySavedRollCall, type RollCallAction, type RollCallResult, type RollCallRecord, type QueuedRollCall } from '../services/rollCall.service';
+import { attendanceOnPhone, orchardOnPhone, rosterOnPhone } from '../services/phoneRoster';
+import { CLOCK_SKEW_WARN_MS, correctedNow } from '../utils/phoneClock';
 import { Picker, AppUser, AttendanceRecord } from '../types';
 import { queryKeys } from '@/config/queryClient';
 import { PAY_RULES, mealBreakMissing } from '@/services/harvestMetrics/pay';
 import { isStaff } from '@/services/harvestMetrics/roster';
 import { savedCopyAt } from '@/services/savedCopy';
 import { useHarvestStore } from '@/stores/useHarvestStore';
+import { useAttendanceLiveRefresh } from './useAttendanceLiveRefresh';
+import { useOrchardLoad } from './useOrchardLoad';
 import { dateInNZST, todayNZST } from '@/utils/nzst';
 import { logger } from '@/utils/logger';
 
 const QUEUED_KEY = ['attendance', 'queued'] as const;
+const ROLL_CALL_KEY = ['attendance', 'roll_call'] as const;
 
 /** Mientras haya algo en la cola, se mira cada pocos segundos si ya se envió */
 const QUEUED_POLL_MS = 4000;
@@ -41,14 +44,20 @@ interface RollCallVars {
   attendanceId?: string;
 }
 
-export const useAttendance = (appUser: AppUser | undefined) => {
+/**
+ * @param wholeOrchard manager: todo el huerto, no un equipo. Sus personas son las del store
+ *   (también sin señal); solo se leen los fichajes, y cada vez que se abre, porque a la vez
+ *   están fichando los jefes de equipo.
+ */
+export const useAttendance = (appUser: AppUser | undefined, { wholeOrchard = false } = {}) => {
   const qc = useQueryClient();
+  const orchardLoad = useOrchardLoad('team');
 
   // 1. Fetch Roster
   const rosterQuery = useQuery({
     queryKey: queryKeys.pickers.byTeam(appUser?.id),
     queryFn: () => databaseService.getPickersByTeam(appUser!.id),
-    enabled: !!appUser?.id,
+    enabled: !!appUser?.id && !wholeOrchard,
   });
 
   // 2. Fetch Today's Attendance
@@ -56,14 +65,16 @@ export const useAttendance = (appUser: AppUser | undefined) => {
     queryKey: queryKeys.attendance.daily(appUser?.orchard_id ?? ''),
     queryFn: () => attendanceService.getDailyAttendance(appUser!.orchard_id!),
     enabled: !!appUser?.orchard_id,
+    refetchOnMount: wholeOrchard ? 'always' : true,
   });
+  useAttendanceLiveRefresh(() => { void qc.invalidateQueries({ queryKey: queryKeys.attendance.all }); }, { enabled: wholeOrchard });
 
   // 3. Lo que sigue en la cola de este móvil (fichajes, descansos y altas sin red)
   const queuedQuery = useQuery({
-    queryKey: [...QUEUED_KEY, appUser?.id],
+    queryKey: [...QUEUED_KEY, appUser?.id, wholeOrchard],
     queryFn: async () => {
       try {
-        const [rollCalls, people] = await Promise.all([rollCallService.listQueued(), rollCallService.listQueuedPeople(appUser!.id)]);
+        const [rollCalls, people] = await Promise.all([rollCallService.listQueued(), rollCallService.listQueuedPeople(wholeOrchard ? undefined : appUser!.id)]);
         return { rollCalls, people };
       } catch (e) {
         logger.warn('[useAttendance] Could not read the offline queue:', e);
@@ -79,11 +90,6 @@ export const useAttendance = (appUser: AppUser | undefined) => {
   const { rollCalls: queued, people: queuedPeople } = queuedQuery.data ?? NOTHING_QUEUED;
   // Mientras no se pueda leer del servidor (sin señal), lo que ya está en el móvil
   const crew = useHarvestStore(s => s.crew);
-  // Con las dadas de alta sin red: se las puede fichar ya, su entrada va detrás del alta
-  const roster = useMemo(() => {
-    const team = rosterQuery.data ?? rosterOnPhone(crew, appUser?.id);
-    return [...team, ...queuedPeople.filter(p => !team.some(q => q.id === p.id))];
-  }, [rosterQuery.data, crew, appUser?.id, queuedPeople]);
   // Con la app abierta desde ayer y sin cobertura, quien no fichó la salida seguía
   // «presente» y no se le podía fichar la entrada
   const today = todayNZST();
@@ -92,7 +98,16 @@ export const useAttendance = (appUser: AppUser | undefined) => {
     const known = (attendanceQuery.data as AttendanceRecord[] | undefined) ?? attendanceOnPhone(crew);
     return applyQueuedRollCall(known.filter(a => isCurrentShift(a, today, nowHour)), queued);
   }, [attendanceQuery.data, crew, queued, today, nowHour]);
-  const reading = rosterQuery.isLoading || attendanceQuery.isLoading;
+  // Con las dadas de alta sin red: se las puede fichar ya, su entrada va detrás del alta
+  const roster = useMemo(() => {
+    const team = wholeOrchard ? orchardOnPhone(crew, appUser?.orchard_id ?? '', appUser?.id ?? '', attendance)
+      : rosterQuery.data ?? rosterOnPhone(crew, appUser?.id);
+    return [...team, ...queuedPeople.filter(p => !team.some(q => q.id === p.id))];
+  }, [wholeOrchard, attendance, rosterQuery.data, crew, appUser?.orchard_id, appUser?.id, queuedPeople]);
+  // ¿Se han podido leer las personas? Las del huerto las carga el store
+  const peopleLoading = wholeOrchard ? orchardLoad.status === 'loading' : rosterQuery.isLoading;
+  const peopleNotRead = wholeOrchard ? orchardLoad.status === 'failed' || orchardLoad.status === 'stale' : notRead(rosterQuery);
+  const reading = peopleLoading || attendanceQuery.isLoading;
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     setSlow(false);
@@ -103,8 +118,8 @@ export const useAttendance = (appUser: AppUser | undefined) => {
   const loading = reading && !slow;
   // Equipo vacío sin haberlo podido leer = 'failed'; con algo que enseñar = 'stale' (lo último leído)
   const status: 'loading' | 'ok' | 'stale' | 'failed' = loading ? 'loading'
-    : (slow || notRead(rosterQuery)) && roster.length === 0 ? 'failed'
-      : slow || notRead(rosterQuery) || notRead(attendanceQuery) || savedCopyAt('pickers', 'daily_attendance') ? 'stale' : 'ok';
+    : (slow || peopleNotRead) && roster.length === 0 ? 'failed'
+      : slow || peopleNotRead || notRead(attendanceQuery) || savedCopyAt('pickers', 'daily_attendance') ? 'stale' : 'ok';
   // ¿Se sabe quién ha fichado hoy? Si no, nadie es «no ha fichado». La copia del móvil vale
   // también tras cerrar y abrir la app sin señal, si se leyó hoy
   const readOnPhone = useHarvestStore(s => s.loadState?.team === 'ok' || s.loadState?.team === 'stale'
@@ -123,7 +138,8 @@ export const useAttendance = (appUser: AppUser | undefined) => {
   // Una sola mutación para entrada, salida y descanso. networkMode 'always':
   // sin red no se queda en pausa; rollCallService la guarda en la cola del
   // móvil (con su hora) y la pantalla cambia al momento.
-  const rollCallMutation = useMutation({
+  const { mutateAsync } = useMutation({
+    mutationKey: ROLL_CALL_KEY,
     networkMode: 'always',
     retry: false,
     mutationFn: async ({ action, pickerId, attendanceId }: RollCallVars): Promise<RollCallResult> => {
@@ -135,21 +151,23 @@ export const useAttendance = (appUser: AppUser | undefined) => {
         recordedBy: appUser.id,
       });
     },
-    onSuccess: result => {
-      if (result.state === 'queued') {
-        qc.invalidateQueries({ queryKey: QUEUED_KEY });
-        return;
-      }
+    onSuccess: (result, { action, pickerId }) => {
+      // Se espera a leer la cola: si no, el botón volvía a salir un instante
+      if (result.state === 'queued') return qc.invalidateQueries({ queryKey: QUEUED_KEY });
+      // La tarjeta cambia con la respuesta, sin esperar a releer la lista
+      const orchardId = appUser?.orchard_id ?? '';
+      qc.setQueryData<AttendanceRecord[]>(queryKeys.attendance.daily(orchardId), known => known && applySavedRollCall(known, {
+        action, picker_id: pickerId, orchard_id: orchardId, attendance_id: result.attendanceId, at: correctedNow(useHarvestStore.getState().clockSkew || 0),
+      }));
       // Solo cambian los fichajes: la cuadrilla es la misma (antes se volvía a
       // bajar también la plantilla tras cada fichaje: 20 fichajes = 40 consultas)
-      qc.invalidateQueries({ queryKey: queryKeys.attendance.all });
+      void qc.invalidateQueries({ queryKey: queryKeys.attendance.all });
     },
     onError: err => {
       logger.error(err);
     },
   });
 
-  const { mutateAsync } = rollCallMutation;
   const checkIn = useCallback(
     (pickerId: string) => mutateAsync({ action: 'check_in', pickerId }),
     [mutateAsync]
@@ -171,10 +189,12 @@ export const useAttendance = (appUser: AppUser | undefined) => {
     [mutateAsync, findPicker]
   );
 
-  // Processing — la persona (entrada) o el tramo (resto) que se está enviando
-  const processing = rollCallMutation.isPending
-    ? (rollCallMutation.variables?.attendanceId ?? rollCallMutation.variables?.pickerId ?? null)
-    : null;
+  // De quién se está enviando algo. Varias a la vez: con mala señal se toca a la siguiente
+  // sin esperar, y el botón de la anterior volvía a salir como si no se hubiera tocado
+  const sending = useMutationState({
+    filters: { mutationKey: ROLL_CALL_KEY, status: 'pending' },
+    select: m => (m.state.variables as RollCallVars).pickerId,
+  });
 
   // Derived State
   const mergedList = useMemo(() => {
@@ -184,7 +204,7 @@ export const useAttendance = (appUser: AppUser | undefined) => {
       const records = attendance
         .filter(a => a.picker_id === picker.id)
         .sort((x, y) => (x.check_in ?? '').localeCompare(y.check_in ?? ''));
-      const record = records.find(r => !r.check_out) ?? records[records.length - 1];
+      const record = (records.find(r => !r.check_out) ?? records[records.length - 1]) as RollCallRecord | undefined;
       const isPresent = !!record && !record.check_out;
       // Quien ya no trabaja aquí no sale, salvo que tenga turno de hoy: si le dan la baja con
       // la entrada fichada, alguien tiene que poder ficharle la salida (y solo eso)
@@ -219,10 +239,11 @@ export const useAttendance = (appUser: AppUser | undefined) => {
   const clockSkewMinutes = Math.abs(clockSkew) > CLOCK_SKEW_WARN_MS ? Math.round(clockSkew / 60000) : 0;
 
   // Refresh — manually refetch both queries
+  const reloadOrchard = orchardLoad.retry;
   const refresh = useCallback(() => Promise.all([
     qc.invalidateQueries({ queryKey: queryKeys.attendance.all }),
-    qc.invalidateQueries({ queryKey: queryKeys.pickers.all }),
-  ]), [qc]);
+    wholeOrchard ? reloadOrchard() : qc.invalidateQueries({ queryKey: queryKeys.pickers.all }),
+  ]), [qc, wholeOrchard, reloadOrchard]);
 
   return {
     roster,
@@ -230,7 +251,7 @@ export const useAttendance = (appUser: AppUser | undefined) => {
     loading,
     status,
     attendanceKnown,
-    processing,
+    sending,
     refresh,
     checkIn,
     checkOut,

@@ -13,7 +13,7 @@ vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ appUser: { id: 'tl1'
 vi.mock('@/hooks/useAttendance', () => ({
     useAttendance: () => ({
         loading: false,
-        processing: null,
+        sending: [],
         mergedList: [
             {
                 id: 'p1', name: 'Ana Present', isPresent: true, onBreak: true, pending: true,

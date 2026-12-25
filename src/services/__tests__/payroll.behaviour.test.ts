@@ -235,6 +235,30 @@ describe('daily timesheet uses the price of THAT day', () => {
         expect(rec).toMatchObject({ piece_earnings: 50, top_up: 33.54, is_below_minimum: true });
     });
 
+    // flex-9: el team leader salía en la hoja que se firma como «complemento por horas» y por debajo del mínimo
+    it('who is paid by the hour is marked so in the sheet, with the same money', async () => {
+        const d = '2026-10-13';
+        const shift = { id: 'sT', picker_id: 'tl', orchard_id: 'A', check_in: t(d, '08:00'), check_out: t(d, '12:00'), break_start: null, break_minutes: null };
+        repo.fetchTimesheetAttendance.mockResolvedValue({ data: [{ ...shift, date: d, verified_by: null, updated_at: 'u' }], error: null });
+        repo.fetchPickerNames.mockResolvedValue({ tl: 'Tama' });
+        repo.invokeCalculatePayroll.mockResolvedValue({
+            ...RESULT, orchard_id: 'A', date_range: { start: d, end: d },
+            picker_breakdown: [{
+                picker_id: 'tl', picker_name: 'Tama', buckets: 0, hours_worked: 4, piece_rate_earnings: 0, hourly_rate: 0,
+                minimum_required: 120, top_up_required: 120, total_earnings: 120, is_below_minimum: true, hourly: true,
+                days: [{
+                    date: d, segments: [], hours: 4, breakMinutes: 0, travelMinutes: 0, buckets: 0, bucketsByVariety: {}, pieceLines: [],
+                    byOrchard: [{ orchardId: 'A', hours: 4, buckets: 0, pieceEarnings: 0, holidayPremium: 0, topUp: 120, total: 120 }],
+                    pieceEarnings: 0, holidayPremium: 0, topUp: 120, total: 120, belowMinimum: true, estimated: false, isPublicHoliday: false,
+                }],
+            }],
+        });
+        const from = vi.spyOn(supabase, 'from').mockImplementation(((name: string) => table(name === 'harvest_settings' ? { piece_rate: 5, min_wage_rate: 23.95 } : [])) as never);
+        const [rec] = await payrollService.generateDailyTimesheet('A', d);
+        from.mockRestore();
+        expect(rec).toMatchObject({ pay_type: 'hourly', top_up: 120, total_earnings: 120 });
+    });
+
     // La hoja del día se firma: con 0 cubetas o a otro precio sería falsa
     it.each([
         ['the buckets', 'bucket_records', { message: '500' }],

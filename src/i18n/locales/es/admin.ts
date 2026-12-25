@@ -80,6 +80,15 @@ const admin: TranslationDict = {
     'invite.expires_on': 'Vale hasta el {date}',
     'invite.no_expiry': 'Sin caducidad',
     'invite.needs_link': 'Esta invitación no tiene un enlace que sirva: envía uno nuevo.',
+    'day.closed_notice': 'Puedes corregir sus horas sin reabrirlo. Reábrelo cuando otra persona tenga que cambiar algo o volver a enviar escaneos rechazados.',
+    'day.reopen': 'Reabrir el día',
+    'day.reopened': 'Día reabierto: sus cubetas y horas pueden cambiar. Vuelve a cerrarlo cuando todo esté corregido.',
+    'day.week_closed': 'La semana de pago de este día está cerrada: primero nómina tiene que reabrir la semana.',
+    'tse.remove': 'No vino a trabajar: quitar el turno',
+    'tse.remove.body': 'Este turno deja de contar para el pago. El motivo queda en el registro de auditoría.',
+    'tse.remove.buckets': 'Cubetas de esta persona ese día: {n}. Sin turno no se puede cerrar la semana de pago: añade después el correcto.',
+    'tse.remove.anyway': 'Quitarlo de todos modos',
+    'tse.remove.done': '{name}: turno quitado',
 };
 
 export default admin;

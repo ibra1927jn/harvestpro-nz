@@ -20,6 +20,8 @@ import { db } from './db';
 import { syncService } from './sync.service';
 import { rollCallService, applyQueuedRollCall, isOfflineFailure } from './rollCall.service';
 import { correctedNow } from '@/utils/phoneClock';
+import { todayNZST } from '@/utils/nzst';
+import { attendanceRepository } from '@/repositories/attendance.repository';
 import { useHarvestStore } from '@/stores/useHarvestStore';
 import { supabase } from './supabase';
 
@@ -30,6 +32,39 @@ beforeEach(() => {
     vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: { user: { id: 'tl' } } }, error: null } as never);
 });
 const httpError = (message: string, status: number) => Object.assign(new Error(message), { status });
+
+describe('rollCallService.isCheckedIn', () => {
+    const open = vi.fn();
+    beforeEach(async () => {
+        await db.sync_queue.clear();
+        vi.spyOn(attendanceRepository, 'getOpenShiftToday').mockImplementation(open.mockReset().mockResolvedValue(null));
+        useHarvestStore.setState({ crew: [{ id: 'p1', shifts: [{ id: 's1', orchard_id: ORCH, check_in: new Date().toISOString(), check_out: null }] }] } as never);
+    });
+
+    it('with signal the server says so, whatever the phone thinks', async () => {
+        setOnline(true);
+        expect(await rollCallService.isCheckedIn('p1', ORCH)).toBe(false);
+        open.mockResolvedValue({ id: 's1', picker_id: 'p1', orchard_id: ORCH, check_in: 'x', check_out: null });
+        expect(await rollCallService.isCheckedIn('p1', ORCH)).toBe(true);
+        expect(open).toHaveBeenCalledWith('p1', ORCH, todayNZST());
+    });
+
+    it('without signal, or without an answer, it is what the phone knows, in this orchard', async () => {
+        setOnline(false);
+        expect(await rollCallService.isCheckedIn('p1', ORCH)).toBe(true);
+        expect(await rollCallService.isCheckedIn('p1', 'other')).toBe(false);
+        expect(open).not.toHaveBeenCalled();
+        setOnline(true);
+        open.mockRejectedValue(new Error('500'));
+        expect(await rollCallService.isCheckedIn('p1', ORCH)).toBe(true);
+    });
+
+    it('a check-out that is waiting to be sent counts', async () => {
+        setOnline(false);
+        await rollCallService.record('check_out', { pickerId: 'p1', orchardId: ORCH, attendanceId: 's1' });
+        expect(await rollCallService.isCheckedIn('p1', ORCH)).toBe(false);
+    });
+});
 
 describe('rollCallService without signal', () => {
     beforeEach(async () => {

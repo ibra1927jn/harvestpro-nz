@@ -31,6 +31,7 @@ vi.mock('@/components/ui/ModalOverlay', () => ({
 }));
 
 import TeamLeaderSelectionModal from './TeamLeaderSelectionModal';
+import { StillCheckedInError } from '@/utils/unlinkError';
 
 describe('TeamLeaderSelectionModal Integration', () => {
     const defaultProps = {
@@ -123,6 +124,16 @@ describe('TeamLeaderSelectionModal Integration', () => {
         ask.mockReturnValue(true);
         await act(async () => { screen.getByText('link_off').click(); });
         expect(defaultProps.onRemoveUser).toHaveBeenCalledWith('s2');
+        ask.mockRestore();
+    });
+
+    it('somebody still checked in is not unlinked, and it says where to check them out', async () => {
+        const ask = vi.spyOn(window, 'confirm').mockReturnValue(true);
+        defaultProps.onRemoveUser.mockRejectedValueOnce(new StillCheckedInError());
+        render(React.createElement(TeamLeaderSelectionModal, defaultProps));
+        await screen.findByText('Bob Staff');
+        await act(async () => { screen.getByText('link_off').click(); });
+        expect(screen.getByText('Not unlinked: this person is still checked in. Check them out in Timesheets first.')).toBeDefined();
         ask.mockRestore();
     });
 

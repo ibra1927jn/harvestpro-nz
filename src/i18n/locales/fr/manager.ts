@@ -52,6 +52,9 @@ const manager: TranslationDict = {
     'mgr.close_team_drawer': 'Fermer le panneau de l’équipe',
     'mgr.block_rows': 'Rangs de {blockName}',
     'mgr.chart_click': 'touchez',
+    'mgr.more.timesheets_desc': 'L’appel du jour et les heures de n’importe quel jour',
+    'mgr.roll.leads': 'Chefs d’équipe et runners',
+    'mgr.roll.present_of': '{n} sur {total} présents',
 };
 
 export default manager;

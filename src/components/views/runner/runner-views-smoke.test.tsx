@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 
+const retryRefused = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('@/stores/useHarvestStore', () => ({
   useHarvestStore: (selector: (s: unknown) => unknown) =>
     selector({
@@ -12,6 +13,7 @@ vi.mock('@/stores/useHarvestStore', () => ({
         { orchard_id: 'offline_pending', id: 'b1' },
         { orchard_id: 'o1', id: 'b2' },
       ],
+      retryRefused,
       stats: { totalBuckets: 10 },
       orchard: { id: 'o1', name: 'A' },
       orchardBlocks: [],
@@ -101,6 +103,15 @@ describe('runner LogisticsView', () => {
     const [ofAna, own] = screen.getAllByRole('listitem').map(li => li.textContent);
     expect(ofAna).toMatch(/^LOC-018 · 2026-10-12 10:01 · by TEST Ana · nobody has this ID/);
     expect(own).toMatch(/^LOC-020 · 2026-10-12 10:02 · nobody has this ID/);
+  });
+
+  it('they can be sent again (an admin reopened the day), but not those of another orchard', () => {
+    const scan = { id: 's1', picker_id: 'LOC-018', timestamp: '2026-10-12T10:01:00+13:00' };
+    const { rerender } = render(<LogisticsView rejectedScans={[{ ...scan, reason: 'INSERT_BLOCKED: Day 2026-10-12 is closed' }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retryRefused).toHaveBeenCalledTimes(1);
+    rerender(<LogisticsView rejectedScans={[{ ...scan, reason: 'OTHER_ORCHARD' }]} />);
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 });
 

@@ -42,6 +42,8 @@ interface DashboardViewProps {
   crew: Picker[];
   presentCount: number;
   setActiveTab: (tab: Tab) => void;
+  /** Abre las hojas de horas de ese día */
+  onOpenTimesheets?: (day: string) => void;
   bucketRecords?: BucketRecord[];
   onUserSelect?: (user: Partial<Picker>) => void;
 }
@@ -52,6 +54,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
   crew = [],
   presentCount: _presentCount = 0,
   setActiveTab,
+  onOpenTimesheets,
   bucketRecords = [],
   onUserSelect,
 }) => {
@@ -169,7 +172,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
       <TrustBadges />
       <OrchardReadNotice />
       <ContractRatesNotice />
-      {orchard?.id && <UnclosedShiftsAlert orchardId={orchard.id} />}
+      {orchard?.id && <UnclosedShiftsAlert orchardId={orchard.id} onOpenDay={onOpenTimesheets} />}
       {orchard?.id && <RejectedScansAlert orchardId={orchard.id} />}
 
       {/* Header */}

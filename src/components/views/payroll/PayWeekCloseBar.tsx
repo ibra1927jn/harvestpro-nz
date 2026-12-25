@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import type { PayWeekActionResult } from '@/repositories/payroll.repository';
 import { useTranslation, type Locale } from '@/i18n';
 import { formatNZDate, formatNZTime } from '@/utils/nzFormat';
+import { correctionTabs } from './payrollTabsLogic';
 
 const nzDateTime = (iso: string | null | undefined, locale: Locale) =>
     iso ? `${formatNZDate(iso, 'weekdayShort', locale)} ${formatNZTime(iso)}` : '';
@@ -105,11 +106,14 @@ export const PayWeekCloseBar: React.FC<PayWeekCloseBarProps> = ({
             {(closeResult?.reason === 'ESTIMATED_HOURS' || closeResult?.reason === 'UNREVIEWED_HOURS') && (
                 <div role="alert" data-testid="pay-week-pending" className="mt-3 text-sm text-red-800">
                     <p className="font-bold">
-                        {t(closeResult.reason === 'UNREVIEWED_HOURS' ? 'pay.close.unreviewed' : 'pay.close.pending')}
+                        {t(closeResult.reason === 'UNREVIEWED_HOURS' ? 'pay.close.unreviewed' : 'pay.close.pending', correctionTabs(t))}
                     </p>
                     <ul className="mt-1 list-disc pl-5">
                         {(closeResult.pending ?? []).map(p => (
-                            <li key={p.picker_id}>{p.picker_name}: {p.dates.map(d => formatNZDate(d, 'weekdayShort', locale)).join(', ')}</li>
+                            <li key={p.picker_id}>
+                                {p.picker_name}: {p.dates.map(d => formatNZDate(d, 'weekdayShort', locale)
+                                    + (p.issues?.some(i => i.date === d && i.issue === 'no_shift') ? ` (${t('pay.close.no_shift')})` : '')).join(', ')}
+                            </li>
                         ))}
                     </ul>
                 </div>

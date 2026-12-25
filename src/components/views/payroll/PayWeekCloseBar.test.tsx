@@ -48,6 +48,15 @@ describe('PayWeekCloseBar', () => {
         expect(screen.getByText('Ana: Wed, 7 Oct')).toBeInTheDocument();
     });
 
+    it('cubetas sin turno: lo dice, y manda a quien puede añadirlo y a su pestaña', () => {
+        render(<PayWeekCloseBar {...base} closeResult={{
+            week: { start: '2026-10-05', end: '2026-10-11' }, closed: false, reason: 'ESTIMATED_HOURS',
+            pending: [{ picker_id: 'p1', picker_name: 'Ana', dates: ['2026-10-07', '2026-10-08'], issues: [{ date: '2026-10-07', issue: 'no_check_out' }, { date: '2026-10-08', issue: 'no_shift' }] }],
+        }} />);
+        expect(screen.getByText('Ana: Wed, 7 Oct, Thu, 8 Oct (no shift)')).toBeInTheDocument();
+        expect(screen.getByRole('alert')).toHaveTextContent('The manager adds the check-out or the missing shift in Timesheets, or the team leader in Timesheet.');
+    });
+
     it('muestra quién tiene horas sin aprobar (ninguna hora se paga sin revisar)', () => {
         render(<PayWeekCloseBar {...base} closeResult={{
             week: { start: '2026-10-05', end: '2026-10-11' }, closed: false, reason: 'UNREVIEWED_HOURS',

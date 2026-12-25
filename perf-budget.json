@@ -1,5 +1,5 @@
 {
-  "comment": "Límites ~12% por encima de lo medido el 2026-10-13 (scripts/perf-budget.mjs, npm run perf:budget tras vite build). Si un cambio los supera, justificarlo o recortar. 2026-12-24: /runner 297 → 301 y precache 2560 → 2610 KB por la vuelta 4 de la revisión (escaneo guardado al leerlo, avisos de fila y de lo que cambió otra persona, diálogos al alcance en pantallas de 360 px). Después, /login 285 → 272 y /runner 301 → 293: los textos que solo usa la oficina ya no van en el arranque (src/i18n/office.ts; medido 264.3 y 285.6).",
+  "comment": "Límites ~12% por encima de lo medido el 2026-10-13 (scripts/perf-budget.mjs, npm run perf:budget tras vite build). Si un cambio los supera, justificarlo o recortar. 2026-12-24: /runner 297 → 301 y precache 2560 → 2610 KB por la vuelta 4 de la revisión (escaneo guardado al leerlo, avisos de fila y de lo que cambió otra persona, diálogos al alcance en pantallas de 360 px). Después, /login 285 → 272 y /runner 301 → 293: los textos que solo usa la oficina ya no van en el arranque (src/i18n/office.ts; medido 264.3 y 285.6). 2026-12-25: precache 2610 → 2640 KB al unir las ramas de la vuelta 5: cada una cabía sola y juntas miden 2620 (añadir un turno, pase de lista de todo el huerto, corregir cubetas); las pantallas que solo usa la oficina siguen fuera del móvil de campo.",
   "routes": {
     "/login": {
       "maxJsGzipKB": 272,
@@ -39,7 +39,7 @@
     }
   ],
   "precache": {
-    "maxKB": 2610,
+    "maxKB": 2640,
     "forbidden": [
       "stats\\.html",
       "mockServiceWorker",
@@ -63,7 +63,7 @@
     ]
   },
   "locales": {
-    "comment": "Cada idioma no inglés es un chunk aparte (carga bajo demanda, precacheado; sin claves: scripts/i18n/compact-locales.mjs). Límite por idioma, gzip; medido 2026-10-14: 12.8–16.1 KB con 7 idiomas. 2026-10-23: de 7 idiomas a 3 (en/es/fr) el precache bajó ~240 KB; el límite por idioma pasa de 19 a 24 KB para el texto nuevo de las pantallas (es 18.1, fr 18.9 KB medidos el 23-10). 2026-12-24: 24 → 26 KB por los textos que faltaban (motivos de rechazo, avisos sin señal, contraseña nueva, registro de auditoría); solo lo descarga quien usa ese idioma (es 23.2, fr 24.3 KB).",
-    "maxGzipKB": 26
+    "comment": "Cada idioma no inglés es un chunk aparte (carga bajo demanda, precacheado; sin claves: scripts/i18n/compact-locales.mjs). Límite por idioma, gzip; medido 2026-10-14: 12.8–16.1 KB con 7 idiomas. 2026-10-23: de 7 idiomas a 3 (en/es/fr) el precache bajó ~240 KB; el límite por idioma pasa de 19 a 24 KB para el texto nuevo de las pantallas (es 18.1, fr 18.9 KB medidos el 23-10). 2026-12-24: 24 → 26 KB por los textos que faltaban (motivos de rechazo, avisos sin señal, contraseña nueva, registro de auditoría); solo lo descarga quien usa ese idioma (es 23.2, fr 24.3 KB). 2026-12-25: 26 → 27 KB al unir las ramas de la vuelta 5 (es 25.1, fr 26.2 KB).",
+    "maxGzipKB": 27
   }
 }

@@ -1,7 +1,7 @@
 /**
  * Tipos de nómina: resultado de calculate-payroll y hojas de horas.
  */
-import type { PayDay } from '@/services/harvestMetrics/pay';
+import type { PayDay, ShiftReviewIssue } from '@/services/harvestMetrics/pay';
 
 export interface PickerBreakdown {
   picker_id: string;
@@ -24,6 +24,8 @@ export interface PickerBreakdown {
   /** Días con horas estimadas (turno sin cerrar): revisar antes de pagar */
   estimated_days?: number;
   is_below_minimum: boolean;
+  /** Cobra por horas (team leader, runner): top_up_required es su jornal, no un complemento al mínimo */
+  hourly?: boolean;
   /** Detalle día a día: huerto y horas de cada tramo, cubetas por variedad, pago */
   days?: PayDay[];
 }
@@ -88,6 +90,20 @@ export interface TimesheetEntry {
   long_shift?: boolean;
 }
 
+/** Hoja de horas de la semana: por qué impide cerrarla (misma regla que el cierre); null si está lista */
+export interface WeekTimesheet extends TimesheetEntry {
+  review_issue: ShiftReviewIssue | null;
+}
+
+/** Día con cubetas y ningún turno: sus horas son estimadas y la semana no se cierra hasta añadirlo */
+export interface MissingShift {
+  picker_id: string;
+  picker_name: string;
+  date: string;
+  /** Huerto de las cubetas; null si no consta */
+  orchard_id: string | null;
+}
+
 /** Registro completo de timesheet diario con produccion y earnings */
 export interface DailyTimesheetRecord extends TimesheetEntry {
   buckets_total: number;
@@ -99,5 +115,6 @@ export interface DailyTimesheetRecord extends TimesheetEntry {
   top_up: number;
   total_earnings: number;
   is_below_minimum: boolean;
-  pay_type: 'piece_rate' | 'hourly_topup';
+  /** hourly: cobra por horas (team leader, runner); hourly_topup: sus cubetas no llegaron al mínimo */
+  pay_type: 'piece_rate' | 'hourly_topup' | 'hourly';
 }

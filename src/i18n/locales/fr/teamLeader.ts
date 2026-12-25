@@ -29,7 +29,7 @@ const teamLeader: TranslationDict = {
     'tl.home.buckets': 'Seaux',
     'tl.home.pay_est': 'Paie est.',
     'tl.home.tons': 'Tonnes',
-    'tl.home.unclosed_hint': 'Clôturez ces postes dans Présence avec l’heure réelle de départ.',
+    'tl.home.unclosed_hint': 'Ouvrez {tab}, choisissez le jour et saisissez l’heure réelle de départ.',
     'tl.home.greeting': 'Kia Ora, {name}',
     'tl.home.open_profile': 'Ouvrir mon profil',
     'tl.home.action_required': 'Action requise',
@@ -82,6 +82,8 @@ const teamLeader: TranslationDict = {
     'tl.attendance.sr_break_ended': 'Pause terminée pour {name}.',
     'tl.attendance.clock_ahead': 'L’horloge de ce téléphone avance de {n} min. Les heures sont corrigées avec celle du serveur, mais réglez l’heure du téléphone.',
     'tl.attendance.clock_behind': 'L’horloge de ce téléphone retarde de {n} min. Les heures sont corrigées avec celle du serveur, mais réglez l’heure du téléphone.',
+    'tl.attendance.came_anyway': 'Est au travail quand même',
+    'tl.attendance.came_anyway_confirm': '{name} est en congé aujourd’hui. Pointer son arrivée ? Les RH le verront.',
 };
 
 export default teamLeader;

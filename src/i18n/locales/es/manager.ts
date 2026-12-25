@@ -52,6 +52,9 @@ const manager: TranslationDict = {
     'mgr.close_team_drawer': 'Cerrar panel del equipo',
     'mgr.block_rows': 'Hileras de {blockName}',
     'mgr.chart_click': 'toca',
+    'mgr.more.timesheets_desc': 'El pase de lista de hoy y las horas de cualquier día',
+    'mgr.roll.leads': 'Jefes de equipo y corredores',
+    'mgr.roll.present_of': '{n} de {total} presentes',
 };
 
 export default manager;

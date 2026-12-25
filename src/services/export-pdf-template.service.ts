@@ -64,7 +64,7 @@ export function generatePDFContent(data: PayrollExportData, options?: { pieceRat
         <th>Buckets</th>
         <th>Hours</th>
         <th class="currency">Piece ($)</th>
-        <th class="currency">Top-Up ($)</th>
+        <th class="currency">Top-Up / Hourly ($)</th>
         <th class="currency">Total ($)</th>
         <th>Status</th>
       </tr>
@@ -108,6 +108,10 @@ export function generatePDFContent(data: PayrollExportData, options?: { pieceRat
         <div class="summary-label">Minimum Top-Up</div>
         <div class="summary-value">$${data.summary.totalMinimumTopUp.toFixed(2)}</div>
       </div>
+      ${data.summary.totalHourlyPay ? `<div class="summary-item">
+        <div class="summary-label">Hourly Pay</div>
+        <div class="summary-value">$${data.summary.totalHourlyPay.toFixed(2)}</div>
+      </div>` : ''}
       <div class="summary-item">
         <div class="summary-label">Grand Total</div>
         <div class="summary-value" style="color: #d91e36;">$${data.summary.grandTotal.toFixed(2)}</div>
@@ -119,7 +123,7 @@ export function generatePDFContent(data: PayrollExportData, options?: { pieceRat
   <h3 class="section">Cost by orchard</h3>
   <p style="font-size:11px;color:#666">Travel between orchards is paid, half to each orchard. Top-up is shared by hours.</p>
   <table>
-    <thead><tr><th>Orchard</th><th>Paid hours</th><th>Buckets</th><th class="currency">Piece ($)</th><th class="currency">Top-Up ($)</th><th class="currency">Total ($)</th></tr></thead>
+    <thead><tr><th>Orchard</th><th>Paid hours</th><th>Buckets</th><th class="currency">Piece ($)</th><th class="currency">Top-Up / Hourly ($)</th><th class="currency">Total ($)</th></tr></thead>
     <tbody>
       ${(data.byOrchard ?? []).map(o => `
         <tr>

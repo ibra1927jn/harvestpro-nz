@@ -73,6 +73,7 @@ const sync: TranslationDict = {
     'srverr.unknown': 'El servidor no lo ha aceptado. Prueba otra vez y, si se repite, avisa al manager.',
     'sync.orchard_moved': 'Ahora trabajas en {orchard}. Las pantallas ya muestran ese huerto.',
     'sync.orchard_unassigned': 'No estás asignado a ningún huerto. Pide a tu manager o a RRHH que te añada a uno.',
+    'srverr.shift_overlap': 'Esta persona ya tiene un turno a esa hora, aquí o en otro huerto. Corrige ese.',
 };
 
 export default sync;

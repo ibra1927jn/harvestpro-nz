@@ -39,4 +39,12 @@ describe('dayClosureRepository', () => {
         expect(payload).toMatchObject({ orchard_id: 'o1', date: '2026-10-23', status: 'closed', closed_by: 'u1', total_buckets: 1 });
         expect(opts).toEqual({ onConflict: 'orchard_id,date' });
     });
+
+    it('reopens through reopen_day with the reason; a refusal is thrown, not hidden', async () => {
+        const rpc = vi.spyOn(supabase, 'rpc').mockResolvedValue({ data: true, error: null } as never);
+        expect(await dayClosureRepository.reopen('o1', '2026-10-23', 'two people were missing')).toBe(true);
+        expect(rpc).toHaveBeenCalledWith('reopen_day', { p_orchard_id: 'o1', p_date: '2026-10-23', p_reason: 'two people were missing' });
+        rpc.mockResolvedValue({ data: null, error: { message: 'PAY_WEEK_CLOSED: closed' } } as never);
+        await expect(dayClosureRepository.reopen('o1', '2026-10-23', 'two people were missing')).rejects.toMatchObject({ message: expect.stringContaining('PAY_WEEK_CLOSED') });
+    });
 });

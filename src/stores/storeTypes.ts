@@ -81,6 +81,8 @@ export interface BucketSlice {
     addBuckets: (batch: NewScan[]) => Promise<boolean[]>;
     markAsSynced: (id: string) => void;
     markAsFailed: (id: string, reason: string) => void;
+    /** Lo rechazado vuelve a estar pendiente (un admin reabrió el día); se sube como lo demás */
+    retryRefused: () => Promise<void>;
     clearSynced: () => void;
 }
 

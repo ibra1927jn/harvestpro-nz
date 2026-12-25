@@ -29,4 +29,24 @@ describe('PayWeekDetail', () => {
         expect(screen.getByText(/Travel \(paid/)).toBeInTheDocument();
         expect(screen.getAllByText('0.25')).toHaveLength(2);
     });
+
+    it('the wage of who is paid by the hour is not called a top-up', () => {
+        const day = {
+            segments: [], hours: 8, breakMinutes: 30, travelMinutes: 0, bucketsByVariety: {}, belowMinimum: true, estimated: false, isPublicHoliday: false,
+        };
+        const { container } = render(<PayWeekDetail onClose={() => undefined} picker={{
+            picker_id: 'tl', picker_name: 'Tama', buckets: 4, hours_worked: 16, piece_rate_earnings: 26, hourly: true,
+            hourly_rate: 1.6, minimum_required: 480, top_up_required: 454, total_earnings: 480, is_below_minimum: true,
+            days: [
+                { ...day, date: '2026-10-12', buckets: 0, pieceEarnings: 0, topUp: 240, total: 240 },
+                // Un día en que también recogió: sus cubetas y lo que falta
+                { ...day, date: '2026-10-13', buckets: 4, pieceEarnings: 26, topUp: 214, total: 240 },
+            ],
+        }} />);
+        expect(screen.getByTestId('pay-day-2026-10-12')).toHaveTextContent('Paid hourly $240.00');
+        expect(screen.getByTestId('pay-day-2026-10-12')).not.toHaveTextContent('Top-up');
+        expect(screen.getByTestId('pay-day-2026-10-13')).toHaveTextContent('Top-up: $214.00');
+        expect(document.body).toHaveTextContent('$26.00 piece + $240.00 paid hourly + $214.00 top-up');
+        expect(container).toBeTruthy();
+    });
 });

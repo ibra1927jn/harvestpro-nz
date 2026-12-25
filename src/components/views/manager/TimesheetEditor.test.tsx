@@ -160,6 +160,8 @@ describe('TimesheetEditor', () => {
         fireEvent.click(editBtn);
         expect(screen.getByTitle('Check-in time')).toBeTruthy();
         expect(screen.getByTitle('Check-out time')).toBeTruthy();
+        // Con lector de pantalla se sabe qué hora es cada casilla (el title solo sale con el ratón)
+        for (const name of ['Check-in time', 'Check-out time', 'Break start time']) expect(screen.getByLabelText(name)).toBeInTheDocument();
         expect(screen.getByPlaceholderText('Reason for correction *')).toBeTruthy();
     });
 

@@ -104,13 +104,15 @@ vi.mock('@/utils/logger', () => ({
 
 // Mock all views
 vi.mock('@/components/views/manager/DashboardView', () => ({
-  default: () => <div data-testid="dashboard-view">Dashboard View</div>,
+  default: (p: { onOpenTimesheets: (day: string) => void }) => (
+    <div data-testid="dashboard-view">Dashboard View<button onClick={() => p.onOpenTimesheets('2026-12-01')}>Fix that day</button></div>
+  ),
 }));
 vi.mock('@/components/views/manager/TeamsView', () => ({
   default: () => <div>Teams</div>,
 }));
 vi.mock('@/components/views/manager/MoreMenuView', () => ({
-  default: () => <div>More Menu</div>,
+  default: (p: { onNavigate: (tab: string) => void }) => <div>More Menu<button onClick={() => p.onNavigate('timesheets')}>Hours</button></div>,
 }));
 vi.mock('@/components/views/manager/LogisticsView', () => ({
   default: () => <div>Logistics</div>,
@@ -126,6 +128,9 @@ vi.mock('@/components/views/manager/InsightsView', () => ({
 }));
 vi.mock('@/components/views/manager/SettingsView', () => ({
   default: () => <div>Settings</div>,
+}));
+vi.mock('@/components/views/manager/PeopleHoursView', () => ({
+  default: (p: { orchardId: string; initialDate?: string }) => <div data-testid="people-hours">{JSON.stringify(p)}</div>,
 }));
 
 // Mock all modals
@@ -194,5 +199,17 @@ describe('Manager Page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open my account' }));
     expect(await screen.findByRole('dialog', { name: 'My account' })).toBeTruthy();
     expect(screen.queryByText('Day Settings')).toBeNull();
+  });
+
+  // El corredor lee «el manager lo corrige», y el manager no tenía dónde
+  it('has the hours of the whole orchard, from More and from the alert about shifts without a check-out', async () => {
+    render(<Manager />);
+    fireEvent.click(screen.getByRole('button', { name: 'Fix that day' }));
+    expect(JSON.parse((await screen.findByTestId('people-hours')).textContent ?? '')).toEqual({ orchardId: 'orch-1', initialDate: '2026-12-01' });
+    // El botón flotante taparía los botones de fichar
+    expect(screen.queryByText('Broadcast')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /More/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hours' }));
+    expect(JSON.parse((await screen.findByTestId('people-hours')).textContent ?? '')).toEqual({ orchardId: 'orch-1' });
   });
 });

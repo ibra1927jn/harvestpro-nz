@@ -8,6 +8,8 @@ import { useMemo, useCallback } from 'react';
 import { useHarvestStore as useHarvest } from '@/stores/useHarvestStore';
 import { userService } from '@/services/user.service';
 import { enqueueItem } from '@/services/sync-queue/queueStore';
+import { rollCallService } from '@/services/rollCall.service';
+import { StillCheckedInError } from '@/utils/unlinkError';
 import { logger } from '@/utils/logger';
 import { todayNZST, nzDayRangeMs } from '@/utils/nzst';
 
@@ -48,6 +50,8 @@ export function useManagerActions() {
   const handleRemoveUser = useCallback(
     async (userId: string) => {
       logger.debug('[Teams] onRemoveUser called', { userId });
+      // Con el turno abierto se quedaría sin salida, y sin nadie que la viera en su lista
+      if (orchard?.id && (await rollCallService.isCheckedIn(userId, orchard.id))) throw new StillCheckedInError();
       // Optimistic removal
       useHarvest.setState((state: { crew: typeof crew }) => ({
         crew: state.crew.filter(c => c.id !== userId),

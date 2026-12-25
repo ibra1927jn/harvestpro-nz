@@ -7,6 +7,7 @@ import { useTranslation } from '@/i18n';
 import { useTodayPieceRate } from '@/hooks/useTodayPieceRate';
 import { formatNZD } from '@/utils/nzFormat';
 import { syncFailureReason } from '@/components/common/syncTypeLabel';
+import { OTHER_ORCHARD } from '@/services/sync-queue/failureReasons';
 
 interface LogisticsViewProps {
   pendingUploads?: number;
@@ -43,6 +44,7 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
   const buckets = useHarvestStore(state => state.buckets);
   const bucketRecords = useHarvestStore(state => state.bucketRecords);
   const storeBins = useHarvestStore(state => state.inventory);
+  const retryRefused = useHarvestStore(state => state.retryRefused);
   // Bins sin leer: ni «0, bajo» ni «nivel seguro» (se comparan 'ok'/'stale' para no traer más código aquí)
   const binsLoad = useHarvestStore(state => state.loadState?.bins);
   const binsKnown = binsLoad === 'ok' || binsLoad === 'stale';
@@ -173,6 +175,12 @@ const LogisticsView: React.FC<LogisticsViewProps> = ({
                   </li>
                 ))}
               </ul>
+            )}
+            {/* Un admin reabrió el día, o ese ID ya es de alguien: ahora puede que sí */}
+            {rejectedScans.some(r => r.reason !== OTHER_ORCHARD) && (
+              <button type="button" onClick={() => void retryRefused()} className="mt-2 min-h-[44px] rounded-lg border border-red-300 bg-white px-4 text-sm font-bold text-red-800">
+                {t('common.retry')}
+              </button>
             )}
           </div>
         )}

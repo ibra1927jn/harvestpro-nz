@@ -17,11 +17,13 @@ import { SummaryCard, PayrollDashboard, TimesheetsTab, WageCalculatorTab, Export
 import ExportHistoryTab from '@/components/views/payroll/ExportHistoryTab';
 import { PayWeekCloseBar } from '@/components/views/payroll/PayWeekCloseBar';
 import { PayWeekChanges } from '@/components/views/payroll/PayWeekChanges';
+import { correctionTabs } from '@/components/views/payroll/payrollTabsLogic';
 import { LateBucketsNotice, MissingRulesNotice, WeekendHolidayNotice } from '@/components/views/payroll/WeekendHolidayNotice';
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import ComponentErrorBoundary from '@/components/ui/ComponentErrorBoundary';
 import { UnclosedShiftsAlert } from '@/components/common/UnclosedShiftsAlert';
 import { formatNZNumber, formatNZD, formatNZDate } from '@/utils/nzFormat';
+import { totalHourlyPay } from '@/services/payroll/hourlyPay';
 import { useTranslation } from '@/i18n';
 import { useMessaging } from '@/context/MessagingContext';
 import { CHAT_NAV_ITEM, CHAT_TAB_ID, withChatBadge } from '@/config/navigation/chat.nav';
@@ -50,6 +52,7 @@ const Payroll: React.FC = () => {
     const unread = isUnread(pay.status);
     const figure = (text: string) => (unread ? '—' : text);
     const notRead = <NotReadYet status={pay.status} onRetry={pay.reload} title={t('pay.err.calc')} />;
+    const hourlyPay = totalHourlyPay(pay.pickers);
 
     const { unreadCount } = useMessaging();
     const navItems = withChatBadge(PAYROLL_NAV.filter(item => pay.canExport || !EXPORT_TABS.has(item.id)).map(item => ({
@@ -119,7 +122,7 @@ const Payroll: React.FC = () => {
             )}
 
             <div className="mb-4">
-                <UnclosedShiftsAlert hint={t('pay.unclosed_hint')} />
+                <UnclosedShiftsAlert hint={t('pay.unclosed_hint', correctionTabs(t))} />
             </div>
 
             {pay.error && (
@@ -127,11 +130,12 @@ const Payroll: React.FC = () => {
             )}
 
             {/* En el móvil los totales van solo en la primera pestaña: en las demás tapaban lo que se abre */}
-            <div className={`${onFirstTab ? 'grid' : 'hidden md:grid'} grid-cols-2 lg:grid-cols-5 gap-3 mb-6`}>
+            <div className={`${onFirstTab ? 'grid' : 'hidden md:grid'} grid-cols-2 ${hourlyPay > 0 ? 'lg:grid-cols-3' : 'lg:grid-cols-5'} gap-3 mb-6`}>
                 <SummaryCard icon="inventory_2" iconColor="text-indigo-500" label={t('pay.total_buckets')} value={figure(formatNZNumber(pay.summary.total_buckets))} />
                 <SummaryCard icon="schedule" iconColor="text-sky-500" label={t('pay.total_hours')} value={figure(`${formatNZNumber(pay.summary.total_hours, 1)}h`)} />
                 <SummaryCard icon="payments" iconColor="text-emerald-500" label={t('pay.piece_rate')} value={figure(formatNZD(pay.summary.total_piece_rate_earnings, 0))} />
-                <SummaryCard icon="shield" iconColor="text-amber-500" label={t('pay.top_up_required')} value={figure(formatNZD(pay.summary.total_top_up, 0))} />
+                <SummaryCard icon="shield" iconColor="text-amber-500" label={t('pay.top_up_required')} value={figure(formatNZD(pay.summary.total_top_up - hourlyPay, 0))} />
+                {hourlyPay > 0 && <SummaryCard icon="badge" iconColor="text-sky-500" label={t('pay.hourly')} value={figure(formatNZD(hourlyPay, 0))} />}
                 <SummaryCard icon="account_balance" iconColor="text-orange-600" label={t('pay.total_payroll')} value={figure(formatNZD(pay.summary.total_earnings, 0))} highlight />
             </div>
 
@@ -170,7 +174,7 @@ const Payroll: React.FC = () => {
 
             <div key={activeTab} className="animate-fade-in">
                 {activeTab === 'dashboard' && <ComponentErrorBoundary componentName="Payroll Dashboard">{unread ? notRead : <PayrollDashboard pickers={pay.pickers} settings={pay.settings} />}</ComponentErrorBoundary>}
-                {activeTab === 'timesheets' && <ComponentErrorBoundary componentName="Timesheets"><TimesheetsTab orchardId={pay.orchardId} /></ComponentErrorBoundary>}
+                {activeTab === 'timesheets' && <ComponentErrorBoundary componentName="Timesheets"><TimesheetsTab week={pay.week} orchardId={pay.orchardId} orchardOnly={pay.orchardOnly} payroll={pay} /></ComponentErrorBoundary>}
                 {activeTab === 'wages' && <ComponentErrorBoundary componentName="Wage Calculator">{unread ? notRead : <WageCalculatorTab settings={pay.settings} />}</ComponentErrorBoundary>}
                 {/* El fichero es lo que se paga: con cifras sin refrescar no sale */}
                 {activeTab === 'export' && pay.canExport && <ComponentErrorBoundary componentName="Export">{unread ? notRead : pay.status === 'stale' ? <CouldNotLoad onRetry={pay.reload} title={t('pay.err.calc')} /> : <ExportTab pickers={pay.pickers} week={pay.week} isLoading={pay.isLoading} closedAt={pay.closedInfo?.closed_at ?? null} />}</ComponentErrorBoundary>}

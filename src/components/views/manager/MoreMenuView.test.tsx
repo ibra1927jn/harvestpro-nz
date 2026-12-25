@@ -37,6 +37,12 @@ describe('MoreMenuView', () => {
         expect(screen.getByText('Orchard configuration')).toBeTruthy();
     });
 
+    it('has the hours of the people: without it nobody could correct the shift of a runner or a leader', () => {
+        render(<MoreMenuView onNavigate={onNavigate} />);
+        fireEvent.click(screen.getByRole('button', { name: /Timesheets.*Today.s roll call and the hours of any day/ }));
+        expect(onNavigate).toHaveBeenCalledWith('timesheets');
+    });
+
     it('navigates to insights when clicked', () => {
         render(<MoreMenuView onNavigate={onNavigate} />);
         fireEvent.click(screen.getByText('Insights'));

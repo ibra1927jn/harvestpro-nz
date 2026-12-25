@@ -7,7 +7,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
-    leaveToday: new Map<string, { picker_id: string; type?: string }>(),
+    leaveToday: new Map<string, { picker_id: string; type?: string; half_day?: boolean }>(),
+    checkIn: vi.fn(),
+    /** Turno de hoy de Cai, la persona de permiso */
+    caiShift: undefined as { id: string; check_in: string; check_out: string | null } | undefined,
     myItems: [] as unknown[],
     refetch: vi.fn(),
     requestOfflineFirst: vi.fn(),
@@ -17,14 +20,14 @@ vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ appUser: { id: 'tl1'
 vi.mock('@/hooks/useAttendance', () => ({
     useAttendance: () => ({
         loading: false,
-        processing: null,
+        sending: [],
         mergedList: [
             { id: 'p1', name: 'Ana Present', isPresent: true, attendanceRecord: { id: 'att-1', check_in: '2026-10-23T07:00:00+13:00' } },
             { id: 'p2', name: 'Bea Absent', isPresent: false },
-            { id: 'p3', name: 'Cai Leave', isPresent: false },
+            { id: 'p3', name: 'Cai Leave', isPresent: !!mocks.caiShift && !mocks.caiShift.check_out, attendanceRecord: mocks.caiShift },
         ],
         stats: { present: 1, absent: 2, total: 3 },
-        checkIn: vi.fn().mockResolvedValue({ state: 'saved', attendanceId: 'a' }),
+        checkIn: mocks.checkIn,
         checkOut: vi.fn(),
     }),
 }));
@@ -39,8 +42,10 @@ import AttendanceView from './AttendanceView';
 
 beforeEach(() => {
     vi.clearAllMocks();
-    mocks.leaveToday = new Map([['p3', { picker_id: 'p3', type: 'family_violence' }]]);
+    mocks.leaveToday = new Map([['p3', { picker_id: 'p3', type: 'family_violence', half_day: false }]]);
     mocks.myItems = [];
+    mocks.caiShift = undefined;
+    mocks.checkIn.mockResolvedValue({ state: 'saved', attendanceId: 'a' });
 });
 
 describe('AttendanceView — leave', () => {
@@ -87,5 +92,36 @@ describe('AttendanceView — leave', () => {
         expect(screen.getByTestId('my-leave-s1').textContent).toContain('Approved');
         expect(screen.getByTestId('my-leave-s2').textContent).toContain('Rejected');
         expect(screen.getByTestId('my-leave-s2').textContent).toContain('no cover');
+    });
+
+    // Sin botón, quien venía con un permiso se quedaba sin horas (y sin cobrar) ese día
+    it('half a day of leave: the usual check-in, and it says it is half a day', async () => {
+        mocks.leaveToday = new Map([['p3', { picker_id: 'p3', half_day: true }]]);
+        render(<AttendanceView />);
+        expect(screen.getByTestId('on-leave-p3').textContent).toBe('On leave (Half day)');
+        const confirm = vi.spyOn(window, 'confirm');
+        fireEvent.click(screen.getByRole('button', { name: 'Check in Cai Leave' }));
+        await waitFor(() => expect(mocks.checkIn).toHaveBeenCalledWith('p3'));
+        expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('somebody on leave who came to work can be checked in, after a question', async () => {
+        render(<AttendanceView />);
+        const came = screen.getByRole('button', { name: 'Came to work anyway: Cai Leave' });
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+        fireEvent.click(came);
+        expect(confirm).toHaveBeenCalledWith('Cai Leave is on leave today. Check them in? HR will see it.');
+        expect(mocks.checkIn).not.toHaveBeenCalled();
+        fireEvent.click(came);
+        await waitFor(() => expect(mocks.checkIn).toHaveBeenCalledWith('p3'));
+    });
+
+    it('once they have a shift today they are treated like anybody else, and still marked', () => {
+        mocks.caiShift = { id: 's3', check_in: '2026-10-23T07:00:00+13:00', check_out: '2026-10-23T11:00:00+13:00' };
+        render(<AttendanceView />);
+        // Ya no cuenta como «de permiso», y puede volver a entrar
+        expect(screen.getByTestId('on-leave-count').textContent).toContain('0');
+        expect(screen.getByTestId('on-leave-p3')).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Check in Cai Leave' })).toBeTruthy();
     });
 });

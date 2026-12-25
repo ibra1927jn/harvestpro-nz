@@ -12,8 +12,8 @@ import { supabase } from '@/services/supabase';
 import { todayNZST, nzMidnight, nzEndOfDay } from '@/utils/nzst';
 import { PayrollResultSchema, validateResponse } from '@/schemas/api.schemas';
 import { analytics } from '@/config/analytics';
-import { payForRange, companyMinWageOn, contractRateOn, correctionCovers, payWeekOf, pieceRateOn, nzDateOf, isNZPublicHoliday, type ContractRate, type MinWageSetting, type PayDay } from '@/services/harvestMetrics/pay';
-import type { DailyTimesheetRecord, PayrollResult, TimesheetEntry } from './payroll/payroll.types';
+import { payForRange, companyMinWageOn, contractRateOn, correctionCovers, payWeekOf, pieceRateOn, nzDateOf, isNZPublicHoliday, shiftReviewIssue, type ContractRate, type MinWageSetting, type PayDay } from '@/services/harvestMetrics/pay';
+import type { DailyTimesheetRecord, PayrollResult, TimesheetEntry, WeekTimesheet } from './payroll/payroll.types';
 import {
   assignBucketsToSegments,
   buildDailyRecord,
@@ -24,12 +24,13 @@ import {
   splitOrchardDayBySegment,
   type DayBucket,
   type DayTopUp,
+  type ServerDay,
 } from './payroll/timesheetLogic';
 import { pieceRatesRepository } from '@/repositories/piece-rates.repository';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 
 // Tipos en payroll/payroll.types.ts; se re-exportan para no cambiar los imports
-export type { PickerBreakdown, PayrollResult, TimesheetEntry, DailyTimesheetRecord } from './payroll/payroll.types';
+export type { PickerBreakdown, PayrollResult, TimesheetEntry, WeekTimesheet, MissingShift, DailyTimesheetRecord } from './payroll/payroll.types';
 
 /**
  * Día completo de cada persona (todos sus tramos y cubetas de cualquier huerto)
@@ -79,13 +80,13 @@ async function computeDayOfPeople(pickerIds: string[], date: string, minWage = 0
 }
 
 /** Día `date` de cada persona según calculate-payroll; null si el servidor falla */
-async function serverDaysOf(result: Promise<PayrollResult>, date: string): Promise<Map<string, PayDay> | null> {
+async function serverDaysOf(result: Promise<PayrollResult>, date: string): Promise<Map<string, ServerDay> | null> {
   try {
     const { picker_breakdown } = await result;
-    const out = new Map<string, PayDay>();
+    const out = new Map<string, ServerDay>();
     for (const p of picker_breakdown) {
       const day = p.days?.find(d => d.date === date);
-      if (day) out.set(p.picker_id, day);
+      if (day) out.set(p.picker_id, p.hourly ? { ...day, hourly: true } : day);
     }
     return out;
   } catch (e) {
@@ -110,7 +111,7 @@ async function serverDaysOf(result: Promise<PayrollResult>, date: string): Promi
 async function timesheetsOf(
   orchardId: string,
   targetDate: string,
-  loadServerDays: () => Promise<Map<string, PayDay> | null>,
+  loadServerDays: () => Promise<Map<string, ServerDay> | null>,
 ): Promise<TimesheetEntry[]> {
   const { data: attendance, error } = await payrollRepository.fetchTimesheetAttendance(
     orchardId,
@@ -225,6 +226,20 @@ export const payrollService = {
   },
 
   /**
+   * Hojas de horas de una semana de pago, de un huerto o de toda la empresa, con lo
+   * que impide cerrarla (misma regla que el cierre). Las horas son las del propio
+   * tramo: withPayrollHours pone las de la nómina. Lanza si no se pueden leer: vacío
+   * se enseñaba como «todas aprobadas».
+   */
+  async fetchWeekTimesheets(week: { start: string; end: string }, orchardId?: string): Promise<WeekTimesheet[]> {
+    // Una ausencia (sin entrada) no tiene horas que aprobar
+    const rows = (await payrollRepository.fetchWeekAttendance(week, orchardId)).filter(r => r.check_in);
+    const names = await payrollRepository.fetchPickerNames([...new Set(rows.map(r => r.picker_id))]);
+    const today = todayNZST();
+    return rows.map(r => ({ ...buildTimesheetEntry(r, names[r.picker_id], undefined, today), review_issue: shiftReviewIssue(r) }));
+  },
+
+  /**
    * Approve timesheet — via Edge Function (server-side, with optimistic locking).
    * Aprueba quien llama (admin, payroll_admin o manager de ese huerto).
    */
@@ -328,7 +343,7 @@ export const payrollService = {
 
     // 1. Obtener attendance (horas trabajadas). El día entero de cada persona
     //    sale del cálculo de nómina (servidor), una sola vez para horas y complemento
-    let serverDaysPromise: Promise<Map<string, PayDay> | null> | null = null;
+    let serverDaysPromise: Promise<Map<string, ServerDay> | null> | null = null;
     const loadServerDays = () => (serverDaysPromise ??= serverDaysOf(this.calculatePayroll(orchardId, targetDate, targetDate), targetDate));
     const timesheets = await timesheetsOf(orchardId, targetDate, loadServerDays);
 

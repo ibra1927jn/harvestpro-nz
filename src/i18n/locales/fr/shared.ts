@@ -25,7 +25,7 @@ const shared: TranslationDict = {
     'unclosed.people_one': '{n} personne',
     'unclosed.people_other': '{n} personnes',
     'unclosed.failed': 'Impossible de vérifier s’il y a des postes sans départ pointé.',
-    'unclosed.hint_default': 'Corrigez l’heure de départ dans les feuilles d’heures.',
+    'unclosed.hint_default': 'Touchez un poste pour ouvrir sa journée dans {tab} et saisissez l’heure réelle de départ.',
     'unclosed.row': '{name} — {date} (arrivée {time}, {orchard})',
     'heatmap.title': 'Carte de chaleur',
     'heatmap.all_blocks': 'Tous les blocs',

@@ -147,6 +147,17 @@ export const createBucketSlice: StateCreator<
             .catch(e => logger.error('Failed to mark failed in Dexie:', e));
     },
 
+    retryRefused: async () => {
+        await offlineService.retryFailedItems();
+        // Las de antes de reabrir la app solo están en la base del móvil
+        const waiting = new Map((await offlineService.getPendingBuckets()).map(b => [String(b.id), b]));
+        set(state => {
+            const known = state.buckets.map(b => (waiting.has(b.id) && b.failed ? { ...b, failed: false, failure_reason: undefined } : b));
+            known.forEach(b => waiting.delete(b.id));
+            return { buckets: [...[...waiting].map(([id, b]) => ({ ...b, id, synced: false })), ...known] };
+        });
+    },
+
     clearSynced: () => {
         set(state => ({
             buckets: state.buckets.filter(b => !b.synced)

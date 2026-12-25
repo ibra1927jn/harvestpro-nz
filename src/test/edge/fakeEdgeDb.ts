@@ -51,10 +51,15 @@ class EdgeQuery implements PromiseLike<Result> {
     }
 }
 
-export function fakeEdgeDb(tables: Record<string, EdgeRow[]>, user: { id: string; email: string }) {
+/** `rpc`: lo que contesta cada función SQL; las demás, true (mfa_satisfied) */
+export function fakeEdgeDb(
+    tables: Record<string, EdgeRow[]>,
+    user: { id: string; email: string },
+    rpc: Record<string, (args: Record<string, unknown>) => unknown> = {},
+) {
     return {
         from: (table: string) => new EdgeQuery(tables[table] ??= []),
-        rpc: async () => ({ data: true, error: null }),
+        rpc: async (name: string, args: Record<string, unknown> = {}) => ({ data: rpc[name] ? rpc[name](args) : true, error: null }),
         auth: { getUser: async () => ({ data: { user }, error: null }) },
     };
 }

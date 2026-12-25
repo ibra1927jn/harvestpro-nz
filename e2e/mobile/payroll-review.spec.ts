@@ -55,7 +55,9 @@ test('payroll approves one timesheet and rejects another', async ({ page }) => {
     await page.locator('div.fixed.inset-0 nav button[aria-label="Timesheets"]').click();
   }
 
-  const card = (name: string) => page.locator('div.group', { hasText: name });
+  // La lista es la semana entera (de 50 en 50): se busca a las dos por su nombre
+  await page.getByRole('searchbox').fill('E2E Payroll');
+  const card = (name: string) => page.getByTestId(/^ts-row-/).filter({ hasText: name });
   await expect(card(toReject.name)).toBeVisible({ timeout: 20_000 });
   await snap(page, test.info(), 'payroll-timesheets-pending');
 
@@ -74,9 +76,11 @@ test('payroll approves one timesheet and rejects another', async ({ page }) => {
     .poll(() => sql(`select coalesce(verified_by::text, '') from public.daily_attendance where id = ${lit(toApprove.attendanceId)}`)[0])
     .toBe(payrollId);
 
-  // Ninguna de las dos sigue pendiente
-  await expect(card(toReject.name)).toHaveCount(0);
+  // La aprobada ya no está por revisar. La rechazada sigue a la vista, con su motivo:
+  // hasta que la corrijan (o la aprueben) no se puede cerrar la semana
   await expect(card(toApprove.name)).toHaveCount(0);
+  await expect(card(toReject.name)).toContainText('Check-out time is wrong');
+  await expect(card(toReject.name).getByRole('button', { name: /Reject/ })).toHaveCount(0);
   await snap(page, test.info(), 'payroll-timesheets-reviewed');
   expect(errs.errors, errs.errors.join('\n')).toEqual([]);
 });

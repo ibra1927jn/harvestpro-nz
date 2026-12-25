@@ -23,6 +23,7 @@ vi.mock('@/utils/logger', () => ({
     logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 
+import { attendanceRepository } from '@/repositories/attendance.repository';
 import { leaveService, leaveCoversDate, leaveDays, onLeaveOn, type LeaveRequest } from './leave.service';
 
 const UUID = '11111111-1111-4111-8111-111111111111';
@@ -129,5 +130,28 @@ describe('leaveService', () => {
     it('surfaces the repository error when the row is not updated (RLS: own leave)', async () => {
         mockSetStatus.mockRejectedValue(new Error('Leave request not found or not allowed'));
         await expect(leaveService.approve(UUID, UUID2)).rejects.toThrow(/not allowed/);
+    });
+});
+
+describe('leaveService.workedOnLeave', () => {
+    const l = (over: object) => ({ id: 'x', orchard_id: 'o1', picker_id: 'p1', type: 'sick', start_date: '2026-10-19', end_date: '2026-10-21', half_day: false, status: 'approved', ...over }) as never;
+    const shift = (picker_id: string, date: string) => ({ picker_id, date, check_in: `${date}T00:00:00Z`, check_out: null });
+
+    it('finds the shifts on days of approved leave, whole days only, inside what is on screen', async () => {
+        const read = vi.spyOn(attendanceRepository, 'getShiftsOfPeople').mockResolvedValue([
+            shift('p1', '2026-10-20'), shift('p1', '2026-10-22'), shift('p3', '2026-10-20'),
+        ]);
+        const out = await leaveService.workedOnLeave([
+            l({}), l({ picker_id: 'p2', half_day: true }), l({ picker_id: 'p4', status: 'requested' }), l({ picker_id: 'p3', start_date: '2026-10-30', end_date: '2026-11-30' }),
+        ], '2026-10-20', '2026-11-01');
+        // Medio día trabajando es lo normal; lo solicitado aún no es un permiso
+        expect(read).toHaveBeenCalledWith(['p1', 'p3'], '2026-10-20', '2026-11-01');
+        expect(out).toEqual([shift('p1', '2026-10-20')]);
+    });
+
+    it('asks nothing when nobody is on leave', async () => {
+        const read = vi.spyOn(attendanceRepository, 'getShiftsOfPeople').mockResolvedValue([]);
+        expect(await leaveService.workedOnLeave([], '2026-10-20', '2026-11-01')).toEqual([]);
+        expect(read).not.toHaveBeenCalled();
     });
 });

@@ -7,6 +7,7 @@ import { logger } from '@/utils/logger';
 import { PAY_RULES, mealBreakMissing, shiftHoursOf } from '@/services/harvestMetrics/pay';
 import { BREAK_MAX_MINUTES, breakEndMissing } from '@/services/payroll/timesheetLogic';
 import type { AttendanceCorrectionItem } from '@/services/attendance.service';
+import type { DailyTimesheetRecord } from '@/services/payroll/payroll.types';
 import { addDaysYMD, dateInNZST, todayNZST, nzOffsetOn } from '@/utils/nzst';
 
 /** Attendance record row shape */
@@ -150,6 +151,15 @@ export const EMPTY_CORRECTION: CorrectionForm = { checkIn: '', checkOut: '', bre
 
 export { BREAK_MAX_MINUTES };
 
+/** Letras que pide manage-attendance en el motivo (y con menos contestaba «Request failed») */
+const REASON_MIN = 5;
+
+/** Qué le falta al motivo (clave del texto), o null */
+export function reasonProblem(reason: string): string | null {
+    const letters = reason.trim().length;
+    return letters === 0 ? 'tse.reason_required' : letters < REASON_MIN ? 'tse.reason_short' : null;
+}
+
 /** Vacío (no tocar) o minutos enteros de 0 a 120 */
 export function isBreakMinutesValid(value: string): boolean {
     return value === '' || (/^\d+$/.test(value) && Number(value) <= BREAK_MAX_MINUTES);
@@ -240,6 +250,21 @@ export function isOvernightTooLong(
     const checkOut = updates.check_out ?? record.check_out;
     return !!checkIn && !!checkOut && endsNextDay({ date: record.date, check_out: checkOut })
         && hoursFrom(checkIn, checkOut) > PAY_RULES.maxUnreviewedShiftHours;
+}
+
+/** Por qué no se puede guardar (clave del texto), o null: motivo, descanso y horas */
+export function correctionProblem(
+    record: Pick<AttendanceRow, 'date' | 'check_in' | 'check_out'>,
+    form: Pick<CorrectionForm, 'reason' | 'breakMinutes'>,
+    updates: Omit<AttendanceCorrectionItem, 'attendance_id'>,
+): string | null {
+    if (reasonProblem(form.reason)) return reasonProblem(form.reason);
+    if (!isBreakMinutesValid(form.breakMinutes)) return 'tse.break_minutes_invalid';
+    if (isCheckOutBeforeCheckIn(record, updates)) return 'tse.check_out_before_check_in';
+    if (isOvernightTooLong(record, updates)) return 'tse.overnight_too_long';
+    if (isTimeInFuture(updates)) return 'tse.time_in_future';
+    if (isBreakOutsideShift(record, updates)) return 'tse.break_outside_shift';
+    return null;
 }
 
 /**
@@ -339,7 +364,7 @@ export function buildBatchItems(
 /** Totales de la hoja diaria (pie de tabla) */
 export function dailyTimesheetTotals(rows: Array<{
     hours_worked: number; buckets_total: number; buckets_rejected: number;
-    piece_earnings: number; top_up: number; total_earnings: number; is_below_minimum: boolean;
+    piece_earnings: number; top_up: number; total_earnings: number; is_below_minimum: boolean; pay_type?: DailyTimesheetRecord['pay_type'];
 }>): { hours: number; buckets: number; rejected: number; piece: number; topUp: number; total: number; belowMinimum: number } {
     const sum = (f: (r: (typeof rows)[number]) => number) => rows.reduce((s, r) => s + f(r), 0);
     return {
@@ -349,6 +374,6 @@ export function dailyTimesheetTotals(rows: Array<{
         piece: sum(r => r.piece_earnings),
         topUp: sum(r => r.top_up),
         total: sum(r => r.total_earnings),
-        belowMinimum: rows.filter(r => r.is_below_minimum).length,
+        belowMinimum: rows.filter(r => r.is_below_minimum && r.pay_type !== 'hourly').length,
     };
 }

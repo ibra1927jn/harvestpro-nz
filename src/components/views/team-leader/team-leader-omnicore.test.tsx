@@ -57,7 +57,7 @@ vi.mock('@/context/AuthContext', () => ({
 vi.mock('@/hooks/useAttendance', () => ({
   useAttendance: () => ({
     loading: false,
-    processing: false,
+    sending: [],
     mergedList: [
       { id: 'p1', name: 'Alice Martin', avatar: 'AM', isCheckedIn: true, checkInTime: '06:30' },
       { id: 'p2', name: 'Bob Johnson', avatar: 'BJ', isCheckedIn: true, checkInTime: '07:00' },

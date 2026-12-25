@@ -6,6 +6,7 @@ import { todayNZST } from '@/utils/nzst';
 import { dayClosureRepository } from '@/repositories/day-closure.repository';
 import { logAudit } from '@/services/audit.service';
 import { payrollService, PayrollResult } from '@/services/payroll.service';
+import { totalHourlyPay } from '@/services/payroll/hourlyPay';
 import Toast from '@/components/ui/Toast';
 import ModalOverlay from '@/components/ui/ModalOverlay';
 import { useTranslation } from '@/i18n';
@@ -26,6 +27,7 @@ const ClosureConfirmModal = ({ summary, onConfirm, onCancel, isLoading }: Closur
     const { total_earnings, total_piece_rate_earnings, total_top_up } = summary.summary;
     // En festivo las líneas no sumaban el total: faltaba el plus
     const premium = round2(total_earnings - total_piece_rate_earnings - total_top_up);
+    const hourly = totalHourlyPay(summary.picker_breakdown);
     // Al aparecer, el botón rojo espera: un segundo toque del «Cerrar el día» no confirma
     const [armed, setArmed] = useState(false);
     useEffect(() => {
@@ -57,7 +59,8 @@ const ClosureConfirmModal = ({ summary, onConfirm, onCancel, isLoading }: Closur
                         {row(t('pay.calc.hours'), `${summary.summary.total_hours.toFixed(1)}h`)}
                         {row(t('pay.piece_rate'), formatNZD(total_piece_rate_earnings))}
                         {premium > 0 && row(t('insights.holiday.title'), formatNZD(premium))}
-                        {row(t('close.wage_top_up'), formatNZD(total_top_up))}
+                        {hourly > 0 && row(t('pay.hourly'), formatNZD(hourly))}
+                        {row(t('close.wage_top_up'), formatNZD(total_top_up - hourly))}
                         {row(t('close.total_cost'), `${formatNZD(total_earnings)} NZD`, true)}
                     </div>
                 </div>
@@ -91,42 +94,45 @@ const ClosureConfirmModal = ({ summary, onConfirm, onCancel, isLoading }: Closur
     );
 };
 
-export const DayClosureButton = () => {
+interface DayClosureButtonProps {
+    /** Otro huerto y otro día (el admin vuelve a cerrar el que reabrió). Sin él, hoy en el huerto de la app */
+    other?: { orchardId: string; date: string; onClosed: () => void };
+}
+
+export const DayClosureButton = ({ other }: DayClosureButtonProps) => {
     const [isLoading, setIsLoading] = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
     const [summary, setSummary] = useState<PayrollResult | null>(null);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'warning' } | null>(null);
     const { t } = useTranslation();
 
-    const orchard = useHarvestStore(state => state.orchard);
+    const storeOrchardId = useHarvestStore(state => state.orchard?.id);
+    const orchardId = other?.orchardId ?? storeOrchardId;
     const currentUser = useHarvestStore(state => state.currentUser);
     const fetchGlobalData = useHarvestStore(state => state.fetchGlobalData);
-    const dayClosed = useHarvestStore(isDayClosed);
+    const todayClosed = useHarvestStore(isDayClosed);
+    const dayClosed = !other && todayClosed;
     const setDayClosed = useHarvestStore(state => state.setDayClosed);
 
     // El estado sale de day_closures (no solo de memoria): tras recargar no se
     // puede cerrar dos veces
     useEffect(() => {
-        if (!orchard?.id) return;
+        if (!storeOrchardId || other) return;
         let cancelled = false;
-        dayClosureRepository.getForDate(orchard.id, todayNZST())
+        dayClosureRepository.getForDate(storeOrchardId, todayNZST())
             .then(row => { if (!cancelled) setDayClosed(row?.status === 'closed'); })
             .catch(e => logger.warn('[DayClosure] Could not read today\'s closure:', e));
         return () => { cancelled = true; };
-    }, [orchard?.id, setDayClosed]);
+    }, [storeOrchardId, other, setDayClosed]);
 
     const handleClosureClick = async () => {
         if (dayClosed) return;
         setIsLoading(true);
 
         try {
-            // Get today's summary from Edge Function
-            const today = todayNZST();
-            const payrollSummary = await payrollService.calculatePayroll(
-                orchard?.id || '',
-                today,
-                today
-            );
+            // Get the day's summary from Edge Function
+            const date = other?.date ?? todayNZST();
+            const payrollSummary = await payrollService.calculatePayroll(orchardId || '', date, date);
 
             setSummary(payrollSummary);
             setShowConfirm(true);
@@ -141,15 +147,15 @@ export const DayClosureButton = () => {
     };
 
     const confirmClosure = async () => {
-        if (!summary || !orchard?.id || !currentUser?.id) return;
+        if (!summary || !orchardId || !currentUser?.id) return;
 
         setIsLoading(true);
 
         try {
-            const today = todayNZST();
+            const date = other?.date ?? todayNZST();
 
             // 1. day_closures (upsert: un día reabierto se vuelve a cerrar)
-            const closure = await dayClosureRepository.close(orchard.id, today, currentUser.id, {
+            const closure = await dayClosureRepository.close(orchardId, date, currentUser.id, {
                 total_buckets: summary.summary.total_buckets,
                 total_cost: summary.summary.total_earnings,
                 total_hours: summary.summary.total_hours,
@@ -160,12 +166,12 @@ export const DayClosureButton = () => {
             //    directo con columnas inexistentes daba 400 sin que nadie lo viera)
             void logAudit('day.closed', 'day_closed', {
                 userId: currentUser.id,
-                orchardId: orchard.id,
+                orchardId,
                 entityType: 'day_closures',
                 entityId: closure.id,
                 immediate: true,
                 details: {
-                    date: today,
+                    date,
                     total_buckets: summary.summary.total_buckets,
                     total_cost: summary.summary.total_earnings,
                     total_top_up: summary.summary.total_top_up,
@@ -176,6 +182,10 @@ export const DayClosureButton = () => {
             // 3. Confirmación visible y estado «día cerrado» para todos
             setToast({ message: `✅ ${t('close.done')}`, type: 'success' });
             setShowConfirm(false);
+            if (other) {
+                other.onClosed();
+                return;
+            }
             setDayClosed(true);
             await fetchGlobalData();
 

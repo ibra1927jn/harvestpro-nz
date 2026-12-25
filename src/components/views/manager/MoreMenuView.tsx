@@ -15,6 +15,7 @@ interface MoreMenuItem {
 }
 
 const MENU_ITEMS: MoreMenuItem[] = [
+    { id: 'timesheets', label: 'nav.timesheets', icon: 'schedule', description: 'mgr.more.timesheets_desc', color: 'bg-amber-600' },
     { id: 'insights', label: 'nav.insights', icon: 'insights', description: 'mgr.more.insights_desc', color: 'bg-purple-500' },
     { id: 'messaging', label: 'nav.messaging', icon: 'chat', description: 'mgr.more.messaging_desc', color: 'bg-emerald-500' },
     { id: 'buckets', label: 'nav.buckets', icon: 'shopping_basket', description: 'mgr.more.buckets_desc', color: 'bg-amber-600' },

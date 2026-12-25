@@ -27,6 +27,7 @@ import { startOfWeekNZ, todayNZST } from '@/utils/nzst';
 import { formatNZDate } from '@/utils/nzFormat';
 import { bucketsToTons } from '@/services/harvestMetrics/buckets';
 import { round2 } from '@/services/harvestMetrics/pay';
+import { minimumTopUp, neededTopUp, totalHourlyPay } from '@/services/payroll/hourlyPay';
 import { CSV_BOM, escapeCsvCell, escapeHtml } from '@/utils/escape';
 import { saveFile } from '@/utils/saveFile';
 
@@ -69,16 +70,16 @@ export interface ExportSections {
 
 export function exportCSV(ctx: ExportContext): void {
     const sortedPickers = [...ctx.pickers].sort((a, b) => b.buckets - a.buckets);
-    const headers = ['#', 'Sticker ID', 'Name', 'Team Leader', 'Buckets', 'Hours Worked', 'Buckets/Hr', 'Piece Rate ($)', 'Top-Up ($)', 'Total Earnings ($)', 'Needed Top-Up', 'Holiday Premium ($)'];
+    const headers = ['#', 'Sticker ID', 'Name', 'Team Leader', 'Buckets', 'Hours Worked', 'Buckets/Hr', 'Piece Rate ($)', 'Top-Up ($)', 'Total Earnings ($)', 'Needed Top-Up', 'Holiday Premium ($)', 'Hourly Pay ($)'];
     const rows = sortedPickers.map((p, i) => {
         const teamName = getTeamName(p, ctx.crew);
         const bpa = p.hours_worked > 0 ? p.buckets / p.hours_worked : 0;
         return [
             i + 1, escapeCsvCell(ctx.crew.find(c => c.id === p.picker_id)?.picker_id ?? ''), escapeCsvCell(p.picker_name), escapeCsvCell(teamName),
             p.buckets, p.hours_worked.toFixed(1), bpa.toFixed(1),
-            p.piece_rate_earnings.toFixed(2), p.top_up_required.toFixed(2),
-            p.total_earnings.toFixed(2), p.is_below_minimum ? 'YES' : 'NO',
-            (p.holiday_premium ?? 0).toFixed(2),
+            p.piece_rate_earnings.toFixed(2), minimumTopUp(p).toFixed(2),
+            p.total_earnings.toFixed(2), neededTopUp(p) ? 'YES' : 'NO',
+            (p.holiday_premium ?? 0).toFixed(2), totalHourlyPay([p]).toFixed(2),
         ].join(',');
     });
     const csv = [headers.join(','), ...rows].join('\n');
@@ -144,10 +145,11 @@ function buildPdfHtml(ctx: ExportContext): string {
     const periodLabel = `${formatNZDate(startOfWeekNZ(), 'dayMonth')} – ${formatNZDate(todayNZST(), 'medium')}`;
 
     const sortedPickers = [...ctx.pickers].sort((a, b) => b.buckets - a.buckets);
-    const totalTopUp = sortedPickers.reduce((s, p) => round2(s + p.top_up_required), 0);
+    const hourlyPay = totalHourlyPay(sortedPickers);
+    const totalTopUp = sortedPickers.reduce((s, p) => round2(s + minimumTopUp(p)), 0);
     const totalPieceRate = sortedPickers.reduce((s, p) => round2(s + p.piece_rate_earnings), 0);
     const totalPremium = sortedPickers.reduce((s, p) => round2(s + (p.holiday_premium ?? 0)), 0);
-    const belowMinCount = sortedPickers.filter(p => p.is_below_minimum).length;
+    const belowMinCount = sortedPickers.filter(neededTopUp).length;
     const bestPicker = sortedPickers[0];
     const aboveAvgCount = sortedPickers.filter(p => (p.hours_worked > 0 ? p.buckets / p.hours_worked : 0) >= ctx.avgBPA).length;
     const totalTons = bucketsToTons(ctx.totalBuckets);
@@ -206,7 +208,7 @@ ${ctx.exportSections.charts ? buildChartSection(binsSvg, workforceSvg) : ''}
 
 ${ctx.exportSections.teams ? buildTeamSection(teamRowsHtml, ctx.teamRankings.length) : ''}
 
-${ctx.exportSections.pickerDetail ? buildPickerSection(pickerRows, sortedPickers.length, belowMinCount, totalTopUp, totalDays, ctx.totalBuckets, avgBinsPerDay, ctx.totalHours, ctx.avgBPA, avgDollarPerHr, totalPieceRate, ctx.totalEarnings, totalPremium) : ''}
+${ctx.exportSections.pickerDetail ? buildPickerSection(pickerRows, sortedPickers.length, belowMinCount, totalTopUp, totalDays, ctx.totalBuckets, avgBinsPerDay, ctx.totalHours, ctx.avgBPA, avgDollarPerHr, totalPieceRate, ctx.totalEarnings, totalPremium, hourlyPay) : ''}
 
 <!-- PAGE 2: DAILY SUMMARY -->
 <div style="page-break-before: always; margin: 0 30px; padding-top: 16px;">

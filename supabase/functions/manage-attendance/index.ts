@@ -16,11 +16,14 @@ import { writeAudit } from '../_shared/audit.ts'
 import {
     type AttendanceCaller,
     assertCanTouchPicker,
+    attendanceWriter,
     loadAttendanceCaller,
     lockedPeriodError,
 } from '../_shared/attendance-access.ts'
 import { dbFailure } from '../_shared/errors.ts'
-import { checkIn, confirmedCheckOut, findShift, insideProvisional, reviewsHours, shiftNotFound } from '../_shared/attendance-shifts.ts'
+import {
+    addShift, checkIn, confirmedCheckOut, findShift, insideProvisional, nzDate, removeShift, reviewsHours, shiftNotFound,
+} from '../_shared/attendance-shifts.ts'
 import { DeviceTimeError, resolveDeviceTime, type ResolvedTime } from '../_shared/device-time.ts'
 
 /**
@@ -47,13 +50,18 @@ import { DeviceTimeError, resolveDeviceTime, type ResolvedTime } from '../_share
  * - correct_batch: The same correction applied to up to 200 timesheets at once
  *                  (one audit row per timesheet, per-item results, a failing
  *                  item does not abort the batch)
+ * - add_shift:     A finished shift nobody recorded (any past day), with a reason.
+ *                  Not approved; refused if it overlaps another shift
+ * - remove_shift:  A shift that never happened (admin only, with a reason): hidden,
+ *                  not deleted. Warns first if its buckets would have no shift
  *
  * Security: Requires admin/manager/team_leader role. Every action that
- * writes (check_in, check_out, correct, correct_batch) goes through ONE rule,
+ * writes (check_in, check_out, correct, correct_batch, add_shift) goes through ONE rule,
  * assertCanTouchPicker (_shared/attendance-access.ts, same as the RLS policy
  * "Manage attendance"): admin anywhere, manager their own orchard, team leader
  * only people of their own team or without a team (never another team);
- * nobody but admin touches their own timesheet.
+ * nobody but admin touches their own timesheet. A roll call entry sent late by
+ * the phone (`at`) is judged with the team the person had then (attendanceWriter).
  */
 
 // deno-lint-ignore no-explicit-any
@@ -230,6 +238,16 @@ serve(async (req) => {
             Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
         )
 
+        /** Guardado con la clave de servicio (la persona era suya a esa hora): el autor queda aquí */
+        const noteTeamOfThen = async (writer: unknown, recordId: string, at: string) => {
+            if (writer === supabase) return
+            const { error } = await writeAudit(supabase, {
+                action: 'recorded_before_team_change', table: 'daily_attendance', recordId, userId: user.id,
+                newValues: { action: input.action, at, orchard_id: caller.orchardId },
+            })
+            if (error) console.error(`[Attendance] ${input.action} ${recordId} saved, audit entry failed: ${error.message}`)
+        }
+
         // ── CHECK IN ─────────────────────────────────
         if (input.action === 'check_in') {
             const { picker_id, orchard_id } = input
@@ -240,15 +258,17 @@ serve(async (req) => {
             if (picker_id === user.id && caller.role !== 'admin') {
                 throw new AuthError('You cannot check yourself in', 403)
             }
-            await assertCanTouchPicker(admin, caller, { pickerId: picker_id, orchardId: orchard_id })
-
             // Hora del fichaje: la del servidor; la del móvil corregida si viene de la cola sin red
             const time = resolveTime(input)
+            const writer = await attendanceWriter(admin, supabase, caller, { pickerId: picker_id, orchardId: orchard_id },
+                input.at ? { at: time.at, date: nzDate(time.at) } : null)
             const serverTime = new Date().toISOString()
-            const shift = await checkIn(admin, supabase, {
+            const shift = await checkIn(admin, writer, {
                 pickerId: picker_id, orchardId: orchard_id, clientId: input.client_id,
                 at: time.at, skewMs: time.skewMs, actorId: user.id,
             })
+
+            if (!shift.alreadyCheckedIn) await noteTeamOfThen(writer, shift.id, time.at)
 
             // La presencia queda en daily_attendance; pickers.status no cambia al fichar
 
@@ -270,7 +290,8 @@ serve(async (req) => {
             const nowISO = time.at
             const serverTime = new Date().toISOString()
             const record = await findShift(admin, input.attendance_id, input.picker_id, nowISO)
-            await assertCanTouchPicker(admin, caller, { pickerId: record.picker_id, orchardId: record.orchard_id })
+            const writer = await attendanceWriter(admin, supabase, caller, { pickerId: record.picker_id, orchardId: record.orchard_id },
+                input.at ? { at: nowISO, date: record.date, checkIn: record.check_in } : null)
 
             // Reintento desde la cola (o ya lo cerró otro): no se toca, salvo una
             // salida provisional, que cede ante la real si es anterior
@@ -312,7 +333,7 @@ serve(async (req) => {
             }
 
             // Update attendance
-            const { data: updated, error: updateErr } = await supabase
+            const { data: updated, error: updateErr } = await writer
                 .from('daily_attendance')
                 .update({
                     check_out: nowISO,
@@ -327,6 +348,8 @@ serve(async (req) => {
                 .single()
 
             if (updateErr) throw lockedPeriodError(updateErr.message) ?? dbFailure('Failed to update attendance', updateErr)
+
+            await noteTeamOfThen(writer, record.id, nowISO)
 
             // Fichar la salida no da de baja a nadie: pickers.status no cambia
 
@@ -349,7 +372,8 @@ serve(async (req) => {
             const nowISO = time.at
             const serverTime = new Date().toISOString()
             const record = await findShift(admin, input.attendance_id, input.picker_id, nowISO)
-            await assertCanTouchPicker(admin, caller, { pickerId: record.picker_id, orchardId: record.orchard_id })
+            const writer = await attendanceWriter(admin, supabase, caller, { pickerId: record.picker_id, orchardId: record.orchard_id },
+                input.at ? { at: nowISO, date: record.date, checkIn: record.check_in } : null)
             const reply = (extra: Record<string, unknown>) => jsonResponse({
                 id: record.id, picker_id: record.picker_id, server_time: serverTime, ...extra,
             }, origin)
@@ -394,7 +418,7 @@ serve(async (req) => {
                 }
             }
 
-            const { data: saved, error: breakErr } = await supabase
+            const { data: saved, error: breakErr } = await writer
                 .from('daily_attendance')
                 .update(update)
                 .eq('id', record.id)
@@ -462,6 +486,46 @@ serve(async (req) => {
                 failed,
                 results,
             }, origin)
+        }
+
+        // ── ADD A MISSING SHIFT ──────────────────────
+        if (input.action === 'add_shift') {
+            const target = { pickerId: input.picker_id, orchardId: input.orchard_id }
+            await assertCanTouchPicker(admin, caller, target)
+            const { alreadyAdded, row } = await addShift(admin, supabase, {
+                ...target, id: input.client_id, checkIn: input.check_in, checkOut: input.check_out,
+                breakStart: input.break_start, breakMinutes: input.break_minutes, reason: input.reason, actorId: user.id,
+            })
+            if (!alreadyAdded) {
+                const { notes: _notes, ...added } = row
+                const { error } = await writeAudit(supabase, {
+                    action: 'timesheet_added', table: 'daily_attendance', recordId: input.client_id, userId: user.id, newValues: added, reason: input.reason,
+                })
+                // El turno está añadido y su motivo va en la fila, que la BD ya auditó
+                if (error) console.error(`[Attendance] Shift ${input.client_id} added, audit entry failed: ${error.message}`)
+                console.info(`[Attendance] Shift added: id=${input.client_id}, by=${user.id}`)
+            }
+            return jsonResponse({ success: true, id: input.client_id, already_added: alreadyAdded, hours_worked: row.hours_worked }, origin)
+        }
+
+        // ── REMOVE A SHIFT ───────────────────────────
+        if (input.action === 'remove_shift') {
+            if (caller.role !== 'admin') throw new AuthError('Only an admin can remove a shift', 403)
+            const { removed, buckets } = await removeShift(admin, supabase, {
+                id: input.attendance_id, reason: input.reason, seenAt: input.current_updated_at, withBuckets: input.with_buckets,
+            })
+            if (buckets > 0) {
+                return jsonResponse({ success: false, reason: 'HAS_BUCKETS', buckets, attendance_id: input.attendance_id }, origin)
+            }
+            if (removed) {
+                const { error } = await writeAudit(supabase, {
+                    action: 'timesheet_removed', table: 'daily_attendance', recordId: removed.id, userId: user.id,
+                    oldValues: { ...removed }, newValues: { orchard_id: removed.orchard_id, date: removed.date }, reason: input.reason,
+                })
+                if (error) console.error(`[Attendance] Shift ${removed.id} removed, audit entry failed: ${error.message}`)
+                console.info(`[Attendance] Shift removed: id=${removed.id}, by=${user.id}`)
+            }
+            return jsonResponse({ success: true, attendance_id: input.attendance_id }, origin)
         }
 
         throw new Error(`Unknown action`)

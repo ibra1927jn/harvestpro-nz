@@ -9,7 +9,8 @@ import { supabase } from '@/services/supabase';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { fetchInChunks } from '@/utils/fetchInChunks';
 import { fetchAllRows } from '@/utils/fetchAllRows';
-import { PAY_CONTRACT_STATUSES, type ContractRate } from '@/services/harvestMetrics/pay';
+import { PAY_CONTRACT_STATUSES, type ContractRate, type ReviewableShift, type ShiftReviewIssue } from '@/services/harvestMetrics/pay';
+import type { AttendanceForTimesheet } from '@/services/payroll/timesheetLogic';
 
 export interface PayWeekActionResult {
     week: { start: string; end: string };
@@ -26,8 +27,8 @@ export interface PayWeekActionResult {
         picker_id: string;
         picker_name: string;
         dates: string[];
-        /** Solo con UNREVIEWED_HOURS: el problema de cada día */
-        issues?: { date: string; issue: 'not_approved' | 'rejected' | 'needs_correction' }[];
+        /** El problema de cada día (con ESTIMATED_HOURS: cubetas sin turno, o turno sin salida) */
+        issues?: { date: string; issue: ShiftReviewIssue | 'no_shift' | 'no_check_out' }[];
     }[];
 }
 
@@ -40,6 +41,9 @@ export interface EarlierClose {
     /** null = no estaba en ese cierre (antes) o ya no está en el de ahora (después) */
     changes: { picker_id: string; picker_name: string; before_total: number | null; after_total: number | null }[];
 }
+
+const TIMESHEET_COLUMNS = 'id, picker_id, date, check_in, check_out, break_start, break_end, break_minutes, verified_by, verified_at, rejected_at, rejection_reason, orchard_id, updated_at, corrected_at';
+export type TimesheetRow = AttendanceForTimesheet & Pick<ReviewableShift, 'verified_at'>;
 
 export const payrollRepository = {
     /** Invoke the calculate-payroll Edge Function with gateway resilience */
@@ -95,12 +99,28 @@ export const payrollRepository = {
             .from('daily_attendance')
             // CRIT-1 FIX: hours_worked column does NOT exist in daily_attendance.
             // Hours are calculated as diff(check_out - check_in) in the service layer.
-            .select('id, picker_id, date, check_in, check_out, break_start, break_end, break_minutes, verified_by, rejected_at, rejection_reason, orchard_id, updated_at, corrected_at')
+            .select(TIMESHEET_COLUMNS)
             .eq('orchard_id', orchardId)
             .eq('date', date)
             .is('deleted_at', null)
             .order('check_in', { ascending: true });
         return { data: data || [], error };
+    },
+
+    /**
+     * Tramos de una semana de pago, de un huerto o de todos los que la RLS deja
+     * leer (Nómina, la empresa). Paginado: 85 personas seis días ya son 500.
+     */
+    async fetchWeekAttendance(week: { start: string; end: string }, orchardId?: string): Promise<TimesheetRow[]> {
+        return fetchAllRows<TimesheetRow>((from, to) => {
+            const query = supabase
+                .from('daily_attendance')
+                .select(TIMESHEET_COLUMNS)
+                .is('deleted_at', null)
+                .gte('date', week.start)
+                .lte('date', week.end);
+            return (orchardId ? query.eq('orchard_id', orchardId) : query).order('id').range(from, to);
+        });
     },
 
     /**

@@ -1,5 +1,4 @@
 import { logger } from '@/utils/logger';
-import { nowNZST, todayNZST } from '@/utils/nzst';
 import { userServiceRepository } from '@/repositories/user-service.repository';
 import { PersonElsewhereError } from '@/utils/personElsewhereError';
 
@@ -26,6 +25,7 @@ export const userService = {
         return userServiceRepository.getUsersByRole('runner');
     },
 
+    /** No ficha a nadie: la entrada la pone el manager en el pase de lista, cuando la persona llega */
     async assignUserToOrchard(userId: string, orchardId: string) {
         if (!userId) throw new Error("User ID is required");
         if (!orchardId) throw new Error("Orchard ID is required (No orchard selected)");
@@ -79,23 +79,6 @@ export const userService = {
                         logger.error("Failed to insert picker record:", pickerError);
                     }
                 }
-            }
-
-            const today = todayNZST();
-            try {
-                const existingAttendance = await userServiceRepository.findTodayAttendance(userId, today);
-
-                if (!existingAttendance) {
-                    await userServiceRepository.insertAttendance({
-                        picker_id: userId,
-                        orchard_id: orchardId,
-                        date: today,
-                        status: 'present',
-                        check_in: nowNZST(),
-                    });
-                }
-            } catch (e) {
-                logger.warn("Auto-checkin error:", e);
             }
         }
     },

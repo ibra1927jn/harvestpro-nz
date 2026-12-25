@@ -52,6 +52,9 @@ const manager: TranslationDict = {
     'mgr.close_team_drawer': 'Close team drawer',
     'mgr.block_rows': '{blockName} Rows',
     'mgr.chart_click': 'click',
+    'mgr.more.timesheets_desc': 'Today\'s roll call and the hours of any day',
+    'mgr.roll.leads': 'Team leaders and runners',
+    'mgr.roll.present_of': '{n} of {total} present',
 };
 
 export default manager;

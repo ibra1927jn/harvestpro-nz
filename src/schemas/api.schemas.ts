@@ -35,6 +35,9 @@ export const PickerBreakdownSchema = z.object({
     top_up_required: z.number().nonnegative(),
     total_earnings: z.number().nonnegative(),
     is_below_minimum: z.boolean(),
+    // Cobra por horas (team leader, runner): su top_up_required es el jornal.
+    // Optional — versiones anteriores y semanas ya cerradas no lo llevan.
+    hourly: z.boolean().optional(),
     // Días con horas estimadas (turno sin cerrar): revisar la hoja de horas
     // antes de pagar. Optional — versiones anteriores no lo devolvían.
     estimated_days: z.number().int().nonnegative().optional(),
@@ -72,6 +75,8 @@ export const PickerBreakdownSchema = z.object({
         belowMinimum: z.boolean(),
         estimated: z.boolean(),
         isPublicHoliday: z.boolean(),
+        // Cubetas y ningún turno en ningún huerto: hay que añadirlo
+        noShift: z.literal(true).optional(),
         // Cubetas de bastante después de la salida: revisar las horas
         lateBuckets: z.literal(true).optional(),
     })).optional(),
@@ -160,6 +165,21 @@ export const CorrectBatchResponseSchema = z.object({
     })),
 });
 export type CorrectBatchResponse = z.infer<typeof CorrectBatchResponseSchema>;
+
+/** manage-attendance `add_shift`: turno de un día en que nadie fichó a esa persona */
+export const AddShiftResponseSchema = z.object({
+    id: z.string().min(1),
+    /** Ya estaba añadido con ese id (se perdió la respuesta anterior) */
+    already_added: z.boolean(),
+    hours_worked: z.number().nonnegative(),
+});
+export type AddShiftResponse = z.infer<typeof AddShiftResponseSchema>;
+
+/** manage-attendance `remove_shift`; success false con HAS_BUCKETS: no se quitó nada */
+export const RemoveShiftResponseSchema = z.object({
+    success: z.boolean(),
+    buckets: z.number().int().nonnegative().optional(),
+});
 
 // ── Compliance Boundaries ──────────────────────────
 

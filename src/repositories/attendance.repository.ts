@@ -6,6 +6,7 @@
  */
 import { supabase } from '@/services/supabase';
 import { fetchAllRows } from '@/utils/fetchAllRows';
+import { fetchInChunks } from '@/utils/fetchInChunks';
 import { addDaysYMD } from '@/utils/nzst';
 import { PAY_RULES } from '@/services/harvestMetrics/pay';
 
@@ -33,6 +34,7 @@ export const attendanceRepository = {
             .select(`*, picker:pickers ( id, name, picker_id )`)
             .eq('orchard_id', orchardId)
             .eq('date', date)
+            .is('deleted_at', null)
             .order('check_in', { ascending: true });
         if (error) throw error;
         return data || [];
@@ -50,6 +52,21 @@ export const attendanceRepository = {
             .order('check_in', { ascending: false })
             .limit(1);
         // Varios tramos al día: el más reciente
+        return data?.[0] ?? null;
+    },
+
+    /** Turno de hoy en ese huerto que sigue abierto */
+    async getOpenShiftToday(pickerId: string, orchardId: string, today: string) {
+        const { data, error } = await supabase
+            .from('daily_attendance')
+            .select('id, picker_id, orchard_id, check_in, check_out')
+            .eq('picker_id', pickerId)
+            .eq('orchard_id', orchardId)
+            .eq('date', today)
+            .is('check_out', null)
+            .is('deleted_at', null)
+            .limit(1);
+        if (error) throw error;
         return data?.[0] ?? null;
     },
 
@@ -163,6 +180,18 @@ export const attendanceRepository = {
         }));
     },
 
+    /** Turnos de esas personas entre dos días, en el huerto que sea */
+    async getShiftsOfPeople(pickerIds: string[], fromDay: string, toDay: string) {
+        return fetchInChunks<{ picker_id: string; date: string; check_in: string | null; check_out: string | null }>(pickerIds, (ids, from, to) => supabase
+            .from('daily_attendance')
+            .select('picker_id, date, check_in, check_out')
+            .in('picker_id', ids)
+            .gte('date', fromDay)
+            .lte('date', toDay)
+            .is('deleted_at', null)
+            .order('check_in').order('id').range(from, to));
+    },
+
     /** Get attendance for timesheet export (payroll.service) */
     async getTimesheets(orchardId: string, date: string) {
         const { data, error } = await supabase
@@ -170,6 +199,7 @@ export const attendanceRepository = {
             .select('id, picker_id, date, check_in, check_out, verified_by, orchard_id, updated_at')
             .eq('orchard_id', orchardId)
             .eq('date', date)
+            .is('deleted_at', null)
             .order('check_in', { ascending: true });
         if (error) throw error;
         return data || [];

@@ -352,6 +352,9 @@ describe('dailyTimesheetTotals', () => {
             hours: 15.5, buckets: 50, rejected: 1, piece: 325, topUp: 114.63, total: 439.63, belowMinimum: 1,
         });
         expect(dailyTimesheetTotals([]).total).toBe(0);
+        // Quien cobra por horas no está «por debajo del mínimo»: su jornal suma, su marca no
+        const hourly = { ...row(8, 0, 0, 0, 240, true), pay_type: 'hourly' as const };
+        expect(dailyTimesheetTotals([hourly, row(7.5, 10, 0, 65, 114.63, true)])).toMatchObject({ topUp: 354.63, belowMinimum: 1 });
     });
 });
 

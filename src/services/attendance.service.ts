@@ -5,7 +5,7 @@ import { attendanceRepository } from '@/repositories/attendance.repository';
 import { edgeFunctionsRepository } from '@/repositories/edge-functions.repository';
 import { analytics } from '@/config/analytics';
 import type { GatewayOptions } from '@/services/gateway.service';
-import type { CorrectBatchResponse } from '@/schemas/api.schemas';
+import type { AddShiftResponse, CorrectBatchResponse } from '@/schemas/api.schemas';
 
 /** Pase de lista sin red: id del tramo hecho en el móvil y hora del móvil */
 export interface RollCallTiming {
@@ -66,6 +66,18 @@ export interface AttendanceCorrectionItem {
   break_minutes?: number;
   /** En un lote: updated_at de la hoja que se vio (si cambió después, no se pisa) */
   current_updated_at?: string;
+}
+
+/** Turno que nadie fichó ese día, con las horas que dice quien lo añade */
+export interface MissingShift {
+  /** Lo pone el formulario: mandarlo otra vez tras perder la respuesta no añade otro turno */
+  clientId: string;
+  pickerId: string;
+  orchardId: string;
+  check_in: string;
+  check_out: string;
+  break_start?: string | null;
+  break_minutes?: number;
 }
 
 /** Máximo de fichajes por lote (el mismo que la Edge Function) */
@@ -262,5 +274,57 @@ export const attendanceService = {
       throw err;
     }
   },
-};
 
+  /**
+   * Añade el turno de un día en que nadie fichó a esa persona. Queda sin aprobar y con
+   * el motivo; el servidor mira permisos, que no se pise con otro turno, el día y la semana.
+   */
+  async addShift(shift: MissingShift, reason: string): Promise<AddShiftResponse> {
+    try {
+      const { data, error } = await edgeFunctionsRepository.invoke('manage-attendance', {
+        action: 'add_shift',
+        client_id: shift.clientId,
+        picker_id: shift.pickerId,
+        orchard_id: shift.orchardId,
+        check_in: shift.check_in,
+        check_out: shift.check_out,
+        ...(shift.break_start ? { break_start: shift.break_start } : {}),
+        ...(shift.break_minutes !== undefined ? { break_minutes: shift.break_minutes } : {}),
+        reason,
+      });
+      if (error) throw new Error(error.message);
+      const { AddShiftResponseSchema, validateResponse } = await import('@/schemas/api.schemas');
+      return validateResponse(AddShiftResponseSchema, data, 'addShift');
+    } catch (err) {
+      logger.error('[Attendance] Adding a shift via Edge Function failed:', err);
+      throw err;
+    }
+  },
+
+  /**
+   * Quita un turno que no existió (solo admin). Si esa persona tiene cubetas ese día no
+   * quita nada y dice cuántas: con `withBuckets` lo quita igualmente.
+   */
+  async removeShift(
+    attendanceId: string,
+    reason: string,
+    opts: { seenAt?: string; withBuckets?: boolean } = {},
+  ): Promise<{ removed: boolean; buckets: number }> {
+    try {
+      const { data, error } = await edgeFunctionsRepository.invoke('manage-attendance', {
+        action: 'remove_shift',
+        attendance_id: attendanceId,
+        reason,
+        ...(opts.seenAt ? { current_updated_at: opts.seenAt } : {}),
+        ...(opts.withBuckets ? { with_buckets: true } : {}),
+      });
+      if (error) throw new Error(error.message);
+      const { RemoveShiftResponseSchema, validateResponse } = await import('@/schemas/api.schemas');
+      const result = validateResponse(RemoveShiftResponseSchema, data, 'removeShift');
+      return { removed: result.success, buckets: result.buckets ?? 0 };
+    } catch (err) {
+      logger.error('[Attendance] Removing a shift via Edge Function failed:', err);
+      throw err;
+    }
+  },
+};

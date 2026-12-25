@@ -121,6 +121,18 @@ describe('exportCSV', () => {
         expect(Number(value('Piece Rate ($)')) + Number(value('Holiday Premium ($)')) + Number(value('Top-Up ($)'))).toBe(Number(value('Total Earnings ($)')));
     });
 
+    // flex-9: el jornal de la team leader salía como complemento y ella como «Needed Top-Up: YES»
+    it('the wage of who is paid by the hour goes in its own column', () => {
+        const parts: string[] = [];
+        vi.stubGlobal('Blob', class { constructor(p: string[]) { parts.push(...p); } });
+        const day = { date: '2026-10-12', hours: 8, pieceEarnings: 0, topUp: 240, isPublicHoliday: false };
+        exportCSV(makeContext({ pickers: [makePicker({ picker_id: 'leader-1', buckets: 0, piece_rate_earnings: 0, top_up_required: 240, total_earnings: 240, is_below_minimum: true, hourly: true, days: [day] as never })] }) as any);
+        vi.unstubAllGlobals();
+        const [header, line] = parts.join('').split('\n').map(l => l.split(','));
+        const value = (name: string) => line[header.indexOf(name)];
+        expect([value('Hourly Pay ($)'), value('Top-Up ($)'), value('Needed Top-Up'), value('Total Earnings ($)')]).toEqual(['240.00', '0.00', 'NO', '240.00']);
+    });
+
     it('sorts pickers by buckets descending in CSV', () => {
         // Just ensuring the flow runs without error for sorted pickers
         exportCSV(makeContext() as any);
